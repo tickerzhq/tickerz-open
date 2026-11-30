@@ -6,9 +6,9 @@
 #
 --extra-index-url https://download.pytorch.org/whl/cpu
 
-accelerate==1.15.0 \
-    --hash=sha256:5654f8c5eaa0d4fa68b33e287a97765da6849bf6d51dcac874e73fbbddfb6134 \
-    --hash=sha256:97eacca0b73e45cb867dbf8c5d5d4dc32219544300e0c8992c7334dc2ef33cec
+accelerate==1.16.0 \
+    --hash=sha256:180885b6d7b05a19dc2dd6f722c5ce930f615e81e9e5f79d3ca910ddb9e6859e \
+    --hash=sha256:43c446b9affb145220946a63fe32e14e968fcfca645d25b5f1f3fdbc375657ae
     # via
     #   -r requirements-shadow.in
     #   chronos-forecasting
@@ -898,9 +898,9 @@ tqdm==4.70.1 \
     #   -c requirements.txt
     #   huggingface-hub
     #   transformers
-transformers==5.23.0 \
-    --hash=sha256:018e82fd07490ad5bb58414f65e31576033dc7f36bed10c574843f69b90991bf \
-    --hash=sha256:19d647a4d5d903a7c644ca5cde2d86efc3dde7d8c687ae7988806ff2205efa71
+transformers==5.24.0 \
+    --hash=sha256:906cb8c3cb2123575e263962586a4d21a979ce97feeb95fe6aaf66fe6ae88bf3 \
+    --hash=sha256:ff5ebedf9359f94bb63772b6380eba6e7104d010cbbb2cb82c788817ea7486f6
     # via
     #   -r requirements-shadow.in
     #   chronos-forecasting
