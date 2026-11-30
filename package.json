@@ -16,11 +16,11 @@
     "gigs": "tsx scripts/recompute-gigs-wage.ts"
   },
   "dependencies": {
-    "viem": "2.57.20"
+    "viem": "2.58.4"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
-    "fast-check": "4.10.2",
+    "fast-check": "4.11.0",
     "tsx": "4.23.15",
     "typescript": "7.0.2"
   },
