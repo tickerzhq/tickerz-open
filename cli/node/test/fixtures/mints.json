@@ -1,0 +1,62 @@
+{
+ "ticker": "MINTS",
+ "name": "Memecoin launches",
+ "unit": "coins",
+ "period": "day",
+ "url": "https://tickerz.com/x/mints",
+ "latest_complete": {
+  "period": "2026-12-01",
+  "value": 43336
+ },
+ "first_print": {
+  "period": "2026-12-01",
+  "value": null
+ },
+ "days": [
+  {
+   "period": "2026-11-27",
+   "value": 39501,
+   "provisional": false,
+   "settlement_value": 39501
+  },
+  {
+   "period": "2026-11-28",
+   "value": 37998,
+   "provisional": false,
+   "settlement_value": 37998
+  },
+  {
+   "period": "2026-11-29",
+   "value": 36499,
+   "provisional": false,
+   "settlement_value": 36499
+  },
+  {
+   "period": "2026-11-30",
+   "value": 41390,
+   "provisional": false,
+   "settlement_value": 41390
+  },
+  {
+   "period": "2026-12-01",
+   "value": 43336,
+   "provisional": false,
+   "settlement_value": null
+  },
+  {
+   "period": "2026-12-02",
+   "value": 11266,
+   "provisional": true,
+   "settlement_value": null
+  }
+ ],
+ "engine": {
+  "model": "virgil-3",
+  "next": {
+   "period": "2026-12-02",
+   "p10": 39363,
+   "p50": 43799,
+   "p90": 48205.6
+  }
+ }
+}

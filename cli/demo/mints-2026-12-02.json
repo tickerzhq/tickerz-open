@@ -1,0 +1,218 @@
+{
+ "ticker": "MINTS",
+ "name": "Memecoin launches",
+ "unit": "coins",
+ "period": "day",
+ "url": "https://tickerz.com/x/mints",
+ "latest_complete": {
+  "period": "2026-12-01",
+  "value": 43336
+ },
+ "first_print": {
+  "period": "2026-12-01",
+  "value": null
+ },
+ "days": [
+  {
+   "period": "2026-11-01",
+   "value": 37100,
+   "provisional": false,
+   "settlement_value": 37100
+  },
+  {
+   "period": "2026-11-02",
+   "value": 42120,
+   "provisional": false,
+   "settlement_value": 42120
+  },
+  {
+   "period": "2026-11-03",
+   "value": 44867,
+   "provisional": false,
+   "settlement_value": 44867
+  },
+  {
+   "period": "2026-11-04",
+   "value": 49264,
+   "provisional": false,
+   "settlement_value": 49264
+  },
+  {
+   "period": "2026-11-05",
+   "value": 43204,
+   "provisional": false,
+   "settlement_value": 43204
+  },
+  {
+   "period": "2026-11-06",
+   "value": 46838,
+   "provisional": false,
+   "settlement_value": 46838
+  },
+  {
+   "period": "2026-11-07",
+   "value": 39829,
+   "provisional": false,
+   "settlement_value": 39829
+  },
+  {
+   "period": "2026-11-08",
+   "value": 36223,
+   "provisional": false,
+   "settlement_value": 36223
+  },
+  {
+   "period": "2026-11-09",
+   "value": 37155,
+   "provisional": false,
+   "settlement_value": 37155
+  },
+  {
+   "period": "2026-11-10",
+   "value": 40836,
+   "provisional": false,
+   "settlement_value": 40836
+  },
+  {
+   "period": "2026-11-11",
+   "value": 42590,
+   "provisional": false,
+   "settlement_value": 42590
+  },
+  {
+   "period": "2026-11-12",
+   "value": 42069,
+   "provisional": false,
+   "settlement_value": 42069
+  },
+  {
+   "period": "2026-11-13",
+   "value": 45757,
+   "provisional": false,
+   "settlement_value": 45757
+  },
+  {
+   "period": "2026-11-14",
+   "value": 40983,
+   "provisional": false,
+   "settlement_value": 40983
+  },
+  {
+   "period": "2026-11-15",
+   "value": 39323,
+   "provisional": false,
+   "settlement_value": 39323
+  },
+  {
+   "period": "2026-11-16",
+   "value": 43693,
+   "provisional": false,
+   "settlement_value": 43693
+  },
+  {
+   "period": "2026-11-17",
+   "value": 48226,
+   "provisional": false,
+   "settlement_value": 48226
+  },
+  {
+   "period": "2026-11-18",
+   "value": 48577,
+   "provisional": false,
+   "settlement_value": 48577
+  },
+  {
+   "period": "2026-11-19",
+   "value": 40472,
+   "provisional": false,
+   "settlement_value": 40472
+  },
+  {
+   "period": "2026-11-20",
+   "value": 39758,
+   "provisional": false,
+   "settlement_value": 39758
+  },
+  {
+   "period": "2026-11-21",
+   "value": 36729,
+   "provisional": false,
+   "settlement_value": 36729
+  },
+  {
+   "period": "2026-11-22",
+   "value": 35769,
+   "provisional": false,
+   "settlement_value": 35769
+  },
+  {
+   "period": "2026-11-23",
+   "value": 43083,
+   "provisional": false,
+   "settlement_value": 43083
+  },
+  {
+   "period": "2026-11-24",
+   "value": 37360,
+   "provisional": false,
+   "settlement_value": 37360
+  },
+  {
+   "period": "2026-11-25",
+   "value": 40447,
+   "provisional": false,
+   "settlement_value": 40447
+  },
+  {
+   "period": "2026-11-26",
+   "value": 42168,
+   "provisional": false,
+   "settlement_value": 42168
+  },
+  {
+   "period": "2026-11-27",
+   "value": 39501,
+   "provisional": false,
+   "settlement_value": 39501
+  },
+  {
+   "period": "2026-11-28",
+   "value": 37998,
+   "provisional": false,
+   "settlement_value": 37998
+  },
+  {
+   "period": "2026-11-29",
+   "value": 36499,
+   "provisional": false,
+   "settlement_value": 36499
+  },
+  {
+   "period": "2026-11-30",
+   "value": 41390,
+   "provisional": false,
+   "settlement_value": 41390
+  },
+  {
+   "period": "2026-12-01",
+   "value": 43336,
+   "provisional": false,
+   "settlement_value": null
+  },
+  {
+   "period": "2026-12-02",
+   "value": 11266,
+   "provisional": true,
+   "settlement_value": null
+  }
+ ],
+ "engine": {
+  "model": "virgil-3",
+  "next": {
+   "period": "2026-12-02",
+   "p10": 39363,
+   "p50": 43799,
+   "p90": 48205.6
+  }
+ }
+}

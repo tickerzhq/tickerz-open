@@ -1,0 +1,26 @@
+{
+  "name": "tickerz",
+  "version": "0.1.0",
+  "description": "Tickerz indexes in your terminal: the newest number as first published, its change, a sparkline and the forecast range, from the public API with no key.",
+  "keywords": ["tickerz", "index", "data", "cli", "forecast", "terminal", "sparkline", "open data"],
+  "homepage": "https://tickerz.com/docs",
+  "repository": { "type": "git", "url": "git+https://github.com/tickerzhq/tickerz-open.git", "directory": "cli/node" },
+  "bugs": "https://github.com/tickerzhq/tickerz-open/issues",
+  "license": "MIT",
+  "author": "Tickerz <support@tickerz.com>",
+  "type": "module",
+  "bin": { "tickerz": "dist/cli.js" },
+  "main": "dist/core.js",
+  "types": "dist/core.d.ts",
+  "files": ["dist", "README.md"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "tsc -p .",
+    "test": "tsc -p . && node test/cli.test.mjs",
+    "prepublishOnly": "npm test"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.1",
+    "typescript": "5.9.3"
+  }
+}

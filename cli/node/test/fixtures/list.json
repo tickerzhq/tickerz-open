@@ -1,0 +1,35 @@
+{
+ "generated_at": "2026-12-02T09:00:00Z",
+ "indices": [
+  {
+   "ticker": "MINTS",
+   "name": "Memecoin launches",
+   "unit": "coins",
+   "family": "markets",
+   "latest_complete": {
+    "period": "2026-12-01",
+    "value": 43336
+   }
+  },
+  {
+   "ticker": "JOBS",
+   "name": "US jobs added, as first published",
+   "unit": "jobs",
+   "family": "markets",
+   "latest_complete": {
+    "period": "2026-10-01",
+    "value": 165000
+   }
+  },
+  {
+   "ticker": "GOON",
+   "name": "Porn sites among the most visited",
+   "unit": "sites",
+   "family": "vice",
+   "latest_complete": {
+    "period": "2026-11-30",
+    "value": null
+   }
+  }
+ ]
+}

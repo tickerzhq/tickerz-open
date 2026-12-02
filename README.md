@@ -20,9 +20,43 @@
 
 [Tickerz](https://tickerz.com) turns data into numbers that markets can be built on: everything gets a ticker. Each number is kept as first published, with a Bitcoin timestamp, and the ones a market may settle on are signed. Tickerz publishes the number; it never runs a market.
 
-This repo is the public half. It counts every signed number again from its public source and co-signs it only when the count is exactly the same, checks the daily Bitcoin proofs, and keeps a second public copy of the settlement files. No database, no keys, no account: everything it reads is public.
+<p align="center"><img alt="A terminal running npx tickerz mints: $MINTS, memecoin launches, 43,336 coins on Dec 1 2026, up 4.7% on the day before, a sparkline of the last 30 days, and the likely next number, 43,799 coins, 8 in 10 between 39,363 and 48,206" src="cli/demo/tickerz.svg" width="600"></p>
 
-## Try it
+## Any index in your terminal
+
+```
+npx tickerz mints        # Node 18 or later, no dependencies
+pip install tickerz      # Python 3.9 or later, standard library only
+tickerz list             # every index and its newest number
+tickerz jobs --json      # the API's record, for a script
+```
+
+The newest number as first published, its change, a sparkline of the last 30 periods, the likely next number with its 8 in 10 range, and the link. It reads only the public API (`https://tickerz.com/api/v1/indices`, no key). The capture above is the command's own output on the record the API served on Dec 2 2026 ([cli/demo](cli/demo)). Code and tests: [cli/](cli).
+
+## A live number in your README
+
+[![$MINTS on Tickerz](https://tickerz.com/badge/mints.svg)](https://tickerz.com/x/mints) [![$MINTS forecast on Tickerz](https://tickerz.com/badge/mints.svg?style=forecast)](https://tickerz.com/x/mints)
+
+```
+[![$MINTS on Tickerz](https://tickerz.com/badge/mints.svg)](https://tickerz.com/x/mints)
+[![$MINTS forecast on Tickerz](https://tickerz.com/badge/mints.svg?style=forecast)](https://tickerz.com/x/mints)
+```
+
+Any ticker works in place of `mints`. The first badge is the newest reading and its change; `?style=forecast` is the likely next number and its 8 in 10 range. Every index page on tickerz.com has the code for its own badge.
+
+## For agents
+
+```
+claude mcp add --transport http tickerz https://tickerz.com/mcp
+```
+
+The MCP server is `https://tickerz.com/mcp`: HTTP, no key, no signup. Any client that speaks MCP can use it; the Claude Code plugin is below in [Links](#links).
+
+## What is open here
+
+This repo is the public half. It counts every signed number again from its public source and co-signs it only when the count is exactly the same, checks the daily Bitcoin proofs, keeps a second public copy of the settlement files, and runs Tickerz Forecast v1, the open forecast baseline, in full. No database, no keys, no account: everything it reads is public.
+
+## Recount a signed number
 
 ```
 git clone https://github.com/tickerzhq/tickerz-open && cd tickerz-open
@@ -53,6 +87,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`src/`](src), [`scripts/`](scripts) | The $MINTS counter, the daily seal check, the mirror, and the retired $GIGS and $WAGE math kept as history | `npm run verify`, `mints`, `gigs` |
 | [`prints/`](prints), [`daily-proofs/`](daily-proofs) | The settlement files and daily proofs, mirrored from tickerz.com | Twice a day (`mirror.yml`) |
 | [`models/`](models), [`forecasts/`](forecasts) | Tickerz Forecast v1, the open forecast baseline, and its live record | Daily (`forecast.yml`) |
+| [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
 | [`plugin/`](plugin) | The Tickerz plugin for Claude Code: the MCP server and a skill | |
 | [`displays/`](displays) | Desk displays for TRMNL e-paper and Tidbyt LED panels | |
 | [`floor/`](floor) | The Floor: the company of AI agents behind Tickerz, as a public file | On every change (`floor.yml`) |
