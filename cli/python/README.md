@@ -10,7 +10,7 @@ tickerz jobs --json
 python -m tickerz cpi
 ```
 
-It reads only the public API at `https://tickerz.com/api/v1/indices` (no key, no account) and sends `User-Agent: tickerz-cli/<version>`. Standard library only. Python 3.9 or later. Colour follows `NO_COLOR` and turns off when the output is not a terminal.
+It reads only the public API at `https://tickerz.com/api/v1/indices` (no key, no account) and sends `User-Agent: tickerz-cli/<version>`. Standard library only. Python 3.10 or later. Colour follows `NO_COLOR` and turns off when the output is not a terminal.
 
 The forecast is display only.
 

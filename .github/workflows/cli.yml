@@ -1,6 +1,6 @@
 name: cli
 
-# The tickerz command (cli/): the Node tests on Node 18 and 22, the Python tests on 3.9 and 3.13. Every test answers
+# The tickerz command (cli/): the Node tests on Node 18 and 22, the Python tests on 3.10 and 3.13. Every test answers
 # from fixtures; nothing reaches tickerz.com. Public repo, so the minutes are free.
 on:
   pull_request:
@@ -40,7 +40,7 @@ jobs:
     timeout-minutes: 5
     strategy:
       matrix:
-        python: ["3.9", "3.13"]
+        python: ["3.10", "3.13"]
     defaults:
       run:
         working-directory: cli/python

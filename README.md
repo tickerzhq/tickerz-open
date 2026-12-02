@@ -26,7 +26,7 @@
 
 ```
 npx tickerz mints        # Node 18 or later, no dependencies
-pip install tickerz      # Python 3.9 or later, standard library only
+pip install tickerz      # Python 3.10 or later, standard library only
 tickerz list             # every index and its newest number
 tickerz jobs --json      # the API's record, for a script
 ```
