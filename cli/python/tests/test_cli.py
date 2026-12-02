@@ -94,7 +94,7 @@ class Commands(unittest.TestCase):
         self.assertIn("▲ +4.7% on the day before", out)
         self.assertRegex(out, r"[▁▂▃▄▅▆▇█]{5}  last 5 days")
         self.assertIn("Next: likely 43,799 coins for Dec 2 2026", out)
-        self.assertIn("8 in 10: 39,363 to 48,206. A forecast, display only.", out)
+        self.assertIn("8 in 10: 39,363 to 48,206. Display only.", out)
         self.assertTrue(out.endswith("https://tickerz.com/x/mints"))
         self.assertNotIn("\x1b[", out)
         self.assertNotRegex(out, "[–—]")

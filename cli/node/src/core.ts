@@ -107,7 +107,7 @@ export function renderIndex(ix: Index, slug: string, paint: Paint = PLAIN): stri
   const n = ix.engine?.next;
   if (n) {
     out.push("", `Next: likely ${paint.bold(withUnit(n.p50, ix.unit))} for ${periodWords(n.period, ix.period)}`);
-    out.push(paint.dim(`8 in 10: ${num(n.p10)} to ${num(n.p90)}. A forecast, display only.`));
+    out.push(paint.dim(`8 in 10: ${num(n.p10)} to ${num(n.p90)}. Display only.`));
   }
   out.push("", paint.dim(ix.url ?? `${SITE}/x/${slug}`));
   return out;

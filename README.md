@@ -31,7 +31,7 @@ tickerz list             # every index and its newest number
 tickerz jobs --json      # the API's record, for a script
 ```
 
-The newest number as first published, its change, a sparkline of the last 30 periods, the likely next number with its 8 in 10 range, and the link. It reads only the public API (`https://tickerz.com/api/v1/indices`, no key). The capture above is the command's own output on the record the API served on Dec 2 2026 ([cli/demo](cli/demo)). Code and tests: [cli/](cli).
+It reads only the public API (`https://tickerz.com/api/v1/indices`, no key). The capture above is the command's own output on the record the API served on Dec 2 2026 ([cli/demo](cli/demo)).
 
 ## A live number in your README
 
@@ -42,7 +42,7 @@ The newest number as first published, its change, a sparkline of the last 30 per
 [![$MINTS forecast on Tickerz](https://tickerz.com/badge/mints.svg?style=forecast)](https://tickerz.com/x/mints)
 ```
 
-Any ticker works in place of `mints`. The first badge is the newest reading and its change; `?style=forecast` is the likely next number and its 8 in 10 range. Every index page on tickerz.com has the code for its own badge.
+Any ticker works in place of `mints`. Every index page on tickerz.com has the code for its own badge.
 
 ## For agents
 
@@ -50,11 +50,11 @@ Any ticker works in place of `mints`. The first badge is the newest reading and 
 claude mcp add --transport http tickerz https://tickerz.com/mcp
 ```
 
-The MCP server is `https://tickerz.com/mcp`: HTTP, no key, no signup. Any client that speaks MCP can use it; the Claude Code plugin is below in [Links](#links).
+HTTP, no key, no signup. The Claude Code plugin: [Links](#links).
 
 ## What is open here
 
-This repo is the public half. It counts every signed number again from its public source and co-signs it only when the count is exactly the same, checks the daily Bitcoin proofs, keeps a second public copy of the settlement files, and runs Tickerz Forecast v1, the open forecast baseline, in full. No database, no keys, no account: everything it reads is public.
+This repo is the public half. It counts every signed number again from its public source and co-signs it only when the count is exactly the same, checks the daily Bitcoin proofs, keeps a second public copy of the settlement files, and runs Tickerz Forecast v1 in full. No database, no keys, no account: everything it reads is public.
 
 ## Recount a signed number
 

@@ -158,7 +158,7 @@ def render_index(ix: Dict[str, Any], slug: str, paint: Paint = Paint(False)) -> 
     nxt = (ix.get("engine") or {}).get("next")
     if nxt:
         out += ["", f"Next: likely {paint.bold(with_unit(nxt['p50'], unit))} for {period_words(nxt['period'], kind)}"]
-        out.append(paint.dim(f"8 in 10: {num(nxt['p10'])} to {num(nxt['p90'])}. A forecast, display only."))
+        out.append(paint.dim(f"8 in 10: {num(nxt['p10'])} to {num(nxt['p90'])}. Display only."))
     out += ["", paint.dim(ix.get("url") or f"{SITE}/x/{slug}")]
     return out
 
