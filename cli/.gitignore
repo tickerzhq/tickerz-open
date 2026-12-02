@@ -1,0 +1,3 @@
+node/dist/
+python/build/
+python/src/*.egg-info/

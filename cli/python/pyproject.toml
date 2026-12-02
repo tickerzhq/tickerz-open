@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "tickerz"
+version = "0.1.0"
+description = "Tickerz indexes in your terminal: the newest number as first published, its change, a sparkline and the forecast range, from the public API with no key."
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+authors = [{ name = "Tickerz", email = "support@tickerz.com" }]
+keywords = ["tickerz", "index", "data", "cli", "forecast", "terminal", "sparkline", "open data"]
+classifiers = [
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Intended Audience :: Science/Research",
+  "Programming Language :: Python :: 3",
+  "Topic :: Office/Business :: Financial",
+  "Topic :: Scientific/Engineering :: Information Analysis",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://tickerz.com"
+Documentation = "https://tickerz.com/docs"
+Source = "https://github.com/tickerzhq/tickerz-open/tree/main/cli/python"
+
+[project.scripts]
+tickerz = "tickerz.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
