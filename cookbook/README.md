@@ -6,7 +6,7 @@ Small recipes that use only the public, keyless Tickerz API (`https://tickerz.co
 |---|---|---|
 | [check-a-signed-report](check-a-signed-report) | Rebuild a signed report's canonical JSON and verify the publisher's Ed25519 signature and the recount's co-signature, with `node:crypto` only | Node |
 | [verify-a-day](verify-a-day) | Check the newest Close's daily proof (the Bitcoin path) and its EAS attestation on Base | Node, a public Base node |
-| [which-tickers-settle](which-tickers-settle) | List the indexes a market may settle on today, with rule version, hash and Solana feed account | Node |
+| [which-tickers-can-list](which-tickers-can-list) | List the indexes a market may settle on today, with rule version, hash and Solana feed account | Node |
 | [claude-mcp-connector](claude-mcp-connector) | Claude answers with Tickerz tools through the Claude API's MCP connector | Your Anthropic key |
 | [openai-responses-mcp](openai-responses-mcp) | An OpenAI model answers with Tickerz tools through the Responses API's remote MCP tool | Your OpenAI key |
 | [readme-badge](readme-badge) | Print the Markdown and HTML for a live index badge | Nothing |

@@ -8,8 +8,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### Skills and cookbook
 
-- `skills/`: six Agent Skills, installed with `npx skills add tickerzhq/tickerz-open`: `tickerz-index` (moved here from the plugin), `verify-a-tickerz-number`, `settle-a-market-on-tickerz`, `unusual-trading-terminal`, `forecast-the-next-print` and `request-a-new-number`. The Claude Code plugin (0.4.0) ships the same six, copied by `scripts/sync-plugin-skills.ts`.
-- `cookbook/`: seven recipes on the public, keyless API and MCP server: check a signed report with `node:crypto` only, verify a day on Bitcoin and on Base (EAS), list the tickers a market may settle on, Claude with the MCP connector, the OpenAI Responses API with a remote MCP tool, a live README badge, and Python with the standard library only.
+- `skills/`: six Agent Skills, installed with `npx skills add tickerzhq/tickerz-open`: `tickerz-index` (moved here from the plugin), `verify-a-tickerz-number`, `list-a-market-on-tickerz`, `unusual-trading-terminal`, `forecast-the-next-print` and `request-a-new-number`. The Claude Code plugin (0.4.0) ships the same six, copied by `scripts/sync-plugin-skills.ts`.
+- `cookbook/`: seven recipes on the public, keyless API and MCP server: check a signed report with `node:crypto` only, verify a day on Bitcoin and on Base (EAS), list the tickers a market can be built on, Claude with the MCP connector, the OpenAI Responses API with a remote MCP tool, a live README badge, and Python with the standard library only.
 - `test/skills.test.ts` and `test/cookbook.test.ts` check skill frontmatter, the copy rules, the plugin copy, and every recipe offline, including a real signed $LAYOFFS report saved as a fixture. `skills.yml` runs them on pull requests that touch these folders.
 
 ## [0.1.0] - 2026-11-24

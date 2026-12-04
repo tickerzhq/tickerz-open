@@ -11,7 +11,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { base58Decode, canonicalJson, signatureValid } from "../cookbook/check-a-signed-report/check-report";
-import { settleRows } from "../cookbook/which-tickers-settle/which-settle";
+import { settleRows } from "../cookbook/which-tickers-can-list/which-can-list";
 import { canonicalJson as oracleCanonicalJson } from "../oracle/src/lib/oracle/canonicalCore";
 import { base58Encode } from "../oracle/src/lib/solanaTx";
 import { copyProblems } from "./skill-rules";
@@ -38,7 +38,7 @@ check("seven recipes, each a folder with a README and code", () => {
     "python-stdlib",
     "readme-badge",
     "verify-a-day",
-    "which-tickers-settle",
+    "which-tickers-can-list",
   ]);
   for (const r of recipes) {
     assert.ok(filesOf(r).includes("README.md"), `${r}/README.md`);
@@ -125,11 +125,11 @@ check("check-report: base58 round-trips with the oracle's encoder, leading zeros
   assert.ok(signatureValid("tickerz-report-v1:", hash, { by, signature: base58Encode(sig) }));
 });
 
-check("which-settle: reads settleable indexes and their feed accounts from the key file, with --all for the rest", () => {
+check("which-can-list: reads settleable indexes and their feed accounts from the key file, with --all for the rest", () => {
   const rows = settleRows(signer);
   assert.ok(rows.length > 0 && rows.every((r) => r.settleable && r.feed));
   assert.equal(settleRows(signer, true).length, Object.keys(signer.rules).length);
-  assert.ok(existsSync(path.join(cookbook, "which-tickers-settle", "which-settle.ts")));
+  assert.ok(existsSync(path.join(cookbook, "which-tickers-can-list", "which-can-list.ts")));
 });
 
 console.log(`\n${passed} passed`);
