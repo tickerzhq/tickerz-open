@@ -1,0 +1,402 @@
+{
+    "schema": "tickerz-signer/1",
+    "publisher": {
+        "address": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+        "scheme": "ed25519",
+        "message": "ascii(\"tickerz-report-v1:\") followed by the 32 bytes of sha256(canonical JSON of the report)"
+    },
+    "cosigners": {
+        "addresses": [
+            "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"
+        ],
+        "scheme": "ed25519",
+        "message": "ascii(\"tickerz-cosign-v1:\") followed by the 32 bytes of the provisional report's hash"
+    },
+    "canonical_json": "Keys sorted at every depth, no whitespace, integers only (values are scaled integers in strings), UTF-8. The integer-only subset of RFC 8785.",
+    "evm": {
+        "status": "not_yet",
+        "why": "EVM contracts verify secp256k1. An EIP-712 signature is added to each report once a secp256k1 key sits in a managed key service."
+    },
+    "solana": {
+        "cluster": "mainnet-beta",
+        "program": "838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o",
+        "config": "BWgZvyz2zyHydxGdNM4Axg4FakBFEz7bSUVn54wqqTbW",
+        "feeds": {
+            "GOON": "7mNWy2byxFHSnUy4SaxjJTR8M7fyGEPJFVtXHCpJu669",
+            "LONELY": "Gy35E642T3TD4yNu4J4NW6mSdjLgs63Wa43GnAj6yJg1",
+            "TILT": "EtH8jurPwe1PESCFKcvU5Xis6PT75e5XP6EXQeETQXMr",
+            "BROKE": "5nCZdvDkSE6t8asNj3dUA3pwexSeAYV4b6wYhJeZZy6k",
+            "STRAPPED": "AHdbTZ37uPaKSVmEiJFrNYHEW1TWYuG5ePhz4NoR4Juu",
+            "LASTCALL": "FUZMio1a6X1VtHByrV7iunQ26TV9wv1VVQBLb8sAkg8u",
+            "OD": "8DzMu71RBJjzNckr6KmY2VoK7pqGJukSrj4tMk6AbM5N",
+            "AIGF": "3DUvHetS13wFK9uGMvQATw1TVaYANjuKvskJqToXz3bv",
+            "SHELTER": "FWab7onrVRX4pTWVhdkEZFQSZLyx1fdVVFQobdTSgta1",
+            "SAD": "AUbjQDNJhZ6Tv3jZ1k3adVW4Lb5PBefcj4pDt93MVMkp",
+            "SURRENDER": "Cu6hVqGbuTUdLMuN7pjwzrDxnpfnq6fqEvK16mz3VGRo",
+            "DARKWEB": "2K3hZfVvujzeNfGA8XKj2chELzjCSkHcwvv72yoGBox9",
+            "PWNED": "A28RyT8nykQskx2WUzt1VGq2nT8DsYN8X55zsPEveiCn",
+            "ZERODAY": "4URMh1PBcMbUNziTs1zwDQdxrYoUC9XLfdfjcEyy8Zsh",
+            "BOOM": "FssHBhEQJcpjpr1qKmae5ZAtLJ9hgXcqo9hKKxbY5qmr",
+            "COE": "6fDYXkLdPdZzxyAm97u4yom4wMEmpWSpB92ojrfABG7B",
+            "ROADKILL": "JDcA5REiaJMmBAmoNjcE9BCztPSaLKub7Du8KKKvaeFX",
+            "POTHOLE": "8yE4PzYLXhJCqAQCdiKmbSg8DNjQ1LvAyzFeNveGfGoX",
+            "JUNKER": "DXW5uLqWsNzy33t61ABDJD6gwcn5SNKkyGXZsgKDam4s",
+            "LEAF": "3rmTAScE1BYxknEL69CpPLMu8UM9K75CDjLJFqZbA2Uy",
+            "ICE": "AUq4HJ6jTXxe4up1DS3ubMBiXvGRvVbDTvzvrfxEzJzN",
+            "EVICTED": "7VXWuXRLJDkNpDx6vDtiHfWv5Ax1Ux8ZN11jnAAnDVBV",
+            "TAXMAN": "CjwtJ3wMj6rfhQxtN6UgBfdREqjr2KzPyEyNiFFmHFfp",
+            "TENTS": "38C9gSw7etEoYc288q9Pz35qwviYVL9edvoNvSMGcd5s",
+            "EBT": "BcMTEUptdh7T9w24hWi6ZoQPs2t9vx5msvmzPu3cZhB6",
+            "COYOTE": "EyrPLyyq3WvQyLAUyrVjsNXwRHTwei9mCPVoJDAy7qkw",
+            "UNDERWATER": "EiUB81RReX1Q4cKsuFEQjyNMUbY3vjHgH3aJwBgQKK6Z",
+            "TAG": "Gz4PDYxUZmGipDpEdntsWnuXr3K3dHsj6Bip1pb3hxU2",
+            "SPIN": "FC3P4xx9CTXixdnjJMHiJUUc6AW21tFhvhzYxoEutVDm",
+            "PARLAY": "GJUHp9z893ndstwQP4agpZ2pQw1tyMdbgPoYiTyxqSvt",
+            "KENO": "BknGXdwbmnPE6PMY9KeFmY8h35QgSaM4CtZ9ESieTjqj",
+            "BITE": "6trE6RVAwwg84jGvrSdew9r2DdkisK5XouqDPjkwZ8Wa",
+            "DUMP": "DpyZGybRoPSEsJSqKyKLA9DNw3KQNwqhEoCv5BWgfFiM",
+            "ROBOCAR": "he9o3G9uyy7RDUjG7GVqBSySp5E5UxgmHPx42SfryfF",
+            "STRAY": "HcRiva98jYaFH6rZnCtBpWXki1TXa4XyKCnFhmqwfDSP",
+            "ROCKS": "FxKnTc1SMi22R82fUq7RaDD3S4ogFT5XP1rhfDNE4o4a",
+            "FLYBY": "9Zj1pkopSD4AzL3ft1jhFfL8w3wpNrDHTr6QcT6XKvey",
+            "BIGQUAKE": "6e4sw9K5KwEcaFKadGafyrWRWvShWtZpoPLj4uGVLZGN",
+            "PPM": "3CZNAcJPnMKbsQpCvBqJr6dafJZAJNRWVThSAxJrNm9y",
+            "KPSTORM": "2LeZHw9pWa9YgcXaLUKW4ZcNhq6ajE8UaXEY5k3AmVQE",
+            "TSA": "5EP68PbwjYdWfqNcCbaQHDyB7p42iGe9dgtRVpp2LvU1",
+            "EO": "5NPCbWwtjV9HtZSpaNFw6vxsJd2wv1nRbNsjASgARGGV",
+            "LAYOFFS": "BLrppU4Y7tN9FBCBfgZ6y4dAFcaKU3mQCgpLG5MX9kQS",
+            "YESNO": "GbRQN46ctEc6yJySfsHPaxmKTBHp6qvYW6dT87cuigtq",
+            "TRENCHES": "FtXN7JbiafQNmPHPrqWzJ4xognzWKPUCBbLskXssMxwq",
+            "MINTS": "BDrFKqwvwPEWs5c4WoK59WSda9gJR1nm3iVPfWSkQTwL",
+            "JOBS": "3AK6NNhPHNiBA59NFWUPCSyssYghtoPBperQx4nXRLD7",
+            "UNEMP": "FNCxcTp2LuX7vp9XNuHagocnKAd5U1xzPcxHbqx6joaS",
+            "CPI": "ATBFWikkVLP5SCf2WeVCLs9Rha8TMhe67QDkGFyznVCG",
+            "CORECPI": "BrcE3ytKtGLtAg7DunBiNRZ4GtLakHS8XxhCXGsVa8y3"
+        },
+        "layout": "https://tickerz.com/methodology#the-solana-feed",
+        "deployed": {
+            "mainnet-beta": {
+                "since": "2026-12-02",
+                "note": "The first index account was created and written by the 15:10 UTC signing run on Dec 2 2026.",
+                "explorer": "https://explorer.solana.com/address/838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o"
+            },
+            "devnet": {
+                "since": "2026-10-27",
+                "publisher": "3JLv5GqF45mKrEiXF7ou2YeZPHGAqzyxa8YfnYvbohU1",
+                "note": "A test publisher and a test recount key. The JOBS feed holds Sep 2026 = 29,000, read from the Bureau's API and flat file; its final print was written with the 24 hour window skipped, as a test.",
+                "explorer": "https://explorer.solana.com/address/838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o?cluster=devnet"
+            }
+        }
+    },
+    "rules": {
+        "GOON": {
+            "version": 1,
+            "hash": "fcfd8a402050b101c6adfcad87fbfcd32eb6085305a10dadb5188603587e8dad",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "LONELY": {
+            "version": 1,
+            "hash": "2ce7100482b5b46117af4162537d8fcd14f1e09e641cd16faacc89a89608f093",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "TILT": {
+            "version": 1,
+            "hash": "bcab6dac0130701467a0d495aef762f8a946b3be7e541dec992b8cf79cd4d6a7",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "BROKE": {
+            "version": 1,
+            "hash": "0109bd345b44f5423116311c5f03ec5836cc94cebfc280da09b80243f2e8147e",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "STRAPPED": {
+            "version": 1,
+            "hash": "11fa033c060bc5d1ccf0bca48a219eeca2c74a7366290c180303327298a9c09d",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "LASTCALL": {
+            "version": 1,
+            "hash": "d687725dbe993e5cd4c8bb213019b2cf4b8a4f4c5da0f22238c996de565dd7e8",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "OD": {
+            "version": 1,
+            "hash": "ed2416507e1f406ed3e227603b05c4c11c0578ab5d5ee8131437e5f98d068291",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "AIGF": {
+            "version": 1,
+            "hash": "277b7b10429e6e4e5d18d97847cc1db62f25291fa9c7f8699afae108a30662b5",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "SHELTER": {
+            "version": 1,
+            "hash": "4985c1b64e3a563b488a9eb2a4d16d62857693482eaa13c50472916e300062e7",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "SAD": {
+            "version": 1,
+            "hash": "8674b98862735037ae094b06f2afa4de13ab95dfd741b708701843f941d86f6c",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "SURRENDER": {
+            "version": 1,
+            "hash": "5d5bc0f033e2f876e2f32bb225fa7a05462b9457c0ccbf0568ed767ae3753000",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "DARKWEB": {
+            "version": 1,
+            "hash": "e14fdaff0859931618e1e13b47531560ea1c6c4ea26b655d1135151cdf792914",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "PWNED": {
+            "version": 1,
+            "hash": "b35f7073ad5f189ba135d226a6a4f35ff2181d004c9a2d4c94bac0e473c24a9d",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "ZERODAY": {
+            "version": 1,
+            "hash": "62d29a1dbb973b84c61c02b4ce6f90e21d16bcb8fc810acaad7078b8afc8cefe",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "BOOM": {
+            "version": 1,
+            "hash": "1adde3d968616887ee386426f907100e8c6e16a2bcaba4703e043a33845ca9d2",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "COE": {
+            "version": 1,
+            "hash": "21e166257df0d0325bfb81bde73f2cff891dd8daac0d0efdb3c89cc42a4b71a0",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "ROADKILL": {
+            "version": 1,
+            "hash": "c9c91293029bfb3b9fdbc13e1138da1e2c70ecd14692cd7c2474bd2fd334ff3d",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "POTHOLE": {
+            "version": 1,
+            "hash": "1152fb64949d9cc2d0e3af2f9eab20bd6b5f3209aa488390fba86d2202a571d3",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "JUNKER": {
+            "version": 1,
+            "hash": "9bb142451428e411372053d040ba793475dc2dbf6ca90b52e47508e1ff2f838c",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "LEAF": {
+            "version": 1,
+            "hash": "7723e8e352824e63c308de22e87e1be16d52097762fa61119669304a2129f905",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "ICE": {
+            "version": 1,
+            "hash": "edc699b5ad5ffbacb99f7cd7fc056ee1a8b6f197566cedb693edd66570d7b2ca",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "EVICTED": {
+            "version": 2,
+            "hash": "b6281437e6999a76721550493279dd26c080f5c4f0c324e4056afcdd7b8f4448",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "TAXMAN": {
+            "version": 1,
+            "hash": "906d66f547c5c55d3848632d01395f2568a981c1c9357d34a68c15f2cc3d6586",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "TENTS": {
+            "version": 1,
+            "hash": "01e229df7bc793b74c2387358bf324940dee5ac6029734a8bc86ddd2125808e7",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "EBT": {
+            "version": 1,
+            "hash": "fdc07680163deb0bdabc961008e88e5ffc19927c1cc84a93170f2c8c6ef2e6ab",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "COYOTE": {
+            "version": 1,
+            "hash": "99910f15c106302668d8fc911cf70ac0106f39b6a47cd57d35f310bfce802aa1",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "UNDERWATER": {
+            "version": 1,
+            "hash": "0d094c750a8337c0bc42bd3f9577f007540a04f1a77f6cdeee5cf3e79f487402",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "TAG": {
+            "version": 1,
+            "hash": "08dfce91bc34f497b99f3755cf014297b561589b26c53aa807b4eef56a2c8b9e",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "SPIN": {
+            "version": 1,
+            "hash": "a776c2bd8f1a598acdfadf83dc8d5ce6afc308d9a3ad5f5e0422f5f48922ae59",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "PARLAY": {
+            "version": 1,
+            "hash": "6ef2790c77dcaf5776e73b1120508a48e6ad8e53dbe125b74b683a1a22cb1e3b",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "KENO": {
+            "version": 1,
+            "hash": "3f3c8b254c1ed677a4bf7d2e424bbca8b395ec24f84543c0cc4c87f7a659d321",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "BITE": {
+            "version": 1,
+            "hash": "07515be7b8a70a2372b1ee72786d0c977cd408e05b36ce55041980db89737908",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "DUMP": {
+            "version": 1,
+            "hash": "cc5c874e0818a8c7a407a9855e60aeb5b7eced1ec4254a898e2ca40aa150a9ab",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "ROBOCAR": {
+            "version": 1,
+            "hash": "a8321caa378400322decd7277e26f805f0cf3d7b250b5a339ef3194004fb614c",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "STRAY": {
+            "version": 1,
+            "hash": "8866d8038da1e1c0157c673dec2c4914965563420dd5b557267dfdac53f5fd9f",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "ROCKS": {
+            "version": 1,
+            "hash": "af09908fb103cf9a75c33f33c6258d89a05e81f20dbe01955475f0552ae5d5c9",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "FLYBY": {
+            "version": 1,
+            "hash": "78aa10ac906a5ba236a134c9cc2e448e285d55445826bf77c4e9dadf082b606c",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "BIGQUAKE": {
+            "version": 1,
+            "hash": "4fac07b8a40f328c2aada0855a2683c58ea2a8b913d1fe73117c98ad7172a4fb",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "PPM": {
+            "version": 1,
+            "hash": "d7fde2c9feda4b401799f1a75dc7e8e93a22ec238b6940e344388815a3038929",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "KPSTORM": {
+            "version": 1,
+            "hash": "348e8949ed05b6ddc76143bc5301f0281d46cd3477cd106a2314b00a3f009bb0",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "TSA": {
+            "version": 1,
+            "hash": "18883162cf5f57ba0b7ebd611a9b1bafc3a2e110f4afc338c9284a33952ba23d",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "EO": {
+            "version": 1,
+            "hash": "dedefe02a08ccd0b133702ccc35643ae4a6e807f3fdceedd22687eac5179c226",
+            "settleable": false,
+            "rights": "clean"
+        },
+        "LAYOFFS": {
+            "version": 1,
+            "hash": "366fbd018f1631f043a6a21e4145e4ec60296b35de6c89c6f43bbf34f429018f",
+            "settleable": true,
+            "rights": "clean"
+        },
+        "YESNO": {
+            "version": 1,
+            "hash": "a634870c90bb1f93a2fbcae05a3882d74add170f29b578d2b61c9ebbd7093f58",
+            "settleable": false,
+            "rights": "blocked"
+        },
+        "TRENCHES": {
+            "version": 1,
+            "hash": "e6f61d1a9b7ff304573c3f9b0f10211b2be430aac9da6943c5dd9e26b0ada6d7",
+            "settleable": false,
+            "rights": "blocked"
+        },
+        "MINTS": {
+            "version": 1,
+            "hash": "30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c",
+            "settleable": false,
+            "rights": "consent_needed"
+        },
+        "JOBS": {
+            "version": 1,
+            "hash": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3",
+            "settleable": true,
+            "rights": "clean"
+        },
+        "UNEMP": {
+            "version": 1,
+            "hash": "4b17d1f22013f9b44f044929eed136f4e108854a087e6b34620edbdf915ad556",
+            "settleable": true,
+            "rights": "clean"
+        },
+        "CPI": {
+            "version": 1,
+            "hash": "ae4f1facc1c55ad77e63ed5de980c7e9750ba102540610755a1a0886db6469e6",
+            "settleable": true,
+            "rights": "clean"
+        },
+        "CORECPI": {
+            "version": 1,
+            "hash": "0a4181a3cc2f94ebafcc3ee9892aa0705161dca2f5be0f97b60b70aa52e5b81f",
+            "settleable": true,
+            "rights": "clean"
+        }
+    },
+    "names": {
+        "note": "Solana names (SNS) owned by Tickerz. Each points to the address above it; this file and the names confirm each other.",
+        "company": "tickerzhq.sns",
+        "publisher": "oracle.tickerzhq.sns",
+        "cosigner": "recount.tickerzhq.sns",
+        "treasury": "treasury.tickerzhq.sns"
+    },
+    "reports": "https://tickerz.com/api/indices/{ticker}/report",
+    "methodology": "https://tickerz.com/methodology"
+}

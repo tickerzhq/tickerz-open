@@ -1,0 +1,49 @@
+{
+    "report": {
+        "kind": "index",
+        "rule": {
+            "hash": "366fbd018f1631f043a6a21e4145e4ec60296b35de6c89c6f43bbf34f429018f",
+            "version": 1
+        },
+        "unit": "claims",
+        "value": "213445",
+        "period": "2026-11-21",
+        "schema": "tickerz-report/1",
+        "status": "final",
+        "ticker": "LAYOFFS",
+        "cadence": "week",
+        "sources": [
+            {
+                "value": "213445",
+                "provider": "dol-ar539",
+                "fetched_at": "2026-12-01T15:10:13.168Z",
+                "snapshot_sha256": "42b270bbfb99f4be006652a14c00cdb31cdc175f9b81cdaff8adad79028b100d"
+            }
+        ],
+        "corrects": null,
+        "decimals": 0,
+        "agreement": "official",
+        "finalizes": "c6b6eaf4b52edf44d09b858ec7a2c9b461cfde56442617bf5b0407727da02f32",
+        "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+        "settleable": true,
+        "period_start": 1794700800,
+        "published_at": "2026-12-02T15:10:12.582Z"
+    },
+    "hash": "d10fc7870cd8d6bde0cda70a975025493384f49597161691dae5de1a88d8c8a1",
+    "signature": {
+        "by": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+        "signature": "2VGo9fR81Z4bsBEj1YmvF1KgjWRHSxtSUunkGubGtRG2M8D7DzkJSNR5eY1BSvsYCujiPJcQThkPsoaMMSLZG6uJ"
+    },
+    "cosignatures": [
+        {
+            "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+            "signature": "4mRWz9NddC1Re6ftDyumCmAYQZ7QJ3DNbPFbwChfYfxWXfZX4TKMbhmgpCnoZfcKyeLADJUsNNqL42TJdGoeH6zV"
+        }
+    ],
+    "feed": {
+        "cluster": "mainnet-beta",
+        "program": "838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o",
+        "address": "BLrppU4Y7tN9FBCBfgZ6y4dAFcaKU3mQCgpLG5MX9kQS",
+        "tx": "5GjeSYPyQMXknBfHu6yKTDgtaLhsx9RRW1Astnf8oUPFNNAbTVCTDTLWmbKCEgezeetZcN19MaEheATo1quZXARa"
+    }
+}
