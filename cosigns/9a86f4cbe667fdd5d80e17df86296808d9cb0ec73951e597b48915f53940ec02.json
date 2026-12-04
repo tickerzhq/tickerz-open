@@ -1,0 +1,10 @@
+{
+  "report_hash": "9a86f4cbe667fdd5d80e17df86296808d9cb0ec73951e597b48915f53940ec02",
+  "ticker": "UNEMP",
+  "period": "2026-11-01",
+  "value": "40",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "51fFdD3BM5qjPRPYh9eqxpHGaminVvhTgGZqF7xACsL22te6PL7XtepGPZL3kL1g1hHWbqPCjoZs1ixDmQv9kwBN",
+  "how": "BLS API v1 LNS14000000",
+  "at": "2026-12-04T23:29:07.755Z"
+}

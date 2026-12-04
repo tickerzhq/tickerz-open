@@ -1,0 +1,10 @@
+{
+  "report_hash": "65a821d5cc3b70ca67a5deca1bd9a69b430930d09297f708bde72f5da05c265a",
+  "ticker": "JOBS",
+  "period": "2026-11-01",
+  "value": "-6000",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2Q1TfRf25PWiaygT4kuPz8HBTRkNTd8cPv9suhswPXbo6azxTkuUkviTqMKcxvyew1vWJqs9Nq3ekg2cfVuy1irg",
+  "how": "BLS API v1 CES0000000001",
+  "at": "2026-12-04T23:29:07.318Z"
+}
