@@ -27,3 +27,11 @@ Tickerz publishes 50 live indexes, each counted from a named public source under
 4. If the current period is still being counted, say so and give the last complete period instead of the partial count.
 5. $OD (overdose deaths) is shown, never called or bet on.
 6. Never present an index or a score as a price or as advice to trade.
+
+## Related skills
+
+- `verify-a-tickerz-number`: check a signed report, the day's Bitcoin proof and the EAS attestation, or recount a print.
+- `settle-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
+- `unusual-trading-terminal`: the Terminal's score, base rates and receipts.
+- `forecast-the-next-print`: the engine's range and the Arena.
+- `request-a-new-number`: when no index measures it.

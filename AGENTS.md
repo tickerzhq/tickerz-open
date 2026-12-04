@@ -33,9 +33,10 @@ Both `.txt` files are written by pip-compile from the `.in` file beside them and
 
 - `codeql.yml`: CodeQL (security-extended) on the workflows, the TypeScript and the Python, on every PR to main.
 - `floor.yml`: `node --import tsx test/floor.test.ts`, only when `floor/` or that test changes.
+- `skills.yml`: `npx tsc --noEmit`, `test/skills.test.ts` and `test/cookbook.test.ts`, only when `skills/`, `cookbook/`, `plugin/` or those tests change.
 - `bandit.yml`: `python models/test_bandit.py` and a ranking of `models/bandit_sample.md`, only when `models/bandit*` changes. "bandit" is the decision model, not the Bandit linter.
 
-Nothing in CI runs `npm test`, `npm run typecheck` or `models/test_forecast.py`. Run them yourself before opening a PR; the PR template asks for them. No status check is required to merge.
+Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run them yourself before opening a PR; the PR template asks for them. No status check is required to merge.
 
 ## Scheduled jobs that push to main
 
@@ -53,6 +54,8 @@ There are no releases and nothing deploys from here; only main is supported. The
 
 - Never edit by hand: `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
 - `python3 models/forecast.py --dry` reads tickerz.com and rewrites `forecasts/latest.json` (and `shadow.json`). Discard that change before committing.
+- `skills/` is the source of the agent skills. `plugin/skills/` is a copy, because Claude Code refuses a plugin path or symlink that leads outside the plugin folder: after any change to `skills/`, run `npx tsx scripts/sync-plugin-skills.ts`. `test/skills.test.ts` fails while the two differ.
+- `cookbook/` recipes use only the public, keyless API and MCP server. A recipe that calls an LLM reads the reader's key from the environment and is only parsed in tests, never run. Sample output in a recipe README is real output, labelled with the day it was run.
 - `oracle/` is copied from Tickerz's production code, so the public recount is exactly the code that co-signs. A change there needs an issue first and has to land in both places. `tsconfig.json` does not include `oracle/`, so `npm run typecheck` checks only the oracle files `test/recount.property.test.ts` imports.
 - The cosign job's key and RPC URL (`TICKERZ_COSIGNER_KEY`, `SOLANA_RPC_URL`) exist only as Actions secrets. Never print, log or commit a key, token or private address. `npm run recount` needs no key and uses the public Solana RPC unless `SOLANA_RPC_URL` is set.
 - Keep the workflow shape: actions pinned to a full commit SHA with a version comment, `npm ci` and `pip install --require-hashes` for installs, the least token permission per job, and the job that runs installed code never holds a write token (a separate commit job pushes). OpenSSF Scorecard grades this.

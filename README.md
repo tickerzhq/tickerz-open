@@ -52,6 +52,33 @@ claude mcp add --transport http tickerz https://tickerz.com/mcp
 
 HTTP, no key, no signup. The Claude Code plugin: [Links](#links).
 
+## Skills
+
+Agent Skills for Tickerz, one folder each in [`skills/`](skills), with the exact MCP tool or API call for each step:
+
+```
+npx skills add tickerzhq/tickerz-open     # any agent the skills CLI supports
+/plugin install tickerz --marketplace tickerzhq/tickerz-open     # Claude Code: the MCP server and the same skills
+```
+
+| Skill | Use it to |
+|---|---|
+| [`tickerz-index`](skills/tickerz-index/SKILL.md) | Find the index that answers a question and read its number, period and rule |
+| [`verify-a-tickerz-number`](skills/verify-a-tickerz-number/SKILL.md) | Check a signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base |
+| [`settle-a-market-on-tickerz`](skills/settle-a-market-on-tickerz/SKILL.md) | Read the rule and settlement rights, the listing kit, the number as first published and the Solana feed |
+| [`unusual-trading-terminal`](skills/unusual-trading-terminal/SKILL.md) | Read the unusual trading score, base rates and receipts (not advice) |
+| [`forecast-the-next-print`](skills/forecast-the-next-print/SKILL.md) | Read the engine's range (display only) and call the next number in the Arena (points only) |
+| [`request-a-new-number`](skills/request-a-new-number/SKILL.md) | Ask Tickerz to count something new, answered within 48 hours |
+
+## Cookbook
+
+Small runnable recipes on the public API and MCP server, in [`cookbook/`](cookbook): check a signed report with `node:crypto` only, verify a day on Bitcoin and on Base (EAS), list the tickers a market may settle on, Claude with the Tickerz MCP connector, the OpenAI Responses API with a remote MCP tool, a live README badge, and Python with the standard library only.
+
+```
+npx tsx cookbook/check-a-signed-report/check-report.ts LAYOFFS
+npx tsx cookbook/verify-a-day/verify-day.ts
+```
+
 ## What is open here
 
 This repo is the public half. It counts every signed number again from its public source and co-signs it only when the count is exactly the same, checks the daily Bitcoin proofs, keeps a second public copy of the settlement files, and runs Tickerz Forecast v1 in full. No database, no keys, no account: everything it reads is public.
@@ -88,7 +115,9 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`prints/`](prints), [`daily-proofs/`](daily-proofs) | The settlement files and daily proofs, mirrored from tickerz.com | Twice a day (`mirror.yml`) |
 | [`models/`](models), [`forecasts/`](forecasts) | Tickerz Forecast v1, the open forecast baseline, and its live record | Daily (`forecast.yml`) |
 | [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
-| [`plugin/`](plugin) | The Tickerz plugin for Claude Code: the MCP server and a skill | |
+| [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |
+| [`cookbook/`](cookbook) | Small runnable recipes on the public API and MCP server | On demand |
+| [`plugin/`](plugin) | The Tickerz plugin for Claude Code: the MCP server and the skills, copied from `skills/` | |
 | [`displays/`](displays) | Desk displays for TRMNL e-paper and Tidbyt LED panels | |
 | [`floor/`](floor) | The Floor: the company of AI agents behind Tickerz, as a public file | On every change (`floor.yml`) |
 | [`.github/workflows/`](.github/workflows) | Uptime of tickerz.com every 15 minutes, CodeQL, OpenSSF Scorecard and the jobs above | |
@@ -99,6 +128,8 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 - **The oracle**, every signed number: https://oracle.tickerz.com
 - **MCP server:** `https://tickerz.com/mcp` (HTTP, no key, no signup, 17 tools)
 - **Claude Code plugin:** `/plugin install tickerz --marketplace tickerzhq/tickerz-open` ([plugin/README.md](plugin/README.md)), or the server alone: `claude mcp add --transport http tickerz https://tickerz.com/mcp`
+- **Skills:** `npx skills add tickerzhq/tickerz-open` ([skills/](skills)). **Cookbook:** [cookbook/](cookbook)
+- **For agents:** https://tickerz.com/llms.txt (every endpoint and how to verify), https://tickerz.com/openapi.json, https://tickerz.com/docs
 - **Public keys:** https://tickerz.com/.well-known/tickerz-signer.json
 - **API:** https://tickerz.com/api/v1/indices (no key)
 - **Rules:** [METHODOLOGY.md](METHODOLOGY.md) for the indexes counted here, https://tickerz.com/methodology for the rest
@@ -260,7 +291,7 @@ Tested on Node 22.23 (package.json asks for Node 20 or later).
 
 ```
 npm ci
-npm test            # 9 files, 93 checks, no network
+npm test            # 12 files, 118 checks, no network
 npx tsc --noEmit    # strict type check of src, scripts and tests
 ```
 
@@ -308,7 +339,9 @@ test/               Plain-assert tests, no network. Most are copied from Tickerz
   fixtures/seal-2026-10-03.json   The public proof for 2026-10-03, unchanged.
   fixtures/fake-proof-api.ts      A stand-in for the proof endpoint, so the test can run npm run verify offline.
 models/             forecast.py (Tickerz Forecast v1, writes forecasts/) and bandit.py (the decision model over experiments).
-plugin/, .claude-plugin/  The Tickerz plugin for Claude Code: the tickerz.com MCP server and the tickerz-index skill.
+skills/             Agent Skills (one SKILL.md each). The source of plugin/skills/: npx tsx scripts/sync-plugin-skills.ts copies them.
+cookbook/           Runnable recipes on the public API and MCP server, one folder each with a README.
+plugin/, .claude-plugin/  The Tickerz plugin for Claude Code: the tickerz.com MCP server and the skills.
 ```
 
 ## Contributing and citing

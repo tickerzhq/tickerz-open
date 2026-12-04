@@ -29,6 +29,7 @@ python3 models/test_bandit.py
 - A new test for a case the counters do not cover yet: a day edge, a failed transaction, a revision, a malformed seal.
 - Clearer docs, and fixes to anything in the README that is no longer true.
 - Desk display layouts in `displays/`.
+- A fix to a skill in `skills/` (then run `npx tsx scripts/sync-plugin-skills.ts` to update the plugin's copy), or a new recipe in `cookbook/` that uses only the public, keyless API and runs in a few requests.
 
 Please open an issue first for anything larger, and for anything in `oracle/`: that folder is copied from Tickerz's production code so that what co-signs is exactly what produced the number, so a change there has to land in both places.
 

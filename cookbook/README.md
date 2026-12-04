@@ -1,0 +1,21 @@
+# Tickerz cookbook
+
+Small recipes that use only the public, keyless Tickerz API (`https://tickerz.com/api/v1`) and MCP server (`https://tickerz.com/mcp`). Each one is a folder with a README and code, and runs in a few requests. Run them from the repo root after `npm ci`.
+
+| Recipe | What it does | Needs |
+|---|---|---|
+| [check-a-signed-report](check-a-signed-report) | Rebuild a signed report's canonical JSON and verify the publisher's Ed25519 signature and the recount's co-signature, with `node:crypto` only | Node |
+| [verify-a-day](verify-a-day) | Check the newest Close's daily proof (the Bitcoin path) and its EAS attestation on Base | Node, a public Base node |
+| [which-tickers-settle](which-tickers-settle) | List the indexes a market may settle on today, with rule version, hash and Solana feed account | Node |
+| [claude-mcp-connector](claude-mcp-connector) | Claude answers with Tickerz tools through the Claude API's MCP connector | Your Anthropic key |
+| [openai-responses-mcp](openai-responses-mcp) | An OpenAI model answers with Tickerz tools through the Responses API's remote MCP tool | Your OpenAI key |
+| [readme-badge](readme-badge) | Print the Markdown and HTML for a live index badge | Nothing |
+| [python-stdlib](python-stdlib) | Read indexes from Python with the `tickerz` package, standard library only | Python 3.10 or later |
+
+The two recipes that call an LLM need your own key, read from the environment. They are not run in tests, and a key never goes in a file here.
+
+`test/cookbook.test.ts` checks every recipe without the network: the Python parses, the shell scripts pass `bash -n`, the TypeScript type-checks (`npm run typecheck`), and the report check verifies a real signed report saved in `test/fixtures/`.
+
+Please do not loop these over every ticker against tickerz.com. The API allows 120 requests a minute per address; a handful is plenty to try a recipe.
+
+For agents, the same steps are written as skills in [skills/](../skills).

@@ -1,0 +1,46 @@
+name: skills
+
+# The agent skills (skills/, copied into plugin/skills/) and the cookbook (cookbook/): frontmatter, copy rules, the
+# plugin copy, and every recipe parses or type-checks. Fixtures only; nothing reaches tickerz.com and no LLM key is
+# used. Public repo, so the minutes are free.
+on:
+  pull_request:
+    paths:
+      - "skills/**"
+      - "cookbook/**"
+      - "plugin/**"
+      - "test/skills.test.ts"
+      - "test/cookbook.test.ts"
+      - "test/skill-rules.ts"
+      - "scripts/sync-plugin-skills.ts"
+      - "tsconfig.json"
+      - ".github/workflows/skills.yml"
+  push:
+    branches: [main]
+    paths:
+      - "skills/**"
+      - "cookbook/**"
+      - "plugin/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Type-check, including the TypeScript recipes
+        run: npx tsc --noEmit
+      - name: Check the skills and the plugin copy
+        run: node --import tsx test/skills.test.ts
+      - name: Check the cookbook
+        run: node --import tsx test/cookbook.test.ts

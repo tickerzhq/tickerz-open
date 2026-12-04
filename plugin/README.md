@@ -3,7 +3,15 @@
 Tickerz indexes inside Claude: what people actually do, as numbers with their rule. Ask "How many Americans feel lonely?", "How much do New Yorkers bet on sports each week?" or "What were October payrolls as first published?" and get the number, its period, the rule it was counted under and how to check it yourself.
 
 - **MCP server:** `https://tickerz.com/mcp` (HTTP, no key, no signup). Seventeen tools: fifteen read only and two that write; see https://tickerz.com/connect.
-- **Skill:** `tickerz-index`, which tells Claude which tool answers which question and how to state a number.
+- **Skills:** six, written once in [`skills/`](https://github.com/tickerzhq/tickerz-open/tree/main/skills) at the repo root and copied here by `npx tsx scripts/sync-plugin-skills.ts`:
+  - `tickerz-index`: which tool answers which question, and how to state a number.
+  - `verify-a-tickerz-number`: the signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base.
+  - `settle-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
+  - `unusual-trading-terminal`: the unusual trading score, base rates and receipts. Not advice.
+  - `forecast-the-next-print`: the forecast engine's range (display only) and the Arena (points only).
+  - `request-a-new-number`: `name_a_number`, answered within 48 hours.
+
+The same skills install into other agents with `npx skills add tickerzhq/tickerz-open`.
 
 ## Install in Claude Code
 
@@ -30,7 +38,7 @@ The same server also reads the Tickerz Terminal: about 220 crypto assets and US 
 
 ## What it connects to and sends
 
-The plugin has no hooks, scripts or local code. It adds one remote MCP server, `https://tickerz.com/mcp`, run by Tickerz, and one skill (text only). When Claude calls a Tickerz tool, the tool's arguments (for example a ticker such as `SHELTER`, or the question given to `find_index`) go to tickerz.com over HTTPS. Read tools only read public data. Two tools write: `name_a_number` sends the number you ask Tickerz to publish, and `submit_forecast` sends the forecast you enter in the Arena. Nothing else is sent, and no key or account is needed.
+The plugin has no hooks, scripts or local code. It adds one remote MCP server, `https://tickerz.com/mcp`, run by Tickerz, and six skills (text only). When Claude calls a Tickerz tool, the tool's arguments (for example a ticker such as `SHELTER`, or the question given to `find_index`) go to tickerz.com over HTTPS. Read tools only read public data. Two tools write: `name_a_number` sends the number you ask Tickerz to publish, and `submit_forecast` sends the forecast you enter in the Arena. Nothing else is sent, and no key or account is needed.
 
 ## Privacy
 

@@ -1,0 +1,135 @@
+/**
+ * The cookbook (cookbook/): every recipe is a folder with a README and code, the index links each one, the Python
+ * parses, the shell scripts pass `bash -n`, and the signed report check works on a real report saved as a fixture.
+ * The TypeScript recipes are type-checked by `npm run typecheck`. No network, no keys: the recipes that call an LLM
+ * are only parsed here, never run. Run: node --import tsx test/cookbook.test.ts
+ */
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { base58Decode, canonicalJson, signatureValid } from "../cookbook/check-a-signed-report/check-report";
+import { settleRows } from "../cookbook/which-tickers-settle/which-settle";
+import { canonicalJson as oracleCanonicalJson } from "../oracle/src/lib/oracle/canonicalCore";
+import { base58Encode } from "../oracle/src/lib/solanaTx";
+import { copyProblems } from "./skill-rules";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const cookbook = path.join(root, "cookbook");
+
+let passed = 0;
+function check(name: string, fn: () => void) {
+  fn();
+  passed++;
+  console.log(`ok ${name}`);
+}
+
+const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook, f)).isDirectory()).sort();
+const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).sort();
+const CODE = /\.(ts|py|sh)$/;
+
+check("seven recipes, each a folder with a README and code", () => {
+  assert.deepEqual(recipes, [
+    "check-a-signed-report",
+    "claude-mcp-connector",
+    "openai-responses-mcp",
+    "python-stdlib",
+    "readme-badge",
+    "verify-a-day",
+    "which-tickers-settle",
+  ]);
+  for (const r of recipes) {
+    assert.ok(filesOf(r).includes("README.md"), `${r}/README.md`);
+    assert.ok(filesOf(r).some((f) => CODE.test(f)), `${r} has no code`);
+  }
+});
+
+check("cookbook/README.md links every recipe, and every README follows the copy rules", () => {
+  const index = readFileSync(path.join(cookbook, "README.md"), "utf8");
+  for (const r of recipes) assert.ok(index.includes(`(${r})`) || index.includes(`(./${r})`), `cookbook/README.md: ${r}`);
+  for (const file of ["README.md", ...recipes.map((r) => `${r}/README.md`)]) {
+    const problems = copyProblems(readFileSync(path.join(cookbook, file), "utf8"));
+    assert.deepEqual(problems, [], `cookbook/${file}: ${problems.join("; ")}`);
+  }
+});
+
+check("no recipe holds a key: no sk- token, no key assigned in code", () => {
+  for (const r of recipes) {
+    for (const f of filesOf(r)) {
+      const text = readFileSync(path.join(cookbook, r, f), "utf8");
+      assert.ok(!/sk-(ant|proj)-[A-Za-z0-9_-]{10,}/.test(text), `${r}/${f}`);
+      assert.ok(!/(API_KEY|api_key)\s*=\s*["'][^"'$]{8,}["']/.test(text), `${r}/${f}`);
+    }
+  }
+});
+
+check("every Python recipe parses", () => {
+  const py = recipes.flatMap((r) => filesOf(r).filter((f) => f.endsWith(".py")).map((f) => path.join(cookbook, r, f)));
+  assert.ok(py.length >= 3);
+  const res = spawnSync("python3", ["-I", "-c", "import ast, sys\nfor p in sys.argv[1:]:\n    ast.parse(open(p, encoding='utf-8').read(), p)", ...py], { encoding: "utf8" });
+  assert.equal(res.error, undefined, "python3 is needed to run this test (Python 3.10 or later)");
+  assert.equal(res.status, 0, res.stderr);
+});
+
+check("every shell recipe passes bash -n", () => {
+  const sh = recipes.flatMap((r) => filesOf(r).filter((f) => f.endsWith(".sh")).map((f) => path.join(cookbook, r, f)));
+  assert.ok(sh.length >= 2);
+  for (const f of sh) {
+    const res = spawnSync("bash", ["-n", f], { encoding: "utf8" });
+    assert.equal(res.status, 0, `${f}: ${res.stderr}`);
+  }
+});
+
+check("tsconfig.json type-checks the TypeScript recipes", () => {
+  const ts = JSON.parse(readFileSync(path.join(root, "tsconfig.json"), "utf8")) as { include: string[] };
+  assert.ok(ts.include.includes("cookbook/**/*.ts"));
+});
+
+const signer = JSON.parse(readFileSync(path.join(root, "test/fixtures/tickerz-signer-2026-12-04.json"), "utf8"));
+const env = JSON.parse(readFileSync(path.join(root, "test/fixtures/report-layoffs-2026-11-21.json"), "utf8"));
+
+check("check-report: the recipe's canonical JSON equals the oracle's, and hashes the saved report to its hash", () => {
+  assert.equal(canonicalJson(env.report), oracleCanonicalJson(env.report));
+  assert.equal(createHash("sha256").update(canonicalJson(env.report), "utf8").digest("hex"), env.hash);
+  assert.equal(canonicalJson({ b: [2, { d: null, c: true }], a: "x" }), '{"a":"x","b":[2,{"c":true,"d":null}]}');
+  assert.throws(() => canonicalJson({ v: 1.5 }));
+});
+
+check("check-report: the saved report's publisher signature and co-signature verify against the saved key file", () => {
+  assert.equal(env.signature.by, signer.publisher.address);
+  assert.ok(signatureValid("tickerz-report-v1:", env.hash, env.signature));
+  const target = env.report.finalizes ?? env.hash;
+  const cos = env.cosignatures.filter((c: { by: string }) => signer.cosigners.addresses.includes(c.by));
+  assert.equal(cos.length, 1);
+  assert.ok(signatureValid("tickerz-cosign-v1:", target, cos[0]));
+});
+
+check("check-report: a changed hash, a wrong prefix or a wrong key fails, and nothing throws", () => {
+  const other = env.hash.replace(/^./, (c: string) => (c === "0" ? "1" : "0"));
+  assert.equal(signatureValid("tickerz-report-v1:", other, env.signature), false);
+  assert.equal(signatureValid("tickerz-cosign-v1:", env.hash, env.signature), false);
+  assert.equal(signatureValid("tickerz-report-v1:", env.hash, { by: signer.cosigners.addresses[0], signature: env.signature.signature }), false);
+  assert.equal(signatureValid("tickerz-report-v1:", env.hash, { by: "not base58 0OIl", signature: "x" }), false);
+});
+
+check("check-report: base58 round-trips with the oracle's encoder, leading zeros kept, on a fresh Ed25519 key", () => {
+  const { publicKey, privateKey } = generateKeyPairSync("ed25519");
+  const raw = publicKey.export({ format: "der", type: "spki" }).subarray(-32);
+  const by = base58Encode(raw);
+  assert.deepEqual(Buffer.from(base58Decode(by)), Buffer.from(raw));
+  assert.deepEqual(Array.from(base58Decode("11")), [0, 0]);
+  const hash = createHash("sha256").update("x").digest("hex");
+  const sig = sign(null, Buffer.concat([Buffer.from("tickerz-report-v1:", "ascii"), Buffer.from(hash, "hex")]), privateKey);
+  assert.ok(signatureValid("tickerz-report-v1:", hash, { by, signature: base58Encode(sig) }));
+});
+
+check("which-settle: reads settleable indexes and their feed accounts from the key file, with --all for the rest", () => {
+  const rows = settleRows(signer);
+  assert.ok(rows.length > 0 && rows.every((r) => r.settleable && r.feed));
+  assert.equal(settleRows(signer, true).length, Object.keys(signer.rules).length);
+  assert.ok(existsSync(path.join(cookbook, "which-tickers-settle", "which-settle.ts")));
+});
+
+console.log(`\n${passed} passed`);
