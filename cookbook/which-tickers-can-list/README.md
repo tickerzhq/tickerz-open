@@ -1,17 +1,17 @@
-# Which tickers may settle a market
+# Which tickers a market can be built on
 
 Read, rather than remember, which Tickerz indexes a market may settle on today. The `rules` block of https://tickerz.com/.well-known/tickerz-signer.json carries each index's rule version, rule hash, settlement rights and `settleable`; the `solana` block carries each index's feed account. One request, no key.
 
 ```
 npm ci
-npx tsx cookbook/which-tickers-settle/which-settle.ts
-npx tsx cookbook/which-tickers-settle/which-settle.ts --all
+npx tsx cookbook/which-tickers-can-list/which-can-list.ts
+npx tsx cookbook/which-tickers-can-list/which-can-list.ts --all
 ```
 
 Run on Dec 4 2026:
 
 ```
-5 of 50 indexes may settle a market (Solana mainnet-beta, program 838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o)
+5 of 50 indexes a market can be built on (Solana mainnet-beta, program 838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o)
   $LAYOFFS    settleable  rule v1 366fbd018f16...  rights clean           feed BLrppU4Y7tN9FBCBfgZ6y4dAFcaKU3mQCgpLG5MX9kQS
   $JOBS       settleable  rule v1 fa58c024b1fe...  rights clean           feed 3AK6NNhPHNiBA59NFWUPCSyssYghtoPBperQx4nXRLD7
   $UNEMP      settleable  rule v1 4b17d1f22013...  rights clean           feed FNCxcTp2LuX7vp9XNuHagocnKAd5U1xzPcxHbqx6joaS

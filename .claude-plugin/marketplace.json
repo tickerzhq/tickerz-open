@@ -11,7 +11,7 @@
     {
       "name": "tickerz",
       "source": "./plugin",
-      "description": "Tickerz indexes in Claude: the MCP server and six skills: read an index, verify a number, settle a market, the Terminal, the Arena and asking for a new number."
+      "description": "Tickerz indexes in Claude: the MCP server and six skills: read an index, verify a number, list a market, the Terminal, the Arena and asking for a new number."
     }
   ]
 }

@@ -1,18 +1,18 @@
 ---
-name: settle-a-market-on-tickerz
-description: Write, list or settle a prediction market or contract on a Tickerz index. Use when a venue, market maker or contract author asks which Tickerz numbers a market may settle on, needs an index's rule (version, hash, settlement rights), a market ready to paste, the number as first published, the Solana feed account, or what happens when a source is late or revised.
+name: list-a-market-on-tickerz
+description: Write or list a prediction market or contract on a Tickerz index. Use when a venue, market maker or contract author asks which Tickerz numbers a market may settle on, needs an index's rule (version, hash, settlement rights), a market ready to paste, the number as first published, the Solana feed account, or what happens when a source is late or revised.
 ---
 
-# Settle a market on Tickerz
+# List a market on a Tickerz index
 
 Tickerz publishes the number and never runs the market: it takes no bets and holds no funds. Showing a number is free; settling real money on it is licensed (https://tickerz.com/pricing). Not advice.
 
-## 1. May a market settle on it?
+## 1. May a market be built on it?
 
 Read it, never assume it. Today's answer is in the record:
 
 - MCP `get_rule` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}/rule`: source, query, transform, cadence, unit, rounding, revision policy, settlement rights with the terms page and the quoted clause, `version`, `hash` (sha256 of the canonical JSON) and `settleable`. A rule is never edited; a change is a new version with the date it applies from.
-- Every index at once: the `rules` block of https://tickerz.com/.well-known/tickerz-signer.json (`settleable`, `rights`, `version`, `hash`). Runnable: `npx tsx cookbook/which-tickers-settle/which-settle.ts` in https://github.com/tickerzhq/tickerz-open.
+- Every index at once: the `rules` block of https://tickerz.com/.well-known/tickerz-signer.json (`settleable`, `rights`, `version`, `hash`). Runnable: `npx tsx cookbook/which-tickers-can-list/which-can-list.ts` in https://github.com/tickerzhq/tickerz-open.
 - `settleable: false` means display only: the source's terms or the grade do not allow settlement. Say so and stop.
 
 ## 2. The market

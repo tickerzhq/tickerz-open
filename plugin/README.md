@@ -6,7 +6,7 @@ Tickerz indexes inside Claude: what people actually do, as numbers with their ru
 - **Skills:** six, written once in [`skills/`](https://github.com/tickerzhq/tickerz-open/tree/main/skills) at the repo root and copied here by `npx tsx scripts/sync-plugin-skills.ts`:
   - `tickerz-index`: which tool answers which question, and how to state a number.
   - `verify-a-tickerz-number`: the signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base.
-  - `settle-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
+  - `list-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
   - `unusual-trading-terminal`: the unusual trading score, base rates and receipts. Not advice.
   - `forecast-the-next-print`: the forecast engine's range (display only) and the Arena (points only).
   - `request-a-new-number`: `name_a_number`, answered within 48 hours.

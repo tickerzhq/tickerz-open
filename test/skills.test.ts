@@ -38,8 +38,8 @@ check("the checker accepts a valid skill and names each problem in a bad one", (
 check("six skills, each a folder with a SKILL.md", () => {
   assert.deepEqual(folders, [
     "forecast-the-next-print",
+    "list-a-market-on-tickerz",
     "request-a-new-number",
-    "settle-a-market-on-tickerz",
     "tickerz-index",
     "unusual-trading-terminal",
     "verify-a-tickerz-number",

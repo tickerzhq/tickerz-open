@@ -3,8 +3,8 @@
  * `rules` block of https://tickerz.com/.well-known/tickerz-signer.json gives each index's rule version, rule hash,
  * settlement rights and `settleable`, and the `solana` block gives each index's feed account. One request, no key.
  *
- *   npx tsx cookbook/which-tickers-settle/which-settle.ts           settleable indexes only
- *   npx tsx cookbook/which-tickers-settle/which-settle.ts --all     every index, with the rights that hold it back
+ *   npx tsx cookbook/which-tickers-can-list/which-can-list.ts           settleable indexes only
+ *   npx tsx cookbook/which-tickers-can-list/which-can-list.ts --all     every index, with the rights that hold it back
  *
  * Before writing a contract on one, read its full rule (GET /api/v1/indices/{ticker}/rule, MCP tool get_rule):
  * source, transform, revision policy, the terms page and the quoted clause.
@@ -31,13 +31,13 @@ async function main() {
   if (!res.ok) throw new Error(`tickerz-signer.json answered ${res.status}`);
   const file = (await res.json()) as SignerFile;
   const rows = settleRows(file, all);
-  console.log(`${rows.filter((r) => r.settleable).length} of ${Object.keys(file.rules).length} indexes may settle a market (Solana ${file.solana.cluster}, program ${file.solana.program})`);
+  console.log(`${rows.filter((r) => r.settleable).length} of ${Object.keys(file.rules).length} indexes a market can be built on (Solana ${file.solana.cluster}, program ${file.solana.program})`);
   for (const r of rows) {
     console.log(`  $${r.ticker.padEnd(10)} ${r.settleable ? "settleable" : "display   "}  rule v${r.version} ${r.hash.slice(0, 12)}...  rights ${r.rights.padEnd(15)} feed ${r.feed ?? "none"}`);
   }
 }
 
-if (process.argv[1]?.endsWith("which-settle.ts")) {
+if (process.argv[1]?.endsWith("which-can-list.ts")) {
   main().catch((e) => {
     console.error(e instanceof Error ? e.message : e);
     process.exit(1);

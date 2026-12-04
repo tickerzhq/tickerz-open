@@ -65,7 +65,7 @@ npx skills add tickerzhq/tickerz-open     # any agent the skills CLI supports
 |---|---|
 | [`tickerz-index`](skills/tickerz-index/SKILL.md) | Find the index that answers a question and read its number, period and rule |
 | [`verify-a-tickerz-number`](skills/verify-a-tickerz-number/SKILL.md) | Check a signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base |
-| [`settle-a-market-on-tickerz`](skills/settle-a-market-on-tickerz/SKILL.md) | Read the rule and settlement rights, the listing kit, the number as first published and the Solana feed |
+| [`list-a-market-on-tickerz`](skills/list-a-market-on-tickerz/SKILL.md) | Read the rule and settlement rights, the listing kit, the number as first published and the Solana feed |
 | [`unusual-trading-terminal`](skills/unusual-trading-terminal/SKILL.md) | Read the unusual trading score, base rates and receipts (not advice) |
 | [`forecast-the-next-print`](skills/forecast-the-next-print/SKILL.md) | Read the engine's range (display only) and call the next number in the Arena (points only) |
 | [`request-a-new-number`](skills/request-a-new-number/SKILL.md) | Ask Tickerz to count something new, answered within 48 hours |

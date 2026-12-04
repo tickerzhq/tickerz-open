@@ -31,7 +31,7 @@ Tickerz publishes 50 live indexes, each counted from a named public source under
 ## Related skills
 
 - `verify-a-tickerz-number`: check a signed report, the day's Bitcoin proof and the EAS attestation, or recount a print.
-- `settle-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
+- `list-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
 - `unusual-trading-terminal`: the Terminal's score, base rates and receipts.
 - `forecast-the-next-print`: the engine's range and the Arena.
 - `request-a-new-number`: when no index measures it.
