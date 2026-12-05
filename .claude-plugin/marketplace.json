@@ -5,7 +5,7 @@
     "email": "desk@tickerz.com"
   },
   "metadata": {
-    "description": "Tickerz plugins for Claude: indexes of what people actually do."
+    "description": "Tickerz plugins for Claude: numbers markets can be built on, each with its rule, source and proof."
   },
   "plugins": [
     {
