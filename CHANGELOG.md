@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Plugin listing
+
+- The Claude Code plugin is 0.5.0: its description and the marketplace's name every part of Tickerz, not only the indexes, and its support link is https://tickerz.com/support. The count of indexes left the description, so it cannot go stale.
+
 ### Skills and cookbook
 
 - `skills/`: six Agent Skills, installed with `npx skills add tickerzhq/tickerz-open`: `tickerz-index` (moved here from the plugin), `verify-a-tickerz-number`, `list-a-market-on-tickerz`, `unusual-trading-terminal`, `forecast-the-next-print` and `request-a-new-number`. The Claude Code plugin (0.4.0) ships the same six, copied by `scripts/sync-plugin-skills.ts`.

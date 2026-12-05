@@ -1,8 +1,8 @@
 {
   "name": "tickerz",
   "displayName": "Tickerz",
-  "version": "0.4.0",
-  "description": "Tickerz indexes in Claude: what people actually do, as numbers. 50 indexes, from loneliness, phone bets, shelters and evictions to Arctic ice, airport checkpoints, executive orders, memecoin launches and the US jobs and CPI numbers as first published, each with its rule, its period and its source. No key, no signup.",
+  "version": "0.5.0",
+  "description": "Tickerz in Claude: everything gets a ticker. Numbers markets can be built on, each with its rule, source and proof: indexes of what people do, signed oracle prints you can verify on Bitcoin and Base, the unusual trading score for crypto and US stocks, research, and the Arena. The MCP server and six skills. No key, no signup.",
   "author": { "name": "Tickerz", "email": "desk@tickerz.com", "url": "https://tickerz.com" },
   "homepage": "https://tickerz.com/connect",
   "repository": "https://github.com/tickerzhq/tickerz-open",
@@ -10,7 +10,7 @@
   "keywords": ["data", "indexes", "public-data", "prediction-markets", "economic-data", "mcp"],
   "icon": "./assets/icon.png",
   "documentationUrl": "https://tickerz.com/connect",
-  "supportUrl": "https://tickerz.com/contact",
+  "supportUrl": "https://tickerz.com/support",
   "privacyPolicyUrl": "https://tickerz.com/privacy",
   "termsOfServiceUrl": "https://tickerz.com/terms"
 }
