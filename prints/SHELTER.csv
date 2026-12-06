@@ -151,4 +151,5 @@ SHELTER,2026-11-30,83203,83203,false,,Quiet,-1.4,2026-12-02,978473,https://ticke
 SHELTER,2026-12-01,83065,83065,false,,Quiet,-1.8,2026-12-03,978638,https://tickerz.com/api/indices/proof?day=2026-12-03
 SHELTER,2026-12-02,83132,83132,false,,Quiet,-1.3,2026-12-04,978756,https://tickerz.com/api/indices/proof?day=2026-12-04
 SHELTER,2026-12-03,83073,83073,false,,Quiet,-1.2,2026-12-05,978891,https://tickerz.com/api/indices/proof?day=2026-12-05
-SHELTER,2026-12-04,83033,,false,,Quiet,-1.3,,,
+SHELTER,2026-12-04,83033,83033,false,,Quiet,-1.3,2026-12-06,979013,https://tickerz.com/api/indices/proof?day=2026-12-06
+SHELTER,2026-12-05,83087,,false,,Quiet,-1,,,
