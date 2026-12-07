@@ -22,7 +22,7 @@ export const COSIGN_PREFIX = "tickerz-cosign-v1:";
 export const SOLANA_PUBLISHER = "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE";
 
 export type SourceRead = {
-  /** Who served the read: "alchemy", "solana-public", "helius", "bls-api", "fred". Never a URL (it can hold a key). */
+  /** Who served the read: "alchemy", "solana-public", "helius", "bls-api", "bls-flat-file", "dol-ar539". Never a URL (it can hold a key). */
   provider: string;
   /** The value this provider's read gave, scaled like the report's value. */
   value: string;

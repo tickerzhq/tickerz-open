@@ -163,29 +163,6 @@ export function parseBlsFlat(text: string, series: string, fromYear = 0): Record
 }
 
 /**
- * The same series from FRED's keyless CSV (the St. Louis Fed republishes the BLS figures), as a cross-check reader.
- * FRED's id for payrolls is PAYEMS, unemployment UNRATE, CPI CPIAUCSL, core CPI CPILFESL.
- */
-export const FRED_ID: Record<string, string> = { CES0000000001: "PAYEMS", LNS14000000: "UNRATE", CUSR0000SA0: "CPIAUCSL", CUSR0000SA0L1E: "CPILFESL" };
-
-export async function readFredSeries(id: string, opts: { fetchImpl?: Fetcher; from?: string } = {}): Promise<{ levels: Record<string, number>; bytes: Buffer; error?: string }> {
-  const f = opts.fetchImpl ?? fetch;
-  const r = await f(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}&cosd=${opts.from ?? "2024-01-01"}`, {
-    headers: { "user-agent": "tickerz-agent/oracle" }, signal: AbortSignal.timeout(30_000),
-  });
-  const bytes = Buffer.from(await r.text(), "utf8");
-  if (r.status !== 200) return { levels: {}, bytes, error: `http_${r.status}` };
-  const levels: Record<string, number> = {};
-  for (const line of bytes.toString("utf8").split(/\r?\n/).slice(1)) {
-    const [date, v] = line.split(",");
-    if (!/^\d{4}-\d{2}-01$/.test(date ?? "")) continue;
-    const n = Number(v);
-    if (v !== "." && Number.isFinite(n)) levels[date.slice(0, 7)] = n;
-  }
-  return { levels, bytes };
-}
-
-/**
  * A BLS index's value for a month from a level series, by the registry's transform. Null when a month it needs is
  * missing. change_x1000: (level(m) - level(m-1)) * 1000, whole jobs. level: the figure. pct_mom_1dp: the percent change
  * at one decimal, half away from zero, from the index (pctChange1dp in bls.ts, the live reader's own rounding).

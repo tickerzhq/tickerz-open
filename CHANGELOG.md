@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Recount
+
+- The public recount no longer reads FRED. If both BLS reads (the API and the flat file) come back empty, the recount gives no value and says so. FRED's terms forbid commercial use and caching without written consent, so `oracle/` now matches Tickerz main, which dropped it in tickerz PR #1517.
+
 ### Plugin listing
 
 - The Claude Code plugin is 0.5.0: its description and the marketplace's name every part of Tickerz, not only the indexes, and its support link is https://tickerz.com/support. The count of indexes left the description, so it cannot go stale.

@@ -2,7 +2,7 @@
  * Property tests (fast-check) for the public recount: oracle/scripts/recount.ts and the code it runs. Each property
  * is checked on a few hundred generated inputs, not on hand-picked examples: the canonical JSON every report hash is
  * built on, the signed report envelope, base58, the scaled integers, and the readers that parse what the Solana RPC,
- * the Bureau of Labor Statistics, FRED and the Labor Department send back. Those readers get answers from a fake
+ * the Bureau of Labor Statistics and the Labor Department send back. Those readers get answers from a fake
  * fetch, so there is no network. Run: node --import tsx test/recount.property.test.ts
  */
 import assert from "node:assert/strict";
@@ -628,7 +628,6 @@ await check("the claims parser takes any text: sums by week, or the one error fo
 const sourcesArb = fc.record({
   blsApi: fc.oneof(anyBody, fc.uniqueArray(fc.record({ year: fc.integer({ min: 2024, max: 2027 }), m: fc.integer({ min: 1, max: 12 }), value: fc.integer({ min: 0, max: 400_000_000 }).map((n) => n / 1000) }), { selector: (d) => `${d.year}-${d.m}`, maxLength: 30 }).map((d) => ({ d }))),
   flat: fc.oneof(anyBody, flatRowsArb.map((rows) => flatText(rows, "\n"))),
-  fred: fc.oneof(anyBody, fc.array(fc.tuple(fc.integer({ min: 2024, max: 2027 }), fc.integer({ min: 1, max: 12 }), fc.oneof(fc.constant("."), fc.integer({ min: 0, max: 400_000 }).map(String))), { maxLength: 30 }).map((rows) => `observation_date,X\n${rows.map(([y, m, v]) => `${mkey(y, m)}-01,${v}`).join("\n")}\n`)),
   dol: fc.oneof(anyBody, claimsArb.map((c) => c.text(c.rows))),
   rpc: fc.oneof(anyBody, chainArb.map(({ chain }) => JSON.stringify({ jsonrpc: "2.0", id: 1, result: chain.slice(0, 999) }))),
   status: fc.constantFrom(200, 200, 200, 404, 403),
@@ -651,7 +650,6 @@ function worldFetch(s: World, series: string): typeof fetch {
     const host = new URL(url).host;
     if (host === "api.bls.gov") return { status: s.status, body: typeof s.blsApi === "string" ? s.blsApi : blsBody(series, s.blsApi.d) };
     if (host === "download.bls.gov") return { status: s.status, body: s.flat };
-    if (host === "fred.stlouisfed.org") return { status: s.status, body: s.fred };
     if (host === "oui.doleta.gov") return { status: s.status, body: s.dol };
     return { status: s.status, body: s.rpc };
   });
@@ -672,19 +670,24 @@ await check("a recount of any signed ticker, whatever the sources answer, ends t
   );
 });
 
-await check("a BLS API answer with no months falls back to the flat file, then FRED; a page that is not JSON never gives a value", async () => {
+await check("a BLS API answer with no months falls back to the flat file and nothing else; FRED is never asked; a page that is not JSON never gives a value", async () => {
   const jobs = { ticker: "JOBS", period: "2026-10-01", decimals: 0 } as Report;
   const flat = flatText([{ series: "CES0000000001", year: 2026, period: "M09", value: 159540 }, { series: "CES0000000001", year: 2026, period: "M10", value: 159705 }], "\n");
-  const fred = "observation_date,PAYEMS\n2026-09-01,159540\n2026-10-01,159705\n";
+  const asked: string[] = [];
   const answers = (api: string, flatStatus: number) => fakeFetch((url) => {
+    asked.push(url);
     const host = new URL(url).host;
     if (host === "download.bls.gov") return { status: flatStatus, body: flat };
-    if (host === "fred.stlouisfed.org") return { status: 200, body: fred };
+    if (host === "fred.stlouisfed.org") return { status: 200, body: "observation_date,PAYEMS\n2026-09-01,159540\n2026-10-01,159705\n" };
     return { status: 200, body: api };
   });
   const capped = JSON.stringify({ status: "REQUEST_NOT_PROCESSED", message: ["The daily threshold for total number of requests allocated has been reached."], Results: {} });
   assert.deepStrictEqual(await recount(jobs, { fetchImpl: answers(capped, 200) }), { value: "165000", how: "BLS flat file CES0000000001", error: undefined });
-  assert.deepStrictEqual(await recount(jobs, { fetchImpl: answers(capped, 404) }), { value: "165000", how: "FRED PAYEMS", error: undefined });
+  asked.length = 0;
+  const bothEmpty = await recount(jobs, { fetchImpl: answers(capped, 404) });
+  assert.equal(bothEmpty.value, null);
+  assert.match(bothEmpty.how, /^BLS flat file /);
+  assert.ok(asked.length === 2 && asked.every((u) => /(^|\.)bls\.gov$/.test(new URL(u).host)), asked.join(" "));
   const html = "<html><body>Service busy</body></html>";
   for (const r of [jobs, { ticker: "MINTS", period: "2026-11-17", decimals: 0 } as Report]) {
     const o = await outcome(() => recount(r, { solanaRpc: RPC, fetchImpl: answers(html, 404) }));

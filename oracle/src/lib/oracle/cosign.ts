@@ -8,7 +8,7 @@
  */
 import { indexByTicker } from "../indices/registry";
 import { scaled } from "./canonical";
-import { blsValue, BLS_FLAT_FILE, countSolanaDay, FRED_ID, readBlsFlatFile, readBlsSeries, readDolClaims, readFredSeries } from "./recount";
+import { blsValue, BLS_FLAT_FILE, countSolanaDay, readBlsFlatFile, readBlsSeries, readDolClaims } from "./recount";
 import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
 
 export type RecountResult = { value: string | null; how: string; error?: string };
@@ -34,12 +34,6 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
       const flat = await readBlsFlatFile(f.series, { fetchImpl: opts.fetchImpl, fromYear: year - 1 });
       v = blsValue(flat.levels, month, f.transform);
       how = `BLS flat file ${f.series}`;
-    }
-    if (v == null && FRED_ID[f.series]) {
-      // FRED republishes the same figures.
-      const fred = await readFredSeries(FRED_ID[f.series], { fetchImpl: opts.fetchImpl, from: `${year - 1}-01-01` });
-      v = blsValue(fred.levels, month, f.transform);
-      how = `FRED ${FRED_ID[f.series]}`;
     }
     return { value: v == null ? null : scaled(v, r.decimals), how, error: v == null ? bls.error ?? "month_missing" : undefined };
   }
