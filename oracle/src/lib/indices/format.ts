@@ -24,8 +24,9 @@ export function formatLevel(def: LevelFormat, v: number | null | undefined, opts
   if (v == null || !Number.isFinite(v)) return "--";
   if (def.format === "usd") {
     const a = Math.abs(v);
-    // Under a dollar, four decimals: the machine wage is a fraction of a cent.
-    const s = a >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : a >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : a >= 1 ? v.toFixed(0) : a > 0 ? v.toFixed(4) : "0";
+    // Under a dollar, four decimals: the machine wage is a fraction of a cent. Under a thousand, whole dollars unless the
+    // index sets decimals ($H100, a price per GPU hour, to the cent).
+    const s = a >= 1e9 ? `${(v / 1e9).toFixed(2)}B` : a >= 1e6 ? `${(v / 1e6).toFixed(2)}M` : a >= 1e3 ? `${(v / 1e3).toFixed(1)}K` : a >= 1 ? v.toFixed(def.decimals ?? 0) : a > 0 ? v.toFixed(4) : "0";
     return `$${s}`;
   }
   if (def.format === "percent") {
