@@ -25,11 +25,25 @@
 ## Any index in your terminal
 
 ```
-npx tickerz mints        # Node 18 or later, no dependencies
-pip install tickerz      # Python 3.10 or later, standard library only
+tickerz mints            # the newest number, its change and the forecast
 tickerz list             # every index and its newest number
 tickerz jobs --json      # the API's record, for a script
 ```
+
+Install it from this repository. Python 3.10 or later, standard library only:
+
+```
+pip install "git+https://github.com/tickerzhq/tickerz-open#subdirectory=cli/python"
+```
+
+Node 18 or later, no runtime dependencies:
+
+```
+git clone --depth 1 https://github.com/tickerzhq/tickerz-open
+cd tickerz-open/cli/node && npm ci && npm run build && npm install -g .
+```
+
+The packages are not on PyPI or npm yet. Until they are, `pip install tickerz` and `npx tickerz` would fetch whatever someone else published under that name.
 
 It reads only the public API (`https://tickerz.com/api/v1/indices`, no key). The capture above is the command's own output on the record the API served on Dec 2 2026 ([cli/demo](cli/demo)).
 

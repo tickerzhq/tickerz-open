@@ -3,8 +3,10 @@
 The Tickerz API for Python, and the `tickerz` command. Every route in [openapi.json](https://tickerz.com/openapi.json) is a method, named by its operationId in snake_case, with TypedDicts for the answers. No key, no account. Standard library only. Python 3.10 or later.
 
 ```
-pip install tickerz
+pip install "git+https://github.com/tickerzhq/tickerz-open#subdirectory=cli/python"
 ```
+
+The package is not on PyPI yet.
 
 ## The client
 
@@ -47,6 +49,6 @@ python -m tickerz cpi
 
 The forecast is display only. The unusual trading score says how unusual trading is, not whether an asset is good.
 
-The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli). The same client for TypeScript: `npm install tickerz`.
+The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli). The same client for TypeScript is in [cli/node](https://github.com/tickerzhq/tickerz-open/tree/main/cli/node).
 
 MIT licence.

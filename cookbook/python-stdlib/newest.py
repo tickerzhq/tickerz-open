@@ -3,7 +3,7 @@
 The package is the `tickerz` command (cli/python in this repo). Its fetch_json and render_index are plain functions,
 so a script can use them directly: one request per index.
 
-    pip install tickerz
+    pip install "git+https://github.com/tickerzhq/tickerz-open#subdirectory=cli/python"
     python3 cookbook/python-stdlib/newest.py mints layoffs shelter
 """
 
