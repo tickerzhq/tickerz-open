@@ -18,6 +18,9 @@ import { readDefenseObligations } from "./spending";
 import { readCpscMonths } from "./industry";
 import { readFdaClearances } from "./health";
 import { readEdgarItem, readEdgarText } from "./edgar";
+import { readDamHubs, readGisQueue } from "./power";
+import { readH100 } from "./compute";
+import { readFxFix, type RpcPost } from "./fx";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 
@@ -259,7 +262,7 @@ export function completeDays(series: Map<string, number>, today: string, trailin
 
 export async function readSource(
   def: IndexDef,
-  ctx: { now: number; get: Getter; window?: number; /** For files that are not text. */ bytes?: BytesGetter; /** Periods already on file. */ have?: ReadonlySet<string>; /** For a source that answers only a POST ($DEFENSE). */ post?: Poster },
+  ctx: { now: number; get: Getter; window?: number; /** For files that are not text. */ bytes?: BytesGetter; /** Periods already on file. */ have?: ReadonlySet<string>; /** For a source that answers only a POST ($DEFENSE). */ post?: Poster; /** JSON RPC over POST, for the chain readers (fx.ts); fetch when not given. */ rpc?: RpcPost; /** One day to read, for a reader that can (fx.ts); the backfill names them. */ day?: string },
 ): Promise<Observation[]> {
   const today = dayOf(ctx.now);
   const window = ctx.window ?? def.window;
@@ -379,6 +382,14 @@ export async function readSource(
       return readEdgarItem(f, human);
     case "edgar_text":
       return readEdgarText(f, human);
+    case "dam_hubs":
+      return readDamHubs(f, human);
+    case "ercot_gis_queue":
+      return readGisQueue(f, human);
+    case "h100_list":
+      return readH100(human);
+    case "evm_fx_fix":
+      return readFxFix(f, human, ctx.rpc, ctx.day);
   }
 }
 

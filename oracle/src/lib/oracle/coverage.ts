@@ -47,7 +47,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   BOOM: {}, COE: {}, ROADKILL: {}, POTHOLE: {}, JUNKER: {}, LEAF: {}, ICE: {}, EVICTED: {}, TAXMAN: {}, TENTS: {},
   EBT: {}, COYOTE: {}, TAG: {}, SPIN: {}, PARLAY: {}, KENO: {}, DUMP: {}, ROBOCAR: {}, STRAY: {}, BIGQUAKE: {},
   PPM: {}, KPSTORM: {}, TSA: {}, EO: {}, DEFENSE: {}, FORMD: {}, NEWBIZ: {}, LEMON: {}, RECALLED: {}, CLEARED: {},
-  GRID: {},
+  GRID: {}, MWH: {}, QUEUE: {}, NAIRA: {}, REAIS: {},
 };
 
 /**
@@ -65,6 +65,7 @@ export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
   FLYBY: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
   YESNO: "DefiLlama and Kalshi bar commercial use without written consent",
   TRENCHES: "DefiLlama bars commercial use without written consent",
+  H100: "Four sellers' pricing pages grant no licence to reuse their prices, and DigitalOcean's policy bars scraping; needs their word",
 };
 
 /**
@@ -90,7 +91,7 @@ export const PENDING_ANNOUNCED = "2026-12-08";
 /** The day rule version 2 applies: PENDING_ANNOUNCED plus NOTICE_DAYS, never typed. */
 export const PENDING_APPLIES = new Date(Date.parse(`${PENDING_ANNOUNCED}T00:00:00Z`) + NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
 export const SETTLEABLE_PENDING: Readonly<Record<string, string>> = Object.fromEntries(
-  ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID"].map((t) => [t, PENDING_APPLIES]),
+  ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID", "MWH", "QUEUE"].map((t) => [t, PENDING_APPLIES]),
 );
 
 /** Every index the Oracle run reads again from its source before it signs, in registry order. */
@@ -117,14 +118,16 @@ export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is
 export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT;
 
 /** Who publishes the source, by source kind, so the Oracle can say what its recount reads. */
-export type Family = "portal" | "agency" | "science" | "publisher";
+export type Family = "portal" | "agency" | "science" | "publisher" | "chain";
 export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>> = {
   socrata_months: "portal", socrata_wide: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
   cdc_overdose: "portal", cdc_mental_health: "portal",
   cfpb_weekly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", usgs_quake_months: "science",
   usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency",
+  dam_hubs: "publisher", ercot_gis_queue: "publisher", h100_list: "publisher",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
+  evm_fx_fix: "chain",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
@@ -133,6 +136,7 @@ export const FAMILY_WORDS: Readonly<Record<Family, string>> = {
   agency: "Official: the agency's own file, read again, must match",
   science: "Official: the science agency's file, read again, must match",
   publisher: "One publisher: its own file, read again, must match",
+  chain: "Counted from the chain: the swaps, read again from a public node, must give the same number",
 };
 
 const DAYS_BY_STEP = (step: IndexDef["step"]) => (step === "month" ? 40 : step === 7 ? 10 : 3);

@@ -108,7 +108,30 @@ export type SourceKind =
    * once `settleDays` whole UTC days have passed after its Saturday (settle 1: the Monday, as edgarWeeks computes it).
    */
   | { kind: "edgar_8k_item"; item: string; from: string; settleDays: number }
-  | ({ kind: "edgar_text"; from: string; settleDays: number } & EdgarTextRule);
+  | ({ kind: "edgar_text"; from: string; settleDays: number } & EdgarTextRule)
+  /**
+   * The power batch (power.ts), Dec 7 2026. dam_hubs: the day-ahead price at ERCOT's `ercot` hubs and CAISO's `caiso`
+   * node, each hub's mean of its hourly prices, then the simple mean of the hubs. ercot_gis_queue: the median days that
+   * large generation projects still waiting in ERCOT's monthly interconnection report have waited, months from `from`.
+   */
+  | { kind: "dam_hubs"; ercot: string[]; caiso: string }
+  | { kind: "ercot_gis_queue"; from: string }
+  /**
+   * The tenth batch (compute.ts): the posted on demand list price of one NVIDIA H100 GPU for one hour, the median of
+   * the sellers read on the day (three core sellers, a fourth only to make three), keyed by the UTC day of the read.
+   */
+  | { kind: "h100_list" }
+  /**
+   * The stablecoin FX batch (fx.ts): a stablecoin FX fix, local currency per US dollar for a UTC day, counted by Tickerz from
+   * the Swap events of the listed public pools. `decimals` is the rounding of the printed number.
+   */
+  | ({ kind: "evm_fx_fix"; decimals: number } & FxRule);
+
+export type FxChain = "celo" | "polygon";
+/** One pool a stablecoin FX fix reads (fx.ts). `usd` is which token, 0 or 1, is the dollar stablecoin. */
+export type FxPool = { chain: FxChain; address: string; pair: string; usd: 0 | 1; decimals0: number; decimals1: number };
+/** A stablecoin FX fix's rule (fx.ts says exactly how it is applied). */
+export type FxRule = { currency: string; from: string; pools: readonly FxPool[]; minUsd: number; minSwaps: number };
 
 /** A phrase rule over EDGAR full-text search (edgar.ts textQueries and countText say exactly how it is applied). */
 export type EdgarTextRule = {
@@ -195,6 +218,30 @@ export const GOINGCONCERN_DOUBT_PHRASES = ["conditions raise substantial doubt",
 export const GOINGCONCERN_NOT_PHRASES = ["has been alleviated", "have been alleviated", "was alleviated", "were alleviated", "alleviated the substantial doubt", "alleviated substantial doubt", "no longer exists", "no substantial doubt", "not raise substantial doubt", "no longer raise substantial doubt", "substantial doubt does not exist", "substantial doubt did not exist"];
 
 /**
+ * The stablecoin FX batch's shared rule (fx.ts), version 1 from Dec 7 2026. A change to a pool list, a floor or the outlier
+ * gap is a new version, never an edit of this one.
+ */
+export const FX_RULE_VERSION = `${RULEBOOK_VERSION}, stablecoin FX rule v1 from 2026-12-07`;
+/** $NAIRA reads one pool: no other public pool trades cNGN against a dollar stablecoin in size (checked Dec 7 2026). */
+export const NAIRA_POOLS: readonly FxPool[] = [
+  // Celo, Uniswap v3, 0.01% fee. token0 USDT (6 decimals), token1 cNGN (6).
+  { chain: "celo", address: "0x6519d56Eb0A69FC0338657784c783B169b8f7d32", pair: "cNGN / USDT on Celo", usd: 0, decimals0: 6, decimals1: 6 },
+];
+/** $REAIS reads three pools of two issuers' real tokens (BRLA and BRZ). */
+export const REAIS_POOLS: readonly FxPool[] = [
+  // Polygon, Uniswap v3, 0.05% fee. token0 USDC (6), token1 BRLA (18).
+  { chain: "polygon", address: "0x0E7754127dEDd4097be750825Dbb4669bc32c956", pair: "BRLA / USDC on Polygon", usd: 0, decimals0: 6, decimals1: 18 },
+  // Polygon, Uniswap v3, 0.05% fee. token0 BRZ (18), token1 USDT0 (6).
+  { chain: "polygon", address: "0x4Af62a93775C093Af3e32949EF23C9a323d20817", pair: "BRZ / USDT0 on Polygon", usd: 1, decimals0: 18, decimals1: 6 },
+  // Celo, Uniswap v3. token0 USDT (6), token1 BRLA (18).
+  { chain: "celo", address: "0x14E577e42d45Fd2200A9B0e31D87Fe826467111a", pair: "BRLA / USDT on Celo", usd: 0, decimals0: 6, decimals1: 18 },
+];
+const FX_FROM = "2026-11-01";
+const FX_SOURCE_TERMS = "Public chain data read by Tickerz over public JSON RPC (Celo's Forno and PublicNode). No exchange's market data and no vendor dataset. The fix is Tickerz's own and is licensed by Tickerz.";
+const FX_FALLBACK = "A day prints once the chain is half an hour past its end, read once and never revised: chain data does not change. A day whose pools trade less than the floor has no fix and is never filled in. If the chain cannot be read, the day stays open and is read on a later run; a day that can never be read is void.";
+const FX_CADENCE = "Daily, from the chain. A UTC day prints within hours of its end.";
+
+/**
  * A complete $GIGS or $WAGE day is marked thin when sampled payers are under this share of the
  * median of the earlier complete days, at most THIN_LOOKBACK_DAYS of them. Fewer than
  * THIN_MIN_HISTORY earlier days is not marked. The level stays. The share is fixed before the
@@ -236,6 +283,11 @@ export type IndexDef = {
   /** One line: what the number counts. Plain, no adjectives. */
   counts: string;
   /**
+   * The level is a price or a rate (dollars a GPU hour, naira per dollar), not a count of things in the period, so the
+   * Close gives it no per-hour rate.
+   */
+  price?: true;
+  /**
    * The named parts of a composite, in the order the source is read, for the fact grid. Set only where the counts
    * line does not already name them: a reader, or a venue writing a rulebook, must be able to see what is added up.
    */
@@ -243,7 +295,7 @@ export type IndexDef = {
   /** The unit after the number, singular and plural. */
   unit: [string, string];
   format: "count" | "usd" | "percent";
-  /** Decimals a count is shown and stored to, when it is not whole: $PPM, parts per million to two places. */
+  /** Decimals a count is shown and stored to, when it is not whole: $PPM, parts per million to two places. A dollar level under $1,000 sets it to show cents: $H100. */
   decimals?: number;
   source: {
     name: string;
@@ -2336,6 +2388,187 @@ export const INDICES: IndexDef[] = [
       fallback: "A month stays open until openFDA reloads 21 days or more after it ends. A decision loaded later raises its month, and the record keeps the revision beside the original number. A month openFDA never covers is void.",
       precision: "Whole decisions, each 510(k) or De Novo number once, by decision date.",
       version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "MWH",
+    slug: "mwh",
+    lead: true,
+    name: "Power prices where data centers cluster",
+    counts: "The day-ahead wholesale price of electricity for a day, in dollars a megawatt hour, at three trading hubs where data centers cluster: ERCOT's North hub (Dallas-Fort Worth) and Houston hub in Texas, and CAISO's NP15 hub in Northern California. Each hub's price for the day is the mean of its hourly day-ahead prices for that delivery day (24 hours; 23 or 25 on the days the clocks change), as each grid operator publishes them, Central time for ERCOT and Pacific time for CAISO. The three hub prices are averaged with equal weight and rounded to the cent. Prices are set the day before delivery, so a day's price is known before it begins. Counted from the 30 days of files ERCOT keeps on its site when the index started.",
+    why: "Power is what a data center pays for after its chips, and these three hubs sit beside some of the largest clusters in Texas and California.",
+    unit: ["dollar a megawatt hour", "dollars a megawatt hour"],
+    format: "count",
+    price: true,
+    // A power price can go below zero, where a percent change reads backwards: the move is the difference in dollars.
+    moves: "difference",
+    decimals: 2,
+    constituents: ["ERCOT HB_NORTH", "ERCOT HB_HOUSTON", "CAISO TH_NP15_GEN-APND"],
+    source: {
+      name: "ERCOT DAM Settlement Point Prices (report 12331) and California ISO OASIS day-ahead LMP (PRC_LMP)",
+      url: "https://www.ercot.com/mp/data-products/data-product-details?id=NP4-190-CD",
+      terms: "ERCOT's terms: raw data in public portions of its website may be used, reproduced and redistributed in compilations, charts and analyses. California ISO's terms: its materials may be used provided its notices are kept and the California ISO is credited.",
+      termsUrl: "https://www.ercot.com/help/terms",
+      attribution: "Source: ERCOT. Source: California ISO OASIS.",
+    },
+    fetch: { kind: "dam_hubs", ercot: ["HB_NORTH", "HB_HOUSTON"], caiso: "TH_NP15_GEN-APND" },
+    cadence: "Daily. Both grid operators publish the next day's prices in the early afternoon; a day prints once its date has passed in UTC, a few hours before it ends in Texas and California.",
+    step: 1,
+    baseline: "daily",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 12,
+    window: 30,
+    predict: { on: false, why: "Day-ahead prices are published the afternoon before the delivery day, so a call on tomorrow would still be open after its price is public." },
+    linked: ["VST", "NRG", "CEG"],
+    settlement: {
+      grade: "reference",
+      why: "Prices the two grid operators publish themselves from their own day-ahead markets. A venue can read the same files; Tickerz fixes the three hubs, the equal weights and the rounding, and keeps each day as it was first published.",
+      manipulation: "Expensive. A day-ahead hub price clears a market where generators and buyers trade millions of dollars of power; moving the three-hub mean means moving those markets.",
+      fallback: "A day prints when all three hubs have posted it and stays open until then. A day a hub never posts is void; it is never averaged over the other two.",
+      precision: "Dollars a megawatt hour to the cent: each hub's mean of its hourly prices, the three hub means averaged with equal weight, rounded half away from zero.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "QUEUE",
+    slug: "queue",
+    lead: true,
+    name: "Wait to connect to the Texas grid",
+    counts: "How long large power projects still waiting to connect to ERCOT's grid in Texas have waited, in days: the median, across every large generation project in ERCOT's monthly Generator Interconnection Status report that has an interconnection request number and is not yet approved for energization, of the days from the date its screening study started to the last day of the month the report covers. Power plants and batteries of every fuel count. A project with no screening start date, or with ERCOT's placeholder date of January 1 1900, is left out; With an even count, the two middle waits are averaged and rounded half up. Counted from January 2023.",
+    why: "Data centers need new power plants, and in Texas a new plant waits in this line before it can send power to the grid.",
+    unit: ["day", "days"],
+    format: "count",
+    source: {
+      name: "ERCOT Generator Interconnection Status report (report 15933), Project Details, Large Gen",
+      url: "https://www.ercot.com/mp/data-products/data-product-details?id=PG7-200-ER",
+      terms: "ERCOT's terms: raw data in public portions of its website may be used, reproduced and redistributed in compilations, charts and analyses.",
+      termsUrl: "https://www.ercot.com/help/terms",
+      attribution: "Source: ERCOT.",
+    },
+    fetch: { kind: "ercot_gis_queue", from: "2023-01-01" },
+    cadence: "Monthly. ERCOT posts the report for a month on the first business days of the next.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 1500,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "reference",
+      why: "ERCOT's own monthly report of the projects in its queue and their dates, and a fixed computation anyone can run on the same file. Dates are entered by developers and ERCOT, so a project split in two can lose its start date; the rule leaves those out and fails a month that leaves out more than one in ten.",
+      manipulation: "Expensive. Moving the median takes many projects entering or leaving the queue, and each interconnection request carries study fees and financial security.",
+      fallback: "A month prints when ERCOT posts its report and stays open until then. A corrected report for the month replaces the reading, and the record keeps the revision beside the number as first published. A month ERCOT never reports is void.",
+      precision: "Whole days: the median of the waits, the mean of the middle two rounded half up when the count is even.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "H100",
+    slug: "h100",
+    lead: true,
+    name: "H100 GPU hour list price",
+    counts: "The posted list price to rent one NVIDIA H100 80GB GPU for one hour, on demand with no commitment, Linux, before tax, in US dollars: the median of the prices cloud sellers post on their public pricing pages, read once a day. An 8 GPU machine's price is divided by 8. Google Cloud (a3-highgpu-8g, Iowa us-central1), Lambda (NVIDIA HGX H100, 8x) and DigitalOcean (the H100 GPU Droplet) are read every day; Nebius (NVIDIA HGX H100) is read too and counts only when one of the three fails. A day prints only when at least 3 sellers are read. Posted prices, not trades. Counted from December 7 2026.",
+    why: "AI compute is rented by the hour, and the sellers post the price where anyone can read it.",
+    constituents: ["Google Cloud", "Lambda", "DigitalOcean", "Nebius"],
+    unit: ["dollar", "dollars"],
+    format: "usd",
+    price: true,
+    decimals: 2,
+    source: {
+      name: "Public pricing pages of Google Cloud, Lambda, DigitalOcean and Nebius",
+      url: "https://cloud.google.com/products/compute/pricing/accelerator-optimized",
+      terms: "Each seller's own public pricing page, read once a day. None of the four grants a licence to reuse its prices and none bars reading them as Tickerz does; DigitalOcean's acceptable use policy bars scraping any content of its services and Nebius's terms bar derivative works of its platform, so settlement on this number needs the sellers' word.",
+      termsUrl: "https://www.digitalocean.com/legal/acceptable-use-policy",
+    },
+    fetch: { kind: "h100_list" },
+    cadence: "Daily. Each seller's page is read once a day at 06:40 UTC; the day is the UTC day of the read.",
+    step: 1,
+    baseline: "daily",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 400,
+    predict: { on: false, why: "A posted price is public the moment a seller changes it, and the price read in the morning is almost always the one already posted when calls close, so there is nothing left to call." },
+    linked: ["NVDA", "GOOGL", "DOCN", "NBIS", "CRWV"],
+    settlement: {
+      grade: "display",
+      why: "List prices that each seller sets for itself, read from pages that grant no licence to reuse them. The median of three means no one seller moves the number alone, but a posted price is cheap to change and is not a trade. Shown, not settled on.",
+      manipulation: "Cheap for two sellers acting together, or for one seller whose price is the middle one: changing the number on a pricing page costs nothing. One seller at either end moves nothing until its price crosses the middle one.",
+      fallback: "A day prints from the first good read of that UTC day, with the three core sellers, or two of them and Nebius. With fewer than three the day stays open and the pages are read again on a later run that day; a day with no good read is void. It is never carried forward from the day before and the remaining sellers are never reweighted.",
+      precision: "US dollars per GPU hour: each seller's posted on demand price, an 8 GPU machine's divided by 8, then the median of the three sellers used, rounded to the cent, half up.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    // The stablecoin FX batch (fx.ts): stablecoin FX fixes counted from the chain by Tickerz.
+    ticker: "NAIRA",
+    slug: "naira",
+    name: "Naira per dollar on chain",
+    counts: "How many naira one US dollar bought on chain in the UTC day: the price of the cNGN / USDT pool on Celo, averaged over the day's blocks from its first swap. USDT is taken as one dollar and cNGN as one naira. Swaps under a dollar are left out. A day with less than $5,000 traded or fewer than 20 swaps has no fix. Counted from November 2026.",
+    why: "Naira move between people and businesses on stablecoin rails at a rate that can differ from the official one.",
+    constituents: NAIRA_POOLS.map((p) => p.pair),
+    unit: ["naira per dollar", "naira per dollar"],
+    format: "count",
+    decimals: 2,
+    price: true,
+    source: {
+      name: "Celo mainnet, the cNGN / USDT Uniswap v3 pool",
+      url: "https://celoscan.io/address/0x6519d56Eb0A69FC0338657784c783B169b8f7d32",
+      terms: FX_SOURCE_TERMS,
+    },
+    fetch: { kind: "evm_fx_fix", currency: "NGN", from: FX_FROM, pools: NAIRA_POOLS, minUsd: 5_000, minSwaps: 20, decimals: 2 },
+    cadence: FX_CADENCE,
+    step: 1,
+    baseline: "daily",
+    trailingPartial: 0,
+    live: false,
+    window: 40,
+    predict: { on: true },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Counted from the chain by Tickerz with no third party in the path, but from one pool that trades thousands of dollars a day, not millions. Shown, not settled on, until a second pool trades in size.",
+      manipulation: "Cheap. Each block counts at the price it ends on, so a push swapped back inside one block counts for nothing; but the pool is small, and a trader with tens of thousands of dollars can hold its price away from the market for hours, paying the fee and whatever arbitrage takes back.",
+      fallback: FX_FALLBACK,
+      precision: "Naira per US dollar to two decimals, half away from zero, from the pool's price averaged over blocks.",
+      version: FX_RULE_VERSION,
+    },
+  },
+  {
+    ticker: "REAIS",
+    slug: "reais",
+    name: "Reais per dollar on chain",
+    counts: "How many Brazilian reais one US dollar bought on chain in the UTC day, counted by Tickerz from the Swap events of three public pools: BRLA / USDC and BRZ / USDT0 on Polygon and BRLA / USDT on Celo. Each pool's price is averaged over the day's blocks from its first swap; a pool more than 2% from the pools' median, weighted by dollars traded, is left out; the fix is the mean of the rest weighted by dollars traded, each block counting its net flow. USDC and USDT are taken as one dollar, BRLA and BRZ as one real. Swaps under a dollar are left out. A day with less than $5,000 traded or fewer than 20 swaps has no fix. Counted from November 2026.",
+    why: "Two Brazilian issuers' real tokens trade against dollar stablecoins every day, weekends included, when the official market is shut.",
+    constituents: REAIS_POOLS.map((p) => p.pair),
+    unit: ["reais per dollar", "reais per dollar"],
+    format: "count",
+    decimals: 4,
+    price: true,
+    source: {
+      name: "Polygon and Celo mainnet, three Uniswap v3 pools of BRLA and BRZ against dollar stablecoins",
+      url: "https://polygonscan.com/address/0x0E7754127dEDd4097be750825Dbb4669bc32c956",
+      terms: FX_SOURCE_TERMS,
+    },
+    fetch: { kind: "evm_fx_fix", currency: "BRL", from: FX_FROM, pools: REAIS_POOLS, minUsd: 5_000, minSwaps: 20, decimals: 4 },
+    cadence: FX_CADENCE,
+    step: 1,
+    baseline: "daily",
+    trailingPartial: 0,
+    live: false,
+    window: 40,
+    predict: { on: true },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Counted from the chain by Tickerz with no third party in the path, across two issuers' tokens and two chains, so one pool cannot set the day alone, and a venue can count the same swaps itself. Shown, not settled on, while the record is weeks long.",
+      manipulation: "Moderate. Each block counts at the price it ends on, so a push swapped back inside one block counts for nothing. Moving the day means holding the price of the busiest pool away from the market for hours against everyone who arbitrages it back, and a pool pushed more than 2% from the others is left out.",
+      fallback: FX_FALLBACK,
+      precision: "Reais per US dollar to four decimals, half away from zero, from each pool's price averaged over blocks, the pools weighted by dollars traded.",
+      version: FX_RULE_VERSION,
     },
   },
   {

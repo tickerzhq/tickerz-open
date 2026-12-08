@@ -12,6 +12,7 @@ import { createHash } from "node:crypto";
 import { pctChange1dp } from "../indices/bls";
 import { SIGS_PAGE, emptyTally, parseDolClaims, readSource, tallySigs, type Getter, type Poster, type SigInfo } from "../indices/fetchers";
 import type { BytesGetter } from "../indices/human";
+import type { RpcPost } from "../indices/fx";
 import type { IndexDef } from "../indices/registry";
 import { providerTurn } from "../chainRpc";
 
@@ -234,12 +235,23 @@ export async function readPeriod(def: IndexDef, period: string, opts: { now: num
     raw.push(Buffer.from(text + "\n", "utf8"));
     return { status: r.status, text };
   };
+  // A chain reader's JSON RPC ($NAIRA, $REAIS): through the same fetch, every answer kept for the hash (Codex on
+  // tickerz-open #83: without it the FX recount read the network directly and its snapshot was empty).
+  const rpc: RpcPost = async (url, body, o = {}) => {
+    const r = await f(url, { method: "POST", headers: { "content-type": "application/json", "user-agent": ua }, body: JSON.stringify(body), signal: AbortSignal.timeout(o.timeoutMs ?? opts.timeoutMs ?? 10_000) });
+    const text = await r.text();
+    raw.push(Buffer.from(text + "\n", "utf8"));
+    let json: unknown = null;
+    try { json = JSON.parse(text); } catch { /* a non-JSON answer stays null; the reader fails closed on it */ }
+    return { status: r.status, json };
+  };
   // Every period but this one reads as on file: a per-period reader asks for this one only.
   class AllBut extends Set<string> {
     override has(p: string) { return p !== period; }
   }
   try {
-    const obs = await readSource(def, { now: opts.now, get, bytes, post, have: new AllBut() });
+    // day: a reader that can read one named day (the FX fixes) reads this one, however old; the rest ignore it.
+    const obs = await readSource(def, { now: opts.now, get, bytes, post, rpc, have: new AllBut(), day: period });
     const hit = obs.find((o) => o.period === period);
     const value = hit?.value ?? null;
     return { value, bytes: Buffer.concat(raw), rows: obs.length, error: value == null ? "period_not_in_source" : undefined };
