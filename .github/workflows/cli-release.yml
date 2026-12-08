@@ -54,6 +54,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm test
+          mkdir -p ../../dist-npm
           npm pack --pack-destination ../../dist-npm
       - name: Python tests and build
         working-directory: cli/python
