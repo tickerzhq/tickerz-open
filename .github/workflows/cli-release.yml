@@ -1,0 +1,109 @@
+name: cli release
+
+# Publishes the tickerz packages (cli/node to npm, cli/python to PyPI) when a tag cli-vX.Y.Z is pushed. No token is
+# stored anywhere: both registries take trusted publishing, which checks this workflow's OIDC identity. The build
+# jobs run the installed code and hold no write token; the publish jobs only download what was built and hold only
+# id-token: write. The tag must equal the version in both package.json and pyproject.toml or nothing is published.
+#
+# One-time set-up, by the owner of the packages:
+#   npm:  npmjs.com, package tickerz, Settings, Trusted publishing: GitHub Actions, tickerzhq/tickerz-open,
+#         workflow cli-release.yml, environment release. (A package that does not exist yet is published once by hand
+#         with `npm publish` from cli/node, then switched to trusted publishing.)
+#   PyPI: pypi.org, Your projects, Publishing, Add a pending publisher: project tickerz, owner tickerzhq,
+#         repository tickerz-open, workflow cli-release.yml, environment release.
+on:
+  push:
+    tags: ["cli-v*"]
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Build and check only, publish nothing"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: The tag matches both versions
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          want="${TAG#cli-v}"
+          node_v=$(node -p "require('./cli/node/package.json').version")
+          py_v=$(python -c "import tomllib;print(tomllib.load(open('cli/python/pyproject.toml','rb'))['project']['version'])")
+          init_v=$(python -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('cli/python/src/tickerz/__init__.py').read()).group(1))")
+          echo "tag $want, npm $node_v, pypi $py_v, __version__ $init_v"
+          test "$want" = "$node_v" && test "$want" = "$py_v" && test "$want" = "$init_v"
+      - name: Node tests and pack
+        working-directory: cli/node
+        run: |
+          npm ci --ignore-scripts
+          npm test
+          npm pack --pack-destination ../../dist-npm
+      - name: Python tests and build
+        working-directory: cli/python
+        run: |
+          python -m unittest discover -s tests
+          python -m pip install --require-hashes -r ../release-requirements.txt
+          python -m build --outdir ../../dist-pypi .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm
+          path: dist-npm/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: pypi
+          path: dist-pypi/
+          if-no-files-found: error
+
+  npm:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm
+          path: dist-npm
+      - run: npm publish dist-npm/*.tgz --access public --provenance --ignore-scripts
+
+  pypi:
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/') || inputs.dry_run == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pypi
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
