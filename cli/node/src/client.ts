@@ -606,6 +606,14 @@ export interface StatusResponse {
     oldest_overdue_min?: number | null;
     late?: number;
     resolved_checked?: number;
+    /** Past due receipts on assets that left the Terminal, with no price after the due time */
+    void?: number;
+    /** Past due receipts void because their asset stopped being priced: no reading in 24 hours and none after the due time */
+    unpriced?: Array<{
+      symbol?: string;
+      horizon?: string;
+      last_reading?: string | null;
+    }>;
   } | null;
   checks?: Array<{
     id?: string;
