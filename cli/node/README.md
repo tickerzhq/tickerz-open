@@ -1,17 +1,51 @@
 # tickerz
 
-Tickerz indexes in your terminal. One command gives the newest number as first published, its change on the period before, a sparkline of the last 30 periods, the likely next number with its 8 in 10 range, and the link.
+The Tickerz API for TypeScript and JavaScript, and the `tickerz` command. Every route in [openapi.json](https://tickerz.com/openapi.json) is a typed method, named by its operationId. No key, no account, no runtime dependencies. Node 18 or later, Bun, Deno and browsers with `fetch`.
+
+```
+npm install tickerz
+```
+
+## The client
+
+```ts
+import { Tickerz } from "tickerz";
+
+const tz = new Tickerz();
+
+const mints = await tz.getIndex("MINTS");               // one index: every period, as first published and revised
+const answer = await tz.getNumber({ q: "how many memecoins launched yesterday" });
+const check = await tz.checkNumber({ ticker: "JOBS", claim: "64k" });   // match, match_rounded, no_match, unverified
+const board = await tz.getBoard();                      // the Terminal: unusual trading score on every asset
+const rule = await tz.getIndexRule("JOBS");             // the counting rule, its version and hash
+const report = await tz.getIndexReport("JOBS");         // the signed report of the newest print
+const csv = await tz.getIndexHistoryCsv("CPI");         // one row per complete period
+```
+
+Every method returns the API's JSON with types generated from the spec. `tz.request("getIndex", { path: { ticker: "MINTS" } })` calls any operation by name, and `OPERATIONS` lists them with their method, path and price.
+
+Options: `new Tickerz({ baseUrl, apiKey, headers, fetch, timeoutMs, maxRetries })`. `baseUrl` reads `TICKERZ_BASE_URL` and `apiKey` reads `TICKERZ_API_KEY` when set; no free route needs a key today. 429 and 5xx answers are retried twice, honouring `Retry-After`.
+
+Errors: a 4xx or 5xx throws `TickerzError` with `status` and `problem`, the RFC 9457 body. Three deeper Terminal reads are paid per call (`getHistory` $0.02, `getBoardAt` $0.01, `getReceiptsFull` $0.02); called without payment they throw `PaymentRequiredError` with `price` and the 402 `challenge`. To pay, pass an x402 client's fetch as `fetch`, or its header in `headers`. Terms: https://tickerz.com/.well-known/x402
+
+## The command
 
 ```
 npx tickerz mints
 npx tickerz list
-npx tickerz jobs --json
+npx tickerz ask "how many people were in nyc shelters"
+npx tickerz check jobs 64k
+npx tickerz search evictions
+npx tickerz board --class crypto
+npx tickerz status
+npx tickerz ops
+npx tickerz api getIndexRule ticker=jobs
 ```
 
-It reads only the public API at `https://tickerz.com/api/v1/indices` (no key, no account) and sends `User-Agent: tickerz-cli/<version>`. No runtime dependencies. Node 18 or later. Colour follows `NO_COLOR` and turns off when the output is not a terminal.
+`tickerz --help` lists every command. `--json` on any command prints the API's answer. `check` exits 3 when the claim does not match, so a script can branch on it; a paid route exits 4. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
-The forecast is display only.
+The forecast is display only. The unusual trading score says how unusual trading is, not whether an asset is good.
 
-The same command in Python: `pip install tickerz`. Source, tests and the rest of the open code: https://github.com/tickerzhq/tickerz-open/tree/main/cli
+The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. The same client in Python: `pip install tickerz`.
 
 MIT licence.

@@ -20,19 +20,30 @@ def fixture(name):
     return json.loads((FIX / f"{name}.json").read_text(encoding="utf-8"))
 
 
-def call(argv, routes, color=False):
-    seen, out, err = [], [], []
+def fake(routes):
+    seen = []
 
-    def fetch(url):
-        seen.append(url)
-        assert url.startswith("https://tickerz.com/api/v1/indices"), url
+    def send(method, url, headers, body, timeout):
+        seen.append({"method": method, "url": url, "headers": headers, "body": body})
+        assert url.startswith("https://tickerz.com/api/v1/"), url
         r = routes.get(url)
         if isinstance(r, Exception):
             raise r
-        return (r or (404, {"error": "not_found"}))
+        status, payload = (r[0], r[1]) if r else (404, {"error": "not_found", "detail": "no such route in the fixture"})
+        rh = {}
+        if len(r or ()) == 3:
+            rh = r[2]
+        raw = payload.encode("utf-8") if isinstance(payload, str) else json.dumps(payload).encode("utf-8")
+        return status, rh, raw
 
-    code = cli.run(argv, fetch, out.append, err.append, color)
-    return code, "\n".join(out), "\n".join(err), seen
+    return send, seen
+
+
+def call(argv, routes, color=False):
+    send, seen = fake(routes)
+    out, err = [], []
+    code = cli.run(argv, send, out.append, err.append, color)
+    return code, "\n".join(out), "\n".join(err), [c["url"] for c in seen]
 
 
 MINTS = {"https://tickerz.com/api/v1/indices/mints": (200, fixture("mints"))}
@@ -140,12 +151,97 @@ class Commands(unittest.TestCase):
         self.assertIn("no index named NOPE", err)
         code, _, _, seen = call(["../x"], {})
         self.assertEqual((code, seen), (1, []))
-        self.assertEqual(call(["mints"], {"https://tickerz.com/api/v1/indices/mints": (503, {"error": "halted"})})[0], 2)
+        self.assertEqual(call(["mints"], {"https://tickerz.com/api/v1/indices/mints": (503, {"error": "halted"}, {"retry-after": "0"})})[0], 2)
         code, _, err, _ = call(["mints"], {"https://tickerz.com/api/v1/indices/mints": urllib.error.URLError("no network")})
         self.assertEqual(code, 2)
         self.assertIn("could not reach tickerz.com", err)
         self.assertEqual(call([], {})[0], 1)
         self.assertEqual(call(["--version"], {})[1], __version__)
+
+
+B = "https://tickerz.com/api/v1"
+
+
+class NewCommands(unittest.TestCase):
+    def test_ask(self):
+        code, out, _, _ = call(["ask", "how", "many", "memecoins"], {f"{B}/number?q=how+many+memecoins": (200, {"status": "answered", "ticker": "MINTS", "name": "Memecoin launches", "display": "43,336 coins", "value": 43336, "period": "2026-12-01", "period_kind": "day", "page": "https://tickerz.com/x/mints"})})
+        self.assertEqual(code, 0)
+        self.assertTrue(out.startswith("$MINTS  Memecoin launches\n43,336 coins   Dec 1 2026"), out)
+        _, out, _, _ = call(["ask", "how many unicorns"], {f"{B}/number?q=how+many+unicorns": (200, {"status": "no_ticker", "note": "No ticker counts that yet."})})
+        self.assertIn("No ticker counts that yet", out)
+
+    def test_check(self):
+        code, out, _, _ = call(["check", "$JOBS", "64k"], {f"{B}/check?claim=64k&ticker=JOBS": (200, {"ticker": "JOBS", "period": "2026-11-01", "verdict": "match_rounded", "matches": "first_print", "page": "https://tickerz.com/x/jobs"})})
+        self.assertEqual(code, 0)
+        self.assertIn("Matches once rounded  $JOBS 2026-11-01\nagainst the first print", out)
+        code, _, _, _ = call(["check", "jobs", "1", "--period", "2026-11-01"], {f"{B}/check?claim=1&ticker=jobs&period=2026-11-01": (200, {"ticker": "JOBS", "verdict": "no_match"})})
+        self.assertEqual(code, 3)
+
+    def test_search_board_status(self):
+        _, out, _, _ = call(["search", "evictions"], {f"{B}/indices/search?q=evictions": (200, {"indices": [{"ticker": "EVICTED", "name": "NYC evictions", "counts": "evictions carried out"}]})})
+        self.assertRegex(out, r"\$EVICTED\s+NYC evictions")
+        assets = [{"symbol": "BTC", "name": "Bitcoin", "class": "crypto", "score": 41, "move_24h": 1.2, "vol_mult": 1.1}, {"symbol": "PEPE", "name": "Pepe", "class": "crypto", "score": 88, "move_24h": -12.5, "vol_mult": 4.2}, {"symbol": "NVDA", "name": "Nvidia", "class": "equity", "score": 95, "move_24h": 3, "vol_mult": 2}]
+        _, out, _, _ = call(["board", "--class", "crypto"], {f"{B}/board": (200, {"updated_at": "2026-12-08T20:00:00Z", "assets": assets})})
+        self.assertRegex(out, r"PEPE\s+88\s+-12\.5%\s+4\.2x vol  Pepe\nBTC")
+        self.assertNotIn("NVDA", out)
+        _, out, _, _ = call(["status"], {f"{B}/status": (200, {"state": "ok", "checked_at": "2026-12-08T20:00:00Z", "checks": [{"id": "board", "ok": True, "detail": "live"}]})})
+        self.assertTrue(out.startswith("ok  checked 2026-12-08"))
+
+    def test_api(self):
+        _, out, _, seen = call(["ops"], {})
+        self.assertRegex(out, r"(?m)^getHistory\s+GET\s+/history/\{symbol\}\s+\$0\.02 a call$")
+        self.assertEqual(seen, [])
+        _, out, _, _ = call(["api", "getIndexHistoryCsv", "ticker=jobs"], {f"{B}/indices/jobs/history.csv": (200, "ticker,period,value\nJOBS,2026-11-01,64000\n")})
+        self.assertEqual(out, "ticker,period,value\nJOBS,2026-11-01,64000")
+        send, seen = fake({f"{B}/number": (200, {"status": "no_ticker"})})
+        cli.run(["api", "startNumber", "--body", '{"q":"how many robins"}'], send, lambda s: None, lambda s: None, False)
+        self.assertEqual(seen[0]["method"], "POST")
+        self.assertEqual(seen[0]["body"], b'{"q": "how many robins"}')
+        code, _, err, _ = call(["api", "getHistory", "symbol=BTC"], {f"{B}/history/BTC": (402, {"x402Version": 2})})
+        self.assertEqual(code, 4)
+        self.assertIn("payment required ($0.02 a call over x402 or MPP", err)
+        self.assertEqual(call(["api", "nope"], {})[0], 1)
+
+
+class Client(unittest.TestCase):
+    def test_client(self):
+        from tickerz import OPERATIONS, API_VERSION, PaymentRequiredError, Tickerz, TickerzError
+
+        self.assertEqual(len(OPERATIONS), 36)
+        spec = json.loads((pathlib.Path(__file__).resolve().parents[2] / "openapi.json").read_text(encoding="utf-8"))
+        self.assertEqual(API_VERSION, spec["info"]["version"])
+        send, seen = fake({f"{B}/indices/MINTS": (200, fixture("mints")), f"{B}/indices/nope": (404, {"title": "Not listed", "status": 404, "detail": "no index nope"})})
+        tz = Tickerz(send=send)
+        self.assertEqual(tz.base_url, B)
+        self.assertEqual(tz.get_index("$MINTS")["ticker"], "MINTS")
+        self.assertTrue(seen[0]["headers"]["User-Agent"].startswith("tickerz-python/"))
+        with self.assertRaises(TickerzError) as ctx:
+            tz.get_index("nope")
+        self.assertEqual(ctx.exception.status, 404)
+        self.assertEqual(ctx.exception.problem["detail"], "no index nope")
+        send, _ = fake({f"{B}/board/at?ts=2026-12-01T00%3A00%3A00Z": (402, {})})
+        with self.assertRaises(PaymentRequiredError) as p:
+            Tickerz(send=send).get_board_at(ts="2026-12-01T00:00:00Z")
+        self.assertEqual(p.exception.price, "0.01")
+        send, seen = fake({f"{B}/status": (200, {"state": "ok"})})
+        Tickerz(send=send, api_key="tk_test", headers={"PAYMENT-SIGNATURE": "sig"}).get_status()
+        self.assertEqual(seen[0]["headers"]["Authorization"], "Bearer tk_test")
+        self.assertEqual(seen[0]["headers"]["PAYMENT-SIGNATURE"], "sig")
+        tries = []
+
+        def flaky(method, url, headers, body, timeout):
+            tries.append(1)
+            return (503, {"retry-after": "0"}, b"{}") if len(tries) < 2 else (200, {}, b'{"state":"ok"}')
+
+        self.assertEqual(Tickerz(send=flaky).get_status()["state"], "ok")
+        self.assertEqual(len(tries), 2)
+
+    def test_every_operation_is_a_method(self):
+        import re as _re
+        from tickerz import OPERATIONS, Tickerz
+
+        for op in OPERATIONS:
+            self.assertTrue(callable(getattr(Tickerz, _re.sub(r"([a-z0-9])([A-Z])", r"\1_\2", op).lower(), None)), op)
 
 
 if __name__ == "__main__":

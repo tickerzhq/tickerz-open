@@ -1,26 +1,57 @@
 {
   "name": "tickerz",
-  "version": "0.1.0",
-  "description": "Tickerz indexes in your terminal: the newest number as first published, its change, a sparkline and the forecast range, from the public API with no key.",
-  "keywords": ["tickerz", "index", "data", "cli", "forecast", "terminal", "sparkline", "open data"],
+  "version": "0.2.0",
+  "description": "The Tickerz API for TypeScript and JavaScript, and the tickerz command: every index, the Terminal, signed reports and checks, from the public API with no key.",
+  "keywords": [
+    "tickerz",
+    "index",
+    "data",
+    "sdk",
+    "api",
+    "cli",
+    "oracle",
+    "forecast",
+    "open data",
+    "mcp"
+  ],
   "homepage": "https://tickerz.com/docs",
-  "repository": { "type": "git", "url": "git+https://github.com/tickerzhq/tickerz-open.git", "directory": "cli/node" },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/tickerzhq/tickerz-open.git",
+    "directory": "cli/node"
+  },
   "bugs": "https://github.com/tickerzhq/tickerz-open/issues",
   "license": "MIT",
   "author": "Tickerz <support@tickerz.com>",
   "type": "module",
-  "bin": { "tickerz": "dist/cli.js" },
-  "main": "dist/core.js",
-  "types": "dist/core.d.ts",
-  "files": ["dist", "README.md"],
-  "engines": { "node": ">=18" },
+  "bin": {
+    "tickerz": "dist/cli.js"
+  },
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
   "scripts": {
+    "gen": "node ../codegen/gen.mjs",
     "build": "tsc -p .",
-    "test": "tsc -p . && node test/cli.test.mjs",
+    "test": "node ../codegen/gen.mjs --check && tsc -p . && node test/cli.test.mjs",
     "prepublishOnly": "npm test"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
     "typescript": "5.9.3"
-  }
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "sideEffects": false
 }
