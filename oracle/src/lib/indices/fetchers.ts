@@ -12,6 +12,7 @@ import type { IndexDef } from "./registry";
 import { fetchBytes, readCfpbWeekly, readCrux, readLonely, readMentalHealthVisits, readNics, readNySports, readOverdose, readShelter, readTexasReceipts, type BytesGetter, type HumanCtx } from "./human";
 import { readCloseApproaches, readCo2Monthly, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
 import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
+import { readGridWeekly } from "./energy";
 import { readBfsWeekly, readFormD } from "./startups";
 import { readDefenseObligations } from "./spending";
 import { readCpscMonths } from "./industry";
@@ -362,6 +363,8 @@ export async function readSource(
       return readTsaWeekly(f, human);
     case "fr_executive_orders":
       return readFrExecutiveOrders(f, human);
+    case "eia_grid_weekly":
+      return readGridWeekly(f, human);
     case "edgar_form_d":
       return readFormD(f, human);
     case "census_bfs_weekly":
