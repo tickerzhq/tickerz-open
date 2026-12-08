@@ -16,6 +16,7 @@
     "gigs": "tsx scripts/recompute-gigs-wage.ts"
   },
   "dependencies": {
+    "@noble/post-quantum": "0.7.1",
     "viem": "2.57.20"
   },
   "devDependencies": {
