@@ -30,13 +30,14 @@ const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook,
 const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).sort();
 const CODE = /\.(ts|py|sh)$/;
 
-check("seven recipes, each a folder with a README and code", () => {
+check("eight recipes, each a folder with a README and code", () => {
   assert.deepEqual(recipes, [
     "check-a-signed-report",
     "claude-mcp-connector",
     "openai-responses-mcp",
     "python-stdlib",
     "readme-badge",
+    "typescript-sdk",
     "verify-a-day",
     "which-tickers-can-list",
   ]);

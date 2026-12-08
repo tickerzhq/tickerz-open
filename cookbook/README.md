@@ -10,6 +10,7 @@ Small recipes that use only the public, keyless Tickerz API (`https://tickerz.co
 | [claude-mcp-connector](claude-mcp-connector) | Claude answers with Tickerz tools through the Claude API's MCP connector | Your Anthropic key |
 | [openai-responses-mcp](openai-responses-mcp) | An OpenAI model answers with Tickerz tools through the Responses API's remote MCP tool | Your OpenAI key |
 | [readme-badge](readme-badge) | Print the Markdown and HTML for a live index badge | Nothing |
+| [typescript-sdk](typescript-sdk) | Check claimed numbers against the record with the typed TypeScript client; exits 3 on a mismatch | Node |
 | [python-stdlib](python-stdlib) | Read indexes from Python with the `tickerz` package, standard library only | Python 3.10 or later |
 
 The two recipes that call an LLM need your own key, read from the environment. They are not run in tests, and a key never goes in a file here.
