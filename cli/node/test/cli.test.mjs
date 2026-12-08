@@ -150,7 +150,7 @@ ok(() => assert.equal(badOp.code, 1));
 
 // Every command the help and the README name is one the CLI runs.
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
-for (const m of [...readme.matchAll(/npx tickerz ([a-z]+)/g)]) {
+for (const m of [...readme.matchAll(/^tickerz ([a-z]+)/gm)]) {
   const word = m[1];
   ok(() => assert.ok(["list", "ask", "check", "search", "board", "asset", "rule", "report", "listing", "status", "ops", "api", "mints", "jobs", "cpi"].includes(word), `README names "${word}"`));
 }

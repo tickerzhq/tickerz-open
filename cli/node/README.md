@@ -3,8 +3,11 @@
 The Tickerz API for TypeScript and JavaScript, and the `tickerz` command. Every route in [openapi.json](https://tickerz.com/openapi.json) is a typed method, named by its operationId. No key, no account, no runtime dependencies. Node 18 or later, Bun, Deno and browsers with `fetch`.
 
 ```
-npm install tickerz
+git clone --depth 1 https://github.com/tickerzhq/tickerz-open
+cd tickerz-open/cli/node && npm ci && npm run build && npm install -g .
 ```
+
+The package is not on npm yet. In a project, `npm install /path/to/tickerz-open/cli/node` after the build adds the client.
 
 ## The client
 
@@ -31,21 +34,21 @@ Errors: a 4xx or 5xx throws `TickerzError` with `status` and `problem`, the RFC 
 ## The command
 
 ```
-npx tickerz mints
-npx tickerz list
-npx tickerz ask "how many people were in nyc shelters"
-npx tickerz check jobs 64k
-npx tickerz search evictions
-npx tickerz board --class crypto
-npx tickerz status
-npx tickerz ops
-npx tickerz api getIndexRule ticker=jobs
+tickerz mints
+tickerz list
+tickerz ask "how many people were in nyc shelters"
+tickerz check jobs 64k
+tickerz search evictions
+tickerz board --class crypto
+tickerz status
+tickerz ops
+tickerz api getIndexRule ticker=jobs
 ```
 
 `tickerz --help` lists every command. `--json` on any command prints the API's answer. `check` exits 3 when the claim does not match, so a script can branch on it; a paid route exits 4. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
 The forecast is display only. The unusual trading score says how unusual trading is, not whether an asset is good.
 
-The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. The same client in Python: `pip install tickerz`.
+The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. The same client in Python is in [cli/python](https://github.com/tickerzhq/tickerz-open/tree/main/cli/python).
 
 MIT licence.

@@ -1,9 +1,9 @@
 # Python, standard library only
 
-The `tickerz` package on PyPI is the `tickerz` command ([cli/python](../../cli/python)): Python 3.10 or later, no dependencies, no key. Its `fetch_json` and `render_index` are plain functions a script can call. One request per index.
+The `tickerz` package is the `tickerz` command ([cli/python](../../cli/python)): Python 3.10 or later, no dependencies, no key. Its `fetch_json` and `render_index` are plain functions a script can call. One request per index.
 
 ```
-pip install tickerz
+pip install "git+https://github.com/tickerzhq/tickerz-open#subdirectory=cli/python"
 python3 cookbook/python-stdlib/newest.py mints layoffs shelter
 ```
 
