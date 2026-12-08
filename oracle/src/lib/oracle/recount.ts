@@ -250,7 +250,8 @@ export async function readPeriod(def: IndexDef, period: string, opts: { now: num
     override has(p: string) { return p !== period; }
   }
   try {
-    const obs = await readSource(def, { now: opts.now, get, bytes, post, rpc, have: new AllBut() });
+    // day: a reader that can read one named day (the FX fixes) reads this one, however old; the rest ignore it.
+    const obs = await readSource(def, { now: opts.now, get, bytes, post, rpc, have: new AllBut(), day: period });
     const hit = obs.find((o) => o.period === period);
     const value = hit?.value ?? null;
     return { value, bytes: Buffer.concat(raw), rows: obs.length, error: value == null ? "period_not_in_source" : undefined };

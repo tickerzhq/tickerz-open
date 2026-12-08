@@ -21,9 +21,9 @@ const FIX = JSON.parse(readFileSync(new URL("./fixtures/fx-naira-2026-12-06.json
 const DAY_START = Date.parse("2026-12-06T00:00:00Z") / 1000;
 const NOW = Date.parse("2026-12-07T08:00:00Z");
 
-/** A chain where block `firstBlock` is at 00:00 UTC Dec 6 and each block is one second; its head is NOW. */
-function answer(body: { method: string; params: unknown[] }): { status: number; json: unknown } {
-  const head = FIX.firstBlock + (NOW / 1000 - DAY_START);
+/** A chain where block `firstBlock` is at 00:00 UTC Dec 6 and each block is one second; its head is `now`. */
+function answer(body: { method: string; params: unknown[] }, now = NOW): { status: number; json: unknown } {
+  const head = FIX.firstBlock + (now / 1000 - DAY_START);
   const ok = (result: unknown) => ({ status: 200, json: { jsonrpc: "2.0", id: 1, result } });
   if (body.method === "eth_blockNumber") return ok(`0x${head.toString(16)}`);
   if (body.method === "eth_getBlockByNumber") {
@@ -56,6 +56,17 @@ passed++;
 assert.ok(answers.length > 0, "every RPC call went through the recount's fetch");
 passed++;
 assert.equal(r.bytes.toString("utf8"), answers.map((a) => a + "\n").join(""), "the snapshot is every RPC answer as read");
+passed++;
+
+// Sixty days later the day is past the reader's 40 day window; the recount still reads it from the chain (Codex on #83).
+const LATER = Date.parse("2027-02-04T08:00:00Z");
+const laterFetch = (async (_url: string, init?: RequestInit) => {
+  const { status, json } = answer(JSON.parse(String(init?.body)), LATER);
+  return new Response(JSON.stringify(json), { status });
+}) as unknown as typeof fetch;
+const old = await readPeriod(def, "2026-12-06", { now: LATER, fetchImpl: laterFetch });
+assert.equal(old.error, undefined);
+assert.equal(old.value, 1460.27, "the same fix, recounted 60 days later");
 passed++;
 
 console.log(`${passed} passed`);
