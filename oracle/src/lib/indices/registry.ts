@@ -91,6 +91,8 @@ export type SourceKind =
   | { kind: "usaspending_defense"; from: string; lagDays: number }
   /** The industry family (industry.ts, Dec 7 2026). cpsc_recalls: recalls the CPSC announced, per month of the recall date. */
   | { kind: "cpsc_recalls"; from: string; lagDays: number }
+  /** The health family (health.ts, Dec 7 2026). fda_clearances: openFDA's 510(k) and De Novo decisions per month. */
+  | { kind: "fda_clearances"; from: string }
   /**
    * The startups family (startups.ts, Dec 7 2026). edgar_form_d: new Form D notices by Date Filed, Sunday to Saturday,
    * from EDGAR's quarterly form index. census_bfs_weekly: business applications, all of them, by the Census Bureau's
@@ -2252,6 +2254,40 @@ export const INDICES: IndexDef[] = [
       manipulation: "Costly. A recall is announced by the agency with the company that sold the product.",
       fallback: "A recall the CPSC posts later raises its month, and the record keeps the revision beside the original number. An answer that cannot be read leaves the month open; a month the service never answers for is void.",
       precision: "Whole recalls, each CPSC recall number once, by recall date.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "CLEARED",
+    slug: "cleared",
+    lead: true,
+    name: "FDA medical device clearances",
+    counts: "Medical device decisions the Food and Drug Administration made in a month, by decision date: every 510(k) found substantially equivalent to a device already sold, and every De Novo request granted for a new kind of device. One decision can cover several models. Counted from January 2012.",
+    why: "Most moderate-risk medical devices need one of these two FDA decisions before they can be sold in the United States.",
+    unit: ["clearance", "clearances"],
+    format: "count",
+    source: {
+      name: "US Food and Drug Administration, openFDA device 510(k) endpoint",
+      url: "https://open.fda.gov/apis/device/510k/",
+      terms: "openFDA's data is public domain, dedicated under Creative Commons CC0 1.0 Universal.",
+      termsUrl: "https://open.fda.gov/license/",
+    },
+    fetch: { kind: "fda_clearances", from: "2012-01-01" },
+    cadence: "Monthly. openFDA reloads the decisions about weekly.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 5500,
+    predict: MONTHLY_CALLS_OFF,
+    linked: ["MDT", "ABT", "SYK", "BSX", "ISRG"],
+    settlement: {
+      grade: "reference",
+      why: "The FDA's own decisions. A venue can count the same records itself.",
+      manipulation: "Costly. Each decision follows an FDA review of a maker's submission.",
+      fallback: "A month stays open until openFDA reloads 21 days or more after it ends. A decision loaded later raises its month, and the record keeps the revision beside the original number. A month openFDA never covers is void.",
+      precision: "Whole decisions, each 510(k) or De Novo number once, by decision date.",
       version: RULEBOOK_VERSION,
     },
   },

@@ -15,6 +15,7 @@ import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
 import { readBfsWeekly, readFormD } from "./startups";
 import { readDefenseObligations } from "./spending";
 import { readCpscMonths } from "./industry";
+import { readFdaClearances } from "./health";
 import { readEdgarItem, readEdgarText } from "./edgar";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
@@ -369,6 +370,8 @@ export async function readSource(
       return readDefenseObligations(f, { ...human, post: ctx.post ?? fetchPoster });
     case "cpsc_recalls":
       return readCpscMonths(f, human);
+    case "fda_clearances":
+      return readFdaClearances(f, human);
     case "edgar_8k_item":
       return readEdgarItem(f, human);
     case "edgar_text":
