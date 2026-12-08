@@ -124,9 +124,9 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 
 ## Links
 
-- **Tickerz:** https://tickerz.com, with all 50 indexes at https://tickerz.com/x
+- **Tickerz:** https://tickerz.com, with every index at https://tickerz.com/x
 - **The oracle**, every signed number: https://oracle.tickerz.com
-- **MCP server:** `https://tickerz.com/mcp` (HTTP, no key, no signup, 17 tools)
+- **MCP server:** `https://tickerz.com/mcp` (HTTP, no key, no signup; the tool list is at https://tickerz.com/.well-known/mcp.json)
 - **Claude Code plugin:** `/plugin install tickerz --marketplace tickerzhq/tickerz-open` ([plugin/README.md](plugin/README.md)), or the server alone: `claude mcp add --transport http tickerz https://tickerz.com/mcp`
 - **Skills:** `npx skills add tickerzhq/tickerz-open` ([skills/](skills)). **Cookbook:** [cookbook/](cookbook)
 - **For agents:** https://tickerz.com/llms.txt (every endpoint and how to verify), https://tickerz.com/openapi.json, https://tickerz.com/docs
