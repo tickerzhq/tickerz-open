@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@noble/post-quantum": "0.7.1",
-    "viem": "2.57.20"
+    "viem": "2.58.10"
   },
   "devDependencies": {
     "@types/node": "22.20.1",
