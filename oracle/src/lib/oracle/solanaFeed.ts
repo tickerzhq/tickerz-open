@@ -274,9 +274,10 @@ export function settledPrint(feed: FeedState, periodStart: number): FeedPrint | 
  * - a period still in the ring: a provisional may be followed by corrected, and by provisional or final only while it
  *   is the newest period on the feed; a final or corrected only by corrected, with a different value;
  * - an older period, or one that fell out of the ring: refused.
- * The case this exists for: a daily $MINTS day goes final 24 hours after it was signed, the same run that writes the
- * next day's provisional print, so by then it is no longer the newest period and the program refuses the final
- * (PeriodOutOfOrder, lib.rs:143, Dec 4 2026). The final report is still signed and served; only the feed lacks it.
+ * The case this exists for: a daily $MINTS day goes final 24 hours after it was signed, in the same run that writes the
+ * next day's provisional print. Written after that print, the final is no longer for the newest period and the program
+ * refuses it (PeriodOutOfOrder, lib.rs:143, Dec 4 2026), so the run writes the final first (run.ts, Dec 8 2026). A
+ * final refused anyway is still signed and served; only the feed lacks it.
  */
 export function feedRefusal(feed: Pick<FeedState, "prints"> | null, p: { periodStart: number; value: bigint; status: PrintStatus }): string | null {
   const latest = feed?.prints[0];
