@@ -8,13 +8,17 @@
  */
 import { indexByTicker } from "../indices/registry";
 import { scaled } from "./canonical";
-import { blsValue, BLS_FLAT_FILE, countSolanaDay, FRED_ID, readBlsFlatFile, readBlsSeries, readDolClaims, readFredSeries } from "./recount";
+import { blsValue, BLS_FLAT_FILE, countSolanaDay, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod } from "./recount";
+import { RECOUNT } from "./coverage";
 import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
 
 export type RecountResult = { value: string | null; how: string; error?: string };
 
-/** Count a report's period again from its public source. Supports the Solana signature counts, the BLS series and the Labor Department claims file. */
-export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: string; solanaHeaders?: Record<string, string>; fetchImpl?: typeof fetch } = {}): Promise<RecountResult> {
+/**
+ * Count a report's period again from its public source: the Solana signature counts, the BLS series, the Labor
+ * Department claims file, and every index of the generic path (coverage.ts RECOUNT) through readPeriod.
+ */
+export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: string; solanaHeaders?: Record<string, string>; fetchImpl?: typeof fetch; now?: number } = {}): Promise<RecountResult> {
   const def = indexByTicker(r.ticker);
   if (!def) return { value: null, how: "unknown_ticker", error: "unknown_ticker" };
   const f = def.fetch;
@@ -35,12 +39,6 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
       v = blsValue(flat.levels, month, f.transform);
       how = `BLS flat file ${f.series}`;
     }
-    if (v == null && FRED_ID[f.series]) {
-      // FRED republishes the same figures.
-      const fred = await readFredSeries(FRED_ID[f.series], { fetchImpl: opts.fetchImpl, from: `${year - 1}-01-01` });
-      v = blsValue(fred.levels, month, f.transform);
-      how = `FRED ${FRED_ID[f.series]}`;
-    }
     return { value: v == null ? null : scaled(v, r.decimals), how, error: v == null ? bls.error ?? "month_missing" : undefined };
   }
   if (f.kind === "dol_claims") {
@@ -48,6 +46,10 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
     const dol = await readDolClaims({ fetchImpl: opts.fetchImpl, since });
     const v = dol.weeks.get(r.period);
     return { value: v == null ? null : scaled(v, r.decimals), how: "Labor Department ar539.csv, initial claims summed over the states", error: v == null ? dol.error ?? "week_missing" : undefined };
+  }
+  if (r.ticker in RECOUNT) {
+    const read = await readPeriod(def, r.period, { now: opts.now ?? Date.now(), fetchImpl: opts.fetchImpl });
+    return { value: read.value == null ? null : scaled(read.value, r.decimals), how: `${def.source.name}, read again (${f.kind})`, error: read.error };
   }
   return { value: null, how: f.kind, error: "recount_not_supported" };
 }

@@ -22,7 +22,7 @@ export const COSIGN_PREFIX = "tickerz-cosign-v1:";
 export const SOLANA_PUBLISHER = "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE";
 
 export type SourceRead = {
-  /** Who served the read: "alchemy", "solana-public", "helius", "bls-api", "fred". Never a URL (it can hold a key). */
+  /** Who served the read: "alchemy", "solana-public", "helius", "bls-api", "bls-flat-file", "dol-ar539". Never a URL (it can hold a key). */
   provider: string;
   /** The value this provider's read gave, scaled like the report's value. */
   value: string;
@@ -51,8 +51,11 @@ export type Report = {
   rule: { version: number; hash: string };
   settleable: boolean;
   sources: SourceRead[];
-  /** "two_providers" (two reads agreed), "official" (one official publisher, e.g. the BLS). */
-  agreement: "two_providers" | "official";
+  /**
+   * "two_providers" (two reads agreed), "official" (one official publisher, e.g. the BLS), "record" (the number as
+   * Tickerz first published it, from the daily seal that holds it: what was published and when, not a new read).
+   */
+  agreement: "two_providers" | "official" | "record";
   published_at: string;
   publisher: string;
 };

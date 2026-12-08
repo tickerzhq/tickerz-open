@@ -1,0 +1,140 @@
+/**
+ * Which indexes the Oracle recounts in public, and why the rest are not recounted (Dec 7 2026). Three things, apart:
+ *
+ *   - Signed: every index (run.ts; founder, Dec 7 2026: if Tickerz publishes the number, the oracle signs it). An index
+ *     with no recount is signed from the record: the number as first published, from the daily seal (signRecords).
+ *   - Recounted: the run reads the source again on its own and signs only when it gives the number as first
+ *     published. Every index whose source's terms allow republishing (rights "clean" in rules.ts), plus $MINTS,
+ *     counted from the chain: RECOUNTED.
+ *   - Recounted in public and made final: tickerz-open counts it again and co-signs; then it is marked final. The
+ *     indexes the public cosigner covers: PUBLIC_COSIGNED, every index in RECOUNTED (below).
+ *   - Settleable: a market may settle on it. Only a recounted index, with clean rights, a grade above display, nothing
+ *     about deaths or violence (the registry's harm flag, and OFF_SETTLEMENT below), and no rule version still pending.
+ *     rules.ts computes it.
+ *
+ * Three recount paths. BLS, the Labor Department claims file and the Solana signature count have their own code in
+ * recount.ts (written first, Oct 7 2026). Every other recounted index goes through the generic path: recount.ts
+ * readPeriod reads the source again through the registry's own reader for its kind (fetchers.ts readSource), with the
+ * network recorded so the snapshot hash can be rebuilt, and takes the one period being signed. A new index of a kind
+ * already read needs one line in RECOUNT, nothing else. A new kind needs a line in FAMILY, so the Oracle can say what
+ * it reads.
+ *
+ * The rule (src/lib/__tests__/oracleCoverage.test.ts, and the add-index skill): every live index with clean rights is
+ * in RECOUNT or BESPOKE, and every index that is not recounted is in NOT_RECOUNTED with the plain reason.
+ *
+ * This file is copied byte for byte to tickerz-open (oracle/src/lib/oracle/coverage.ts) with the rest of the recount;
+ * scripts/oracle/open-sync.mts checks the copy. It imports the registry only.
+ */
+import { INDICES, type IndexDef } from "../indices/registry";
+
+/** Indexes with their own recount code (recount.ts and run.ts): the four BLS series, $LAYOFFS and $MINTS. */
+export const BESPOKE: readonly string[] = ["JOBS", "UNEMP", "CPI", "CORECPI", "LAYOFFS", "MINTS"];
+
+export type RecountConfig = {
+  /**
+   * How long after Tickerz first captured a number it may still be signed, in days. Defaults by cadence: a day 3, a
+   * week 10, a month 40. A first print older than this is left: the next period will be signed instead.
+   */
+  firstPrintDays?: number;
+};
+
+/**
+ * The indexes the generic path recounts. One line each; the registry's fetch definition is the rest of the config.
+ * Every one has clean rights in rules.ts (quoted clause, date read).
+ */
+export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
+  LONELY: {}, BROKE: {}, STRAPPED: {}, LASTCALL: {}, OD: {}, SHELTER: {}, SAD: {}, DARKWEB: {}, PWNED: {}, ZERODAY: {},
+  BOOM: {}, COE: {}, ROADKILL: {}, POTHOLE: {}, JUNKER: {}, LEAF: {}, ICE: {}, EVICTED: {}, TAXMAN: {}, TENTS: {},
+  EBT: {}, COYOTE: {}, TAG: {}, SPIN: {}, PARLAY: {}, KENO: {}, DUMP: {}, ROBOCAR: {}, STRAY: {}, BIGQUAKE: {},
+  PPM: {}, KPSTORM: {}, TSA: {}, EO: {}, DEFENSE: {}, FORMD: {}, NEWBIZ: {}, LEMON: {}, RECALLED: {},
+};
+
+/**
+ * The indexes the Oracle does not recount, each with the reason. Each is still published, and signed from the record
+ * as first published; a recount, and with it finality, waits on the source owner's word. The clause is in rules.ts.
+ */
+export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
+  GOON: "Read from a copy of Google's table that states no licence of its own; needs the owner's word",
+  AIGF: "Read from a copy of Google's table that states no licence of its own; needs the owner's word",
+  TILT: "The New York Gaming Commission names no licence and reserves all rights; needs its word",
+  SURRENDER: "Two of its three city files state no licence; needs their word",
+  UNDERWATER: "Maryland's file names no licence and its portal has no terms; needs the state's word",
+  BITE: "Dallas's terms are a contract with the city and name no licence; needs the city's word",
+  ROCKS: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
+  FLYBY: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
+  YESNO: "DefiLlama and Kalshi bar commercial use without written consent",
+  TRENCHES: "DefiLlama bars commercial use without written consent",
+};
+
+/**
+ * Signed, never settled: indexes about deaths or violence (founder, Nov 11 2026: watch only, never called or bet on).
+ * The registry's harm flag ($OD) is the first test; this list adds what the flag does not carry.
+ */
+export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
+  OD: "Counts deaths: signed, never settled",
+  STRAPPED: "Counts gun checks: signed, never settled",
+};
+
+/**
+ * Recounted by the run from Dec 8 2026 and settleable from the day their rule version 2 applies. Until then no human index was recounted,
+ * so version 1 of each says settleable false, however clean its source. Recounted now, with clean rights, a grade above
+ * display and nothing about deaths or violence, each qualifies; a rule change is announced on /methodology at least 14
+ * days before it applies (docs/Methodology.md, Rule changes), so version 2, which changes settleable and nothing else,
+ * applies from the date here. On that date the line goes and rules.ts adds version 2.
+ */
+/** Days between the announcement of a rule change on /methodology and the day it applies (docs/Methodology.md, Rule changes). */
+export const NOTICE_DAYS = 14;
+/** The day /methodology first shows the rule change: the day this change is pushed and merged. Move it if it merges later. */
+export const PENDING_ANNOUNCED = "2026-12-08";
+/** The day rule version 2 applies: PENDING_ANNOUNCED plus NOTICE_DAYS, never typed. */
+export const PENDING_APPLIES = new Date(Date.parse(`${PENDING_ANNOUNCED}T00:00:00Z`) + NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
+export const SETTLEABLE_PENDING: Readonly<Record<string, string>> = Object.fromEntries(
+  ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED"].map((t) => [t, PENDING_APPLIES]),
+);
+
+/** Every index the Oracle run reads again from its source before it signs, in registry order. */
+export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter((t) => BESPOKE.includes(t) || t in RECOUNT);
+
+export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
+
+/**
+ * The indexes the public recount in tickerz-open (oracle/scripts/cosign.ts) counts again and co-signs: every index in
+ * RECOUNTED, since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
+ * reader-facing and agent-facing line reads this list, never a count typed into copy (oracleCoverage.test.ts pins it).
+ */
+export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED;
+
+export const isPublicRecounted = (ticker: string) => PUBLIC_COSIGNED.includes(ticker);
+
+/** Read again by the run and signed; their public recount starts once the tickerz-open cosigner covers them. */
+export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t));
+
+/** The line each waiting index carries where it is not yet recounted in public (list_feeds not_recounted_reason). */
+export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is signed; its public recount starts once the recount in tickerz-open covers it";
+
+/** Kept off settlement whatever its rights and grade: harm to people, deaths or violence. */
+export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT;
+
+/** Who publishes the source, by source kind, so the Oracle can say what its recount reads. */
+export type Family = "portal" | "agency" | "science" | "publisher";
+export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>> = {
+  socrata_months: "portal", socrata_wide: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
+  cdc_overdose: "portal", cdc_mental_health: "portal",
+  cfpb_weekly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
+  noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", usgs_quake_months: "science",
+  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency",
+  tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
+};
+
+/** How the generic recount checks an index, in words for the feed list. */
+export const FAMILY_WORDS: Readonly<Record<Family, string>> = {
+  portal: "Official: the open data portal, read again, must match",
+  agency: "Official: the agency's own file, read again, must match",
+  science: "Official: the science agency's file, read again, must match",
+  publisher: "One publisher: its own file, read again, must match",
+};
+
+const DAYS_BY_STEP = (step: IndexDef["step"]) => (step === "month" ? 40 : step === 7 ? 10 : 3);
+
+/** Days after its first capture a number of this index may still be signed. */
+export const firstPrintDays = (def: Pick<IndexDef, "ticker" | "step">) => RECOUNT[def.ticker]?.firstPrintDays ?? DAYS_BY_STEP(def.step);
