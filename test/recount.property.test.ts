@@ -13,7 +13,8 @@ import { parseDolClaims } from "../oracle/src/lib/indices/fetchers";
 import { canonicalJson, scaled, unscaled } from "../oracle/src/lib/oracle/canonical";
 import { recount } from "../oracle/src/lib/oracle/cosign";
 import { blsValue, countSolanaDay, parseBlsFlat, readBlsSeries, snapshotHash } from "../oracle/src/lib/oracle/recount";
-import { cosign, reportHash, signReport, verifyEnvelope, verifySigned, COSIGN_PREFIX, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
+import { cosign, pqFingerprint, reportHash, signReport, verifyEnvelope, verifyPq, verifySigned, COSIGN_PREFIX, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
+import { b64encode, pqKeysFromSeed } from "../oracle/src/lib/oracle/pq";
 import { base58Decode, base58Encode } from "../oracle/src/lib/solanaTx";
 
 // oracle/ is copied from Tickerz's Next.js code, which passes cache: "no-store" to fetch. The DOM's RequestInit has
@@ -253,7 +254,7 @@ const reportArb: fc.Arbitrary<Report> = fc
 
 /** The envelope as the network delivers it: signed, co-signed, then through JSON and back. */
 function deliver(r: Report): ReportEnvelope {
-  const env = signReport(r, publisher.secret);
+  const env = signReport(r, publisher.secret, undefined, { pqSeed: null });
   env.cosignatures.push(cosign(r.finalizes ?? env.hash, cosigner.secret), cosign(r.finalizes ?? env.hash, stranger.secret));
   return JSON.parse(JSON.stringify(env)) as ReportEnvelope;
 }
@@ -264,11 +265,31 @@ await check("a signed report verifies after a trip through JSON, and only the kn
       const env = deliver(r);
       assert.equal(env.hash, reportHash(r));
       assert.equal(reportHash(reverseKeys(env.report) as Report), env.hash, "the hash does not depend on key order");
-      assert.deepStrictEqual(verifyEnvelope(env, { publisher: publisher.address, cosigners: [cosigner.address] }), { ok: true, cosigned: [cosigner.address] });
+      assert.deepStrictEqual(verifyEnvelope(env, { publisher: publisher.address, cosigners: [cosigner.address] }), { ok: true, cosigned: [cosigner.address], pq: "absent" });
       assert.deepStrictEqual(verifyEnvelope(env, { publisher: publisher.address }).cosigned, []);
       assert.equal(verifyEnvelope(env, { publisher: stranger.address }).reason, "not_the_publisher");
     }),
     { numRuns: 200 },
+  );
+});
+
+await check("a report with an ML-DSA-65 signature verifies on both, and a changed or unpinned one is refused", () => {
+  // A test seed, never the publisher's: the oracle signs with ORACLE_MLDSA_SEED, which exists only in production.
+  const seed = b64encode(new Uint8Array(32).fill(7));
+  const fp = pqFingerprint(pqKeysFromSeed(seed).publicKey);
+  fc.assert(
+    fc.property(reportArb, (r) => {
+      const env = JSON.parse(JSON.stringify(signReport(r, publisher.secret, undefined, { pqSeed: seed, pqFingerprints: [fp] }))) as ReportEnvelope;
+      assert.ok(env.signature_pq, "the envelope carries signature_pq");
+      assert.equal(verifyPq(env, [fp]), "verified");
+      assert.equal(verifyEnvelope(env, { publisher: publisher.address, pqFingerprints: [fp] }).pq, "verified");
+      assert.equal(verifyPq(env, []), "unknown_pq_key");
+      const sig = Buffer.from(env.signature_pq!.signature, "base64");
+      sig[0] ^= 1;
+      const bad = { ...env, signature_pq: { ...env.signature_pq!, signature: sig.toString("base64") } };
+      assert.equal(verifyEnvelope(bad, { publisher: publisher.address, pqFingerprints: [fp] }).reason, "bad_pq_signature");
+    }),
+    { numRuns: 5 },
   );
 });
 

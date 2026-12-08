@@ -12,9 +12,10 @@
  * on chain) can follow without a new key. EVM contracts verify secp256k1; an EIP-712 signature (evm.ts) is added to
  * the envelope once a secp256k1 key sits in a managed key service (a founder ask: it costs money).
  */
-import { createPublicKey, verify as edVerify } from "node:crypto";
+import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
 import { base58Decode, base58Encode, keypairFromSecret, signBytes } from "../solanaTx";
 import { canonicalJson, sha256Bytes } from "./canonical";
+import { b64decode, b64encode, pqKeysFromSeed, pqSign, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, PQ_SEED_ENV, type PqSigned } from "./pq";
 import type { Cadence, PrintStatus } from "./solanaFeed";
 
 export const REPORT_PREFIX = "tickerz-report-v1:";
@@ -61,7 +62,11 @@ export type Report = {
 };
 
 export type Signed = { by: string; signature: string };
-export type ReportEnvelope = { report: Report; hash: string; signature: Signed; cosignatures: Signed[] };
+/**
+ * `signature_pq` (since Dec 8 2026, pq.ts): the publisher's ML-DSA-65 signature over the same message as `signature`.
+ * Absent on reports signed before it and on runs without ORACLE_MLDSA_SEED; such reports verify on Ed25519 alone.
+ */
+export type ReportEnvelope = { report: Report; hash: string; signature: Signed; cosignatures: Signed[]; signature_pq?: PqSigned };
 
 export const reportBytes = (r: Report) => Buffer.from(canonicalJson(r), "utf8");
 export const reportHash = (r: Report) => sha256Bytes(reportBytes(r)).toString("hex");
@@ -93,13 +98,74 @@ export function checkReport(r: Report): void {
   for (const s of r.sources) if (!/^[0-9a-f]{64}$/.test(s.snapshot_sha256)) throw new Error("bad_snapshot_hash");
 }
 
-/** Signs a report with a Solana secret (the publisher's in production, a test key in tests). */
-export function signReport(r: Report, secret: string, prefix: string = REPORT_PREFIX): ReportEnvelope {
+/** sha256 of a public key's bytes, hex: the fingerprint PQ_PUBLISHER_FINGERPRINTS pins. */
+export const pqFingerprint = (publicKey: Uint8Array) => createHash("sha256").update(publicKey).digest("hex");
+
+const noted = new Set<string>();
+function noteOnce(line: string) {
+  if (noted.has(line)) return;
+  noted.add(line);
+  console.info(line);
+}
+
+/**
+ * The ML-DSA-65 signature for a report hash, or null with one log line a process saying why (no seed, a seed that is
+ * not base64 of 32 bytes, or a key whose fingerprint is not pinned). Never throws: a run without a post-quantum key
+ * signs Ed25519 only, as every report did before Dec 8 2026. The seed is never logged.
+ */
+export function pqSignature(hash: string, seed: string | undefined, fingerprints: readonly string[] = PQ_PUBLISHER_FINGERPRINTS): PqSigned | null {
+  if (!seed) {
+    noteOnce(`oracle_pq_off: ${PQ_SEED_ENV} is not set; signing Ed25519 only`);
+    return null;
+  }
+  try {
+    const keys = pqKeysFromSeed(seed);
+    const fp = pqFingerprint(keys.publicKey);
+    if (!fingerprints.includes(fp)) {
+      noteOnce(`oracle_pq_key_not_published: key ${fp} is not in PQ_PUBLISHER_FINGERPRINTS; signing Ed25519 only`);
+      return null;
+    }
+    return { scheme: PQ_SCHEME, public_key: b64encode(keys.publicKey), signature: b64encode(pqSign(signingMessage(hash), keys.secretKey)) };
+  } catch (e) {
+    noteOnce(`oracle_pq_failed: ${e instanceof Error ? e.message.slice(0, 80) : "error"}; signing Ed25519 only`);
+    return null;
+  }
+}
+
+/**
+ * Signs a report with a Solana secret (the publisher's in production, a test key in tests), and with the publisher's
+ * ML-DSA-65 key when ORACLE_MLDSA_SEED is set (`opts.pqSeed` in tests; null turns it off). Co-signatures stay Ed25519.
+ */
+export function signReport(r: Report, secret: string, prefix: string = REPORT_PREFIX, opts: { pqSeed?: string | null; pqFingerprints?: readonly string[] } = {}): ReportEnvelope {
   checkReport(r);
   const kp = keypairFromSecret(secret);
   if (prefix === REPORT_PREFIX && kp.address !== r.publisher) throw new Error("publisher_mismatch");
   const hash = reportHash(r);
-  return { report: r, hash, signature: { by: kp.address, signature: base58Encode(signBytes(kp.privateKey, signingMessage(hash, prefix))) }, cosignatures: [] };
+  const env: ReportEnvelope = { report: r, hash, signature: { by: kp.address, signature: base58Encode(signBytes(kp.privateKey, signingMessage(hash, prefix))) }, cosignatures: [] };
+  if (prefix === REPORT_PREFIX && opts.pqSeed !== null) {
+    // An explicit pqSeed (the caller's injected env) wins, even when undefined; only without one is process.env read.
+    const pq = pqSignature(hash, "pqSeed" in opts ? opts.pqSeed : process.env[PQ_SEED_ENV], opts.pqFingerprints);
+    if (pq) env.signature_pq = pq;
+  }
+  return env;
+}
+
+/**
+ * Checks an envelope's ML-DSA-65 signature: "absent" when it has none (a report from before Dec 8 2026, or a run
+ * without the key), "verified" when the key's fingerprint is pinned and the signature is over the report's message,
+ * otherwise the reason it fails. Never throws.
+ */
+export function verifyPq(env: Pick<ReportEnvelope, "hash" | "signature_pq">, fingerprints: readonly string[] = PQ_PUBLISHER_FINGERPRINTS): "absent" | "verified" | "unknown_pq_key" | "bad_pq_signature" {
+  const pq = env.signature_pq;
+  if (pq == null) return "absent";
+  try {
+    if (pq.scheme !== PQ_SCHEME) return "bad_pq_signature";
+    const pub = b64decode(pq.public_key);
+    if (!fingerprints.includes(pqFingerprint(pub))) return "unknown_pq_key";
+    return pqVerify(b64decode(pq.signature), signingMessage(env.hash), pub) ? "verified" : "bad_pq_signature";
+  } catch {
+    return "bad_pq_signature";
+  }
 }
 
 /** A co-signature over a report hash: the public recount's key says it counted the same value. */
@@ -128,13 +194,20 @@ export function verifySigned(hash: string, sig: Signed, prefix: string = REPORT_
  * is valid and from a known recount key. Co-signatures are over the provisional report's hash: on a final report,
  * that is `finalizes`.
  */
-export function verifyEnvelope(env: ReportEnvelope, opts: { publisher?: string; cosigners?: readonly string[] } = {}): { ok: boolean; reason?: string; cosigned: string[] } {
+export function verifyEnvelope(
+  env: ReportEnvelope,
+  opts: { publisher?: string; cosigners?: readonly string[]; pqFingerprints?: readonly string[]; requirePq?: boolean } = {},
+): { ok: boolean; reason?: string; cosigned: string[]; pq?: "absent" | "verified" } {
   const publisher = opts.publisher ?? SOLANA_PUBLISHER;
   if (reportHash(env.report) !== env.hash) return { ok: false, reason: "hash_mismatch", cosigned: [] };
   if (env.signature.by !== publisher || env.report.publisher !== publisher) return { ok: false, reason: "not_the_publisher", cosigned: [] };
   if (!verifySigned(env.hash, env.signature)) return { ok: false, reason: "bad_signature", cosigned: [] };
+  // Both signatures, when the report carries both: a post-quantum signature that is there must be valid.
+  const pq = verifyPq(env, opts.pqFingerprints);
+  if (pq !== "absent" && pq !== "verified") return { ok: false, reason: pq, cosigned: [] };
+  if (opts.requirePq && pq === "absent") return { ok: false, reason: "no_pq_signature", cosigned: [] };
   const known = new Set(opts.cosigners ?? []);
   const target = env.report.finalizes ?? env.hash;
   const cosigned = env.cosignatures.filter((c) => known.has(c.by) && verifySigned(target, c, COSIGN_PREFIX)).map((c) => c.by);
-  return { ok: true, cosigned };
+  return { ok: true, cosigned, pq };
 }
