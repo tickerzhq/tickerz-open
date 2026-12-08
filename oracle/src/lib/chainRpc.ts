@@ -54,6 +54,8 @@ export const drpcKey = (env: Env = process.env) => {
 export const SECRET_ENV = [
   "ALCHEMY_API_KEY", "HELIUS_API_KEY", "DRPC_API_KEY", "DRPC_NODE_CORE_API_KEY", "DRPC_NODE_CLOUD_API_KEY", "DRPC_STATS_API_KEY",
   "DRPC_URL_ETH_MAINNET",
+  // Dec 7 2026: EIA's API key, sent in the query string by $GRID's reader (src/lib/indices/energy.ts).
+  "EIA_API_KEY",
 ] as const;
 
 /** The Alchemy endpoint for a chain, or null when no key is set. */

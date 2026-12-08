@@ -87,6 +87,8 @@ export type SourceKind =
    */
   | { kind: "tsa_checkpoint"; from: string }
   | { kind: "fr_executive_orders"; from: string; settleDays: number }
+  /** The energy family (energy.ts, Dec 7 2026). eia_grid_weekly: the Lower 48's daily electricity demand, a week's average. */
+  | { kind: "eia_grid_weekly"; from: string }
   /** Government money (spending.ts, Dec 7 2026). usaspending_defense: the Defense Department's contract obligations per month. */
   | { kind: "usaspending_defense"; from: string; lagDays: number }
   /** The industry family (industry.ts, Dec 7 2026). cpsc_recalls: recalls the CPSC announced, per month of the recall date. */
@@ -323,6 +325,14 @@ export type IndexDef = {
    * that lands days late is SEE and listed names only. A count of harm to people is never called.
    */
   predict: { on: true } | { on: false; why: string };
+  /**
+   * A source that needs a key: the environment variable that holds it, named only (TICKERZ.md section 6). Where it is
+   * unset the run does not ask the source and says so (report.read: "source_key_not_set"), never an error, and the
+   * reader never falls back to a shared demo key. pending: the key is not set in production yet, so the index stays
+   * out of the Close (close.ts, inClose) and takes no calls until the PR that follows the key removes it and turns
+   * predict on. $GRID and EIA_API_KEY, Dec 8 2026.
+   */
+  sourceKey?: { env: string; pending?: true };
   /**
    * Listed stocks and tokens in the same business. Linked when they are on the Terminal, plain text otherwise. No
    * link between an index and these prices has been measured.
@@ -2083,6 +2093,43 @@ export const INDICES: IndexDef[] = [
     },
   },
   {
+    ticker: "GRID",
+    slug: "grid",
+    lead: true,
+    name: "US electricity demand a day",
+    counts: "Electricity the Lower 48 states used a day, averaged over the week Sunday to Saturday, in gigawatt hours: the seven daily demand totals the Energy Information Administration publishes. Days run midnight to midnight Eastern time. Counted from the week ending January 12 2019.",
+    why: "Data centers, factories, air conditioners and heaters all draw on the grid.",
+    unit: ["gigawatt hour", "gigawatt hours"],
+    format: "count",
+    source: {
+      name: "US Energy Information Administration, Hourly Electric Grid Monitor (form EIA-930), daily demand, United States Lower 48",
+      url: "https://www.eia.gov/electricity/gridmonitor/",
+      terms: "US government work. EIA: U.S. government publications are in the public domain and are not subject to copyright protection.",
+      termsUrl: "https://www.eia.gov/about/copyrights_reuse.php",
+      attribution: "Source: U.S. Energy Information Administration, Hourly Electric Grid Monitor.",
+    },
+    fetch: { kind: "eia_grid_weekly", from: "2019-01-01" },
+    cadence: "Weekly. EIA posts a day's demand the next day; a week prints once its Saturday is in.",
+    step: 7,
+    baseline: "weekly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 12,
+    window: 2900,
+    // Off until EIA_API_KEY is set in production (TICKERZ.md section 12): with no key there is no number to call.
+    predict: { on: false, why: "Calls open once Tickerz reads EIA's data on its own key." },
+    sourceKey: { env: "EIA_API_KEY", pending: true },
+    linked: ["VST", "CEG", "NRG", "NEE", "DUK", "SO"],
+    settlement: {
+      grade: "reference",
+      why: "The federal energy agency's own total of what the grid operators report. A venue can read the same series through EIA's API.",
+      manipulation: "Not practical from outside the grid operators. A grid operator that misreports its hours would move it, and EIA revises such reports.",
+      fallback: "A week stays open until all seven of its days are posted. Grid operators revise their hourly reports, and the record keeps each revision beside the original number. A week with a day EIA never posts is void.",
+      precision: "Gigawatt hours a day: seven daily totals in megawatt hours summed, divided by seven and by 1,000, rounded to the nearest whole number, half up.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
     ticker: "FORMD",
     slug: "formd",
     lead: true,
@@ -2846,6 +2893,13 @@ export const RETIRED_SEE_ONLY: readonly string[] = ["CRIME"];
 export function seeOnlyTicker(ticker: string): boolean {
   const t = ticker.replace(/^\$/, "").toUpperCase();
   return Boolean(indexByTicker(t)?.harm) || RETIRED_SEE_ONLY.includes(t);
+}
+
+/** What a run's report says for an index whose source key is unset (IndexDef.sourceKey): skipped, not failed. */
+export const SOURCE_KEY_NOT_SET = "source_key_not_set";
+/** Whether an index's source key, if it needs one, is set. Reads the variable's presence only; the value is never shown. */
+export function sourceKeySet(def: Pick<IndexDef, "sourceKey">, env: Record<string, string | undefined> = process.env): boolean {
+  return !def.sourceKey || Boolean(env[def.sourceKey.env]?.trim());
 }
 
 /** A level as the API may serve it: null when the source's terms keep levels out of the API (source.withheld). */

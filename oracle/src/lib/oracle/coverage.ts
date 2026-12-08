@@ -47,6 +47,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   BOOM: {}, COE: {}, ROADKILL: {}, POTHOLE: {}, JUNKER: {}, LEAF: {}, ICE: {}, EVICTED: {}, TAXMAN: {}, TENTS: {},
   EBT: {}, COYOTE: {}, TAG: {}, SPIN: {}, PARLAY: {}, KENO: {}, DUMP: {}, ROBOCAR: {}, STRAY: {}, BIGQUAKE: {},
   PPM: {}, KPSTORM: {}, TSA: {}, EO: {}, DEFENSE: {}, FORMD: {}, NEWBIZ: {}, LEMON: {}, RECALLED: {}, CLEARED: {},
+  GRID: {},
 };
 
 /**
@@ -89,7 +90,7 @@ export const PENDING_ANNOUNCED = "2026-12-08";
 /** The day rule version 2 applies: PENDING_ANNOUNCED plus NOTICE_DAYS, never typed. */
 export const PENDING_APPLIES = new Date(Date.parse(`${PENDING_ANNOUNCED}T00:00:00Z`) + NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
 export const SETTLEABLE_PENDING: Readonly<Record<string, string>> = Object.fromEntries(
-  ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED"].map((t) => [t, PENDING_APPLIES]),
+  ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID"].map((t) => [t, PENDING_APPLIES]),
 );
 
 /** Every index the Oracle run reads again from its source before it signs, in registry order. */
@@ -122,7 +123,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   cdc_overdose: "portal", cdc_mental_health: "portal",
   cfpb_weekly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", usgs_quake_months: "science",
-  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency",
+  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
 };
 
