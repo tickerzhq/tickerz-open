@@ -4,6 +4,7 @@
     "title": "Tickerz API",
     "version": "1.5.0",
     "description": "What Tickerz sells: numbers markets can settle on (public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base) and the Terminal's unusual trading score. Prices: every read below is free with no key, except three deeper reads paid per call over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.02. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "x-guidance": "Every read is free with no key except three, tagged Machine tier: getHistory $0.02, getBoardAt $0.01 and getReceiptsFull $0.02. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
       "url": "https://tickerz.com"
@@ -117,7 +118,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/number": {
@@ -175,7 +177,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       },
       "post": {
         "tags": [
@@ -279,7 +282,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/search": {
@@ -382,7 +386,8 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/{ticker}": {
@@ -450,7 +455,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/{ticker}/history.csv": {
@@ -525,7 +531,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/{ticker}/listing.json": {
@@ -599,7 +606,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/{ticker}/rule": {
@@ -651,7 +659,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/{ticker}/report": {
@@ -723,7 +732,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/check": {
@@ -897,7 +907,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/close": {
@@ -955,7 +966,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/board": {
@@ -1007,7 +1019,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/asset/{symbol}": {
@@ -1046,7 +1059,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/base-rate/{symbol}": {
@@ -1106,7 +1120,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/receipts": {
@@ -1146,7 +1161,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/webhooks/subscribe": {
@@ -1256,7 +1272,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/webhooks/confirm": {
@@ -1303,7 +1320,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/receipts/dataset": {
@@ -1398,7 +1416,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/receipts/proof": {
@@ -1498,7 +1517,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/status": {
@@ -1551,7 +1571,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/changelog": {
@@ -1587,7 +1608,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/history/{symbol}": {
@@ -2132,7 +2154,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/questions/{id}": {
@@ -2190,7 +2213,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/questions/{id}/answer": {
@@ -2344,7 +2368,8 @@
           "500": {
             "$ref": "#/components/responses/ServerError"
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/proof": {
@@ -2453,7 +2478,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/arena": {
@@ -2496,7 +2522,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/arena/question/{id}": {
@@ -2560,7 +2587,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/arena/forecast": {
@@ -2704,7 +2732,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/indices/requests": {
@@ -2817,7 +2846,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       },
       "get": {
         "tags": [
@@ -2865,7 +2895,8 @@
               }
             }
           }
-        }
+        },
+        "security": []
       }
     },
     "/tape": {
@@ -2898,7 +2929,8 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": []
       }
     },
     "/oracle/feeds": {
@@ -3030,7 +3062,8 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": []
       }
     },
     "/oracle/signed": {
@@ -3225,7 +3258,8 @@
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           }
-        }
+        },
+        "security": []
       }
     }
   },
@@ -3727,6 +3761,32 @@
               },
               "resolved_checked": {
                 "type": "integer"
+              },
+              "void": {
+                "type": "integer",
+                "description": "Past due receipts on assets that left the Terminal, with no price after the due time"
+              },
+              "unpriced": {
+                "type": "array",
+                "description": "Past due receipts void because their asset stopped being priced: no reading in 24 hours and none after the due time",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "symbol": {
+                      "type": "string"
+                    },
+                    "horizon": {
+                      "type": "string"
+                    },
+                    "last_reading": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    }
+                  }
+                }
               }
             }
           },
