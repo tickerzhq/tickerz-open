@@ -1,6 +1,6 @@
 /**
- * One reader per source kind. Each returns observations: one number per period. A day is UTC for Wikimedia,
- * DefiLlama and the live sources, and the city's own local date for Chicago and NYC data, as the cities publish it.
+ * One reader per source kind. Each returns observations: one number per period. A day is UTC for DefiLlama and the
+ * live sources, and the city's own local date for Chicago and NYC data, as the cities publish it.
  * A week (the claims file) is keyed by the Saturday it ends on, as the Department of Labor reports it.
  *
  * The parsers are pure and exported for the tests (src/lib/__tests__/indices.test.ts). The network goes through
@@ -9,7 +9,15 @@
  * in (trailingPartial) and any date on or after today for a daily source.
  */
 import type { IndexDef } from "./registry";
-import { alchemyTurn, bodyCu, isAlchemy, logFallback, solanaRpcs, type Env } from "../chainRpc";
+import { fetchBytes, readCfpbWeekly, readCrux, readLonely, readMentalHealthVisits, readNics, readNySports, readOverdose, readShelter, readTexasReceipts, type BytesGetter, type HumanCtx } from "./human";
+import { readCloseApproaches, readCo2Monthly, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
+import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
+import { readBfsWeekly, readFormD } from "./startups";
+import { readDefenseObligations } from "./spending";
+import { readCpscMonths } from "./industry";
+import { readEdgarItem, readEdgarText } from "./edgar";
+import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
+import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 
 export type Observation = {
   /** UTC day, YYYY-MM-DD. For a weekly source, the Saturday the week ends on. */
@@ -24,13 +32,46 @@ export type Observation = {
 
 export type Getter = (url: string, headers?: Record<string, string>, opts?: { timeoutMs?: number }) => Promise<{ status: number; text: string }>;
 
-/** Wikimedia asks every client for a User-Agent with a contact. */
+/** Every source is asked with a User-Agent that names Tickerz and a contact. */
 export const USER_AGENT = "TickerzIndexBot/1.0 (https://tickerz.com; desk@tickerz.com)";
 
 export const fetchGetter: Getter = async (url, headers = {}, opts = {}) => {
   const res = await fetch(url, { headers: { "user-agent": USER_AGENT, ...headers }, cache: "no-store", signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000) });
   return { status: res.status, text: await res.text() };
 };
+
+/** Answers a public data portal gives while it is busy or rate limiting. */
+export const BUSY_STATUS = new Set([429, 500, 502, 503, 504]);
+
+/**
+ * One ask, and one more after `waitMs` when the portal answers busy (BUSY_STATUS) or the ask runs out of time, if at
+ * least `minTryMs` of `budgetMs` is left by then. Each ask gets `tryMs`, or what is left of the budget when that is
+ * less. Any other answer, and any other failure, is returned or thrown as it came. Dec 7 2026: NYC's open data portal
+ * answered the $SHELTER query in 1 to 7 s, in 19 s, or 503 in under a second, one ask after another, and Chicago's
+ * answered $POTHOLE with a 503 at 17:40 UTC; one ask of 20 s failed the run, while a second ask usually answered.
+ */
+export async function askPatiently(
+  get: Getter,
+  url: string,
+  opts: { tryMs: number; budgetMs: number; waitMs?: number; minTryMs?: number; now?: () => number; sleep?: (ms: number) => Promise<void> },
+): Promise<{ status: number; text: string }> {
+  const now = opts.now ?? Date.now;
+  const sleep = opts.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
+  const waitMs = opts.waitMs ?? 1_500;
+  const minTryMs = opts.minTryMs ?? 4_000;
+  const end = now() + opts.budgetMs;
+  const ask = () => get(url, {}, { timeoutMs: Math.max(1, Math.min(opts.tryMs, end - now())) });
+  const roomForAnother = () => end - now() - waitMs >= minTryMs;
+  try {
+    const first = await ask();
+    if (!BUSY_STATUS.has(first.status) || !roomForAnother()) return first;
+  } catch (e) {
+    const timedOut = (e as { name?: unknown } | null)?.name === "TimeoutError";
+    if (!timedOut || !roomForAnother()) throw e;
+  }
+  await sleep(waitMs);
+  return ask();
+}
 
 /** The claims file is about 13 MB; it gets most of the cron's 60 seconds. */
 export const LARGE_FILE_TIMEOUT_MS = 45_000;
@@ -59,20 +100,7 @@ function json(res: { status: number; text: string }, what: string): unknown {
 // Parsers (pure)
 // ---------------------------------------------------------------------------------------------------------------
 
-/** Wikimedia per-article daily pageviews: { items: [{ timestamp: "2026092200", views }] } to period and views. */
-export function parseWikimedia(body: unknown): Map<string, number> {
-  const out = new Map<string, number>();
-  const items = (body as { items?: { timestamp?: string; views?: number }[] })?.items ?? [];
-  for (const it of items) {
-    const ts = String(it.timestamp ?? "");
-    const v = Number(it.views);
-    if (!/^\d{10}$/.test(ts) || !Number.isFinite(v)) continue;
-    out.set(`${ts.slice(0, 4)}-${ts.slice(4, 6)}-${ts.slice(6, 8)}`, v);
-  }
-  return out;
-}
-
-/** Several articles added together, only on days every article has. */
+/** Several series added together, only on days every series has. */
 export function sumArticles(series: Map<string, number>[]): Map<string, number> {
   const out = new Map<string, number>();
   if (!series.length) return out;
@@ -226,23 +254,17 @@ export function completeDays(series: Map<string, number>, today: string, trailin
 // Readers
 // ---------------------------------------------------------------------------------------------------------------
 
-const ymd = (period: string) => period.replaceAll("-", "");
 
-export async function readSource(def: IndexDef, ctx: { now: number; get: Getter; window?: number }): Promise<Observation[]> {
+export async function readSource(
+  def: IndexDef,
+  ctx: { now: number; get: Getter; window?: number; /** For files that are not text. */ bytes?: BytesGetter; /** Periods already on file. */ have?: ReadonlySet<string>; /** For a source that answers only a POST ($DEFENSE). */ post?: Poster },
+): Promise<Observation[]> {
   const today = dayOf(ctx.now);
   const window = ctx.window ?? def.window;
+  const human: HumanCtx = { now: ctx.now, get: ctx.get, bytes: ctx.bytes ?? fetchBytes, window, have: ctx.have ?? new Set() };
   const since = addDays(today, -window);
   const f = def.fetch;
   switch (f.kind) {
-    case "wikimedia": {
-      const end = addDays(today, -1);
-      const series: Map<string, number>[] = [];
-      for (const article of f.articles) {
-        const url = `https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(article)}/daily/${ymd(since)}/${ymd(end)}`;
-        series.push(parseWikimedia(json(await ctx.get(url), "wikimedia")));
-      }
-      return completeDays(sumArticles(series), today, def.trailingPartial);
-    }
     case "socrata": {
       const where = [`${f.dateField}>='${since}T00:00:00'`, f.where].filter(Boolean).join(" AND ");
       const params = new URLSearchParams({
@@ -277,8 +299,8 @@ export async function readSource(def: IndexDef, ctx: { now: number; get: Getter;
       // A running count needs its cursor: the cron reads it through advanceChain, never here.
       throw new SourceError("solana_sigs_reads_through_the_cursor");
     case "base_x402":
-      // Read hour by hour by /api/cron/machines, which writes the complete days itself.
-      throw new SourceError("base_x402_reads_through_the_machines_cron");
+      // $GIGS and $WAGE, retired: their reader was removed on Nov 18 2026, so nothing reads this kind.
+      throw new SourceError("base_x402_retired");
     case "dol_claims": {
       const res = await ctx.get("https://oui.doleta.gov/unemploy/csv/ar539.csv", {}, { timeoutMs: LARGE_FILE_TIMEOUT_MS });
       if (res.status !== 200) throw new SourceError(`dol_http_${res.status}`);
@@ -288,6 +310,69 @@ export async function readSource(def: IndexDef, ctx: { now: number; get: Getter;
     case "bls":
       // All four series go out in one POST from the cron (bls.ts). A call here would spend four queries.
       throw new SourceError("bls_reads_as_a_batch");
+    // The human indexes (human.ts). Each reader drops what is still filling in by its own rule.
+    case "crux_top":
+      return readCrux(f, human);
+    case "ny_sports":
+      return readNySports(human);
+    case "cfpb_weekly":
+      return readCfpbWeekly(f, human, def.trailingPartial);
+    case "nics":
+      return readNics(human);
+    case "tx_bars":
+      return readTexasReceipts(human);
+    case "cdc_overdose":
+      return readOverdose(human);
+    case "cdc_mental_health":
+      return readMentalHealthVisits(human);
+    case "nyc_shelter":
+      return readShelter(human);
+    case "census_lonely":
+      return readLonely(human);
+    case "tor_onions":
+      return readTorOnions(human);
+    case "hibp":
+      return readHibp(human);
+    case "cisa_kev":
+      return readKev(human);
+    case "sg_coe":
+      return readCoe(f, human);
+    case "socrata_months":
+      return readSocrataMonths(f, human);
+    case "statcan_vector":
+      return readStatcanVector(f, human);
+    case "nsidc_extent":
+      return readSeaIce(human);
+    case "ny_snap":
+      return readNySnap(f, human);
+    case "socrata_wide":
+      return readSocrataWide(f, human);
+    case "jpl_neo_first_obs":
+      return readNeoFirstObs(f, human);
+    case "jpl_close_approaches":
+      return readCloseApproaches(f, human);
+    case "usgs_quake_months":
+      return readQuakeMonths(f, human);
+    case "noaa_co2_monthly":
+      return readCo2Monthly(f, human);
+    case "gfz_kp_storms":
+      return readKpStorms(f, human);
+    case "tsa_checkpoint":
+      return readTsaWeekly(f, human);
+    case "fr_executive_orders":
+      return readFrExecutiveOrders(f, human);
+    case "edgar_form_d":
+      return readFormD(f, human);
+    case "census_bfs_weekly":
+      return readBfsWeekly(f, human);
+    case "usaspending_defense":
+      return readDefenseObligations(f, { ...human, post: ctx.post ?? fetchPoster });
+    case "cpsc_recalls":
+      return readCpscMonths(f, human);
+    case "edgar_8k_item":
+      return readEdgarItem(f, human);
+    case "edgar_text":
+      return readEdgarText(f, human);
   }
 }
 
@@ -298,27 +383,40 @@ export async function readSource(def: IndexDef, ctx: { now: number; get: Getter;
 export type Poster = (url: string, body: string, opts?: { timeoutMs?: number; headers?: Record<string, string> }) => Promise<{ status: number; text: string }>;
 
 export const fetchPoster: Poster = async (url, body, opts = {}) => {
-  // Alchemy's free plan meters compute units a second: each call waits its turn (src/lib/chainRpc.ts).
-  if (isAlchemy(url)) {
-    let parsed: unknown = null;
-    try { parsed = JSON.parse(body); } catch { /* not JSON: costed as one call */ }
-    await alchemyTurn(bodyCu(parsed));
+  let parsed: unknown = null;
+  try { parsed = JSON.parse(body); } catch { /* not JSON: costed as one call */ }
+  // dRPC's free plan answers batches of at most 3: a larger batch goes as several, answers joined (src/lib/chainRpc.ts).
+  if (isDrpc(url) && Array.isArray(parsed) && parsed.length > 3) {
+    let failed: { status: number; text: string } | null = null;
+    const joined = await drpcSplit(parsed, async (part) => {
+      if (failed) return [];
+      const r = await postOnce(url, JSON.stringify(part), part, opts);
+      if (r.status !== 200) { failed = r; return []; }
+      try { return JSON.parse(r.text) as unknown; } catch { failed = { status: 200, text: r.text }; return []; }
+    });
+    return failed ?? { status: 200, text: JSON.stringify(joined) };
   }
+  return postOnce(url, body, parsed, opts);
+};
+
+async function postOnce(url: string, body: string, parsed: unknown, opts: { timeoutMs?: number; headers?: Record<string, string> }): Promise<{ status: number; text: string }> {
+  // Alchemy's compute units a second and Helius's calls a second: each call waits its turn (src/lib/chainRpc.ts).
+  await providerTurn(url, parsed);
   const res = await fetch(url, {
     method: "POST",
-    headers: { "content-type": "application/json", "user-agent": USER_AGENT, ...opts.headers },
+    headers: { "content-type": "application/json", "user-agent": USER_AGENT, ...rpcHeaders(url), ...opts.headers },
     body,
     cache: "no-store",
     signal: AbortSignal.timeout(opts.timeoutMs ?? 20_000),
   });
   return { status: res.status, text: await res.text() };
-};
+}
 
 /**
  * Public Solana JSON RPC endpoints, in order. It allows about 100 requests per 10 seconds per address and 40 for one
  * method. PublicNode was the second until Oct 6 2026: its terms bar "data mining, robots, scraping, or similar data
- * gathering" (publicnode.com/terms), so a day it served could not be settled (issue #678). With ALCHEMY_API_KEY set,
- * Alchemy is asked first (solanaRpcs in chainRpc.ts).
+ * gathering" (publicnode.com/terms), so a day it served could not be settled (issue #678). With HELIUS_API_KEY set,
+ * Helius is asked first and Alchemy last; with only ALCHEMY_API_KEY, Alchemy first (solanaRpcs in chainRpc.ts).
  */
 export const SOLANA_RPC: readonly string[] = ["https://api.mainnet-beta.solana.com"];
 /** getSignaturesForAddress returns at most this many per call. */
@@ -375,10 +473,10 @@ export type RpcCtx = {
 const realSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * One JSON-RPC client over the endpoints: Alchemy first when ALCHEMY_API_KEY is set, then the public ones
- * (src/lib/chainRpc.ts). A 429 waits backoffMs and retries once; a second refusal, any other status or an RPC error
+ * One JSON-RPC client over the endpoints: Helius first when HELIUS_API_KEY is set (Alchemy last), else Alchemy first
+ * when ALCHEMY_API_KEY is set, then the public ones (src/lib/chainRpc.ts). A 429 waits backoffMs and retries once; a second refusal, any other status or an RPC error
  * moves to the next endpoint, which is kept for the rest of the run (and logged as rpc_fallback when it leaves
- * Alchemy). Throws when every endpoint refuses.
+ * a keyed provider). Throws when every endpoint refuses.
  */
 export function solanaRpc(ctx: RpcCtx & { env?: Env }) {
   const endpoints = ctx.endpoints ?? solanaRpcs(SOLANA_RPC, ctx.env ?? process.env);
@@ -387,11 +485,11 @@ export function solanaRpc(ctx: RpcCtx & { env?: Env }) {
   let at = 0;
   let id = 0;
   // fellBack: a later endpoint answered at least once this run (the cursor only moves forward), so the read did not
-  // come from the first endpoint alone. $MINTS's licensing turns on it (#678). With ALCHEMY_API_KEY set the first
-  // endpoint is Alchemy, so it means a public endpoint served part of the run.
+  // come from the first endpoint alone. $MINTS's licensing turns on it (#678): with HELIUS_API_KEY set the first
+  // endpoint is Helius, the source of record, so it means another endpoint served part of the run.
   const state = { calls: 0, retries: 0, endpoint: () => endpoints[at], fellBack: () => at > 0 };
   const leave = (why: string) => {
-    if (isAlchemy(endpoints[at]) && at + 1 < endpoints.length) logFallback("solana", endpoints[at], endpoints[at + 1], why);
+    if (isKeyed(endpoints[0]) && at + 1 < endpoints.length) logFallback("solana", endpoints[at], endpoints[at + 1], why);
   };
   async function call<T>(method: string, params: unknown[]): Promise<T> {
     let last = "no_endpoint";

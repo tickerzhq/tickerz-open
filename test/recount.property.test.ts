@@ -672,7 +672,7 @@ await check("a recount of any signed ticker, whatever the sources answer, ends t
   );
 });
 
-await check("a BLS API answer with no months falls back to the flat file, then FRED; a page that is not JSON never gives a value", async () => {
+await check("a BLS API answer with no months falls back to the flat file, never to FRED; a page that is not JSON never gives a value", async () => {
   const jobs = { ticker: "JOBS", period: "2026-10-01", decimals: 0 } as Report;
   const flat = flatText([{ series: "CES0000000001", year: 2026, period: "M09", value: 159540 }, { series: "CES0000000001", year: 2026, period: "M10", value: 159705 }], "\n");
   const fred = "observation_date,PAYEMS\n2026-09-01,159540\n2026-10-01,159705\n";
@@ -684,7 +684,14 @@ await check("a BLS API answer with no months falls back to the flat file, then F
   });
   const capped = JSON.stringify({ status: "REQUEST_NOT_PROCESSED", message: ["The daily threshold for total number of requests allocated has been reached."], Results: {} });
   assert.deepStrictEqual(await recount(jobs, { fetchImpl: answers(capped, 200) }), { value: "165000", how: "BLS flat file CES0000000001", error: undefined });
-  assert.deepStrictEqual(await recount(jobs, { fetchImpl: answers(capped, 404) }), { value: "165000", how: "FRED PAYEMS", error: undefined });
+  // The recount reads the Bureau only (FRED's terms forbid commercial use without the Bank's consent): with both Bureau
+  // reads empty the month is missing, and FRED is never asked.
+  const hosts: string[] = [];
+  const noBureau = answers(capped, 404);
+  const watched = (async (url: string, init?: RequestInit) => { hosts.push(new URL(String(url)).host); return noBureau(url, init); }) as typeof noBureau;
+  const missing = await recount(jobs, { fetchImpl: watched });
+  assert.equal(missing.value, null);
+  assert.ok(!hosts.includes("fred.stlouisfed.org"), hosts.join(" "));
   const html = "<html><body>Service busy</body></html>";
   for (const r of [jobs, { ticker: "MINTS", period: "2026-11-17", decimals: 0 } as Report]) {
     const o = await outcome(() => recount(r, { solanaRpc: RPC, fetchImpl: answers(html, 404) }));

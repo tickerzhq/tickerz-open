@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import { addressBytes, base58Encode, compactU16 } from "../solanaTx";
 
-/** The program's address. Devnet and local only until the mainnet deploy (a founder ask: the deploy costs SOL). */
+/** The program's address, the same on Solana mainnet (deployed Dec 2 2026), devnet and a local validator. */
 export const ORACLE_PROGRAM_ID = "838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o";
 export const SYSTEM_PROGRAM = "11111111111111111111111111111111";
 export const BPF_UPGRADEABLE_LOADER = "BPFLoaderUpgradeab1e11111111111111111111111";
@@ -264,6 +264,33 @@ export function decodeFeed(data: Uint8Array): FeedState {
 export function settledPrint(feed: FeedState, periodStart: number): FeedPrint | null {
   if (!feed.settleable) return null;
   return feed.prints.find((p) => p.periodStart === periodStart && p.status !== "provisional") ?? null;
+}
+
+/**
+ * Why the program would refuse this print on this feed, by its error name, or null when it takes it. The same rule as
+ * check_publish in oracle/programs/tickerz_oracle/src/lib.rs, read against the feed as it stands, so the writer never
+ * sends a transaction the program must refuse:
+ * - a new period, later than the newest held: provisional or final, never corrected;
+ * - a period still in the ring: a provisional may be followed by corrected, and by provisional or final only while it
+ *   is the newest period on the feed; a final or corrected only by corrected, with a different value;
+ * - an older period, or one that fell out of the ring: refused.
+ * The case this exists for: a daily $MINTS day goes final 24 hours after it was signed, the same run that writes the
+ * next day's provisional print, so by then it is no longer the newest period and the program refuses the final
+ * (PeriodOutOfOrder, lib.rs:143, Dec 4 2026). The final report is still signed and served; only the feed lacks it.
+ */
+export function feedRefusal(feed: Pick<FeedState, "prints"> | null, p: { periodStart: number; value: bigint; status: PrintStatus }): string | null {
+  const latest = feed?.prints[0];
+  if (!latest) return p.status === "corrected" ? "NothingToCorrect" : null;
+  if (p.periodStart > latest.periodStart) return p.status === "corrected" ? "NothingToCorrect" : null;
+  const prev = feed!.prints.find((x) => x.periodStart === p.periodStart);
+  if (!prev) return "PeriodOutOfOrder";
+  if (prev.status === "provisional") {
+    if (p.status !== "corrected" && p.periodStart !== latest.periodStart) return "PeriodOutOfOrder";
+    return null;
+  }
+  if (p.status !== "corrected") return "AlreadyFinal";
+  if (p.value === prev.value) return "SameValue";
+  return null;
 }
 
 /** A period key ("2026-10-06", "2026-10-06T13", "2026-W40" is not used: weeks key on their last day) as the UTC second it starts. */

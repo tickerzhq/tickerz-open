@@ -1,21 +1,23 @@
 /*
+ * Kept in tickerz as scripts/oracle/recount.ts and copied to tickerz-open (scripts/oracle/open-sync.mts).
  * Check one signed Tickerz number end to end, with no key: the report's hash, the publisher's signature, this repo's
  * co-signature, and a fresh count of the period from the public source.
  *
  *   npm run recount -- JOBS                 the newest signed $JOBS report
  *   npm run recount -- MINTS 2026-11-17     one period (a UTC day for $MINTS, the first of the month for $JOBS)
  *
- * Tickers with signed reports: JOBS, UNEMP, CPI, CORECPI, LAYOFFS, MINTS. The checks and the count are the code the
+ * Tickers with signed reports: every index the Oracle signs (oracle/src/lib/oracle/coverage.ts). The checks and the count are the code the
  * daily co-signing job runs (oracle/src/lib/oracle/report.ts and cosign.ts); this script only writes nothing and signs
  * nothing. $MINTS reads the public Solana RPC unless SOLANA_RPC_URL is set, and a day back takes a minute or two.
  * Exits 0 when everything checks and the count matches, 1 when anything does not.
  */
 import { recount } from "../src/lib/oracle/cosign";
+import { RECOUNTED } from "../src/lib/oracle/coverage";
 import { SOLANA_PUBLISHER, verifyEnvelope, type ReportEnvelope } from "../src/lib/oracle/report";
 
 /** This repo's co-signing key (cosign.yml). Also listed at https://tickerz.com/.well-known/tickerz-signer.json. */
 const COSIGNER = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
-const SIGNED = ["JOBS", "UNEMP", "CPI", "CORECPI", "LAYOFFS", "MINTS"];
+const SIGNED: readonly string[] = RECOUNTED;
 const base = process.env.TICKERZ_BASE ?? "https://tickerz.com";
 
 const [tickerArg, period] = process.argv.slice(2).filter((a) => !a.startsWith("--"));
@@ -51,7 +53,10 @@ const show = (v: string, decimals: number) => (Number(v) / 10 ** decimals).toLoc
   const got = c.value == null ? `no count (${c.error ?? "unknown"})` : show(c.value, r.decimals);
   console.log(`  recount   ${got} from ${c.how}`);
   console.log(match ? `\nMatch: the recount equals the signed value.` : `\nNO MATCH: signed ${show(r.value, r.decimals)}, recounted ${got}.`);
-  process.exit(sigOk && match ? 0 : 1);
+  // A final or corrected report is final only through the recount's co-signature: without a valid one it fails here.
+  const finalOk = r.status === "provisional" || cosigned;
+  if (!finalOk) console.log(`\nNOT FINAL: the report says ${r.status} but carries no valid co-signature from ${short(COSIGNER)}.`);
+  process.exit(sigOk && match && finalOk ? 0 : 1);
 })().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);

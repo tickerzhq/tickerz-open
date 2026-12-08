@@ -4,11 +4,15 @@
  *   - the public recount job (scripts/oracle/cosign.ts, run in the public tickerz-open repo) counts again and
  *     co-signs only when it gets the signed value;
  *   - anyone can run them to check a print.
+ * BLS, the claims file and the Solana count have their own reads below; every other signed index is read again by
+ * readPeriod, through the registry's reader for its kind (coverage.ts says which indexes).
  * Every read keeps the raw response bytes, so the snapshot hash in a report can be rebuilt.
  */
 import { createHash } from "node:crypto";
 import { pctChange1dp } from "../indices/bls";
-import { SIGS_PAGE, emptyTally, parseDolClaims, tallySigs, type SigInfo } from "../indices/fetchers";
+import { SIGS_PAGE, emptyTally, parseDolClaims, readSource, tallySigs, type Getter, type Poster, type SigInfo } from "../indices/fetchers";
+import type { BytesGetter } from "../indices/human";
+import type { IndexDef } from "../indices/registry";
 import { providerTurn } from "../chainRpc";
 
 export type RawRead = { value: number | null; bytes: Buffer; rows: number; error?: string };
@@ -163,29 +167,6 @@ export function parseBlsFlat(text: string, series: string, fromYear = 0): Record
 }
 
 /**
- * The same series from FRED's keyless CSV (the St. Louis Fed republishes the BLS figures), as a cross-check reader.
- * FRED's id for payrolls is PAYEMS, unemployment UNRATE, CPI CPIAUCSL, core CPI CPILFESL.
- */
-export const FRED_ID: Record<string, string> = { CES0000000001: "PAYEMS", LNS14000000: "UNRATE", CUSR0000SA0: "CPIAUCSL", CUSR0000SA0L1E: "CPILFESL" };
-
-export async function readFredSeries(id: string, opts: { fetchImpl?: Fetcher; from?: string } = {}): Promise<{ levels: Record<string, number>; bytes: Buffer; error?: string }> {
-  const f = opts.fetchImpl ?? fetch;
-  const r = await f(`https://fred.stlouisfed.org/graph/fredgraph.csv?id=${encodeURIComponent(id)}&cosd=${opts.from ?? "2024-01-01"}`, {
-    headers: { "user-agent": "tickerz-agent/oracle" }, signal: AbortSignal.timeout(30_000),
-  });
-  const bytes = Buffer.from(await r.text(), "utf8");
-  if (r.status !== 200) return { levels: {}, bytes, error: `http_${r.status}` };
-  const levels: Record<string, number> = {};
-  for (const line of bytes.toString("utf8").split(/\r?\n/).slice(1)) {
-    const [date, v] = line.split(",");
-    if (!/^\d{4}-\d{2}-01$/.test(date ?? "")) continue;
-    const n = Number(v);
-    if (v !== "." && Number.isFinite(n)) levels[date.slice(0, 7)] = n;
-  }
-  return { levels, bytes };
-}
-
-/**
  * A BLS index's value for a month from a level series, by the registry's transform. Null when a month it needs is
  * missing. change_x1000: (level(m) - level(m-1)) * 1000, whole jobs. level: the figure. pct_mom_1dp: the percent change
  * at one decimal, half away from zero, from the index (pctChange1dp in bls.ts, the live reader's own rounding).
@@ -218,5 +199,51 @@ export async function readDolClaims(opts: { fetchImpl?: Fetcher; since?: string 
     return { weeks: parseDolClaims(bytes.toString("utf8"), opts.since ?? "2000-01-01"), bytes };
   } catch (e) {
     return { weeks: new Map(), bytes: Buffer.alloc(0), error: String(e).slice(0, 80) };
+  }
+}
+
+/**
+ * The generic recount (coverage.ts, RECOUNT): one period of an index read again from its public source through the
+ * registry's own reader for its kind (readSource), the same parse the live reader uses, with every response recorded so
+ * the snapshot hash can be rebuilt. Readers that pay one request per period are told every other period is on file, so
+ * they ask for this one only. The answer is the reader's number for `period`, or null with an error when the source
+ * does not carry it (yet), which is no read, never a different number.
+ */
+export async function readPeriod(def: IndexDef, period: string, opts: { now: number; fetchImpl?: Fetcher; timeoutMs?: number }): Promise<RawRead> {
+  const f = opts.fetchImpl ?? fetch;
+  const raw: Buffer[] = [];
+  const ua = "tickerz-agent/oracle (desk@tickerz.com)";
+  const get: Getter = async (url, headers = {}, o = {}) => {
+    const r = await f(url, { headers: { "user-agent": ua, ...headers }, signal: AbortSignal.timeout(o.timeoutMs ?? opts.timeoutMs ?? 30_000) });
+    const text = await r.text();
+    raw.push(Buffer.from(text + "\n", "utf8"));
+    return { status: r.status, text };
+  };
+  const bytes: BytesGetter = async (url, o = {}) => {
+    const headers: Record<string, string> = { "user-agent": ua };
+    if (o.range) headers.range = `bytes=${o.range[0]}-${o.range[1]}`;
+    const r = await f(url, { headers, signal: AbortSignal.timeout(o.timeoutMs ?? opts.timeoutMs ?? 60_000) });
+    const b = new Uint8Array(await r.arrayBuffer());
+    raw.push(Buffer.from(b));
+    return { status: r.status, bytes: b };
+  };
+  // A source that answers only a POST ($DEFENSE, USAspending): read through the same fetch, its answer kept for the hash.
+  const post: Poster = async (url, body, o = {}) => {
+    const r = await f(url, { method: "POST", headers: { "content-type": "application/json", "user-agent": ua, ...o.headers }, body, signal: AbortSignal.timeout(o.timeoutMs ?? opts.timeoutMs ?? 30_000) });
+    const text = await r.text();
+    raw.push(Buffer.from(text + "\n", "utf8"));
+    return { status: r.status, text };
+  };
+  // Every period but this one reads as on file: a per-period reader asks for this one only.
+  class AllBut extends Set<string> {
+    override has(p: string) { return p !== period; }
+  }
+  try {
+    const obs = await readSource(def, { now: opts.now, get, bytes, post, have: new AllBut() });
+    const hit = obs.find((o) => o.period === period);
+    const value = hit?.value ?? null;
+    return { value, bytes: Buffer.concat(raw), rows: obs.length, error: value == null ? "period_not_in_source" : undefined };
+  } catch (e) {
+    return { value: null, bytes: Buffer.concat(raw), rows: 0, error: String(e instanceof Error ? e.message : e).slice(0, 80) };
   }
 }
