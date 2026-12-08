@@ -16,6 +16,8 @@ import urllib.request
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import __version__
+from .client import OPERATIONS
+from .sdk import PaymentRequiredError, Send, Tickerz, TickerzError
 
 API = "https://tickerz.com/api/v1/indices"
 SITE = "https://tickerz.com"
@@ -24,14 +26,24 @@ BARS = "▁▂▃▄▅▆▇█"
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 HELP = [
-    f"tickerz {__version__}: Tickerz indexes in your terminal, from the public API (no key).",
+    f"tickerz {__version__}: Tickerz in your terminal, from the public API (no key).",
     "",
-    "  tickerz <ticker>          the newest number, its change, a sparkline and the forecast",
-    "  tickerz <ticker> --json   the API's record for that index, as JSON",
-    "  tickerz list              every index and its newest number",
-    "  tickerz list --json       the same, as JSON",
+    "  tickerz <ticker>                 the newest number, its change, a sparkline and the forecast",
+    "  tickerz list                     every index and its newest number",
+    "  tickerz search <words>           the indexes that count something",
+    '  tickerz ask "<question>"         any question about a number, answered from the record',
+    "  tickerz check <ticker> <number>  does a claimed number match what was recorded (--period YYYY-MM-DD)",
+    "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
+    "  tickerz asset <symbol>           one asset's unusual trading score, as JSON",
+    "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
+    "  tickerz report <ticker>          the signed report of its newest print, as JSON (--period)",
+    "  tickerz listing <ticker>         a market on the next print, ready to paste, as JSON",
+    "  tickerz status                   whether every part of Tickerz is running",
+    "  tickerz ops                      every API operation",
+    "  tickerz api <operation> [name=value ...] [--body JSON]   call any operation, as JSON",
     "",
-    "Examples: tickerz mints, tickerz jobs, tickerz '$CPI'",
+    "Add --json to any command for the API's answer as JSON.",
+    'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k',
     f"More: {SITE}/docs",
 ]
 
@@ -172,41 +184,242 @@ def render_list(entries: Sequence[Dict[str, Any]], paint: Paint = Paint(False)) 
     return out + ["", paint.dim(f"{len(rows)} indexes. tickerz <ticker> for one. {SITE}/x")]
 
 
-def run(argv: Sequence[str], fetch: Fetch, out: Callable[[str], None], err: Callable[[str], None], color: bool) -> int:
-    as_json = "--json" in argv
-    args = [a for a in argv if not a.startswith("-")]
+VALUE_FLAGS = {"period", "class", "limit", "body", "base-url"}
+
+
+def parse(argv: Sequence[str]) -> Tuple[List[str], Dict[str, Any]]:
+    """--name value and --name=value flags, and the words left over."""
+    words: List[str] = []
+    flags: Dict[str, Any] = {}
+    i = 0
+    argv = list(argv)
+    while i < len(argv):
+        a = argv[i]
+        if a == "-h":
+            flags["help"] = True
+        elif a == "-v":
+            flags["version"] = True
+        elif a.startswith("--"):
+            k, eq, v = a[2:].partition("=")
+            if eq:
+                flags[k] = v
+            elif k in VALUE_FLAGS and i + 1 < len(argv):
+                i += 1
+                flags[k] = argv[i]
+            else:
+                flags[k] = True
+        else:
+            words.append(a)
+        i += 1
+    return words, flags
+
+
+def short(s: str, n: int = 80) -> str:
+    s = " ".join(str(s or "").split())
+    return s if len(s) <= n else s[: n - 1].rsplit(" ", 1)[0] + "..."
+
+
+VERDICTS = {"match": "Matches", "match_rounded": "Matches once rounded", "no_match": "Does not match", "unverified": "Cannot be checked"}
+
+
+def render_board(body: Dict[str, Any], cls: Optional[str], paint: Paint) -> List[str]:
+    rows = [a for a in body.get("assets") or [] if (not cls or a.get("class") == cls) and isinstance(a.get("score"), (int, float))]
+    rows = sorted(rows, key=lambda a: -a["score"])[:15]
+    if not rows:
+        return [paint.dim("No scored assets right now.")]
+    sw = max(len(r["symbol"]) for r in rows) + 1
+    out = []
+    for r in rows:
+        mv = r.get("move_24h")
+        mvs = f"{'+' if mv >= 0 else '-'}{abs(mv):.1f}%" if isinstance(mv, (int, float)) else ""
+        vm = r.get("vol_mult")
+        vms = f"{vm:.1f}x vol" if isinstance(vm, (int, float)) else ""
+        out.append(f"{paint.brand(r['symbol'].ljust(sw))} {paint.bold(str(round(r['score'])).rjust(3))}  {mvs.rjust(7)}  {vms.rjust(9)}  {paint.dim(r.get('name', ''))}")
+    when = f"As of {body['updated_at']}. " if body.get("updated_at") else ""
+    return [paint.dim("Unusual trading score, 0 to 100, against each asset's own 30 days. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
+
+
+def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None) -> int:
+    words, flags = parse(argv)
+    as_json = bool(flags.get("json"))
     paint = Paint(color and not as_json)
-    if "--version" in argv or "-v" in argv:
+    if flags.get("version"):
         out(__version__)
         return 0
-    if "--help" in argv or "-h" in argv or not args:
+    if flags.get("help") or not words:
         for line in HELP:
             out(line)
-        return 0 if ("--help" in argv or "-h" in argv) else 1
+        return 0 if flags.get("help") else 1
+    bu = flags.get("base-url") if isinstance(flags.get("base-url"), str) else base_url
+    tz = Tickerz(base_url=bu, headers={"User-Agent": USER_AGENT}, max_retries=1, send=send)
+    cmd, rest = words[0], words[1:]
+
+    def dump(body: Any) -> None:
+        out(json.dumps(body, indent=2, ensure_ascii=False))
+
+    flag = lambda k: flags.get(k) if isinstance(flags.get(k), str) else None  # noqa: E731
     try:
-        if args[0] == "list":
-            status, body = fetch(API)
-            entries = body.get("indices") if isinstance(body, dict) else None
-            if status != 200 or not isinstance(entries, list):
-                err(f"tickerz: the list could not be read just now (HTTP {status}). Try again in a minute.")
-                return 2
-            for line in ([json.dumps(body, indent=2, ensure_ascii=False)] if as_json else render_list(entries, paint)):
-                out(line)
+        if cmd == "list":
+            body = tz.list_indices()
+            if as_json:
+                dump(body)
+            else:
+                for line in render_list(body.get("indices") or [], paint):
+                    out(line)
             return 0
-        slug = slug_of(args[0])
+        if cmd == "ask":
+            q = " ".join(rest).strip()
+            if len(q) < 2:
+                err('tickerz: ask needs a question, for example: tickerz ask "how many memecoins launched yesterday"')
+                return 1
+            a = tz.get_number(q=q)
+            if as_json:
+                dump(a)
+            elif a.get("status") == "answered":
+                out(f"{paint.brand('$' + str(a.get('ticker')))}  {a.get('name', '')}")
+                shown = a.get("display") or (num(a["value"]) if isinstance(a.get("value"), (int, float)) else "no number")
+                out(f"{paint.bold(shown)}   {paint.dim(period_words(a.get('period') or '', a.get('period_kind')))}")
+                if a.get("counts"):
+                    out(paint.dim(a["counts"]))
+                if a.get("page"):
+                    out("")
+                    out(paint.dim(a["page"]))
+            elif a.get("ticker"):
+                out(f"{paint.brand('$' + str(a.get('ticker')))}  {a.get('name', '')}")
+                out(a.get("note") or "No number on file for that.")
+                if a.get("page"):
+                    out("")
+                    out(paint.dim(a["page"]))
+            else:
+                out(a.get("note") or "No ticker counts that yet.")
+                out(paint.dim("Name it as a number to count: tickerz api startNumber --body '{\"q\":\"...\",\"start\":true}'"))
+            return 0
+        if cmd == "check":
+            if len(rest) < 2:
+                err("tickerz: check needs a ticker and a number, for example: tickerz check jobs 64k")
+                return 1
+            ticker, claim = rest[0].lstrip("$"), " ".join(rest[1:]).strip()
+            r = tz.check_number(claim=claim, ticker=ticker, period=flag("period"))
+            if as_json:
+                dump(r)
+                return 0
+            v = r.get("verdict")
+            out(f"{paint.bold(VERDICTS.get(v, str(v)))}  {paint.dim(('$' + (r.get('ticker') or ticker.upper()) + ' ' + (r.get('period') or '')).rstrip())}")
+            if r.get("matches"):
+                out(paint.dim("against the " + r["matches"].replace("_", " ")))
+            if r.get("page"):
+                out(paint.dim(r["page"]))
+            return 3 if v == "no_match" else 0
+        if cmd == "search":
+            q = " ".join(rest).strip()
+            if len(q) < 2:
+                err('tickerz: search needs words, for example: tickerz search "evictions in new york"')
+                return 1
+            r = tz.find_index(q, limit=int(flag("limit")) if flag("limit") else None)
+            if as_json:
+                dump(r)
+                return 0
+            found = r.get("indices") or []
+            if not found:
+                out("No index counts that yet. tickerz list shows every one.")
+            for x in found:
+                out(f"{paint.brand(('$' + str(x.get('ticker'))).ljust(12))} {x.get('name', '')}  {paint.dim(short(x.get('counts', '')))}")
+            return 0
+        if cmd == "board":
+            body = tz.get_board()
+            if as_json:
+                dump(body)
+            else:
+                for line in render_board(body, flag("class"), paint):
+                    out(line)
+            return 0
+        if cmd in ("asset", "rule", "report", "listing"):
+            if not rest:
+                err(f"tickerz: {cmd} needs a {'symbol, for example: tickerz asset BTC' if cmd == 'asset' else 'ticker, for example: tickerz ' + cmd + ' jobs'}")
+                return 1
+            ident = rest[0]
+            if cmd == "asset":
+                dump(tz.get_asset(ident))
+            elif cmd == "rule":
+                dump(tz.get_index_rule(ident))
+            elif cmd == "listing":
+                dump(tz.get_index_listing_kit(ident))
+            else:
+                dump(tz.get_index_report(ident, period=flag("period")))
+            return 0
+        if cmd == "status":
+            st = tz.get_status()
+            if as_json:
+                dump(st)
+                return 0
+            out(f"{paint.bold(st.get('state') or 'unknown')}  {paint.dim('checked ' + str(st.get('checked_at') or ''))}")
+            for c in st.get("checks") or []:
+                state = c.get("state") or ("failing" if c.get("ok") is False else "ok" if c.get("ok") else "")
+                detail = paint.dim("  " + c["detail"]) if c.get("detail") else ""
+                out(f"  {str(c.get('id') or c.get('name') or '').ljust(12)} {state.ljust(7)}{detail}")
+            out("")
+            out(paint.dim(f"{SITE}/status"))
+            return 0
+        if cmd == "ops":
+            for op, spec in OPERATIONS.items():
+                price = paint.dim(f"  ${spec['paid']} a call") if spec["paid"] else ""
+                out(f"{op.ljust(22)} {spec['method'].ljust(4)} {spec['path']}{price}")
+            return 0
+        if cmd == "api":
+            if not rest or rest[0] not in OPERATIONS:
+                err(f"tickerz: api needs an operation. tickerz ops lists all {len(OPERATIONS)}.")
+                return 1
+            op, spec = rest[0], OPERATIONS[rest[0]]
+            path: Dict[str, str] = {}
+            query: Dict[str, str] = {}
+            for w in rest[1:]:
+                k, eq, v = w.partition("=")
+                if not eq or not re.fullmatch(r"[A-Za-z_]+", k):
+                    err(f'tickerz: "{w}" is not name=value')
+                    return 1
+                (path if k in spec["path_params"] else query)[k] = v
+            body = None
+            if isinstance(flags.get("body"), str):
+                try:
+                    body = json.loads(flags["body"])
+                except ValueError:
+                    err("tickerz: --body is not JSON")
+                    return 1
+            text = spec["path"].endswith(".csv")
+            r = tz.request(op, path=path, query=query, body=body, text=text)
+            if text:
+                out(r.rstrip("\n"))
+            else:
+                dump(r)
+            return 0
+        slug = slug_of(cmd)
         if not slug:
-            err(f'tickerz: "{args[0]}" is not a ticker. tickerz list shows every one.')
+            err(f'tickerz: "{cmd}" is not a ticker or a command. tickerz --help lists them.')
             return 1
-        status, body = fetch(f"{API}/{urllib.parse.quote(slug)}")
-        if status == 404:
-            err(f"tickerz: no index named {slug.upper()}. tickerz list shows every one.")
-            return 1
-        if status != 200 or not isinstance(body, dict) or not isinstance(body.get("ticker"), str):
-            err(f"tickerz: {slug.upper()} could not be read just now (HTTP {status}). Try again in a minute.")
+        try:
+            body = tz.get_index(slug)
+        except TickerzError as e:
+            if e.status == 404:
+                err(f"tickerz: no index named {slug.upper()}. tickerz list shows every one.")
+                return 1
+            raise
+        if not isinstance(body, dict) or not isinstance(body.get("ticker"), str):
+            err(f"tickerz: {slug.upper()} could not be read just now. Try again in a minute.")
             return 2
         for line in ([json.dumps(body, indent=2, ensure_ascii=False)] if as_json else render_index(body, slug, paint)):
             out(line)
         return 0
+    except PaymentRequiredError as e:
+        err(f"tickerz: {e}")
+        return 4
+    except TickerzError as e:
+        detail = (e.problem or {}).get("detail")
+        if e.status == 404 and cmd != "api":
+            err(f"tickerz: not found ({detail or 'HTTP 404'}).")
+            return 1
+        what = "the list" if cmd == "list" else cmd
+        err(f"tickerz: {what} could not be read just now (HTTP {e.status}{': ' + detail if detail else ''}). Try again in a minute.")
+        return 2
     except (urllib.error.URLError, OSError) as e:
         err(f"tickerz: could not reach tickerz.com ({getattr(e, 'reason', e)}).")
         return 2
@@ -216,7 +429,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # the sparkline and triangles on a Windows console
     color = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
-    return run(list(sys.argv[1:] if argv is None else argv), fetch_json, print, lambda s: print(s, file=sys.stderr), bool(color))
+    return run(list(sys.argv[1:] if argv is None else argv), None, print, lambda s: print(s, file=sys.stderr), bool(color))
 
 
 if __name__ == "__main__":

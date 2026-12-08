@@ -1,0 +1,6016 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Tickerz API",
+    "version": "1.5.0",
+    "description": "What Tickerz sells: numbers markets can settle on (public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base) and the Terminal's unusual trading score. Prices: every read below is free with no key, except three deeper reads paid per call over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.02. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "contact": {
+      "email": "desk@tickerz.com",
+      "url": "https://tickerz.com"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://tickerz.com/api/v1",
+      "description": "Version 1, the stable path."
+    },
+    {
+      "url": "https://tickerz.com/api",
+      "description": "The same routes without the version segment."
+    }
+  ],
+  "x-service-info": {
+    "categories": [
+      "data"
+    ],
+    "docs": {
+      "homepage": "https://tickerz.com",
+      "apiReference": "https://tickerz.com/docs",
+      "llms": "https://tickerz.com/llms.txt"
+    }
+  },
+  "tags": [
+    {
+      "name": "Index",
+      "description": "The Tickerz Index: every index, its daily print (the Close), and the proof in Bitcoin."
+    },
+    {
+      "name": "Oracle",
+      "description": "The signed record: every feed, and every signed number with its recount status. One index's report and rule are under Index."
+    },
+    {
+      "name": "Terminal"
+    },
+    {
+      "name": "Assets"
+    },
+    {
+      "name": "Receipts"
+    },
+    {
+      "name": "Questions",
+      "description": "The referee: one on-chain attention question per crypto event, graded at 24 hours against three nulls, Tickerz included."
+    },
+    {
+      "name": "Arena",
+      "description": "Call the next print of an index. Points only: no money, no prizes. Graded on the number as first published."
+    },
+    {
+      "name": "Webhooks"
+    },
+    {
+      "name": "Status"
+    },
+    {
+      "name": "Changelog"
+    },
+    {
+      "name": "Machine tier",
+      "description": "Deeper reads of the same record, paid per call over x402 (open since December 4 2026) or MPP. A call without payment answers 402 with the price: x402 in PAYMENT-REQUIRED, MPP in WWW-Authenticate. Error tier_closed (503) means the tier was closed again."
+    },
+    {
+      "name": "Tape",
+      "description": "Everything Tickerz publishes, newest first."
+    }
+  ],
+  "paths": {
+    "/indices": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Every index",
+        "operationId": "listIndices",
+        "description": "Every Tickerz index with its newest reading, the newest complete period, its source and terms, its settlement rule and 30 complete periods.",
+        "responses": {
+          "200": {
+            "description": "Every index",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexListResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/number": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Answer a question about a number",
+        "operationId": "getNumber",
+        "description": "Any question about a number in plain words, answered with the number, its period, its source, when Tickerz recorded it, the number as first published and any revision, the signed report when the print is signed, and the engine's next range (display only). Time words are read: an ISO day, a month (2026-10, Oct 2026), yesterday, last week; \"as first published\" returns that number as value. When no index counts it, status is no_ticker and start says how to have one built. Same as the MCP tool number. Read only. Tickerz keeps no record of who asked.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "description": "The question in plain words, with its time if it has one, e.g. CPI as first published Oct 2026"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "answered, withheld, no_period or no_ticker",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: no question in q",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "description": "halted: the record could not be read; retry in a minute",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Answer a question about a number, or start its ticker",
+        "operationId": "startNumber",
+        "description": "The same answer as GET. With start true and no index counting it, the question is named as a number to count (three a day per address): status started, with answer_by, 48 hours on. JSON only; refused from another site's page.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "q"
+                ],
+                "properties": {
+                  "q": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 200
+                  },
+                  "start": {
+                    "type": "boolean",
+                    "default": false
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "The answer, as GET",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberAnswer"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "started",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NumberAnswer"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "cross_site",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "not_json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited or address_cap",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted or unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/indices/search": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Find an index",
+        "operationId": "findIndex",
+        "description": "The indexes that answer a question in plain words, best first, each with its page and API address. Same as the MCP tool find_index. Read only. Tickerz keeps no record of who asked. When the Jev ranking is on, the question text is sent to TypeSafe to rank the indexes, and the answer is kept for a day under that text.",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 200
+            },
+            "description": "The question, e.g. how many Americans feel lonely"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 10,
+              "default": 5
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Best matches first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "query": {
+                      "type": "string"
+                    },
+                    "ranked_by": {
+                      "type": "string",
+                      "enum": [
+                        "jev",
+                        "words"
+                      ]
+                    },
+                    "indices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "counts": {
+                            "type": "string"
+                          },
+                          "family": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "score": {
+                            "type": "number"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "api": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: no question in q",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/indices/{ticker}": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "One index in full",
+        "operationId": "getIndex",
+        "description": "Every period with its settlement value (the number as first published) and any later revision beside it, the open round and the newest proof.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "mints",
+            "description": "The index ticker or its page slug, case-insensitive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One index",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexDetailResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/indices/{ticker}/history.csv": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "One index as CSV",
+        "operationId": "getIndexHistoryCsv",
+        "description": "Every complete period of one index, oldest first: the level, the number as first published, which settles, whether the source revised it later, and the proof. A level a source's terms keep out of the API is empty. A period with no proof yet leaves the proof columns empty.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "mints",
+            "description": "The index ticker or its page slug, case-insensitive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One row per complete period",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "description": "Header ticker,period,value,settlement_value,revised,revised_on,band,z,proof_day,bitcoin_height,proof_url, then one row per complete period, oldest first. The monthly indexes from the Bureau of Labor Statistics (jobs, unemp, cpi, corecpi) add a twelfth column, note: set on a month loaded as history, whose value is the Bureau's current figure and whose settlement_value is empty."
+                }
+              }
+            },
+            "headers": {
+              "Content-Disposition": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "attachment; filename=\"tickerz-{ticker}-history.csv\""
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/indices/{ticker}/listing.json": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "List it: a market on one index, ready to paste",
+        "operationId": "getIndexListingKit",
+        "description": "A market on the index's next print, ready to paste: the question with {strike} left open, the strikes, when and on what it settles, the tie rule, and where the settlement file, its mirror, the proof and the recount live. Offered for LAYOFFS and MINTS. When the record cannot be read the kit is built from the public mirror's settlement file and the answer carries X-Tickerz-Source: mirror.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "mints",
+            "description": "The index ticker or its page slug, case-insensitive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The listing kit",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ListingKit"
+                }
+              }
+            },
+            "headers": {
+              "X-Tickerz-Source": {
+                "schema": {
+                  "type": "string"
+                },
+                "description": "mirror, when the kit was built from the public mirror. Absent otherwise."
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "no_kit: the index offers no listing kit, with the reason in detail. not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: neither the record nor the mirror could be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/indices/{ticker}/rule": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "The rule an index is counted under",
+        "operationId": "getIndexRule",
+        "description": "The machine-readable rule: source, query, transform, aggregation, cadence, unit, decimals, precision, revision policy, grade and settlement rights (the terms page and the quoted clause). hash is sha256 of canonical, the exact bytes; every signed report and the Solana feed name the same hash. versions lists each rule version and the date it applies from.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rule",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/indices/{ticker}/report": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "The signed report of an index's print",
+        "operationId": "getIndexReport",
+        "description": "The newest signed report, or the one for ?period=: the report (value as a scaled integer with decimals, status provisional, final or corrected, the rule version and hash, each provider's read with its snapshot hash, settleable), its hash, the publisher's Ed25519 signature, the public recount's co-signatures, and feed: the Solana account that holds the print. How to verify: /.well-known/tickerz-signer.json.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-09-01",
+            "description": "The period, YYYY-MM-DD (a month as YYYY-MM-01). Newest when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed report",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "no_report: nothing signed yet for this index and period; held, when present, says why the oracle held the newest print (reason, plain words, time, each provider's value). not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/check": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Check a claimed number against the record",
+        "operationId": "checkNumber",
+        "description": "Number Check: does a claimed number match what Tickerz recorded for that period? Name the index by ticker, or by q, a plain question ranked as /indices/search ranks it. Returns the number on record, the number as first published (first_print, which settles) and any revision, verdict (match: equal at the index's own decimals; match_rounded: the claim was written with fewer digits and the recorded number rounds to it; no_match, with difference and difference_pct; unverified: no match with the number now, and the number as first published could not be read just now), matches (first_print, revised, both or recorded), rounding, the source, the rule version and hash, the signed oracle report's hash and status when the print is signed, and the index page. Indexes Tickerz carries only; a source whose terms keep its levels out of the API answers withheld. Read from stored copies. Same as the MCP tool check_number.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive. Send ticker or q."
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "example": "US jobless claims",
+            "description": "Instead of ticker: a plain question; the best matching index is checked"
+          },
+          {
+            "name": "claim",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "example": "119k",
+            "description": "The claimed number: 119000, 119,000, 119k, 4.1% or $1.5B"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-\\d{2}(-\\d{2})?$"
+            },
+            "example": "2026-10",
+            "description": "YYYY-MM-DD, or YYYY-MM for a month; the newest complete period when left out. A date with no period on file is read as the newest complete period on or before it (period_note says so)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The check",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticker": {
+                      "type": "string"
+                    },
+                    "period": {
+                      "type": "string"
+                    },
+                    "verdict": {
+                      "type": "string",
+                      "enum": [
+                        "match",
+                        "match_rounded",
+                        "no_match",
+                        "unverified"
+                      ]
+                    },
+                    "matches": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "first_print",
+                        "revised",
+                        "both",
+                        "recorded",
+                        null
+                      ]
+                    },
+                    "recorded": {
+                      "type": "object",
+                      "description": "value (on file now), first_print, first_print_sealed_day, first_print_digest_sha256, revised (value and on, or null)"
+                    },
+                    "difference": {
+                      "type": "number"
+                    },
+                    "difference_pct": {
+                      "type": [
+                        "number",
+                        "null"
+                      ],
+                      "description": "null when the recorded number is 0"
+                    },
+                    "rounding": {
+                      "type": "object"
+                    },
+                    "source": {
+                      "type": "object"
+                    },
+                    "rule": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "version in force for the period, that version's hash (null with hash_note when it is an older version with no signed report here), current (version and hash) when the period is under an older version, url"
+                    },
+                    "oracle": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "report_hash, status, signer, value, url; null when the period is not signed or the reports could not be read (oracle_note says which)"
+                    },
+                    "page": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: no claim, no ticker or q, or a malformed period; bad_claim: the claim is not one number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index matches; withheld: the source's terms keep the levels out of the API; no_period: no complete period on or before that date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record could not be read just now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/indices/close": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "The Tickerz Close",
+        "operationId": "getClose",
+        "description": "Each index's newest complete period, frozen once the day's proof is written, with the proof's digest and the EAS attestation. The newest Close when day is omitted.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-09-29"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Close",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/board": {
+      "get": {
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "Full Terminal",
+        "operationId": "getBoard",
+        "responses": {
+          "200": {
+            "description": "Terminal snapshot",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BoardResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "Halted; halted=true, assets empty",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/BoardResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/asset/{symbol}": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "One asset",
+        "operationId": "getAsset",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "btc"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), scores_30d (30 days of unusual trading score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Deprecated aliases with the same values, remaining until at least 2026-12-31: heat_7d (the same readings as scores_30d in the old shape, each ts and heat) and peak_heat on events. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/base-rate/{symbol}": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Base rate for the current move",
+        "description": "What historically happened after a move like this asset's current one: the median, spread and share that beat the benchmark at 1, 7 and 30 days, next to an ordinary day. Only on days with an unusual trading score of 70 or more, and only for groups that hold. Otherwise base_rate is null with a reason. Stocks are measured against SPY. Same as the MCP base_rate tool.",
+        "operationId": "getBaseRate",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "sol"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The rate (symbol, move_24h, bucket, breadth, coin_in_study, n, n_dates, top_date_share, horizons for 1d, 7d and 30d, ordinary, edge_7d_pts, edge_7d_ci, plain, caveat, source; benchmark on stock rates only), or { symbol, base_rate: null, reason } when there is none: a score below 70, a withheld group, a reading that is not current, or the stock study.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_listed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/receipts": {
+      "get": {
+        "tags": [
+          "Receipts"
+        ],
+        "summary": "Closed events and their receipts",
+        "operationId": "getReceipts",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 30
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Receipt list: the most recent closed events (status cooling or resolved), newest first, each with score_at_open, peak_score, receipts at 24h, 7d and 30d (ret_pct and resolved_at null until each resolves; benchmark is BTC for crypto and SPY for stocks, and benchmark_ret_pct is its return over the same window, null until filled) and proofs. peak_heat on each event is the deprecated alias of peak_score, same value, remaining until at least 2026-12-31. No price at open: it comes from a licensed vendor whose terms do not allow passing it on (removed November 18 2026); the stamped open record at /receipts/proof still holds the price it hashed. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/webhooks/subscribe": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Subscribe a webhook URL",
+        "operationId": "subscribeWebhook",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookSubscribeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Received. A new email gets its signing secret once. An email already on file is left as it is and gets the same ok answer without a secret, so the endpoint does not say who is subscribed.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookSubscribeResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_json | invalid_email | invalid_url | challenge_failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "cross_site: the request came from another site",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "not_json: content-type must be application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: five signups per address per ten minutes",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "500": {
+            "description": "save_failed | confirm_failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the database is not connected or could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/webhooks/confirm": {
+      "get": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Retry GET challenge with confirm token",
+        "operationId": "confirmWebhook",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Confirmed"
+          },
+          "400": {
+            "description": "challenge_failed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/receipts/dataset": {
+      "get": {
+        "tags": [
+          "Receipts"
+        ],
+        "summary": "Open dataset of closed events",
+        "description": "One flat row per closed event (cooling or resolved); returns stay null until each receipt resolves. Includes hidden assets with display=false. Omits trigger z-scores. Paginate with limit and offset. First export window starts 2026-08-27. reference_price, the vendor's price at open, is always empty since November 18 2026 (a licensed vendor's terms do not allow passing it on); the column stays so CSV readers that index by position keep working.",
+        "operationId": "getReceiptsDataset",
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "description": "YYYY-MM-DD, clamped to a minimum of 2026-08-27",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "default": "2026-08-27"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 5000,
+              "default": 1000
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Dataset page. CSV when format=csv, with Content-Disposition attachment.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptsDatasetResponse"
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "description": "Header row then one row per event, same columns as rows[]"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "Database not connected; halted=true",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/receipts/proof": {
+      "get": {
+        "tags": [
+          "Receipts"
+        ],
+        "summary": "OpenTimestamps proof for one event record",
+        "description": "JSON metadata for the stamp, or the .ots file with format=ots. Verify at opentimestamps.org or with the ots CLI. Until a Bitcoin height is known the stamp is calendar-pending. horizon=open is the event as called. New events are stamped within about an hour of open. Events already on the record when open stamping shipped on September 22 2026 were stamped later, some after their outcome, so compare stamped_at with opened_at. 24h, 7d and 30d are the resolved receipts.",
+        "operationId": "getReceiptProof",
+        "parameters": [
+          {
+            "name": "event_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "c19791b7-cd3f-4ce5-bee7-77f212d3d0a8"
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "24h",
+                "7d",
+                "30d"
+              ]
+            },
+            "example": "open"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "ots downloads the proof file",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ots"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proof metadata, or the .ots file when format=ots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReceiptProof"
+                }
+              },
+              "application/vnd.opentimestamps.ots": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "event_id and horizon required",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/status": {
+      "get": {
+        "tags": [
+          "Status"
+        ],
+        "summary": "Public Terminal health",
+        "description": "ok, degraded, or halted from Terminal freshness, receipt clocks and proofs. HTML twin at /status.",
+        "operationId": "getStatus",
+        "responses": {
+          "200": {
+            "description": "ok or degraded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StatusResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "halted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "$ref": "#/components/schemas/Problem"
+                    },
+                    {
+                      "$ref": "#/components/schemas/StatusResponse"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/changelog": {
+      "get": {
+        "tags": [
+          "Changelog"
+        ],
+        "summary": "Ship notes and recent events",
+        "description": "Curated Terminal ship notes plus recent open and closed events. HTML twin at /changelog.",
+        "operationId": "getChangelog",
+        "responses": {
+          "200": {
+            "description": "Changelog",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChangelogResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/history/{symbol}": {
+      "get": {
+        "tags": [
+          "Machine tier"
+        ],
+        "summary": "Full history for one asset",
+        "description": "Every stored tick for one asset: unusual trading score and 24h move, oldest first. No price or volume: they come from a licensed vendor whose terms do not allow passing them on. From 2026-09-29, readings older than 45 days keep one per hour. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "operationId": "getHistory",
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.02"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            },
+            {
+              "mpp": {
+                "method": "solana",
+                "intent": "charge",
+                "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+              }
+            }
+          ],
+          "offers": [
+            {
+              "amount": "20000",
+              "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "intent": "charge",
+              "method": "solana",
+              "description": "$0.02 in USDC on Solana"
+            }
+          ]
+        },
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "btc"
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365,
+              "default": 90
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "History",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "asset": {
+                      "type": "object",
+                      "properties": {
+                        "symbol": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "class": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "since": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "points": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ts": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "nullable": true,
+                            "description": "Unusual trading score at this tick, null when the tick has a snapshot and no score"
+                          },
+                          "heat": {
+                            "type": "integer",
+                            "nullable": true,
+                            "deprecated": true,
+                            "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31."
+                          },
+                          "move_24h": {
+                            "type": "number",
+                            "nullable": true,
+                            "description": "24h move, percent"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "x402Version": {
+                      "type": "integer",
+                      "enum": [
+                        2
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "resource": {
+                      "type": "object"
+                    },
+                    "accepts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Symbol not listed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The machine tier is closed (error tier_closed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/board/at": {
+      "get": {
+        "tags": [
+          "Machine tier"
+        ],
+        "summary": "The whole board at one moment",
+        "description": "Every displayed asset with a score in the two hours before the given moment: the newest unusual trading score and 24h move at or before it (no vendor price or volume), sorted by unusual trading score. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "operationId": "getBoardAt",
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.01"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            },
+            {
+              "mpp": {
+                "method": "solana",
+                "intent": "charge",
+                "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+              }
+            }
+          ],
+          "offers": [
+            {
+              "amount": "10000",
+              "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "intent": "charge",
+              "method": "solana",
+              "description": "$0.01 in USDC on Solana"
+            }
+          ]
+        },
+        "parameters": [
+          {
+            "name": "ts",
+            "in": "query",
+            "description": "ISO 8601 moment, default one hour ago",
+            "schema": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Board at that moment",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "assets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "symbol": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "class": {
+                            "type": "string"
+                          },
+                          "ts": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "score": {
+                            "type": "integer",
+                            "description": "Newest unusual trading score at or before the moment"
+                          },
+                          "heat": {
+                            "type": "integer",
+                            "deprecated": true,
+                            "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31."
+                          },
+                          "move_24h": {
+                            "type": "number",
+                            "nullable": true
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad ts",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "x402Version": {
+                      "type": "integer",
+                      "enum": [
+                        2
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "resource": {
+                      "type": "object"
+                    },
+                    "accepts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database not connected, or the machine tier is closed (error tier_closed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/receipts/full": {
+      "get": {
+        "tags": [
+          "Machine tier"
+        ],
+        "summary": "Every receipt with its proof",
+        "description": "The open dataset rows plus, for the open record and each resolved horizon, the canonical JSON that was hashed, the SHA-256 digest, the Bitcoin block height once upgraded, and the OpenTimestamps proof as base64. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "operationId": "getReceiptsFull",
+        "x-payment-info": {
+          "price": {
+            "mode": "fixed",
+            "currency": "USD",
+            "amount": "0.02"
+          },
+          "protocols": [
+            {
+              "x402": {}
+            },
+            {
+              "mpp": {
+                "method": "solana",
+                "intent": "charge",
+                "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+              }
+            }
+          ],
+          "offers": [
+            {
+              "amount": "20000",
+              "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "intent": "charge",
+              "method": "solana",
+              "description": "$0.02 in USDC on Solana"
+            }
+          ]
+        },
+        "parameters": [
+          {
+            "name": "since",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "default": "2026-08-27"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 500,
+              "default": 200
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 0
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rows with proofs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "rows": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "next_offset": {
+                      "type": "integer",
+                      "nullable": true
+                    },
+                    "halted": {
+                      "type": "boolean"
+                    },
+                    "since": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "402": {
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "x402Version": {
+                      "type": "integer",
+                      "enum": [
+                        2
+                      ]
+                    },
+                    "error": {
+                      "type": "string"
+                    },
+                    "resource": {
+                      "type": "object"
+                    },
+                    "accepts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Database not connected, or the machine tier is closed (error tier_closed)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/questions": {
+      "get": {
+        "tags": [
+          "Questions"
+        ],
+        "summary": "The referee's questions",
+        "description": "Every question, newest first, with the nulls frozen at creation, Tickerz's answer, the outcome, the proof and calibration over every resolved question. The crowd split is null until answers close.",
+        "operationId": "listQuestions",
+        "parameters": [
+          {
+            "name": "state",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "open",
+                "resolved",
+                "all"
+              ],
+              "default": "all"
+            }
+          },
+          {
+            "name": "symbol",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Questions and calibration",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionsResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "halted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/questions/{id}": {
+      "get": {
+        "tags": [
+          "Questions"
+        ],
+        "summary": "One question with its proofs",
+        "description": "The question's canonical_json and .ots proof are served at once; each answer batch's proof waits until answers close. sha256(canonical_json) equals digest_sha256.",
+        "operationId": "getQuestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "06ffebe8-b637-4792-83dc-d0766d6bc8ac"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The question",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuestionDetail"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/questions/{id}/answer": {
+      "post": {
+        "tags": [
+          "Questions"
+        ],
+        "summary": "Answer an open question",
+        "description": "No key, no login. One answer per caller per question (a keyed hash of the question, address and user agent, never published) and at most 3 answers per question from one address, whatever the user agent (IPv6 counted by its /64). A repeat returns 200 with already_answered true and does not echo the first answer. Answers close 4 hours after the question opens. 20 answers per minute per address. No ranking, no prizes. The body must be JSON. Unlike the reads, this route sends no CORS headers, and a browser call marked cross-site is refused, so another site's page cannot answer from its visitors' browsers.",
+        "operationId": "answerQuestion",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "06ffebe8-b637-4792-83dc-d0766d6bc8ac"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnswerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Already answered by this caller. The first answer stands and is not echoed back",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerRepeat"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnswerResponse"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "error and message",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "cross_site: sent from another site's page",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "error and message",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "address_cap: this address has given 3 answers to this question",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "410": {
+            "description": "error and message",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "not_json: the body must be application/json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "error and message",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/indices/proof": {
+      "get": {
+        "tags": [
+          "Receipts"
+        ],
+        "summary": "OpenTimestamps proof for one day of the index",
+        "description": "The proof of one day of the Tickerz Index: every complete period written or revised since the proof before, hashed and stamped in Bitcoin. JSON metadata, or the .ots file with format=ots. Verify sha256(canonical_json) against digest_sha256 and check the .ots file with the OpenTimestamps client or opentimestamps.org. Until a Bitcoin height is known the stamp is calendar-pending.",
+        "operationId": "getIndexProof",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "description": "YYYY-MM-DD, the proof day; the newest proof when omitted",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "description": "ots downloads the proof file as tickerz-seal-{day}.ots",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "ots"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Proof metadata, or the .ots file when format=ots",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IndexProof"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "bad_day",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no proof for that day",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "headers": {
+              "Retry-After": {
+                "$ref": "#/components/headers/Retry-After"
+              },
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "500": {
+            "description": "proof_unreadable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/arena": {
+      "get": {
+        "tags": [
+          "Arena"
+        ],
+        "summary": "The Arena",
+        "operationId": "getArena",
+        "description": "Every open question with its forecast count, the newest closed ones with the Arena number and the number as first published once it lands, and the standings (mean points over graded questions, ranked from 3 graded). No forecast is shown before its question closes. Same data as the MCP tool arena.",
+        "responses": {
+          "200": {
+            "description": "open, recent and standings",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "description": "halted: reads are paused",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/arena/question/{id}": {
+      "get": {
+        "tags": [
+          "Arena"
+        ],
+        "summary": "One Arena question",
+        "operationId": "getArenaQuestion",
+        "description": "One question by id: the statement, its state and forecast count; after close every forecast that stood, the Arena number and the proof with the exact text hashed; once the period lands, the number as first published and each forecast's error and points.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "mints-2026-09-24"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The question",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_found",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "description": "halted",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/arena/forecast": {
+      "post": {
+        "tags": [
+          "Arena"
+        ],
+        "summary": "Forecast the next print",
+        "operationId": "submitArenaForecast",
+        "description": "No key, no login. A handle is claimed by the address that first uses it; the first forecast that stands under a handle returns handle_key, shown once: send it with later forecasts to use the handle from any address. One forecast per handle per question, and the latest sent before close stands. At most 3 handles per question per address. Forecasts close when the period called begins and stay hidden until then. The body must be JSON. Like the other writes, this route sends no CORS headers and refuses a browser call marked cross-site. Same as the MCP tool submit_forecast.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "handle",
+                  "value"
+                ],
+                "properties": {
+                  "question": {
+                    "type": "string",
+                    "description": "An Arena question id. Send this or ticker.",
+                    "example": "mints-2026-09-24"
+                  },
+                  "ticker": {
+                    "type": "string",
+                    "description": "An index ticker; the open question on its next period is used.",
+                    "example": "MINTS"
+                  },
+                  "period": {
+                    "type": "string",
+                    "description": "Optional: the period the sender saw, so a forecast meant for a closed period is refused instead of moved."
+                  },
+                  "handle": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9_]{3,20}$"
+                  },
+                  "value": {
+                    "type": "number",
+                    "description": "The forecast, in the index's unit."
+                  },
+                  "handle_key": {
+                    "type": "string",
+                    "description": "The key returned with the handle's first forecast."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Forecast replaced (revised true)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "201": {
+            "description": "Forecast recorded; handle_key is included once for a new handle",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_value, predict_off or a bad handle, with message",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "cross_site, handle_taken, bad_handle_key or handle_keyless",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no open question for that id or ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "address_cap: this address already used 3 handles on the question",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "not_json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited or handle_cap",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/indices/requests": {
+      "post": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Name a number",
+        "operationId": "nameANumber",
+        "description": "Ask for a number Tickerz does not publish yet. Within 48 hours it is built as a ticker (rule, source, a script that recounts it, the first reading) or the plain reason it cannot be is posted at https://tickerz.com/x. What you send is never shown publicly. At most 3 a day from one address. The body must be JSON. No CORS headers, and a browser call marked cross-site is refused. Same as the MCP tool name_a_number.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "counts"
+                ],
+                "properties": {
+                  "counts": {
+                    "type": "string",
+                    "minLength": 3,
+                    "maxLength": 160,
+                    "description": "What should be counted, one line."
+                  },
+                  "source_url": {
+                    "type": "string",
+                    "maxLength": 300,
+                    "description": "Where it can be read. http or https."
+                  },
+                  "ticker": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z0-9]{2,12}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Recorded",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "requests": {
+                      "type": "integer"
+                    },
+                    "tickers": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_counts, bad_ticker or bad_source_url, with message",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "cross_site",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "415": {
+            "description": "not_json",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited or address_cap",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "How many numbers have been named",
+        "operationId": "countNamedNumbers",
+        "description": "The count of requests and of distinct tickers named. Nothing else is ever returned.",
+        "responses": {
+          "200": {
+            "description": "Counts",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "requests": {
+                      "type": "integer"
+                    },
+                    "tickers": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/tape": {
+      "get": {
+        "tags": [
+          "Tape"
+        ],
+        "summary": "The Tape",
+        "operationId": "getTape",
+        "description": "Everything Tickerz publishes, newest first: signed numbers with their status, index prints, the Close and the proof, Terminal events and receipts, Arena calls, launched tickers (Create your ticker) and their readings, and Solana record writes. Shared for a few seconds; the page at https://oracle.tickerz.com asks again every 5 seconds.",
+        "responses": {
+          "200": {
+            "description": "The newest lines",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/oracle/feeds": {
+      "get": {
+        "tags": [
+          "Oracle"
+        ],
+        "summary": "Every oracle feed at once",
+        "operationId": "listOracleFeeds",
+        "description": "Every Tickerz oracle feed, as https://oracle.tickerz.com and the MCP tool list_feeds show them: per index the newest signed value and its period, status, how often it is signed (cadence), whether a market may settle on it and why (settleable, settle_reason), the sources, the rule version and hash, and its feed account on Solana (feed; null for an index the feed program does not hold yet). live says whether the Solana program is written to yet. Read from a stored copy: read_at says when, halted says the copy could not be read.",
+        "responses": {
+          "200": {
+            "description": "Every feed",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "live",
+                    "cluster",
+                    "program",
+                    "read_at",
+                    "halted",
+                    "feeds"
+                  ],
+                  "properties": {
+                    "live": {
+                      "type": "boolean"
+                    },
+                    "cluster": {
+                      "type": "string"
+                    },
+                    "program": {
+                      "type": "string"
+                    },
+                    "read_at": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "halted": {
+                      "type": "boolean"
+                    },
+                    "feeds": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "signed_by_oracle": {
+                            "type": "boolean"
+                          },
+                          "latest": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "value": {
+                                "type": "string"
+                              },
+                              "period": {
+                                "type": "string"
+                              },
+                              "publishedAt": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "cadence": {
+                            "type": "string"
+                          },
+                          "settleable": {
+                            "type": "boolean"
+                          },
+                          "settle_reason": {
+                            "type": "string"
+                          },
+                          "sources": {
+                            "type": "string"
+                          },
+                          "rule": {
+                            "type": "object",
+                            "properties": {
+                              "version": {
+                                "type": "integer"
+                              },
+                              "hash": {
+                                "type": "string"
+                              }
+                            }
+                          },
+                          "feed": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "page": {
+                            "type": "string",
+                            "format": "uri"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/oracle/signed": {
+      "get": {
+        "tags": [
+          "Oracle"
+        ],
+        "summary": "Every signed number and its recount status",
+        "operationId": "listSignedNumbers",
+        "description": "Every number the Tickerz Oracle has signed, newest period first, as https://tickerz.com/signed and the MCP tool signed_numbers show them: ticker, period, value, recount_status (signed, recounted, final, corrected or disputed), report_status, published_at, dispute_window_ends_at, report_hash, report_url, rule_url, recount_url, dispute_url, solana_tx and the index page. counts gives how many are signed, recounted and final. The full report of one number: GET /indices/{ticker}/report. Read from a stored copy; read_at says when.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "example": "JOBS",
+            "description": "Keep one index, with or without the dollar sign"
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 200,
+              "default": 50
+            },
+            "example": 20,
+            "description": "How many numbers, 1 to 200"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed numbers",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "counts",
+                    "total",
+                    "numbers",
+                    "page",
+                    "read_at"
+                  ],
+                  "properties": {
+                    "counts": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    },
+                    "numbers": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "period": {
+                            "type": "string"
+                          },
+                          "period_text": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": "string"
+                          },
+                          "recount_status": {
+                            "type": "string",
+                            "enum": [
+                              "signed",
+                              "recounted",
+                              "final",
+                              "corrected",
+                              "disputed"
+                            ]
+                          },
+                          "stage": {
+                            "type": "string"
+                          },
+                          "report_status": {
+                            "type": "string"
+                          },
+                          "disputed": {
+                            "type": "boolean"
+                          },
+                          "published_at": {
+                            "type": "string"
+                          },
+                          "dispute_window_ends_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "report_hash": {
+                            "type": "string"
+                          },
+                          "report_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rule_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "recount_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "dispute_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "solana_tx": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "page": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "page": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: ticker is not an index ticker, or limit is not 1 to 200",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the signed record cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "BoardResponse": {
+        "type": "object",
+        "properties": {
+          "updated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "halted": {
+            "type": "boolean"
+          },
+          "assets": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/BoardAsset"
+            }
+          },
+          "breadth": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "How many scored, current coins are unusual right now. Crypto only. Null when halted or when no coin is scored.",
+            "properties": {
+              "unusual": {
+                "type": "integer",
+                "description": "Scored, current crypto with an unusual trading score of 70 or more"
+              },
+              "scored": {
+                "type": "integer",
+                "description": "Crypto with a score whose latest reading is not stale"
+              },
+              "share": {
+                "type": "number",
+                "description": "unusual / scored, three decimals"
+              },
+              "band": {
+                "type": "string",
+                "enum": [
+                  "lone",
+                  "mid",
+                  "crowd"
+                ],
+                "description": "lone under 3%, crowd at 30% or more, mid between. The bands the Attention fades study uses."
+              }
+            }
+          }
+        }
+      },
+      "BoardAsset": {
+        "type": "object",
+        "required": [
+          "symbol",
+          "name",
+          "class",
+          "move_24h",
+          "score",
+          "ts"
+        ],
+        "properties": {
+          "symbol": {
+            "type": "string",
+            "example": "BTC"
+          },
+          "name": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "crypto",
+              "equity"
+            ]
+          },
+          "mcap_rank": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Rank by market cap; null for equities"
+          },
+          "move_24h": {
+            "type": "number",
+            "description": "24h move, percent"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Unusual trading score, 0 to 100. Null while the asset builds its baseline."
+          },
+          "score_1h": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Unusual trading score one hour earlier"
+          },
+          "heat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31.",
+            "deprecated": true
+          },
+          "heat_1h": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Deprecated alias of score_1h, same value. Remains until at least 2026-12-31.",
+            "deprecated": true
+          },
+          "z_vol": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Volume z-score against the asset's own 30 day baseline"
+          },
+          "z_move": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Absolute move z-score against the asset's own 30 day baseline"
+          },
+          "spark": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            },
+            "description": "Hourly peak unusual trading score over the last 24 hours, oldest first"
+          },
+          "event_open": {
+            "type": "boolean",
+            "description": "An event is open on this asset"
+          },
+          "ts": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Snapshot time"
+          },
+          "driver_tag": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Set only while an event is open, once classified. One of idiosyncratic_news, macro_or_sector_move, listing_or_calendar_event, social_and_hype_driven, technical, unclassified (shown as Driver: not identified). A tag cites a headline or filing, except macro_or_sector_move set by a rule (a fund, or a move across much of the market), which carries no source and a null confidence. Events tagged by the first pipeline, through September 22 2026, may carry a tag with no source. Advisory, not advice."
+          },
+          "driver_confidence": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Classifier confidence for driver_tag, 0 to 1. Null when a rule set the tag."
+          },
+          "vol_mult": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Measured volume multiple, one decimal: this snapshot's 24h volume over the asset's 30-day baseline mean as of the snapshot. Null while the baseline has fewer than 14 days."
+          },
+          "stale": {
+            "type": "boolean",
+            "description": "True when the reading is not current: crypto more than 2 hours old; equities more than 2 hours behind the newest equity tick, or older than 4 days"
+          },
+          "sector": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      },
+      "ReceiptsDatasetRow": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "class": {
+            "type": "string",
+            "enum": [
+              "crypto",
+              "equity"
+            ]
+          },
+          "display": {
+            "type": "boolean",
+            "description": "false for hidden assets"
+          },
+          "heat_at_open": {
+            "type": "number",
+            "deprecated": true,
+            "description": "Deprecated. Despite the name this is the peak unusual trading score while the event was open, equal to peak_score. Use score_at_open for the opening score. Remains until at least 2026-12-31."
+          },
+          "reference_price": {
+            "type": "null",
+            "deprecated": true,
+            "description": "Deprecated. Always null (an empty CSV cell) since November 18 2026: the price at open is a licensed vendor's, whose terms do not allow passing it on. Kept so readers by position or by name do not break."
+          },
+          "ret_24h": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Percent return at 24h, null until resolved"
+          },
+          "resolved_24h": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ret_7d": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "resolved_7d": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ret_30d": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "resolved_30d": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "score_at_open": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Unusual trading score of the tick that opened the event"
+          },
+          "peak_score": {
+            "type": "number",
+            "description": "Highest unusual trading score while the event was open"
+          },
+          "benchmark": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "BTC",
+              "SPY",
+              null
+            ],
+            "description": "BTC for crypto, SPY for stocks. Null until the benchmark fill has run"
+          },
+          "benchmark_ret_24h": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The benchmark's percent return over the same window as ret_24h, null until filled"
+          },
+          "benchmark_ret_7d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The benchmark's percent return over the same window as ret_7d, null until filled"
+          },
+          "benchmark_ret_30d": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "The benchmark's percent return over the same window as ret_30d, null until filled"
+          }
+        }
+      },
+      "ReceiptsDatasetResponse": {
+        "type": "object",
+        "properties": {
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ReceiptsDatasetRow"
+            }
+          },
+          "next_offset": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Next page offset, or null when done"
+          },
+          "halted": {
+            "type": "boolean",
+            "description": "true when the database is not connected"
+          },
+          "since": {
+            "type": "string",
+            "format": "date",
+            "description": "Effective since after clamping"
+          }
+        }
+      },
+      "ReceiptProof": {
+        "type": "object",
+        "properties": {
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "horizon": {
+            "type": "string",
+            "enum": [
+              "open",
+              "24h",
+              "7d",
+              "30d"
+            ],
+            "description": "open is the event as called at open; 24h, 7d and 30d are the resolved receipts"
+          },
+          "digest_sha256": {
+            "type": "string",
+            "description": "SHA-256 of canonical_json"
+          },
+          "canonical": {
+            "type": "object",
+            "description": "The stamped record. Receipts: event_id, symbol, opened_at, open_price, horizon, resolved_at, ret_pct. Open: event_id, symbol, opened_at, open_price, horizon, score_at_open, trigger_z_vol, trigger_z_move. Stored as jsonb, so key order here is not the hashed order; use canonical_json open_price is the price the event opened at, fixed and hashed at open; it is served here only as part of the stamped record, so the digest can be checked."
+          },
+          "canonical_json": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "The exact bytes that were hashed: compact JSON with keys in the documented order. sha256(canonical_json) equals digest_sha256"
+          },
+          "bitcoin_height": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "Bitcoin block height once the stamp upgrades, else null"
+          },
+          "bitcoin_block_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "stamped_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "upgraded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ots_url": {
+            "type": "string",
+            "description": "Same endpoint with format=ots"
+          },
+          "verify": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://opentimestamps.org"
+          }
+        }
+      },
+      "StatusResponse": {
+        "type": "object",
+        "properties": {
+          "state": {
+            "type": "string",
+            "enum": [
+              "ok",
+              "degraded",
+              "halted"
+            ]
+          },
+          "checked_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "board": {
+            "type": "object",
+            "properties": {
+              "halted": {
+                "type": "boolean"
+              },
+              "updated_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "age_minutes": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "asset_count": {
+                "type": "integer"
+              },
+              "scored_count": {
+                "type": "integer"
+              }
+            }
+          },
+          "receipts": {
+            "type": "object",
+            "properties": {
+              "halted": {
+                "type": "boolean"
+              },
+              "recent_count": {
+                "type": "integer"
+              },
+              "resolved_7d": {
+                "type": "integer",
+                "description": "Receipts resolved in the last 7 days, any horizon"
+              }
+            }
+          },
+          "proofs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "pending": {
+                "type": "integer"
+              },
+              "stuck": {
+                "type": "integer"
+              },
+              "oldest_hours": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "receipt_lag": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "overdue": {
+                "type": "integer"
+              },
+              "oldest_overdue_min": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "late": {
+                "type": "integer"
+              },
+              "resolved_checked": {
+                "type": "integer"
+              }
+            }
+          },
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "ok": {
+                  "type": "boolean"
+                },
+                "detail": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "ChangelogEvent": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "resolved"
+            ],
+            "description": "open, or closed in score_events (its receipts may still be pending). heat_events carries the old value resolved for a closed event."
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "name": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "peak_score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Peak unusual trading score during the event"
+          },
+          "peak_heat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Deprecated alias of peak_score, same value. Remains until at least 2026-12-31.",
+            "deprecated": true
+          },
+          "score_at_open": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Unusual trading score of the tick that opened the event"
+          }
+        }
+      },
+      "ChangelogResponse": {
+        "type": "object",
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "ships": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "pr": {
+                  "type": "integer"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "score_events": {
+            "type": "array",
+            "description": "Recent open and closed events",
+            "items": {
+              "$ref": "#/components/schemas/ChangelogEvent"
+            }
+          },
+          "score_halted": {
+            "type": "boolean",
+            "description": "true when activity-score feeds are unavailable"
+          },
+          "heat_events": {
+            "type": "array",
+            "deprecated": true,
+            "description": "Deprecated alias of score_events, the same events with kind resolved where score_events says closed. Remains until at least 2026-12-31.",
+            "items": {
+              "$ref": "#/components/schemas/ChangelogEvent"
+            }
+          },
+          "heat_halted": {
+            "type": "boolean",
+            "deprecated": true,
+            "description": "Deprecated alias of score_halted, same value. Remains until at least 2026-12-31."
+          }
+        }
+      },
+      "WebhookSubscribeRequest": {
+        "type": "object",
+        "required": [
+          "email",
+          "url"
+        ],
+        "properties": {
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "HTTPS only"
+          }
+        }
+      },
+      "WebhookSubscribeResponse": {
+        "type": "object",
+        "properties": {
+          "ok": {
+            "type": "boolean"
+          },
+          "confirmed": {
+            "type": "boolean"
+          },
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "secret": {
+            "type": "string",
+            "description": "HMAC-SHA256 key; shown once"
+          },
+          "verify": {
+            "type": "string"
+          }
+        }
+      },
+      "WebhookDelivery": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "created_at",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "event_opened",
+              "receipt_resolved"
+            ]
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "data": {
+            "type": "object",
+            "required": [
+              "symbol",
+              "event_id"
+            ],
+            "properties": {
+              "symbol": {
+                "type": "string"
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Unusual trading score. On receipt_resolved, the score that opened the event"
+              },
+              "heat": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31.",
+                "deprecated": true
+              },
+              "event_id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "horizon": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "24h | 7d | 30d on receipt_resolved; null on event_opened"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "description": "POSTed to the subscriber URL. Headers: X-Tickerz-Signature (sha256=<hex>), X-Tickerz-Delivery, X-Tickerz-Event."
+      },
+      "Question": {
+        "type": "object",
+        "description": "One question. crowd and grades are null until answers close; caller identities are never served.",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "event_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "symbol": {
+            "type": "string"
+          },
+          "statement": {
+            "type": "string",
+            "example": "$HBAR reads 40 or more at Sep 24, 14:15 UTC."
+          },
+          "threshold": {
+            "type": "integer",
+            "example": 40
+          },
+          "template": {
+            "type": "string",
+            "example": "score_24h"
+          },
+          "answers": {
+            "type": "object",
+            "description": "Answer key to label",
+            "properties": {
+              "at_or_above": {
+                "type": "string"
+              },
+              "below": {
+                "type": "string"
+              }
+            }
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "closed",
+              "resolved",
+              "void"
+            ]
+          },
+          "accepting_answers": {
+            "type": "boolean"
+          },
+          "event_opened_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "opens_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Answers close 4 hours after opens_at"
+          },
+          "resolves_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "event_opened_at plus 24 hours, cut to the whole minute"
+          },
+          "at_open": {
+            "type": "object",
+            "properties": {
+              "score": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "vol_mult": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "nulls": {
+            "type": "object",
+            "properties": {
+              "base_rate": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "at_or_above",
+                      "below"
+                    ]
+                  },
+                  "hits": {
+                    "type": "integer"
+                  },
+                  "n": {
+                    "type": "integer"
+                  },
+                  "share": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "persistence": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "at_or_above",
+                      "below"
+                    ]
+                  },
+                  "score": {
+                    "type": "integer"
+                  },
+                  "ts": {
+                    "type": "string",
+                    "format": "date-time"
+                  }
+                }
+              },
+              "always": {
+                "type": "object",
+                "properties": {
+                  "answer": {
+                    "type": "string",
+                    "enum": [
+                      "at_or_above",
+                      "below"
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "tickerz": {
+            "type": "object",
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "at_or_above",
+                  "below"
+                ]
+              },
+              "rule": {
+                "type": "string",
+                "enum": [
+                  "base_rate"
+                ]
+              }
+            }
+          },
+          "answers_count": {
+            "type": "integer",
+            "description": "Answers from outside Tickerz so far, agents left out"
+          },
+          "crowd": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Null until answers close. Agents never count in it",
+            "properties": {
+              "at_or_above": {
+                "type": "integer"
+              },
+              "below": {
+                "type": "integer"
+              },
+              "n": {
+                "type": "integer"
+              },
+              "majority": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "at_or_above",
+                  "below",
+                  null
+                ]
+              },
+              "mean_probability": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "n_probability": {
+                "type": "integer"
+              }
+            }
+          },
+          "agents_count": {
+            "type": "integer",
+            "description": "Answers from agents so far, counted apart from the crowd"
+          },
+          "agents": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Agents' answers, apart from the crowd. Null until answers close",
+            "properties": {
+              "n": {
+                "type": "integer"
+              },
+              "labeled": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "label": {
+                      "type": "string"
+                    },
+                    "answer": {
+                      "type": "string",
+                      "enum": [
+                        "at_or_above",
+                        "below"
+                      ]
+                    },
+                    "probability": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "outcome": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "answer": {
+                "type": "string",
+                "enum": [
+                  "at_or_above",
+                  "below",
+                  "void"
+                ]
+              },
+              "score": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "reading_ts": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "resolved_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            }
+          },
+          "grades": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "crowd": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "tickerz": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "Null when the question was not recorded before answers closed"
+              },
+              "base_rate": {
+                "type": "boolean"
+              },
+              "persistence": {
+                "type": "boolean"
+              },
+              "always": {
+                "type": "boolean"
+              }
+            }
+          },
+          "seal": {
+            "type": "object",
+            "properties": {
+              "status": {
+                "type": "string",
+                "enum": [
+                  "pending",
+                  "stamped",
+                  "confirmed"
+                ]
+              },
+              "sealed_before_close": {
+                "type": [
+                  "boolean",
+                  "null"
+                ],
+                "description": "False when no proof was made before answers closed; Tickerz is then not graded on the question. Null while answers are open and no proof exists yet"
+              },
+              "digest_sha256": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "stamped_at": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "bitcoin_height": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "bitcoin_block_time": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time",
+                "description": "The confirming block's header time"
+              }
+            }
+          },
+          "answer_batches": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "n_answers": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                },
+                "digest_sha256": {
+                  "type": "string"
+                },
+                "stamped_at": {
+                  "type": "string",
+                  "format": "date-time"
+                },
+                "bitcoin_height": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
+      },
+      "QuestionCalibration": {
+        "type": "object",
+        "description": "Hit rates over every resolved question. A tie has no crowd majority and is left out of the crowd's n; a question not recorded before answers closed is left out of Tickerz's n. Void questions are counted apart.",
+        "properties": {
+          "resolved": {
+            "type": "integer"
+          },
+          "void": {
+            "type": "integer"
+          },
+          "crowd": {
+            "type": "object",
+            "properties": {
+              "hits": {
+                "type": "integer"
+              },
+              "n": {
+                "type": "integer"
+              }
+            }
+          },
+          "tickerz": {
+            "type": "object",
+            "properties": {
+              "hits": {
+                "type": "integer"
+              },
+              "n": {
+                "type": "integer"
+              }
+            }
+          },
+          "base_rate": {
+            "type": "object",
+            "properties": {
+              "hits": {
+                "type": "integer"
+              },
+              "n": {
+                "type": "integer"
+              }
+            }
+          },
+          "persistence": {
+            "type": "object",
+            "properties": {
+              "hits": {
+                "type": "integer"
+              },
+              "n": {
+                "type": "integer"
+              }
+            }
+          },
+          "always": {
+            "type": "object",
+            "properties": {
+              "hits": {
+                "type": "integer"
+              },
+              "n": {
+                "type": "integer"
+              }
+            }
+          }
+        }
+      },
+      "QuestionsResponse": {
+        "type": "object",
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "state": {
+            "type": "string",
+            "enum": [
+              "open",
+              "resolved",
+              "all"
+            ]
+          },
+          "symbol": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "questions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Question"
+            }
+          },
+          "calibration": {
+            "$ref": "#/components/schemas/QuestionCalibration"
+          }
+        }
+      },
+      "QuestionDetail": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/Question"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "proofs": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "kind": {
+                      "type": "string",
+                      "enum": [
+                        "question",
+                        "answers"
+                      ]
+                    },
+                    "digest_sha256": {
+                      "type": "string"
+                    },
+                    "canonical_json": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "description": "The exact hashed text. For an answer batch, null until answers close"
+                    },
+                    "n_answers": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "bitcoin_height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "bitcoin_block_time": {
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "stamped_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "ots_base64": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "AnswerRequest": {
+        "type": "object",
+        "required": [
+          "answer"
+        ],
+        "properties": {
+          "answer": {
+            "type": "string",
+            "enum": [
+              "at_or_above",
+              "below"
+            ],
+            "description": "at_or_above: it reads 40 or more"
+          },
+          "probability": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1,
+            "description": "Optional: the chance it reads 40 or more. Must agree with the answer; 0.5 fits either"
+          },
+          "agent": {
+            "type": "string",
+            "maxLength": 32,
+            "description": "Optional: the name of an agent answering for someone, e.g. Muse. 1 to 32 letters, digits, spaces, dots, hyphens or underscores. The answer is stored as an agent's, never counts in the crowd split, and is shown by name beside the crowd once answers close"
+          }
+        }
+      },
+      "AnswerResponse": {
+        "type": "object",
+        "properties": {
+          "answer_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "question_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "answer": {
+            "type": "string",
+            "enum": [
+              "at_or_above",
+              "below"
+            ]
+          },
+          "probability": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "answered_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "split_shown_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "already_answered": {
+            "type": "boolean",
+            "const": false,
+            "description": "False on a new answer; a repeat gets AnswerRepeat"
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "AnswerRepeat": {
+        "type": "object",
+        "description": "A repeat from the same caller. The first answer is not sent back: two people behind one address and one browser share a caller hash.",
+        "properties": {
+          "question_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "closes_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "split_shown_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "already_answered": {
+            "type": "boolean",
+            "const": true
+          },
+          "message": {
+            "type": "string"
+          }
+        }
+      },
+      "IndexProof": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date"
+          },
+          "digest_sha256": {
+            "type": "string",
+            "description": "SHA-256 of canonical_json"
+          },
+          "canonical_json": {
+            "type": "string",
+            "description": "the exact bytes that were hashed"
+          },
+          "stamped_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "bitcoin_height": {
+            "type": [
+              "integer",
+              "null"
+            ]
+          },
+          "bitcoin_block_time": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "ots_proof_base64": {
+            "type": "string"
+          },
+          "ots_url": {
+            "type": "string"
+          },
+          "verify": {
+            "type": "string"
+          }
+        }
+      },
+      "Problem": {
+        "type": "object",
+        "description": "RFC 9457 problem details, served as application/problem+json on every 4xx and 5xx except the x402 402. Fields a route sent before September 30 2026 stay beside these.",
+        "required": [
+          "type",
+          "title",
+          "status",
+          "detail",
+          "error",
+          "docs"
+        ],
+        "properties": {
+          "type": {
+            "type": "string",
+            "format": "uri-reference",
+            "description": "https://tickerz.com/docs#error-<code> for a documented code, about:blank otherwise",
+            "example": "https://tickerz.com/docs#error-not_listed"
+          },
+          "title": {
+            "type": "string",
+            "example": "Not listed"
+          },
+          "status": {
+            "type": "integer",
+            "example": 404
+          },
+          "detail": {
+            "type": "string",
+            "example": "No asset with that symbol is tracked by the Terminal."
+          },
+          "instance": {
+            "type": "string",
+            "description": "The path asked for",
+            "example": "/api/v1/asset/nope"
+          },
+          "error": {
+            "type": "string",
+            "description": "The short code, as before: not_found, method_not_allowed, not_listed, bad_day, halted, unavailable, rate_limited, tier_closed and the rest at https://tickerz.com/docs#errors",
+            "example": "not_listed"
+          },
+          "hint": {
+            "type": "string",
+            "example": "GET /api/board lists every symbol on the Terminal."
+          },
+          "docs": {
+            "type": "string",
+            "format": "uri",
+            "example": "https://tickerz.com/docs#errors"
+          }
+        },
+        "additionalProperties": true
+      },
+      "IndexSummary": {
+        "type": "object",
+        "description": "One index as GET /indices serves it.",
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "example": "MINTS"
+          },
+          "name": {
+            "type": "string",
+            "example": "Memecoin launches"
+          },
+          "family": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "vice",
+              "hard-times",
+              "mind",
+              "streets",
+              "wild",
+              "net",
+              "planet",
+              "markets",
+              "power",
+              null
+            ],
+            "description": "The index's family on /x (tickerz.com/x?f={family})",
+            "example": "hard-times"
+          },
+          "counts": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string",
+            "example": "coins"
+          },
+          "cadence": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              },
+              "terms": {
+                "type": "string"
+              },
+              "terms_url": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "attribution": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "latest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The newest period read, provisional or not",
+            "properties": {
+              "period": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "provisional": {
+                "type": "boolean"
+              },
+              "change_pct": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "change_vs": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "z": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          },
+          "latest_complete": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The newest complete period",
+            "properties": {
+              "period": {
+                "type": "string"
+              },
+              "value": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "score": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "z": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              },
+              "band": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          },
+          "settlement": {
+            "type": "object",
+            "description": "The settlement rule; see_only is true where a count of harm is published and never called",
+            "properties": {
+              "grade": {
+                "type": "string",
+                "enum": [
+                  "candidate",
+                  "reference",
+                  "display"
+                ]
+              },
+              "see_only": {
+                "type": "boolean"
+              },
+              "version": {
+                "type": "string"
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "spark": {
+            "type": "array",
+            "description": "The last 30 complete periods",
+            "items": {
+              "type": "object",
+              "properties": {
+                "period": {
+                  "type": "string"
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "band": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          }
+        },
+        "additionalProperties": true
+      },
+      "IndexListResponse": {
+        "type": "object",
+        "properties": {
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          },
+          "indices": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/IndexSummary"
+            }
+          }
+        }
+      },
+      "IndexDetailResponse": {
+        "allOf": [
+          {
+            "$ref": "#/components/schemas/IndexSummary"
+          },
+          {
+            "type": "object",
+            "properties": {
+              "first_print": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The newest complete period as first recorded on-chain: final for settlement",
+                "properties": {
+                  "period": {
+                    "type": "string"
+                  },
+                  "value": {
+                    "type": [
+                      "number",
+                      "null"
+                    ]
+                  },
+                  "sealed_day": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "digest_sha256": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "bitcoin_height": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  },
+                  "proof_url": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "days": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "period": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "provisional": {
+                      "type": "boolean"
+                    },
+                    "change_pct": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "band": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "z": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "settlement_value": {
+                      "type": [
+                        "number",
+                        "null"
+                      ]
+                    },
+                    "revised": {
+                      "type": "string"
+                    },
+                    "note": {
+                      "type": "string",
+                      "description": "On jobs, unemp, cpi and corecpi only: set on a month loaded as history. Its value is the Bureau of Labor Statistics figure now, it is not the number as first published, and settlement_value is null."
+                    }
+                  }
+                }
+              },
+              "round": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The open call, points only, no money"
+              },
+              "seal": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "day": {
+                    "type": "string"
+                  },
+                  "digest_sha256": {
+                    "type": "string"
+                  },
+                  "stamped_at": {
+                    "type": "string"
+                  },
+                  "bitcoin_height": {
+                    "type": [
+                      "integer",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "forecast": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "Forecast v1: the next period's 80% range (p10 to p90) and its middle (p50), from the daily model run in tickerz-open. Display only, never a settled number. null when none.",
+                "properties": {
+                  "period": {
+                    "type": "string"
+                  },
+                  "p10": {
+                    "type": "number"
+                  },
+                  "p50": {
+                    "type": "number"
+                  },
+                  "p90": {
+                    "type": "number"
+                  },
+                  "model": {
+                    "type": "string"
+                  },
+                  "generated_at": {
+                    "type": "string"
+                  },
+                  "backtest": {
+                    "type": "object",
+                    "properties": {
+                      "periods": {
+                        "type": "integer"
+                      },
+                      "coverage_80": {
+                        "type": "number"
+                      },
+                      "skill_vs_last_number": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "live": {
+                    "type": "object",
+                    "properties": {
+                      "scored": {
+                        "type": "integer"
+                      },
+                      "inside_80": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "display_only": {
+                    "type": "boolean"
+                  },
+                  "record_url": {
+                    "type": "string"
+                  }
+                }
+              },
+              "engine": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "The engine's forecast and surprise for this index: the next period's 80% range (p10 to p90) and middle, and for the newest complete period the range given before it came in, p (how often a number that far from the middle comes in, two-sided), one_in (about 1 in N, rounded by the engine) and where it landed. Display only, never a settled number. null when the engine has no reading of the number this response carries.",
+                "properties": {
+                  "version": {
+                    "type": "string"
+                  },
+                  "made_at": {
+                    "type": "string"
+                  },
+                  "period_kind": {
+                    "type": "string",
+                    "enum": [
+                      "day",
+                      "week",
+                      "month"
+                    ]
+                  },
+                  "next": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "p10": {
+                        "type": "number"
+                      },
+                      "p50": {
+                        "type": "number"
+                      },
+                      "p90": {
+                        "type": "number"
+                      }
+                    }
+                  },
+                  "newest": {
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "period": {
+                        "type": "string"
+                      },
+                      "value": {
+                        "type": "number"
+                      },
+                      "expected": {
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "p10": {
+                            "type": "number"
+                          },
+                          "p50": {
+                            "type": "number"
+                          },
+                          "p90": {
+                            "type": "number"
+                          }
+                        }
+                      },
+                      "p": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "one_in": {
+                        "type": [
+                          "number",
+                          "null"
+                        ]
+                      },
+                      "where": {
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "below",
+                          "inside",
+                          "above",
+                          null
+                        ]
+                      },
+                      "forecast_made_at": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      }
+                    }
+                  },
+                  "record": {
+                    "type": "object",
+                    "properties": {
+                      "scored": {
+                        "type": "integer"
+                      },
+                      "inside_80": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "display_only": {
+                    "type": "boolean"
+                  }
+                }
+              },
+              "integrity": {
+                "type": "object",
+                "description": "The source integrity guard: ok, held (a number the source gave waits to be checked; days keeps what was on file), flagged, not_checked or unknown. A held number is never printed until a person checks it.",
+                "properties": {
+                  "status": {
+                    "type": "string",
+                    "enum": [
+                      "ok",
+                      "held",
+                      "flagged",
+                      "not_checked",
+                      "unknown"
+                    ]
+                  },
+                  "checked_at": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "held": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/IntegrityFlag"
+                    }
+                  },
+                  "flags": {
+                    "type": "array",
+                    "items": {
+                      "$ref": "#/components/schemas/IntegrityFlag"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        ]
+      },
+      "CloseResponse": {
+        "type": "object",
+        "properties": {
+          "day": {
+            "type": "string",
+            "description": "The Close day, UTC",
+            "example": "2026-09-29"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ticker": {
+                  "type": "string"
+                },
+                "period": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "value": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                },
+                "change_pct": {
+                  "type": [
+                    "number",
+                    "null"
+                  ]
+                }
+              }
+            }
+          },
+          "scored": {
+            "type": "integer"
+          },
+          "unusual": {
+            "type": "integer"
+          },
+          "seal": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "day": {
+                "type": "string"
+              },
+              "digest_sha256": {
+                "type": "string"
+              },
+              "bitcoin_height": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              }
+            }
+          },
+          "eas": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uri",
+            "description": "The same Close attested on Base with EAS, as the explorer link; null until the attestation is on file. The same link as attestation.easscan"
+          },
+          "attestation": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The same Close attested on Base with EAS, so a contract or a Base node can read it without this site. Read it with getAttestation(uid) on EAS at 0x4200000000000000000000000000000000000021; the field layout is at https://tickerz.com/docs#docs-eas. Null until it is on Base",
+            "properties": {
+              "chain": {
+                "type": "string",
+                "enum": [
+                  "base"
+                ]
+              },
+              "uid": {
+                "type": "string",
+                "description": "The attestation uid, bytes32 hex"
+              },
+              "tx": {
+                "type": "string",
+                "description": "The transaction that made it"
+              },
+              "schema_uid": {
+                "type": "string",
+                "description": "The Close schema on Base"
+              },
+              "easscan": {
+                "type": "string",
+                "format": "uri"
+              },
+              "basescan": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          },
+          "text": {
+            "type": "string"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      },
+      "ListingKit": {
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "counts",
+          "unit",
+          "period",
+          "period_kind",
+          "question",
+          "strikes",
+          "strikes_from",
+          "settle_time_utc",
+          "settle_rule",
+          "tie_rule",
+          "fallback",
+          "precision",
+          "grade",
+          "rulebook",
+          "source_url",
+          "settlement_file",
+          "mirror_file",
+          "proof",
+          "recount",
+          "next_print_at",
+          "paste",
+          "license",
+          "url"
+        ],
+        "properties": {
+          "ticker": {
+            "type": "string",
+            "description": "The index, without the $"
+          },
+          "name": {
+            "type": "string",
+            "description": "The index's name"
+          },
+          "counts": {
+            "type": "string",
+            "description": "What the number counts"
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit of the level, plural"
+          },
+          "period": {
+            "type": "string",
+            "description": "The period the market is written on: the next UTC day, or the Saturday a week ends on, that has not begun",
+            "format": "date"
+          },
+          "period_kind": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week"
+            ]
+          },
+          "question": {
+            "type": "string",
+            "description": "One sentence to paste. {strike} is left to fill with one of strikes"
+          },
+          "strikes": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "number"
+            },
+            "description": "The 10th, 30th, 50th, 70th and 90th percentiles of the last 30 numbers as first published, linear between ranks, two significant digits, ascending. Equal strikes are listed once. Null under 14 of them"
+          },
+          "strikes_from": {
+            "type": "object",
+            "required": [
+              "prints",
+              "through"
+            ],
+            "properties": {
+              "prints": {
+                "type": "integer",
+                "description": "Published numbers the strikes were read from, 30 at most"
+              },
+              "through": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date",
+                "description": "The newest of them"
+              }
+            }
+          },
+          "settle_time_utc": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "When the number for period is first published: the daily proof on the day after a daily period. Null for the weekly index, where settle_rule gives the window"
+          },
+          "settle_rule": {
+            "type": "string",
+            "description": "The number as first published, in column settlement_value of the settlement file settles the market. A later revision by the source never changes it"
+          },
+          "tie_rule": {
+            "type": "string",
+            "description": "A print equal to the strike resolves No"
+          },
+          "fallback": {
+            "type": "string",
+            "description": "What happens when the source is late or never lands, from the rulebook"
+          },
+          "precision": {
+            "type": "string",
+            "description": "The unit and the rounding, from the rulebook"
+          },
+          "grade": {
+            "type": "string",
+            "enum": [
+              "candidate",
+              "reference",
+              "display"
+            ]
+          },
+          "rulebook": {
+            "type": "string",
+            "description": "The rulebook version the words belong to"
+          },
+          "source_url": {
+            "type": "string",
+            "description": "The source a reader can check",
+            "format": "uri"
+          },
+          "settlement_file": {
+            "type": "string",
+            "description": "GET /indices/{ticker}/history.csv",
+            "format": "uri"
+          },
+          "mirror_file": {
+            "type": "string",
+            "description": "The same settlement file on the public mirror",
+            "format": "uri"
+          },
+          "proof": {
+            "type": "string",
+            "description": "GET /indices/proof, the newest daily proof",
+            "format": "uri"
+          },
+          "recount": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The commands that recount a print from the chain with the open repo. Null where no recount exists",
+            "required": [
+              "repo",
+              "guide",
+              "setup",
+              "this_period",
+              "newest_print"
+            ],
+            "properties": {
+              "repo": {
+                "type": "string",
+                "description": "The open repo",
+                "format": "uri"
+              },
+              "guide": {
+                "type": "string",
+                "description": "Its instructions for this index",
+                "format": "uri"
+              },
+              "setup": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "this_period": {
+                "type": "string",
+                "description": "The command for the market's period, to run once it is complete"
+              },
+              "newest_print": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "The command for the newest published number on file"
+              }
+            }
+          },
+          "next_print_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time",
+            "description": "The next daily proof run. Null while one is pending, and for the weekly index"
+          },
+          "paste": {
+            "type": "string",
+            "description": "The whole market as plain text, under 600 characters"
+          },
+          "license": {
+            "type": "string",
+            "description": "Showing the number is free. Settling real money on it is licensed, with the pricing page"
+          },
+          "url": {
+            "type": "string",
+            "description": "The List it section on the index page",
+            "format": "uri"
+          }
+        }
+      },
+      "IntegrityFlag": {
+        "type": "object",
+        "description": "One integrity flag. read and on_file are left out where the source's terms keep levels out of the API.",
+        "properties": {
+          "kind": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string"
+          },
+          "source": {
+            "type": "string"
+          },
+          "code": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "read": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "on_file": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "detail": {
+            "type": "string"
+          }
+        }
+      },
+      "NumberAnswer": {
+        "type": "object",
+        "properties": {
+          "q": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "answered",
+              "withheld",
+              "no_period",
+              "no_ticker",
+              "started"
+            ]
+          },
+          "ticker": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "counts": {
+            "type": "string"
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "display": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "value_is": {
+            "type": "string",
+            "enum": [
+              "on_file",
+              "first_print"
+            ]
+          },
+          "period": {
+            "type": "string",
+            "description": "YYYY-MM-DD; a week is keyed by its last day, a month by its first"
+          },
+          "period_kind": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
+          },
+          "as_of": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "When Tickerz recorded it: the time the newest period landed, or the day an older period's proof was stamped"
+          },
+          "first_print": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "sealed_day": {
+                "type": "string"
+              },
+              "digest_sha256": {
+                "type": "string"
+              },
+              "bitcoin_height": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "proof": {
+                "type": "string"
+              }
+            }
+          },
+          "revised": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "value": {
+                "type": "number"
+              },
+              "on": {
+                "type": "string"
+              }
+            }
+          },
+          "source": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          "receipt": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The signed oracle report standing for this print, when it is signed",
+            "properties": {
+              "report_hash": {
+                "type": "string"
+              },
+              "status": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string"
+              }
+            }
+          },
+          "forecast": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "The engine's range for the next period and its scored record. Display only.",
+            "properties": {
+              "model": {
+                "type": "string"
+              },
+              "period": {
+                "type": "string"
+              },
+              "p10": {
+                "type": "number"
+              },
+              "p50": {
+                "type": "number"
+              },
+              "p90": {
+                "type": "number"
+              },
+              "scored": {
+                "type": "integer"
+              },
+              "inside_80": {
+                "type": "integer"
+              },
+              "display_only": {
+                "type": "boolean"
+              }
+            }
+          },
+          "match": {
+            "type": "object",
+            "properties": {
+              "by": {
+                "type": "string",
+                "enum": [
+                  "jev",
+                  "words"
+                ]
+              },
+              "score": {
+                "type": "number"
+              }
+            }
+          },
+          "also": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "page": {
+            "type": "string"
+          },
+          "note": {
+            "type": "string"
+          },
+          "start": {
+            "type": "object",
+            "description": "With status no_ticker: how to have the number built within 48 hours"
+          },
+          "answer_by": {
+            "type": "string",
+            "description": "With status started: when the answer is due"
+          }
+        }
+      }
+    },
+    "headers": {
+      "RateLimit": {
+        "description": "Calls left in the window and seconds until it frees one, e.g. \"api\";r=118;t=60. Sent on answers the edge does not cache for everyone (errors, 429s, writes); a shared cached answer carries only RateLimit-Policy.",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "RateLimit-Policy": {
+        "description": "The limit this endpoint counts against, e.g. \"api\";q=120;w=60",
+        "schema": {
+          "type": "string"
+        }
+      },
+      "Retry-After": {
+        "description": "Seconds to wait before the next call",
+        "schema": {
+          "type": "integer"
+        }
+      },
+      "Allow": {
+        "description": "The methods the endpoint takes",
+        "schema": {
+          "type": "string"
+        }
+      }
+    },
+    "responses": {
+      "NotFound": {
+        "description": "not_found: no endpoint or record at this address",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "MethodNotAllowed": {
+        "description": "method_not_allowed: the endpoint does not take this method",
+        "headers": {
+          "Allow": {
+            "$ref": "#/components/headers/Allow"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "rate_limited: the address passed the limit named in RateLimit-Policy",
+        "headers": {
+          "Retry-After": {
+            "$ref": "#/components/headers/Retry-After"
+          },
+          "RateLimit": {
+            "$ref": "#/components/headers/RateLimit"
+          },
+          "RateLimit-Policy": {
+            "$ref": "#/components/headers/RateLimit-Policy"
+          }
+        },
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      },
+      "ServerError": {
+        "description": "internal_error: the server failed to answer",
+        "content": {
+          "application/problem+json": {
+            "schema": {
+              "$ref": "#/components/schemas/Problem"
+            }
+          }
+        }
+      }
+    }
+  },
+  "webhooks": {
+    "ScoreEvent": {
+      "post": {
+        "summary": "Event or receipt push",
+        "operationId": "scoreWebhookDelivery",
+        "tags": [
+          "Webhooks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookDelivery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted"
+          }
+        }
+      }
+    },
+    "HeatEvent": {
+      "post": {
+        "summary": "Event or receipt push (deprecated name)",
+        "operationId": "heatWebhookDelivery",
+        "tags": [
+          "Webhooks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WebhookDelivery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Accepted"
+          }
+        },
+        "deprecated": true,
+        "description": "Deprecated duplicate of ScoreEvent, the same delivery under its old name. Kept until at least 2026-12-31 so generated clients keep their identifiers. Use ScoreEvent."
+      }
+    }
+  },
+  "externalDocs": {
+    "description": "Tickerz API reference",
+    "url": "https://tickerz.com/docs"
+  }
+}

@@ -1,0 +1,152 @@
+/**
+ * The Tickerz client for TypeScript and JavaScript. Every route in https://tickerz.com/openapi.json is a method,
+ * named by its operationId (client.ts is generated from the spec). No key: every read is free except three deeper
+ * Terminal reads, which answer 402 with their price until a payment is attached.
+ *
+ *   import { Tickerz } from "tickerz";
+ *   const tz = new Tickerz();
+ *   const mints = await tz.getIndex("MINTS");
+ *   const answer = await tz.getNumber({ q: "how many memecoins launched yesterday" });
+ */
+import { OPERATIONS, Operations, type OperationId, type Problem, type Transport } from "./client.js";
+import { VERSION } from "./core.js";
+
+export * from "./client.js";
+export { VERSION } from "./core.js";
+
+export const DEFAULT_BASE_URL = "https://tickerz.com/api/v1";
+
+export type FetchLike = (url: string, init: { method: string; headers: Record<string, string>; body?: string; signal?: AbortSignal }) => Promise<{
+  ok: boolean;
+  status: number;
+  headers: { get(name: string): string | null };
+  text(): Promise<string>;
+}>;
+
+export interface TickerzOptions {
+  /** Defaults to https://tickerz.com/api/v1, or TICKERZ_BASE_URL when set. */
+  baseUrl?: string;
+  /** Sent as Authorization: Bearer. Not needed today: every free route takes no key. Reads TICKERZ_API_KEY when set. */
+  apiKey?: string;
+  /** Extra headers on every request, for example a PAYMENT-SIGNATURE from an x402 client for a paid route. */
+  headers?: Record<string, string>;
+  /** A fetch to use in place of the global one (tests, proxies, an x402-wrapped fetch). */
+  fetch?: FetchLike;
+  /** Milliseconds before a request is given up. Default 30000. */
+  timeoutMs?: number;
+  /** Retries on 429 and 5xx, honouring Retry-After. Default 2. */
+  maxRetries?: number;
+}
+
+/** Any answer that is not a success. problem is the RFC 9457 body the API sends on every 4xx and 5xx. */
+export class TickerzError extends Error {
+  readonly status: number;
+  readonly problem: Problem | null;
+  readonly body: string;
+  constructor(status: number, problem: Problem | null, body: string, op: string) {
+    super(`${op}: ${problem?.detail ?? problem?.title ?? `HTTP ${status}`}`);
+    this.name = "TickerzError";
+    this.status = status;
+    this.problem = problem;
+    this.body = body;
+  }
+}
+
+/** A paid route called without payment. price is the dollar amount from openapi.json; challenge is the 402 body. */
+export class PaymentRequiredError extends TickerzError {
+  readonly price: string | null;
+  readonly challenge: unknown;
+  readonly wwwAuthenticate: string | null;
+  constructor(body: string, op: string, price: string | null, wwwAuthenticate: string | null) {
+    let challenge: unknown = null;
+    try { challenge = JSON.parse(body); } catch { challenge = body; }
+    super(402, null, body, op);
+    this.name = "PaymentRequiredError";
+    this.message = `${op}: payment required${price ? ` ($${price} a call over x402 or MPP, terms at https://tickerz.com/.well-known/x402)` : ""}`;
+    this.price = price;
+    this.challenge = challenge;
+    this.wwwAuthenticate = wwwAuthenticate;
+  }
+}
+
+const env = (k: string): string | undefined => (typeof process !== "undefined" ? process.env?.[k] : undefined) || undefined;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export class Tickerz extends Operations {
+  readonly baseUrl: string;
+  private readonly apiKey?: string;
+  private readonly headers: Record<string, string>;
+  private readonly fetcher: FetchLike;
+  private readonly timeoutMs: number;
+  private readonly maxRetries: number;
+  protected readonly transport: Transport;
+
+  constructor(opts: TickerzOptions = {}) {
+    super();
+    this.baseUrl = (opts.baseUrl ?? env("TICKERZ_BASE_URL") ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+    this.apiKey = opts.apiKey ?? env("TICKERZ_API_KEY");
+    this.headers = opts.headers ?? {};
+    const f = opts.fetch ?? (globalThis.fetch as unknown as FetchLike | undefined);
+    if (!f) throw new Error("tickerz: no fetch available; pass one in the options (Node 18 or later has it built in)");
+    this.fetcher = f;
+    this.timeoutMs = opts.timeoutMs ?? 30_000;
+    this.maxRetries = opts.maxRetries ?? 2;
+    this.transport = { request: (op, args) => this.request(op, args) };
+  }
+
+  /** The URL an operation would call, with path and query filled in. */
+  url(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown> } = {}): string {
+    const spec = OPERATIONS[op];
+    let p: string = spec.path;
+    for (const name of spec.pathParams) {
+      const v = args.path?.[name];
+      if (v == null || v === "") throw new TypeError(`${op}: ${name} is required`);
+      p = p.replace(`{${name}}`, encodeURIComponent(String(v).replace(/^\$/, "")));
+    }
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(args.query ?? {})) if (v !== undefined && v !== null) qs.set(k, String(v));
+    const q = qs.toString();
+    return `${this.baseUrl}${p}${q ? `?${q}` : ""}`;
+  }
+
+  /** Calls one operation by its operationId. The typed methods all come through here. */
+  async request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean } = {}): Promise<T> {
+    const spec = OPERATIONS[op];
+    if (!spec) throw new TypeError(`tickerz: no operation ${op}`);
+    const url = this.url(op, args);
+    const headers: Record<string, string> = {
+      Accept: args.text ? "text/csv, text/plain, */*" : "application/json",
+      "User-Agent": `tickerz-js/${VERSION}`,
+      ...this.headers,
+    };
+    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`;
+    let body: string | undefined;
+    if (args.body !== undefined) { body = JSON.stringify(args.body); headers["Content-Type"] = "application/json"; }
+    for (let attempt = 0; ; attempt++) {
+      const ctl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+      const timer = ctl ? setTimeout(() => ctl.abort(), this.timeoutMs) : undefined;
+      let r;
+      try {
+        r = await this.fetcher(url, { method: spec.method, headers, body, signal: ctl?.signal });
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+      const text = await r.text();
+      if (r.ok) {
+        if (args.text) return text as T;
+        return (text ? JSON.parse(text) : null) as T;
+      }
+      if (r.status === 402) throw new PaymentRequiredError(text, op, spec.paid, r.headers.get("www-authenticate"));
+      if ((r.status === 429 || r.status >= 500) && attempt < this.maxRetries) {
+        const ra = Number(r.headers.get("retry-after"));
+        await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : 500 * 2 ** attempt);
+        continue;
+      }
+      let problem: Problem | null = null;
+      try { problem = JSON.parse(text) as Problem; } catch { problem = null; }
+      throw new TickerzError(r.status, problem, text, op);
+    }
+  }
+}
+
+export default Tickerz;

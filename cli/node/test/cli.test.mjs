@@ -12,10 +12,12 @@ function fake(routes) {
   const calls = [];
   const fetcher = async (url, init) => {
     calls.push({ url, init });
-    if (!url.startsWith("https://tickerz.com/api/v1/indices")) throw new Error(`unexpected host ${url}`);
+    if (!url.startsWith("https://tickerz.com/api/v1/")) throw new Error(`unexpected host ${url}`);
     const r = routes[url];
     if (r instanceof Error) throw r;
-    return { ok: r?.status === 200, status: r?.status ?? 404, json: async () => r?.body ?? { error: "not_found" } };
+    const status = r?.status ?? 404;
+    const body = r?.body ?? { error: "not_found", detail: "no such route in the fixture" };
+    return { ok: status >= 200 && status < 300, status, headers: { get: (k) => (r?.headers ?? {})[k.toLowerCase()] ?? null }, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) };
   };
   return { fetcher, calls };
 }
@@ -96,7 +98,7 @@ ok(() => assert.match(nf.err, /no index named NOPE/));
 const bad = await cli(["../x"], {});
 ok(() => assert.equal(bad.code, 1));
 ok(() => assert.equal(bad.calls.length, 0, "a bad name never makes a request"));
-const down = await cli(["mints"], { "https://tickerz.com/api/v1/indices/mints": { status: 503, body: { error: "halted" } } });
+const down = await cli(["mints"], { "https://tickerz.com/api/v1/indices/mints": { status: 503, headers: { "retry-after": "0" }, body: { error: "halted" } } });
 ok(() => assert.equal(down.code, 2));
 const offline = await cli(["mints"], { "https://tickerz.com/api/v1/indices/mints": new Error("getaddrinfo ENOTFOUND") });
 ok(() => assert.match(offline.err, /could not reach tickerz\.com/));
@@ -105,5 +107,80 @@ ok(() => assert.equal(none.code, 1));
 ok(() => assert.match(none.out, /tickerz list/));
 const ver = await cli(["--version"], {});
 ok(() => assert.equal(ver.out, VERSION));
+
+// The commands added with the client.
+const B = "https://tickerz.com/api/v1";
+const ask = await cli(["ask", "how", "many", "memecoins"], { [`${B}/number?q=how+many+memecoins`]: { status: 200, body: { status: "answered", ticker: "MINTS", name: "Memecoin launches", display: "43,336 coins", value: 43336, period: "2026-12-01", period_kind: "day", page: "https://tickerz.com/x/mints" } } });
+ok(() => assert.equal(ask.code, 0));
+ok(() => assert.match(ask.out, /^\$MINTS  Memecoin launches\n43,336 coins   Dec 1 2026/));
+const noTicker = await cli(["ask", "how many unicorns"], { [`${B}/number?q=how+many+unicorns`]: { status: 200, body: { status: "no_ticker", q: "how many unicorns", note: "No ticker counts that yet." } } });
+ok(() => assert.match(noTicker.out, /No ticker counts that yet/));
+const chk = await cli(["check", "$JOBS", "64k"], { [`${B}/check?ticker=JOBS&claim=64k`]: { status: 200, body: { ticker: "JOBS", period: "2026-11-01", verdict: "match_rounded", matches: "first_print", page: "https://tickerz.com/x/jobs" } } });
+ok(() => assert.equal(chk.code, 0));
+ok(() => assert.match(chk.out, /Matches once rounded  \$JOBS 2026-11-01\nagainst the first print/));
+const miss = await cli(["check", "jobs", "1", "--period", "2026-11-01"], { [`${B}/check?ticker=jobs&claim=1&period=2026-11-01`]: { status: 200, body: { ticker: "JOBS", verdict: "no_match" } } });
+ok(() => assert.equal(miss.code, 3, "a claim that does not match exits 3, so scripts can branch on it"));
+const srch = await cli(["search", "evictions"], { [`${B}/indices/search?q=evictions`]: { status: 200, body: { indices: [{ ticker: "EVICTED", name: "NYC evictions", counts: "evictions carried out" }] } } });
+ok(() => assert.match(srch.out, /\$EVICTED\s+NYC evictions/));
+const board = await cli(["board", "--class", "crypto"], { [`${B}/board`]: { status: 200, body: { updated_at: "2026-12-08T20:00:00Z", assets: [
+  { symbol: "BTC", name: "Bitcoin", class: "crypto", score: 41, move_24h: 1.2, vol_mult: 1.1 },
+  { symbol: "PEPE", name: "Pepe", class: "crypto", score: 88, move_24h: -12.5, vol_mult: 4.2 },
+  { symbol: "NVDA", name: "Nvidia", class: "equity", score: 95, move_24h: 3, vol_mult: 2 },
+] } } });
+ok(() => assert.match(board.out, /PEPE\s+88\s+-12\.5%\s+4\.2x vol  Pepe\nBTC/));
+ok(() => assert.doesNotMatch(board.out, /NVDA/, "--class keeps one kind"));
+ok(() => assert.match(board.out, /Not a price signal/));
+const st = await cli(["status"], { [`${B}/status`]: { status: 200, body: { state: "ok", checked_at: "2026-12-08T20:00:00Z", checks: [{ id: "board", ok: true, detail: "live" }] } } });
+ok(() => assert.match(st.out, /^ok  checked 2026-12-08/));
+const rule = await cli(["rule", "jobs"], { [`${B}/indices/jobs/rule`]: { status: 200, body: { version: 3, hash: "abc" } } });
+ok(() => assert.equal(JSON.parse(rule.out).hash, "abc"));
+const ops = await cli(["ops"], {});
+ok(() => assert.match(ops.out, /^getHistory\s+GET\s+\/history\/\{symbol\}\s+\$0\.02 a call$/m));
+ok(() => assert.equal(ops.calls.length, 0));
+const raw = await cli(["api", "getIndexHistoryCsv", "ticker=jobs"], { [`${B}/indices/jobs/history.csv`]: { status: 200, body: "ticker,period,value\nJOBS,2026-11-01,64000\n" } });
+ok(() => assert.equal(raw.out, "ticker,period,value\nJOBS,2026-11-01,64000"));
+const post = await cli(["api", "startNumber", "--body", '{"q":"how many robins"}'], { [`${B}/number`]: { status: 200, body: { status: "no_ticker" } } });
+ok(() => assert.equal(post.calls[0].init.method, "POST"));
+ok(() => assert.equal(post.calls[0].init.body, '{"q":"how many robins"}'));
+const paid = await cli(["api", "getHistory", "symbol=BTC"], { [`${B}/history/BTC`]: { status: 402, headers: { "www-authenticate": "Payment x" }, body: { x402Version: 2 } } });
+ok(() => assert.equal(paid.code, 4));
+ok(() => assert.match(paid.err, /payment required \(\$0\.02 a call over x402 or MPP/));
+const badOp = await cli(["api", "nope"], {});
+ok(() => assert.equal(badOp.code, 1));
+
+// Every command the help and the README name is one the CLI runs.
+const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
+for (const m of [...readme.matchAll(/npx tickerz ([a-z]+)/g)]) {
+  const word = m[1];
+  ok(() => assert.ok(["list", "ask", "check", "search", "board", "asset", "rule", "report", "listing", "status", "ops", "api", "mints", "jobs", "cpi"].includes(word), `README names "${word}"`));
+}
+
+// The client.
+const { Tickerz, TickerzError, PaymentRequiredError, OPERATIONS, API_VERSION } = await import("../dist/index.js");
+ok(() => assert.equal(Object.keys(OPERATIONS).length, 36));
+ok(() => assert.equal(API_VERSION, JSON.parse(readFileSync(new URL("../../openapi.json", import.meta.url), "utf8")).info.version));
+const f1 = fake({ [`${B}/indices/MINTS`]: { status: 200, body: fixture("mints") }, [`${B}/indices/nope`]: { status: 404, body: { type: "about:blank", title: "Not listed", status: 404, detail: "no index nope", error: "not_found", docs: "x" } } });
+const tz = new Tickerz({ fetch: f1.fetcher });
+ok(() => assert.equal(tz.baseUrl, B));
+const got = await tz.getIndex("$MINTS");
+ok(() => assert.equal(got.ticker, "MINTS"));
+ok(() => assert.equal(f1.calls[0].url, `${B}/indices/MINTS`, "a leading $ is dropped from a path value"));
+ok(() => assert.match(f1.calls[0].init.headers["User-Agent"], /^tickerz-js\//));
+let thrown;
+try { await tz.getIndex("nope"); } catch (e) { thrown = e; }
+ok(() => assert.ok(thrown instanceof TickerzError && thrown.status === 404 && thrown.problem.detail === "no index nope"));
+const f2 = fake({ [`${B}/board/at?ts=2026-12-01T00%3A00%3A00Z`]: { status: 402, body: {} } });
+let p402;
+try { await new Tickerz({ fetch: f2.fetcher }).getBoardAt({ ts: "2026-12-01T00:00:00Z" }); } catch (e) { p402 = e; }
+ok(() => assert.ok(p402 instanceof PaymentRequiredError && p402.price === "0.01"));
+const keyed = fake({ [`${B}/status`]: { status: 200, body: { state: "ok" } } });
+await new Tickerz({ fetch: keyed.fetcher, apiKey: "tk_test", headers: { "PAYMENT-SIGNATURE": "sig" } }).getStatus();
+ok(() => assert.equal(keyed.calls[0].init.headers.Authorization, "Bearer tk_test"));
+ok(() => assert.equal(keyed.calls[0].init.headers["PAYMENT-SIGNATURE"], "sig"));
+let tries = 0;
+const flaky = async (url, init) => { tries++; return tries < 2 ? { ok: false, status: 503, headers: { get: () => "0" }, text: async () => "{}" } : { ok: true, status: 200, headers: { get: () => null }, text: async () => '{"state":"ok"}' }; };
+const s2 = await new Tickerz({ fetch: flaky }).getStatus();
+ok(() => assert.equal(s2.state, "ok"));
+ok(() => assert.equal(tries, 2, "a 503 is retried once"));
 
 console.log(`${checks} passed`);

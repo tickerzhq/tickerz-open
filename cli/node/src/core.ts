@@ -3,7 +3,7 @@
  * entry (cli.ts) does the fetching and the printing, so the tests drive everything here with fixtures.
  */
 
-export const VERSION = "0.1.0";
+export const VERSION = "0.2.0";
 export const API = "https://tickerz.com/api/v1/indices";
 export const SITE = "https://tickerz.com";
 export const USER_AGENT = `tickerz-cli/${VERSION}`;
@@ -127,13 +127,23 @@ export function renderList(list: readonly ListEntry[], paint: Paint = PLAIN): st
 }
 
 export const HELP = [
-  `tickerz ${VERSION}: Tickerz indexes in your terminal, from the public API (no key).`,
+  `tickerz ${VERSION}: Tickerz in your terminal, from the public API (no key).`,
   "",
-  "  tickerz <ticker>          the newest number, its change, a sparkline and the forecast",
-  "  tickerz <ticker> --json   the API's record for that index, as JSON",
-  "  tickerz list              every index and its newest number",
-  "  tickerz list --json       the same, as JSON",
+  "  tickerz <ticker>                 the newest number, its change, a sparkline and the forecast",
+  "  tickerz list                     every index and its newest number",
+  "  tickerz search <words>           the indexes that count something",
+  '  tickerz ask "<question>"         any question about a number, answered from the record',
+  "  tickerz check <ticker> <number>  does a claimed number match what was recorded (--period YYYY-MM-DD)",
+  "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
+  "  tickerz asset <symbol>           one asset's unusual trading score, as JSON",
+  "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
+  "  tickerz report <ticker>          the signed report of its newest print, as JSON (--period)",
+  "  tickerz listing <ticker>         a market on the next print, ready to paste, as JSON",
+  "  tickerz status                   whether every part of Tickerz is running",
+  "  tickerz ops                      every API operation",
+  "  tickerz api <operation> [name=value ...] [--body JSON]   call any operation, as JSON",
   "",
-  "Examples: tickerz mints, tickerz jobs, tickerz '$CPI'",
+  "Add --json to any command for the API's answer as JSON.",
+  'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k',
   `More: ${SITE}/docs`,
 ];
