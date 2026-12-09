@@ -91,7 +91,18 @@ jobs:
         with:
           name: npm
           path: dist-npm
-      - run: npm publish dist-npm/*.tgz --access public --provenance --ignore-scripts
+      - name: Is this version already on npm
+        id: exists
+        run: |
+          v=$(tar -xzOf dist-npm/*.tgz package/package.json | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).version")
+          if [ "$(npm view "tickerz@$v" version 2>/dev/null)" = "$v" ]; then
+            echo "tickerz@$v is already on npm, nothing to publish"
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.exists.outputs.exists != 'true'
+        run: npm publish dist-npm/*.tgz --access public --provenance --ignore-scripts
 
   pypi:
     needs: build
@@ -108,3 +119,5 @@ jobs:
           name: pypi
           path: dist
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          skip-existing: true
