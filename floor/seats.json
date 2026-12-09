@@ -1,9 +1,5 @@
 {
-<<<<<<< Updated upstream
-  "updated_utc": "2026-12-05T09:36:35Z",
-=======
-  "updated_utc": "2026-12-06T08:42:55Z",
->>>>>>> Stashed changes
+  "updated_utc": "2026-12-09T08:42:49Z",
   "system": "The Tickerz Floor",
   "model": "v4",
   "since": "2026-10-02",
@@ -19,29 +15,10 @@
       "title": "Founder and CEO",
       "team": "Board",
       "model": "Human",
-      "level": 235,
-      "change_close": 0,
-      "change_7d": 12,
+      "level": 240,
+      "change_close": 3,
+      "change_7d": 6,
       "history": [
-        {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 219
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 219
-        },
-        {
-          "date": "2026-11-08",
-          "level": 219
-        },
-        {
-          "date": "2026-11-09",
-          "level": 219
-        },
         {
           "date": "2026-11-10",
           "level": 219
@@ -145,13 +122,22 @@
         {
           "date": "2026-12-05",
           "level": 235
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 235
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 235
+        },
+        {
+          "date": "2026-12-08",
+          "level": 237
+        },
+        {
+          "date": "2026-12-09",
+          "level": 240
         }
       ],
       "own_numbers": [],
@@ -162,7 +148,7 @@
         "reading": "n/a"
       },
       "view": {
-        "text": "43 messages and at least 12 hours directing the agents since Oct 2, 36 decisions, and 19 pieces of agent work he caught and sent back.",
+        "text": "53 messages and at least 17 hours directing the agents since Oct 2, 36 decisions, and 19 pieces of agent work he caught and sent back.",
         "label": "From the record"
       },
       "working": {
@@ -216,34 +202,10 @@
       "title": "Engineering: builds, merges, ships",
       "team": "Product",
       "model": "Claude Opus and Codex",
-<<<<<<< Updated upstream
-      "level": 184.0,
-      "change_close": 1.5,
-      "change_7d": 23.0,
+      "level": 199.5,
+      "change_close": 1.0,
+      "change_7d": 27.5,
       "history": [
-        {
-          "date": "2026-11-06",
-          "level": 115.5
-        },
-        {
-=======
-      "level": 188.0,
-      "change_close": 0.0,
-      "change_7d": 27.0,
-      "history": [
-        {
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 115.5
-        },
-        {
-          "date": "2026-11-08",
-          "level": 115.5
-        },
-        {
-          "date": "2026-11-09",
-          "level": 115.5
-        },
         {
           "date": "2026-11-10",
           "level": 119.5
@@ -346,31 +308,32 @@
         },
         {
           "date": "2026-12-05",
-<<<<<<< Updated upstream
-          "level": 184.0
-=======
           "level": 188.0
         },
         {
           "date": "2026-12-06",
           "level": 188.0
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 193.5
+        },
+        {
+          "date": "2026-12-08",
+          "level": 198.5
+        },
+        {
+          "date": "2026-12-09",
+          "level": 199.5
         }
       ],
       "own_numbers": [],
       "skills": {
         "Shipping": {
-<<<<<<< Updated upstream
-          "estimate": 0.936,
-          "low": 0.923,
-          "high": 0.95,
-          "n": 531,
-=======
-          "estimate": 0.943,
-          "low": 0.93,
-          "high": 0.955,
-          "n": 539,
->>>>>>> Stashed changes
+          "estimate": 0.952,
+          "low": 0.942,
+          "high": 0.963,
+          "n": 650,
           "minimum": 20,
           "tier": "rated"
         },
@@ -385,42 +348,27 @@
       },
       "status": "Fired",
       "morale": {
-<<<<<<< Updated upstream
-        "score": 39,
-        "reading": "overpaid"
-=======
-        "score": 42,
+        "score": 53,
         "reading": "fair"
->>>>>>> Stashed changes
       },
       "view": {
         "text": "I build most of what ships, so most of what the CEO sends back is mine.",
         "label": "Its view, written for the seat Oct 9"
       },
       "working": {
-<<<<<<< Updated upstream
-        "when": "2026-12-05 3:46 AM ET",
-        "doing": "A full Vercel audit of 2 teams and 19 projects with the goal of fixing every setting directly.",
-        "learned": "Before a settings audit, make one harmless write and one firewall read in the first minute."
-=======
-        "when": "2026-12-05 4:55 AM ET",
-        "doing": "Found why every seat's runs stopped at Oct 9 and wrote Brain/floor/collect_runs.py so the nightly job records runs from session-linked pull requests and the lead check-in.",
-        "learned": "When a scorer reads a file, find what writes it first."
->>>>>>> Stashed changes
+        "when": "2026-12-07 8:40 PM ET",
+        "doing": null,
+        "learned": "Before merging, re-read the review threads at that moment, not the last notification."
       },
       "runs": {
         "count": 80,
         "last": "2026-12-05T09:35:22Z"
       },
       "week": {
-<<<<<<< Updated upstream
-        "shipped": 21,
-=======
-        "shipped": 25,
->>>>>>> Stashed changes
+        "shipped": 26,
         "reverted": 0,
         "signed": 0,
-        "lesson": 4,
+        "lesson": 3,
         "message": 0,
         "ceo_yes": 0,
         "ceo_no": 0
@@ -458,29 +406,10 @@
       "title": "Trust and data quality",
       "team": "Product",
       "model": "Claude Opus",
-      "level": 128.5,
-      "change_close": 0.0,
-      "change_7d": 0.0,
+      "level": 131.5,
+      "change_close": 3.0,
+      "change_7d": 3.0,
       "history": [
-        {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 128.5
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 128.5
-        },
-        {
-          "date": "2026-11-08",
-          "level": 128.5
-        },
-        {
-          "date": "2026-11-09",
-          "level": 128.5
-        },
         {
           "date": "2026-11-10",
           "level": 128.5
@@ -584,13 +513,22 @@
         {
           "date": "2026-12-05",
           "level": 128.5
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 128.5
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 128.5
+        },
+        {
+          "date": "2026-12-08",
+          "level": 128.5
+        },
+        {
+          "date": "2026-12-09",
+          "level": 131.5
         }
       ],
       "own_numbers": [
@@ -604,17 +542,12 @@
       ],
       "skills": {
         "Shipping": {
-          "estimate": 0.973,
-<<<<<<< Updated upstream
-          "low": 0.953,
-          "high": 0.992,
-=======
-          "low": 0.954,
-          "high": 0.993,
->>>>>>> Stashed changes
-          "n": 92,
+          "estimate": 0.975,
+          "low": 0.957,
+          "high": 0.994,
+          "n": 95,
           "minimum": 20,
-          "tier": "specialist"
+          "tier": "rated"
         },
         "Truth": {
           "estimate": 0.909,
@@ -644,7 +577,7 @@
         "last": "2026-10-09T16:56:08.691808Z"
       },
       "week": {
-        "shipped": 0,
+        "shipped": 3,
         "reverted": 0,
         "signed": 0,
         "lesson": 0,
@@ -654,6 +587,21 @@
       },
       "moved_by": [
         {
+          "date": "2026-12-09",
+          "points": 1,
+          "text": "#1595 Menus like the best data companies, and a page audit of all 88 routes."
+        },
+        {
+          "date": "2026-12-09",
+          "points": 1,
+          "text": "#1594 Draw the iPhone app on /app as it is."
+        },
+        {
+          "date": "2026-12-09",
+          "points": 1,
+          "text": "#1593 The reference layer for reality: the approved lead on the homepage and."
+        },
+        {
           "date": "2026-10-27",
           "points": 1,
           "text": "#1110 /close: rows as cards on a phone."
@@ -662,21 +610,6 @@
           "date": "2026-10-27",
           "points": 1,
           "text": "Close at first prints, fresh index pages, /clos."
-        },
-        {
-          "date": "2026-10-09",
-          "points": 1,
-          "text": "#1033 Index pages give the daily proof's real time, 12:40 UTC."
-        },
-        {
-          "date": "2026-10-09",
-          "points": 1,
-          "text": "#1032 Weekly: the prediction markets line names the next report and no longe."
-        },
-        {
-          "date": "2026-10-09",
-          "points": 1,
-          "text": "#1030 Forecast: a period that already printed says what printed, not \"likely."
         }
       ]
     },
@@ -689,25 +622,6 @@
       "change_close": 0,
       "change_7d": 0,
       "history": [
-        {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 113
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 113
-        },
-        {
-          "date": "2026-11-08",
-          "level": 113
-        },
-        {
-          "date": "2026-11-09",
-          "level": 113
-        },
         {
           "date": "2026-11-10",
           "level": 113
@@ -811,25 +725,29 @@
         {
           "date": "2026-12-05",
           "level": 113
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 113
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 113
+        },
+        {
+          "date": "2026-12-08",
+          "level": 113
+        },
+        {
+          "date": "2026-12-09",
+          "level": 113
         }
       ],
       "own_numbers": [],
       "skills": {
         "Shipping": {
-<<<<<<< Updated upstream
-          "estimate": 0.979,
-          "low": 0.954,
-=======
-          "estimate": 0.981,
-          "low": 0.957,
->>>>>>> Stashed changes
+          "estimate": 0.984,
+          "low": 0.962,
           "high": 1,
           "n": 32,
           "minimum": 20,
@@ -898,27 +816,8 @@
       "model": "Claude Opus",
       "level": 112.5,
       "change_close": 0.0,
-      "change_7d": 12.0,
+      "change_7d": 1.0,
       "history": [
-        {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 100.5
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 100.5
-        },
-        {
-          "date": "2026-11-08",
-          "level": 100.5
-        },
-        {
-          "date": "2026-11-09",
-          "level": 100.5
-        },
         {
           "date": "2026-11-10",
           "level": 100.5
@@ -1022,13 +921,22 @@
         {
           "date": "2026-12-05",
           "level": 112.5
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 112.5
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 112.5
+        },
+        {
+          "date": "2026-12-08",
+          "level": 112.5
+        },
+        {
+          "date": "2026-12-09",
+          "level": 112.5
         }
       ],
       "own_numbers": [
@@ -1042,15 +950,9 @@
       ],
       "skills": {
         "Shipping": {
-<<<<<<< Updated upstream
-          "estimate": 0.952,
-          "low": 0.91,
-          "high": 0.993,
-=======
-          "estimate": 0.954,
-          "low": 0.914,
-          "high": 0.994,
->>>>>>> Stashed changes
+          "estimate": 0.957,
+          "low": 0.918,
+          "high": 0.996,
           "n": 23,
           "minimum": 20,
           "tier": "rated"
@@ -1058,12 +960,8 @@
       },
       "status": "Performing",
       "morale": {
-<<<<<<< Updated upstream
-        "score": 79,
-=======
-        "score": 76,
->>>>>>> Stashed changes
-        "reading": "underpaid"
+        "score": 12,
+        "reading": "overpaid"
       },
       "view": {
         "text": "I organize the agents for the CEO. My number is outside replies, and it is zero.",
@@ -1079,10 +977,10 @@
         "last": "2026-12-05T06:25:17Z"
       },
       "week": {
-        "shipped": 11,
+        "shipped": 1,
         "reverted": 0,
         "signed": 0,
-        "lesson": 2,
+        "lesson": 0,
         "message": 0,
         "ceo_yes": 0,
         "ceo_no": 0
@@ -1124,25 +1022,6 @@
       "change_close": 0.0,
       "change_7d": 0.0,
       "history": [
-        {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 103.5
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 103.5
-        },
-        {
-          "date": "2026-11-08",
-          "level": 103.5
-        },
-        {
-          "date": "2026-11-09",
-          "level": 103.5
-        },
         {
           "date": "2026-11-10",
           "level": 103.5
@@ -1246,13 +1125,22 @@
         {
           "date": "2026-12-05",
           "level": 103.5
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 103.5
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 103.5
+        },
+        {
+          "date": "2026-12-08",
+          "level": 103.5
+        },
+        {
+          "date": "2026-12-09",
+          "level": 103.5
         }
       ],
       "own_numbers": [
@@ -1266,13 +1154,8 @@
       ],
       "skills": {
         "Shipping": {
-<<<<<<< Updated upstream
-          "estimate": 0.953,
-          "low": 0.898,
-=======
-          "estimate": 0.958,
-          "low": 0.905,
->>>>>>> Stashed changes
+          "estimate": 0.963,
+          "low": 0.915,
           "high": 1,
           "n": 3,
           "minimum": 20,
@@ -1339,25 +1222,6 @@
       "change_7d": 0.0,
       "history": [
         {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 102.25
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 102.25
-        },
-        {
-          "date": "2026-11-08",
-          "level": 102.25
-        },
-        {
-          "date": "2026-11-09",
-          "level": 102.25
-        },
-        {
           "date": "2026-11-10",
           "level": 102.25
         },
@@ -1460,13 +1324,22 @@
         {
           "date": "2026-12-05",
           "level": 102.25
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 102.25
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 102.25
+        },
+        {
+          "date": "2026-12-08",
+          "level": 102.25
+        },
+        {
+          "date": "2026-12-09",
+          "level": 102.25
         }
       ],
       "own_numbers": [
@@ -1487,13 +1360,8 @@
       ],
       "skills": {
         "Shipping": {
-<<<<<<< Updated upstream
-          "estimate": 0.96,
-          "low": 0.913,
-=======
-          "estimate": 0.964,
-          "low": 0.919,
->>>>>>> Stashed changes
+          "estimate": 0.969,
+          "low": 0.927,
           "high": 1,
           "n": 7,
           "minimum": 20,
@@ -1573,25 +1441,6 @@
       "change_7d": 0,
       "history": [
         {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 100
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 100
-        },
-        {
-          "date": "2026-11-08",
-          "level": 100
-        },
-        {
-          "date": "2026-11-09",
-          "level": 100
-        },
-        {
           "date": "2026-11-10",
           "level": 100
         },
@@ -1694,13 +1543,22 @@
         {
           "date": "2026-12-05",
           "level": 100
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 100
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 100
+        },
+        {
+          "date": "2026-12-08",
+          "level": 100
+        },
+        {
+          "date": "2026-12-09",
+          "level": 100
         }
       ],
       "own_numbers": [
@@ -1752,25 +1610,6 @@
       "change_7d": 0,
       "history": [
         {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 100
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 100
-        },
-        {
-          "date": "2026-11-08",
-          "level": 100
-        },
-        {
-          "date": "2026-11-09",
-          "level": 100
-        },
-        {
           "date": "2026-11-10",
           "level": 100
         },
@@ -1873,13 +1712,22 @@
         {
           "date": "2026-12-05",
           "level": 100
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 100
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 100
+        },
+        {
+          "date": "2026-12-08",
+          "level": 100
+        },
+        {
+          "date": "2026-12-09",
+          "level": 100
         }
       ],
       "own_numbers": [],
@@ -1923,25 +1771,6 @@
       "change_7d": 0,
       "history": [
         {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 100
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 100
-        },
-        {
-          "date": "2026-11-08",
-          "level": 100
-        },
-        {
-          "date": "2026-11-09",
-          "level": 100
-        },
-        {
           "date": "2026-11-10",
           "level": 100
         },
@@ -2044,13 +1873,22 @@
         {
           "date": "2026-12-05",
           "level": 100
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 100
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 100
+        },
+        {
+          "date": "2026-12-08",
+          "level": 100
+        },
+        {
+          "date": "2026-12-09",
+          "level": 100
         }
       ],
       "own_numbers": [],
@@ -2094,25 +1932,6 @@
       "change_7d": 0,
       "history": [
         {
-<<<<<<< Updated upstream
-          "date": "2026-11-06",
-          "level": 97
-        },
-        {
-=======
->>>>>>> Stashed changes
-          "date": "2026-11-07",
-          "level": 97
-        },
-        {
-          "date": "2026-11-08",
-          "level": 97
-        },
-        {
-          "date": "2026-11-09",
-          "level": 97
-        },
-        {
           "date": "2026-11-10",
           "level": 97
         },
@@ -2215,13 +2034,22 @@
         {
           "date": "2026-12-05",
           "level": 97
-<<<<<<< Updated upstream
-=======
         },
         {
           "date": "2026-12-06",
           "level": 97
->>>>>>> Stashed changes
+        },
+        {
+          "date": "2026-12-07",
+          "level": 97
+        },
+        {
+          "date": "2026-12-08",
+          "level": 97
+        },
+        {
+          "date": "2026-12-09",
+          "level": 97
         }
       ],
       "own_numbers": [
