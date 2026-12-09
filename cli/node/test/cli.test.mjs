@@ -193,3 +193,13 @@ const bytes = new Uint8Array([0, 255, 128, 10, 79, 84, 83]);
 const pf = fake({ [`${B}/long-book/proof?edition=2026-11`]: { status: 200, headers: { "content-type": "application/octet-stream" }, body: bytes } });
 const got2 = await new Tickerz({ fetch: pf.fetcher }).getLongBookProof({ edition: "2026-11" });
 ok(() => assert.deepEqual([...got2], [...bytes]));
+
+// `tickerz api getLongBookProof` writes the proof bytes, not JSON.
+{
+  const pf2 = fake({ [`${B}/long-book/proof?edition=2026-11`]: { status: 200, headers: { "content-type": "application/octet-stream" }, body: bytes } });
+  const chunks = [];
+  const code = await run(["api", "getLongBookProof", "edition=2026-11"], { fetcher: pf2.fetcher, out: () => {}, err: () => {}, bytes: (b) => chunks.push(b), color: false });
+  ok(() => assert.equal(code, 0));
+  ok(() => assert.deepEqual([...chunks[0]], [...bytes]));
+}
+

@@ -203,6 +203,21 @@ class NewCommands(unittest.TestCase):
         self.assertEqual(call(["api", "nope"], {})[0], 1)
 
 
+class CliBinary(unittest.TestCase):
+    def test_api_binary(self):
+        proof = bytes([0, 255, 128, 10, 79, 84, 83])
+        url = f"{B}/long-book/proof?edition=2026-11"
+        send, _ = fake({url: (200, proof, {"content-type": "application/octet-stream"})})
+        got = []
+        code = cli.run(["api", "getLongBookProof", "edition=2026-11"], send, lambda s: None, lambda s: None, False, write_bytes=got.append)
+        self.assertEqual((code, got), (0, [proof]))
+        out = []
+        cli.run(["api", "getLongBookProof", "edition=2026-11"], send, out.append, lambda s: None, False)
+        import base64
+
+        self.assertEqual(base64.b64decode(out[0]), proof)
+
+
 class Transports(unittest.TestCase):
     def test_jsonl_and_binary(self):
         from tickerz import Tickerz

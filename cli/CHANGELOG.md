@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.3.2 (2026-12-09)
+
+- Fixed: `tickerz api getLongBookProof edition=YYYY-MM` writes the proof bytes (redirect to a file) instead of failing on JSON. OPERATIONS now carry each operation's response kind.
+
 ## 0.3.1 (2026-12-09)
 
 - Fixed: `getGym` with `format=jsonl` returns an array of rows (JSON Lines was parsed as one JSON document and threw).
