@@ -5,7 +5,7 @@ import { OPERATIONS, PaymentRequiredError, Tickerz, TickerzError, type FetchLike
 /** The fetch the CLI uses; the tests pass their own, so no test reaches tickerz.com. */
 export type Fetcher = FetchLike;
 
-type IO = { fetcher: Fetcher; out: (s: string) => void; err: (s: string) => void; color: boolean; baseUrl?: string };
+type IO = { fetcher: Fetcher; out: (s: string) => void; bytes?: (b: Uint8Array) => void; err: (s: string) => void; color: boolean; baseUrl?: string };
 
 /** --name value and --name=value flags, and the words left over. */
 function parse(argv: string[]): { words: string[]; flags: Record<string, string | true> } {
@@ -142,9 +142,12 @@ export async function run(argv: string[], io: IO): Promise<number> {
         for (const [k, v] of Object.entries(kv)) ((spec.pathParams as readonly string[]).includes(k) ? path : query)[k] = v;
         let body: unknown;
         if (typeof flags.body === "string") { try { body = JSON.parse(flags.body); } catch { io.err("tickerz: --body is not JSON"); return 1; } }
-        const text = /\.csv$/.test(spec.path);
-        const r = await tz.request(op, { path, query, body, text });
-        if (text) io.out(String(r).replace(/\n$/, "")); else print(r);
+        const kind = (spec as { response?: string }).response;
+        const text = kind === "text" || /\.csv$/.test(spec.path);
+        const binary = kind === "binary";
+        const r = await tz.request(op, { path, query, body, text, binary });
+        if (binary) { if (io.bytes) io.bytes(r as Uint8Array); else io.out(Buffer.from(r as Uint8Array).toString("base64")); }
+        else if (text) io.out(String(r).replace(/\n$/, "")); else print(r);
         return 0;
       }
       default: {
@@ -183,6 +186,7 @@ if (isMain) {
   run(process.argv.slice(2), {
     fetcher: (url, init) => fetch(url, init),
     out: (s) => process.stdout.write(`${s}\n`),
+    bytes: (b) => process.stdout.write(b),
     err: (s) => process.stderr.write(`${s}\n`),
     color,
   }).then((code) => { process.exitCode = code; });

@@ -239,7 +239,7 @@ def render_board(body: Dict[str, Any], cls: Optional[str], paint: Paint) -> List
     return [paint.dim("Unusual trading score, 0 to 100, against each asset's own 30 days. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
 
 
-def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None) -> int:
+def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None, write_bytes: Optional[Callable[[bytes], None]] = None) -> int:
     words, flags = parse(argv)
     as_json = bool(flags.get("json"))
     paint = Paint(color and not as_json)
@@ -385,9 +385,18 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
                 except ValueError:
                     err("tickerz: --body is not JSON")
                     return 1
-            text = spec["path"].endswith(".csv")
-            r = tz.request(op, path=path, query=query, body=body, text=text)
-            if text:
+            kind = spec.get("response")
+            text = kind == "text" or spec["path"].endswith(".csv")
+            binary = kind == "binary"
+            r = tz.request(op, path=path, query=query, body=body, text=text, binary=binary)
+            if binary:
+                if write_bytes:
+                    write_bytes(r)
+                else:
+                    import base64
+
+                    out(base64.b64encode(r).decode("ascii"))
+            elif text:
                 out(r.rstrip("\n"))
             else:
                 dump(r)
@@ -429,7 +438,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")  # the sparkline and triangles on a Windows console
     color = sys.stdout.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
-    return run(list(sys.argv[1:] if argv is None else argv), None, print, lambda s: print(s, file=sys.stderr), bool(color))
+    return run(list(sys.argv[1:] if argv is None else argv), None, print, lambda s: print(s, file=sys.stderr), bool(color), write_bytes=lambda b: (sys.stdout.flush(), sys.stdout.buffer.write(b), sys.stdout.buffer.flush()))
 
 
 if __name__ == "__main__":

@@ -108,7 +108,7 @@ function genTs() {
   }
   out.push("/** The operations, each with its method, path and whether it is paid per call. */");
   out.push("export const OPERATIONS = {");
-  for (const o of ops) out.push(`  ${o.id}: { method: ${JSON.stringify(o.method)}, path: ${JSON.stringify(o.path)}, paid: ${o.paid ? JSON.stringify(o.paid) : "null"}, pathParams: ${JSON.stringify(o.pathParams.map((p) => p.name))}, query: ${JSON.stringify(o.query.map((p) => p.name))} },`);
+  for (const o of ops) out.push(`  ${o.id}: { method: ${JSON.stringify(o.method)}, path: ${JSON.stringify(o.path)}, paid: ${o.paid ? JSON.stringify(o.paid) : "null"}, response: ${JSON.stringify(o.okType)}, pathParams: ${JSON.stringify(o.pathParams.map((p) => p.name))}, query: ${JSON.stringify(o.query.map((p) => p.name))} },`);
   out.push("} as const;");
   out.push("export type OperationId = keyof typeof OPERATIONS;");
   out.push("");
@@ -200,7 +200,7 @@ function genPy() {
     out.push("");
   }
   out.push("OPERATIONS: Dict[str, Dict[str, Any]] = {");
-  for (const o of ops) out.push(`    ${JSON.stringify(o.id)}: {"method": ${JSON.stringify(o.method)}, "path": ${JSON.stringify(o.path)}, "paid": ${o.paid ? JSON.stringify(o.paid) : "None"}, "path_params": ${JSON.stringify(o.pathParams.map((p) => p.name))}, "query": ${JSON.stringify(o.query.map((p) => p.name))}},`);
+  for (const o of ops) out.push(`    ${JSON.stringify(o.id)}: {"method": ${JSON.stringify(o.method)}, "path": ${JSON.stringify(o.path)}, "paid": ${o.paid ? JSON.stringify(o.paid) : "None"}, "response": ${JSON.stringify(o.okType)}, "path_params": ${JSON.stringify(o.pathParams.map((p) => p.name))}, "query": ${JSON.stringify(o.query.map((p) => p.name))}},`);
   out.push("}");
   out.push("");
   out.push("");
