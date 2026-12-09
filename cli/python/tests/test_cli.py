@@ -33,7 +33,7 @@ def fake(routes):
         rh = {}
         if len(r or ()) == 3:
             rh = r[2]
-        raw = payload.encode("utf-8") if isinstance(payload, str) else json.dumps(payload).encode("utf-8")
+        raw = payload if isinstance(payload, bytes) else payload.encode("utf-8") if isinstance(payload, str) else json.dumps(payload).encode("utf-8")
         return status, rh, raw
 
     return send, seen
@@ -203,11 +203,22 @@ class NewCommands(unittest.TestCase):
         self.assertEqual(call(["api", "nope"], {})[0], 1)
 
 
+class Transports(unittest.TestCase):
+    def test_jsonl_and_binary(self):
+        from tickerz import Tickerz
+
+        send, _ = fake({f"{B}/gym?format=jsonl": (200, '{"id":1}\n{"id":2}\n', {"content-type": "application/x-ndjson"})})
+        self.assertEqual(Tickerz(send=send).get_gym(format_="jsonl"), [{"id": 1}, {"id": 2}])
+        proof = bytes([0, 255, 128, 10, 79, 84, 83])
+        send, _ = fake({f"{B}/long-book/proof?edition=2026-11": (200, proof, {"content-type": "application/octet-stream"})})
+        self.assertEqual(Tickerz(send=send).get_long_book_proof("2026-11"), proof)
+
+
 class Client(unittest.TestCase):
     def test_client(self):
         from tickerz import OPERATIONS, API_VERSION, PaymentRequiredError, Tickerz, TickerzError
 
-        self.assertEqual(len(OPERATIONS), 36)
+        self.assertEqual(len(OPERATIONS), 40)
         spec = json.loads((pathlib.Path(__file__).resolve().parents[2] / "openapi.json").read_text(encoding="utf-8"))
         self.assertEqual(API_VERSION, spec["info"]["version"])
         send, seen = fake({f"{B}/indices/MINTS": (200, fixture("mints")), f"{B}/indices/nope": (404, {"title": "Not listed", "status": 404, "detail": "no index nope"})})

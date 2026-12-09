@@ -1,0 +1,20 @@
+# Changelog
+
+Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
+
+## 0.3.1 (2026-12-09)
+
+- Fixed: `getGym` with `format=jsonl` returns an array of rows (JSON Lines was parsed as one JSON document and threw).
+- Fixed: `getLongBookProof` returns the original `.ots` bytes (`Uint8Array` in TypeScript, `bytes` in Python) instead of failing on JSON parsing.
+- A custom `fetch` that only offers `text()` still works.
+
+## 0.3.0 (2026-12-09)
+
+- Regenerated from openapi.json 1.5.0: 40 operations. New: `get_gym` / `getGym`, `get_long_book`, `get_long_book_proof`, `get_pro_pass`.
+- Fixed: `getReceiptsFull` is $0.05 a call, not $0.02. Four reads are paid per call; the rest are free with no key.
+- Release workflow: tag `cli-vX.Y.Z` publishes both packages through trusted publishing (npm with provenance, PyPI with attestations).
+
+## 0.2.0
+
+- Client for every route in the spec, retries on 429 and 5xx, timeouts, RFC 9457 errors, `PaymentRequiredError` with the 402 challenge.
+- The `tickerz` command in both languages.
