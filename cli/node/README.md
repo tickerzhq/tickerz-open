@@ -3,11 +3,10 @@
 The Tickerz API for TypeScript and JavaScript, and the `tickerz` command. Every route in [openapi.json](https://tickerz.com/openapi.json) is a typed method, named by its operationId. No key, no account, no runtime dependencies. Node 18 or later, Bun, Deno and browsers with `fetch`.
 
 ```
-git clone --depth 1 https://github.com/tickerzhq/tickerz-open
-cd tickerz-open/cli/node && npm ci && npm run build && npm install -g .
+npm i -g tickerz
 ```
 
-The package is not on npm yet. In a project, `npm install /path/to/tickerz-open/cli/node` after the build adds the client.
+In a project, `npm install tickerz` adds the client.
 
 ## The client
 

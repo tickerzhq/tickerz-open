@@ -3,10 +3,8 @@
 The Tickerz API for Python, and the `tickerz` command. Every route in [openapi.json](https://tickerz.com/openapi.json) is a method, named by its operationId in snake_case, with TypedDicts for the answers. No key, no account. Standard library only. Python 3.10 or later.
 
 ```
-pip install "git+https://github.com/tickerzhq/tickerz-open#subdirectory=cli/python"
+pip install tickerz
 ```
-
-The package is not on PyPI yet.
 
 ## The client
 
