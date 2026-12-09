@@ -40,16 +40,17 @@ for (const [path, item] of Object.entries(spec.paths)) {
     const pathParams = [...path.matchAll(/\{([^}]+)\}/g)].map((x) => params.find((p) => p.name === x[1] && p.in === "path") ?? { name: x[1], in: "path", required: true, schema: { type: "string" } });
     const query = params.filter((p) => p.in === "query");
     const body = o.requestBody?.content?.["application/json"]?.schema ?? null;
-    let ok = null, okType = "json";
+    let ok = null, okType = "json", ndjson = false;
     for (const code of ["200", "201"]) {
       let r = o.responses?.[code];
       if (r?.$ref) r = sharedResponses[r.$ref.split("/").pop()];
       if (!r?.content) continue;
-      if (r.content["application/json"]) { ok = r.content["application/json"].schema ?? null; okType = "json"; break; }
+      if (r.content["application/json"]) { ok = r.content["application/json"].schema ?? null; okType = "json"; ndjson = Boolean(r.content["application/x-ndjson"]); break; }
       const text = Object.keys(r.content).find((k) => k.startsWith("text/"));
       if (text) { okType = "text"; break; }
+      if (r.content["application/octet-stream"]) { okType = "binary"; break; }
     }
-    ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType });
+    ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType, ndjson });
   }
 }
 ops.sort((a, b) => a.id.localeCompare(b.id));
@@ -113,7 +114,7 @@ function genTs() {
   out.push("");
   out.push("/** What every generated method calls: one request to the API. Implemented by the Tickerz class in index.ts. */");
   out.push("export interface Transport {");
-  out.push("  request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean }): Promise<T>;");
+  out.push("  request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean; binary?: boolean }): Promise<T>;");
   out.push("}");
   out.push("");
   out.push("/** One method per operation in openapi.json, named by its operationId. */");
@@ -134,12 +135,13 @@ function genTs() {
     }
     let bodyArg = "";
     if (o.body) { args.push(`body${o.bodyRequired ? "" : "?"}: ${tsType(o.body, 1)}`); bodyArg = "body"; }
-    const ret = o.okType === "text" ? "string" : o.ok ? tsType(o.ok, 1) : "unknown";
+    const ret = o.okType === "text" ? "string" : o.okType === "binary" ? "Uint8Array" : o.ok ? tsType(o.ok, 1) + (o.ndjson ? " | unknown[]" : "") : "unknown";
     const parts = [];
     if (pathObj.length) parts.push(`path: { ${pathObj.join(", ")} }`);
     if (queryArg) parts.push(queryArg);
     if (bodyArg) parts.push(bodyArg);
     if (o.okType === "text") parts.push("text: true");
+    if (o.okType === "binary") parts.push("binary: true");
     const argStr = parts.length ? `{ ${parts.join(", ")} }` : "{}";
     out.push(`  /** ${doc.map(oneLine).join(". ")} */`);
     out.push(`  ${o.id}(${args.join(", ")}): Promise<${ret}> {`);
@@ -205,7 +207,7 @@ function genPy() {
   out.push("class Operations:");
   out.push('    """One method per operation in openapi.json, named by its operationId in snake_case."""');
   out.push("");
-  out.push("    def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False) -> Any:  # pragma: no cover");
+  out.push("    def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False, binary: bool = False) -> Any:  # pragma: no cover");
   out.push("        raise NotImplementedError");
   out.push("");
   for (const o of ops) {
@@ -217,7 +219,7 @@ function genPy() {
     if (opt.length) args.push("*");
     for (const p of opt) { args.push(`${pyArg(p.name)}: Optional[${pyType(p.schema)}] = None`); queryKw.push(`${JSON.stringify(p.name)}: ${pyArg(p.name)}`); }
     if (args[args.length - 1] === "*") args.pop();
-    const ret = o.okType === "text" ? "str" : o.ok?.$ref ? `"${o.ok.$ref.split("/").pop()}"` : o.ok ? "Dict[str, Any]" : "Any";
+    const ret = o.okType === "text" ? "str" : o.okType === "binary" ? "bytes" : o.ndjson ? "Any" : o.ok?.$ref ? `"${o.ok.$ref.split("/").pop()}"` : o.ok ? "Dict[str, Any]" : "Any";
     const doc = [o.summary || o.id, `${o.method} ${o.path}`];
     if (o.paid) doc.push(`Paid: $${o.paid} a call over x402 or MPP. Without payment it raises PaymentRequiredError with the price.`);
     const call = [`${JSON.stringify(o.id)}`];
@@ -225,6 +227,7 @@ function genPy() {
     if (queryKw.length) call.push(`query={${queryKw.join(", ")}}`);
     if (o.body) call.push("body=body");
     if (o.okType === "text") call.push("text=True");
+    if (o.okType === "binary") call.push("binary=True");
     out.push(`    def ${snake(o.id)}(${args.join(", ")}) -> ${ret}:`);
     out.push(`        """${pyDoc(doc.join(". "))}"""`);
     out.push(`        return self._request(${call.join(", ")})`);

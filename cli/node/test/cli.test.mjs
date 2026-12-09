@@ -17,7 +17,7 @@ function fake(routes) {
     if (r instanceof Error) throw r;
     const status = r?.status ?? 404;
     const body = r?.body ?? { error: "not_found", detail: "no such route in the fixture" };
-    return { ok: status >= 200 && status < 300, status, headers: { get: (k) => (r?.headers ?? {})[k.toLowerCase()] ?? null }, text: async () => (typeof body === "string" ? body : JSON.stringify(body)) };
+    return { ok: status >= 200 && status < 300, status, headers: { get: (k) => (r?.headers ?? {})[k.toLowerCase()] ?? null }, text: async () => (typeof body === "string" ? body : JSON.stringify(body)), arrayBuffer: async () => { const u = body instanceof Uint8Array ? body : new TextEncoder().encode(typeof body === "string" ? body : JSON.stringify(body)); return u.buffer.slice(u.byteOffset, u.byteOffset + u.byteLength); } };
   };
   return { fetcher, calls };
 }
@@ -184,3 +184,12 @@ ok(() => assert.equal(s2.state, "ok"));
 ok(() => assert.equal(tries, 2, "a 503 is retried once"));
 
 console.log(`${checks} passed`);
+
+// Gym pages as JSON Lines come back as an array; the Long Book proof comes back as the original bytes.
+const jl = fake({ [`${B}/gym?format=jsonl`]: { status: 200, headers: { "content-type": "application/x-ndjson" }, body: '{"id":1}\n{"id":2}\n' } });
+const rows = await new Tickerz({ fetch: jl.fetcher }).getGym({ format: "jsonl" });
+ok(() => assert.deepEqual(rows, [{ id: 1 }, { id: 2 }]));
+const bytes = new Uint8Array([0, 255, 128, 10, 79, 84, 83]);
+const pf = fake({ [`${B}/long-book/proof?edition=2026-11`]: { status: 200, headers: { "content-type": "application/octet-stream" }, body: bytes } });
+const got2 = await new Tickerz({ fetch: pf.fetcher }).getLongBookProof({ edition: "2026-11" });
+ok(() => assert.deepEqual([...got2], [...bytes]));

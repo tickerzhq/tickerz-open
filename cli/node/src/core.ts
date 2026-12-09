@@ -3,7 +3,7 @@
  * entry (cli.ts) does the fetching and the printing, so the tests drive everything here with fixtures.
  */
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 export const API = "https://tickerz.com/api/v1/indices";
 export const SITE = "https://tickerz.com";
 export const USER_AGENT = `tickerz-cli/${VERSION}`;

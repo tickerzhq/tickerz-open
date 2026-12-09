@@ -2,6 +2,12 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.3.1 (2026-12-09)
+
+- Fixed: `getGym` with `format=jsonl` returns an array of rows (JSON Lines was parsed as one JSON document and threw).
+- Fixed: `getLongBookProof` returns the original `.ots` bytes (`Uint8Array` in TypeScript, `bytes` in Python) instead of failing on JSON parsing.
+- A custom `fetch` that only offers `text()` still works.
+
 ## 0.3.0 (2026-12-09)
 
 - Regenerated from openapi.json 1.5.0: 40 operations. New: `get_gym` / `getGym`, `get_long_book`, `get_long_book_proof`, `get_pro_pass`.

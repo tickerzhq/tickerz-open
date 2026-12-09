@@ -21,6 +21,7 @@ export type FetchLike = (url: string, init: { method: string; headers: Record<st
   status: number;
   headers: { get(name: string): string | null };
   text(): Promise<string>;
+  arrayBuffer?(): Promise<ArrayBuffer>;
 }>;
 
 export interface TickerzOptions {
@@ -110,12 +111,12 @@ export class Tickerz extends Operations {
   }
 
   /** Calls one operation by its operationId. The typed methods all come through here. */
-  async request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean } = {}): Promise<T> {
+  async request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean; binary?: boolean } = {}): Promise<T> {
     const spec = OPERATIONS[op];
     if (!spec) throw new TypeError(`tickerz: no operation ${op}`);
     const url = this.url(op, args);
     const headers: Record<string, string> = {
-      Accept: args.text ? "text/csv, text/plain, */*" : "application/json",
+      Accept: args.text ? "text/csv, text/plain, */*" : args.binary ? "application/octet-stream, */*" : "application/json, application/x-ndjson",
       "User-Agent": `tickerz-js/${VERSION}`,
       ...this.headers,
     };
@@ -131,9 +132,15 @@ export class Tickerz extends Operations {
       } finally {
         if (timer) clearTimeout(timer);
       }
-      const text = await r.text();
+      // A custom fetch may only offer text(); real Responses give bytes, which keeps binary answers intact.
+      const buf = r.arrayBuffer ? new Uint8Array(await r.arrayBuffer()) : new TextEncoder().encode(await r.text());
+      const text = new TextDecoder().decode(buf);
       if (r.ok) {
+        if (args.binary) return buf as T;
         if (args.text) return text as T;
+        if (/ndjson|jsonl/i.test(r.headers.get("content-type") ?? "")) {
+          return text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) as T;
+        }
         return (text ? JSON.parse(text) : null) as T;
       }
       if (r.status === 402) throw new PaymentRequiredError(text, op, spec.paid, r.headers.get("www-authenticate"));

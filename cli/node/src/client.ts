@@ -702,7 +702,7 @@ export type OperationId = keyof typeof OPERATIONS;
 
 /** What every generated method calls: one request to the API. Implemented by the Tickerz class in index.ts. */
 export interface Transport {
-  request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean }): Promise<T>;
+  request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean; binary?: boolean }): Promise<T>;
 }
 
 /** One method per operation in openapi.json, named by its operationId. */
@@ -826,7 +826,7 @@ export abstract class Operations {
     offset?: number;
     next_offset?: number | null;
     questions?: Array<Record<string, unknown>>;
-  }> {
+  } | unknown[]> {
     return this.transport.request("getGym", { query: params });
   }
 
@@ -898,8 +898,8 @@ export abstract class Operations {
   }
 
   /** One Long Book edition's OpenTimestamps proof. GET /long-book/proof */
-  getLongBookProof(params: { edition: string }): Promise<unknown> {
-    return this.transport.request("getLongBookProof", { query: params });
+  getLongBookProof(params: { edition: string }): Promise<Uint8Array> {
+    return this.transport.request("getLongBookProof", { query: params, binary: true });
   }
 
   /** Answer a question about a number. GET /number */

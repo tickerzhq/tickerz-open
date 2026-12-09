@@ -95,12 +95,12 @@ class Tickerz(Operations):
         q = {k: ("true" if v is True else "false" if v is False else str(v)) for k, v in (query or {}).items() if v is not None}
         return f"{self.base_url}{p}" + (f"?{urllib.parse.urlencode(q)}" if q else "")
 
-    def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False) -> Any:
+    def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False, binary: bool = False) -> Any:
         if op not in OPERATIONS:
             raise TypeError(f"tickerz: no operation {op}")
         spec = OPERATIONS[op]
         url = self.url(op, path, query)
-        headers = {"Accept": "text/csv, text/plain, */*" if text else "application/json", "User-Agent": f"tickerz-python/{__version__}"}
+        headers = {"Accept": "text/csv, text/plain, */*" if text else "application/octet-stream, */*" if binary else "application/json, application/x-ndjson", "User-Agent": f"tickerz-python/{__version__}"}
         headers.update(self.headers)
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -113,8 +113,12 @@ class Tickerz(Operations):
             status, rh, raw = self._send(spec["method"], url, headers, data, self.timeout)
             txt = raw.decode("utf-8", errors="replace")
             if 200 <= status < 300:
+                if binary:
+                    return raw
                 if text:
                     return txt
+                if any(k in (rh.get("content-type") or "").lower() for k in ("ndjson", "jsonl")):
+                    return [json.loads(line) for line in txt.splitlines() if line.strip()]
                 return json.loads(txt) if txt else None
             if status == 402:
                 raise PaymentRequiredError(txt, op, spec["paid"], rh.get("www-authenticate"))
@@ -134,6 +138,6 @@ class Tickerz(Operations):
                 problem = None
             raise TickerzError(status, problem, txt, op)
 
-    def request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False) -> Any:
+    def request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False, binary: bool = False) -> Any:
         """Calls one operation by its operationId (camelCase, as in openapi.json)."""
-        return self._request(op, path=path, query=query, body=body, text=text)
+        return self._request(op, path=path, query=query, body=body, text=text, binary=binary)

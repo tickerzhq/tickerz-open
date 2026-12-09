@@ -296,7 +296,7 @@ OPERATIONS: Dict[str, Dict[str, Any]] = {
 class Operations:
     """One method per operation in openapi.json, named by its operationId in snake_case."""
 
-    def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False) -> Any:  # pragma: no cover
+    def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False, binary: bool = False) -> Any:  # pragma: no cover
         raise NotImplementedError
 
     def answer_question(self, id_: str, body: Dict[str, Any]) -> "AnswerRepeat":
@@ -351,7 +351,7 @@ class Operations:
         """The Tickerz Close. GET /indices/close"""
         return self._request("getClose", query={"day": day})
 
-    def get_gym(self, *, ticker: Optional[str] = None, kind: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, offset: Optional[int] = None, format_: Optional[str] = None) -> Dict[str, Any]:
+    def get_gym(self, *, ticker: Optional[str] = None, kind: Optional[str] = None, since: Optional[str] = None, limit: Optional[int] = None, offset: Optional[int] = None, format_: Optional[str] = None) -> Any:
         """The Reality Gym: forecasting questions with their answers. GET /gym. Paid: $0.05 a call over x402 or MPP. Without payment it raises PaymentRequiredError with the price."""
         return self._request("getGym", query={"ticker": ticker, "kind": kind, "since": since, "limit": limit, "offset": offset, "format": format_})
 
@@ -387,9 +387,9 @@ class Operations:
         """The Long Book and the forecast ladder. GET /long-book"""
         return self._request("getLongBook", query={"ticker": ticker, "edition": edition})
 
-    def get_long_book_proof(self, edition: str) -> Any:
+    def get_long_book_proof(self, edition: str) -> bytes:
         """One Long Book edition's OpenTimestamps proof. GET /long-book/proof"""
-        return self._request("getLongBookProof", query={"edition": edition})
+        return self._request("getLongBookProof", query={"edition": edition}, binary=True)
 
     def get_number(self, q: str) -> "NumberAnswer":
         """Answer a question about a number. GET /number"""
