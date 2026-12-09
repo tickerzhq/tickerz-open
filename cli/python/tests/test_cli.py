@@ -207,7 +207,7 @@ class Client(unittest.TestCase):
     def test_client(self):
         from tickerz import OPERATIONS, API_VERSION, PaymentRequiredError, Tickerz, TickerzError
 
-        self.assertEqual(len(OPERATIONS), 36)
+        self.assertEqual(len(OPERATIONS), 40)
         spec = json.loads((pathlib.Path(__file__).resolve().parents[2] / "openapi.json").read_text(encoding="utf-8"))
         self.assertEqual(API_VERSION, spec["info"]["version"])
         send, seen = fake({f"{B}/indices/MINTS": (200, fixture("mints")), f"{B}/indices/nope": (404, {"title": "Not listed", "status": 404, "detail": "no index nope"})})

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tickerz"
-version = "0.2.0"
+version = "0.3.0"
 description = "The Tickerz API for Python, and the tickerz command: every index, the Terminal, signed reports and checks, from the public API with no key. Standard library only."
 readme = "README.md"
 requires-python = ">=3.10"

@@ -157,7 +157,7 @@ for (const m of [...readme.matchAll(/^tickerz ([a-z]+)/gm)]) {
 
 // The client.
 const { Tickerz, TickerzError, PaymentRequiredError, OPERATIONS, API_VERSION } = await import("../dist/index.js");
-ok(() => assert.equal(Object.keys(OPERATIONS).length, 36));
+ok(() => assert.equal(Object.keys(OPERATIONS).length, 40));
 ok(() => assert.equal(API_VERSION, JSON.parse(readFileSync(new URL("../../openapi.json", import.meta.url), "utf8")).info.version));
 const f1 = fake({ [`${B}/indices/MINTS`]: { status: 200, body: fixture("mints") }, [`${B}/indices/nope`]: { status: 404, body: { type: "about:blank", title: "Not listed", status: 404, detail: "no index nope", error: "not_found", docs: "x" } } });
 const tz = new Tickerz({ fetch: f1.fetcher });
