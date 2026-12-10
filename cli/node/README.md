@@ -24,7 +24,7 @@ const report = await tz.getIndexReport("JOBS");         // the signed report of 
 const csv = await tz.getIndexHistoryCsv("CPI");         // one row per complete period
 ```
 
-Every method returns the API's JSON with types generated from the spec. `tz.request("getIndex", { path: { ticker: "MINTS" } })` calls any operation by name, and `OPERATIONS` lists them with their method, path and price.
+Methods return typed JSON, CSV text, or proof bytes according to the operation and its `format` argument. For example, `getIndexProof()` returns proof metadata and `getIndexProof({ format: "ots" })` returns a `Uint8Array`. `tz.request("getIndex", { path: { ticker: "MINTS" } })` uses the same response formats. `OPERATIONS` lists the methods, paths and prices.
 
 Options: `new Tickerz({ baseUrl, apiKey, headers, fetch, timeoutMs, maxRetries })`. `baseUrl` reads `TICKERZ_BASE_URL` and `apiKey` reads `TICKERZ_API_KEY` when set; no free route needs a key today. 429 and 5xx answers are retried twice, honouring `Retry-After`.
 

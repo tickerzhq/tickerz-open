@@ -1,7 +1,7 @@
 /**
  * The Tickerz client for TypeScript and JavaScript. Every route in https://tickerz.com/openapi.json is a method,
- * named by its operationId (client.ts is generated from the spec). No key: every read is free except three deeper
- * Terminal reads, which answer 402 with their price until a payment is attached.
+ * named by its operationId (client.ts is generated from the spec). Public reads need no key. Paid reads answer
+ * 402 with their price until a payment is attached.
  *
  *   import { Tickerz } from "tickerz";
  *   const tz = new Tickerz();
@@ -73,6 +73,15 @@ export class PaymentRequiredError extends TickerzError {
 const env = (k: string): string | undefined => (typeof process !== "undefined" ? process.env?.[k] : undefined) || undefined;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export function responseKind(op: OperationId, format: unknown) {
+  const spec = OPERATIONS[op];
+  if ("formatResponses" in spec) {
+    const response = Object.entries(spec.formatResponses).find(([name]) => name === format);
+    if (response) return response[1];
+  }
+  return spec.response;
+}
+
 export class Tickerz extends Operations {
   readonly baseUrl: string;
   private readonly apiKey?: string;
@@ -115,8 +124,9 @@ export class Tickerz extends Operations {
     const spec = OPERATIONS[op];
     if (!spec) throw new TypeError(`tickerz: no operation ${op}`);
     const url = this.url(op, args);
+    const kind = args.binary ? "binary" : args.text ? "text" : responseKind(op, args.query?.format);
     const headers: Record<string, string> = {
-      Accept: args.text ? "text/csv, text/plain, */*" : args.binary ? "application/octet-stream, */*" : "application/json, application/x-ndjson",
+      Accept: kind === "text" ? "text/csv, text/plain, */*" : kind === "binary" ? "application/octet-stream, application/vnd.opentimestamps.ots, */*" : "application/json, application/x-ndjson",
       "User-Agent": `tickerz-js/${VERSION}`,
       ...this.headers,
     };
@@ -134,10 +144,10 @@ export class Tickerz extends Operations {
       }
       // A custom fetch may only offer text(); real Responses give bytes, which keeps binary answers intact.
       const buf = r.arrayBuffer ? new Uint8Array(await r.arrayBuffer()) : new TextEncoder().encode(await r.text());
+      if (r.ok && kind === "binary") return buf as T;
       const text = new TextDecoder().decode(buf);
       if (r.ok) {
-        if (args.binary) return buf as T;
-        if (args.text) return text as T;
+        if (kind === "text") return text as T;
         if (/ndjson|jsonl/i.test(r.headers.get("content-type") ?? "")) {
           return text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) as T;
         }

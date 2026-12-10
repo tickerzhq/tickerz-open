@@ -228,6 +228,36 @@ class Transports(unittest.TestCase):
         send, _ = fake({f"{B}/long-book/proof?edition=2026-11": (200, proof, {"content-type": "application/octet-stream"})})
         self.assertEqual(Tickerz(send=send).get_long_book_proof("2026-11"), proof)
 
+    def test_response_formats_match_openapi(self):
+        from tickerz import Tickerz, TickerzError
+
+        csv = "ticker,period,value\nJOBS,2026-11-01,64000\n"
+        proof = bytes([0, 255, 128, 10, 79, 84, 83])
+        send, seen = fake({
+            f"{B}/long-book/proof?edition=2026-11": (200, proof),
+            f"{B}/indices/MINTS/history.csv": (200, csv),
+            f"{B}/indices/proof": (200, {"day": "2026-12-08"}),
+            f"{B}/indices/proof?format=ots": (200, proof),
+            f"{B}/receipts/proof?event_id=example&horizon=24h&format=ots": (200, proof),
+            f"{B}/receipts/dataset?format=csv": (200, csv),
+            f"{B}/indices/proof?day=2026-12-01&format=ots": (404, {"title": "No proof on file", "error": "not_found"}),
+        })
+        tz = Tickerz(send=send)
+        self.assertEqual(tz.request("getLongBookProof", query={"edition": "2026-11"}), proof)
+        self.assertNotIn("Authorization", seen[0]["headers"])
+        self.assertEqual(tz.request("getIndexHistoryCsv", path={"ticker": "MINTS"}), csv)
+        self.assertEqual(tz.get_index_proof(), {"day": "2026-12-08"})
+        self.assertEqual(tz.get_index_proof(format_="ots"), proof)
+        self.assertEqual(tz.get_receipt_proof("example", "24h", format_="ots"), proof)
+        self.assertEqual(tz.get_receipts_dataset(format_="csv"), csv)
+        self.assertIn("application/octet-stream", seen[3]["headers"]["Accept"])
+        with self.assertRaises(TickerzError) as caught:
+            tz.get_index_proof(day="2026-12-01", format_="ots")
+        self.assertEqual(caught.exception.problem["error"], "not_found")
+        chunks = []
+        code = cli.run(["api", "getIndexProof", "format=ots"], send, lambda s: None, lambda s: None, False, write_bytes=chunks.append)
+        self.assertEqual((code, chunks), (0, [proof]))
+
 
 class Client(unittest.TestCase):
     def test_client(self):

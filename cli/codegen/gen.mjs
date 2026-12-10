@@ -31,6 +31,10 @@ const sharedResponses = spec.components?.responses ?? {};
 // ---------- operations ----------
 
 const METHODS = ["get", "post"];
+const FORMAT_RESPONSES = {
+  csv: { kind: "text", media: ["text/csv"] },
+  ots: { kind: "binary", media: ["application/octet-stream", "application/vnd.opentimestamps.ots"] },
+};
 const ops = [];
 for (const [path, item] of Object.entries(spec.paths)) {
   for (const m of METHODS) {
@@ -40,17 +44,28 @@ for (const [path, item] of Object.entries(spec.paths)) {
     const pathParams = [...path.matchAll(/\{([^}]+)\}/g)].map((x) => params.find((p) => p.name === x[1] && p.in === "path") ?? { name: x[1], in: "path", required: true, schema: { type: "string" } });
     const query = params.filter((p) => p.in === "query");
     const body = o.requestBody?.content?.["application/json"]?.schema ?? null;
+    const formats = query.find((p) => p.name === "format")?.schema?.enum ?? [];
+    const formatResponses = [];
     let ok = null, okType = "json", ndjson = false;
     for (const code of ["200", "201"]) {
       let r = o.responses?.[code];
       if (r?.$ref) r = sharedResponses[r.$ref.split("/").pop()];
       if (!r?.content) continue;
-      if (r.content["application/json"]) { ok = r.content["application/json"].schema ?? null; okType = "json"; ndjson = Boolean(r.content["application/x-ndjson"]); break; }
+      if (r.content["application/json"]) {
+        ok = r.content["application/json"].schema ?? null;
+        ndjson = Boolean(r.content["application/x-ndjson"]);
+        for (const format of formats) {
+          const representation = FORMAT_RESPONSES[format];
+          if (representation?.media?.some((type) => r.content[type])) formatResponses.push([format, representation.kind]);
+        }
+        break;
+      }
       const text = Object.keys(r.content).find((k) => k.startsWith("text/"));
       if (text) { okType = "text"; break; }
       if (r.content["application/octet-stream"]) { okType = "binary"; break; }
     }
-    ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType, ndjson });
+    const jsonFormats = formats.filter((f) => !formatResponses.some(([alternate]) => f === alternate));
+    ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType, ndjson, formatResponses, jsonFormats });
   }
 }
 ops.sort((a, b) => a.id.localeCompare(b.id));
@@ -108,7 +123,10 @@ function genTs() {
   }
   out.push("/** The operations, each with its method, path and whether it is paid per call. */");
   out.push("export const OPERATIONS = {");
-  for (const o of ops) out.push(`  ${o.id}: { method: ${JSON.stringify(o.method)}, path: ${JSON.stringify(o.path)}, paid: ${o.paid ? JSON.stringify(o.paid) : "null"}, response: ${JSON.stringify(o.okType)}, pathParams: ${JSON.stringify(o.pathParams.map((p) => p.name))}, query: ${JSON.stringify(o.query.map((p) => p.name))} },`);
+  for (const o of ops) {
+    const variants = o.formatResponses.length ? `, formatResponses: ${JSON.stringify(Object.fromEntries(o.formatResponses))}` : "";
+    out.push(`  ${o.id}: { method: ${JSON.stringify(o.method)}, path: ${JSON.stringify(o.path)}, paid: ${o.paid ? JSON.stringify(o.paid) : "null"}, response: ${JSON.stringify(o.okType)}, pathParams: ${JSON.stringify(o.pathParams.map((p) => p.name))}, query: ${JSON.stringify(o.query.map((p) => p.name))}${variants} },`);
+  }
   out.push("} as const;");
   out.push("export type OperationId = keyof typeof OPERATIONS;");
   out.push("");
@@ -126,11 +144,16 @@ function genTs() {
     doc.push(`${o.method} ${o.path}`);
     if (o.paid) doc.push(`Paid: $${o.paid} a call over x402 or MPP. Without payment it throws PaymentRequiredError with the price.`);
     for (const p of o.pathParams) { args.push(`${camel(p.name)}: string`); pathObj.push(`${tsKey(p.name)}: ${camel(p.name)}`); }
+    const queryIndex = args.length;
+    const queryParams = (formatType, required = false) => {
+      const fields = o.query.map((p) => p.name === "format" && formatType ? `format${required ? "" : "?"}: ${formatType}`
+        : `${tsKey(p.name)}${p.required ? "" : "?"}: ${tsType(p.schema)}`).join("; ");
+      const optional = !required && o.query.every((p) => !p.required);
+      return `params${optional ? "?" : ""}: { ${fields} }`;
+    };
     let queryArg = "";
     if (o.query.length) {
-      const allOptional = o.query.every((p) => !p.required);
-      const fields = o.query.map((p) => `${tsKey(p.name)}${p.required ? "" : "?"}: ${tsType(p.schema)}`).join("; ");
-      args.push(`params${allOptional ? "?" : ""}: { ${fields} }`);
+      args.push(queryParams());
       queryArg = "query: params";
     }
     let bodyArg = "";
@@ -144,7 +167,19 @@ function genTs() {
     if (o.okType === "binary") parts.push("binary: true");
     const argStr = parts.length ? `{ ${parts.join(", ")} }` : "{}";
     out.push(`  /** ${doc.map(oneLine).join(". ")} */`);
-    out.push(`  ${o.id}(${args.join(", ")}): Promise<${ret}> {`);
+    let returns = ret;
+    if (o.formatResponses.length) {
+      const signature = (param, type) => `  ${o.id}(${args.map((arg, i) => i === queryIndex ? param : arg).join(", ")}): Promise<${type}>;`;
+      out.push(signature(queryParams(o.jsonFormats.map((f) => JSON.stringify(f)).join(" | ") || "undefined"), ret));
+      const types = o.formatResponses.map(([f, kind]) => {
+        const type = kind === "binary" ? "Uint8Array" : "string";
+        out.push(signature(queryParams(JSON.stringify(f), true), type));
+        return type;
+      });
+      returns = [...new Set([ret, ...types])].join(" | ");
+      out.push(signature(args[queryIndex], returns));
+    }
+    out.push(`  ${o.id}(${args.join(", ")}): Promise<${returns}> {`);
     out.push(`    return this.transport.request(${JSON.stringify(o.id)}, ${argStr});`);
     out.push("  }");
     out.push("");
@@ -174,7 +209,7 @@ function genPy() {
   out.push(`# API ${spec.info.version}, ${ops.length} operations.`);
   out.push("from __future__ import annotations");
   out.push("");
-  out.push("from typing import Any, Dict, List, Optional, Union");
+  out.push("from typing import Any, Dict, List, Literal, Optional, Union, overload");
   out.push("");
   out.push("try:");
   out.push("    from typing import TypedDict");
@@ -200,7 +235,10 @@ function genPy() {
     out.push("");
   }
   out.push("OPERATIONS: Dict[str, Dict[str, Any]] = {");
-  for (const o of ops) out.push(`    ${JSON.stringify(o.id)}: {"method": ${JSON.stringify(o.method)}, "path": ${JSON.stringify(o.path)}, "paid": ${o.paid ? JSON.stringify(o.paid) : "None"}, "response": ${JSON.stringify(o.okType)}, "path_params": ${JSON.stringify(o.pathParams.map((p) => p.name))}, "query": ${JSON.stringify(o.query.map((p) => p.name))}},`);
+  for (const o of ops) {
+    const variants = o.formatResponses.length ? `, "format_responses": ${JSON.stringify(Object.fromEntries(o.formatResponses))}` : "";
+    out.push(`    ${JSON.stringify(o.id)}: {"method": ${JSON.stringify(o.method)}, "path": ${JSON.stringify(o.path)}, "paid": ${o.paid ? JSON.stringify(o.paid) : "None"}, "response": ${JSON.stringify(o.okType)}, "path_params": ${JSON.stringify(o.pathParams.map((p) => p.name))}, "query": ${JSON.stringify(o.query.map((p) => p.name))}${variants}},`);
+  }
   out.push("}");
   out.push("");
   out.push("");
@@ -228,7 +266,24 @@ function genPy() {
     if (o.body) call.push("body=body");
     if (o.okType === "text") call.push("text=True");
     if (o.okType === "binary") call.push("binary=True");
-    out.push(`    def ${snake(o.id)}(${args.join(", ")}) -> ${ret}:`);
+    let returns = ret;
+    if (o.formatResponses.length) {
+      const signature = (param, type) => {
+        const formatted = args.map((arg) => arg.startsWith("format_:") ? param : arg);
+        out.push("    @overload");
+        out.push(`    def ${snake(o.id)}(${formatted.join(", ")}) -> ${type}: ...`);
+      };
+      const jsonFormatType = o.jsonFormats.length ? `Optional[Literal[${o.jsonFormats.map((f) => JSON.stringify(f)).join(", ")}]]` : "None";
+      signature(`format_: ${jsonFormatType} = None`, ret);
+      const types = o.formatResponses.map(([f, kind]) => {
+        const type = kind === "binary" ? "bytes" : "str";
+        signature(`format_: Literal[${JSON.stringify(f)}]`, type);
+        return type;
+      });
+      returns = `Union[${[...new Set([ret, ...types])].join(", ")}]`;
+      signature("format_: Optional[str] = None", returns);
+    }
+    out.push(`    def ${snake(o.id)}(${args.join(", ")}) -> ${returns}:`);
     out.push(`        """${pyDoc(doc.join(". "))}"""`);
     out.push(`        return self._request(${call.join(", ")})`);
     out.push("");

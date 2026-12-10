@@ -22,7 +22,7 @@ report = tz.get_index_report("JOBS")       # the signed report of the newest pri
 csv = tz.get_index_history_csv("CPI")      # one row per complete period
 ```
 
-`tz.request("getIndex", path={"ticker": "MINTS"})` calls any operation by name, and `tickerz.OPERATIONS` lists them with their method, path and price.
+Methods return typed JSON, CSV text, or proof bytes according to the operation and its `format_` argument. For example, `get_index_proof()` returns proof metadata and `get_index_proof(format_="ots")` returns `bytes`. `tz.request("getIndex", path={"ticker": "MINTS"})` uses the same response formats. `tickerz.OPERATIONS` lists the methods, paths and prices.
 
 Options: `Tickerz(base_url=None, api_key=None, headers=None, timeout=30.0, max_retries=2, send=None)`. `base_url` reads `TICKERZ_BASE_URL` and `api_key` reads `TICKERZ_API_KEY` when set; no free route needs a key today. `send` replaces the transport (tests, proxies). 429 and 5xx answers are retried twice, honouring `Retry-After`.
 

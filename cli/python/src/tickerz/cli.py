@@ -17,7 +17,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from . import __version__
 from .client import OPERATIONS
-from .sdk import PaymentRequiredError, Send, Tickerz, TickerzError
+from .sdk import PaymentRequiredError, Send, Tickerz, TickerzError, response_kind
 
 API = "https://tickerz.com/api/v1/indices"
 SITE = "https://tickerz.com"
@@ -385,18 +385,16 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
                 except ValueError:
                     err("tickerz: --body is not JSON")
                     return 1
-            kind = spec.get("response")
-            text = kind == "text" or spec["path"].endswith(".csv")
-            binary = kind == "binary"
-            r = tz.request(op, path=path, query=query, body=body, text=text, binary=binary)
-            if binary:
+            kind = response_kind(op, query.get("format"))
+            r = tz.request(op, path=path, query=query, body=body)
+            if kind == "binary":
                 if write_bytes:
                     write_bytes(r)
                 else:
                     import base64
 
                     out(base64.b64encode(r).decode("ascii"))
-            elif text:
+            elif kind == "text":
                 out(r.rstrip("\n"))
             else:
                 dump(r)

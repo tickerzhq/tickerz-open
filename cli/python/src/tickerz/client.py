@@ -2,7 +2,7 @@
 # API 1.5.0, 40 operations.
 from __future__ import annotations
 
-from typing import Any, Dict, List, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Union, overload
 
 try:
     from typing import TypedDict
@@ -268,7 +268,7 @@ OPERATIONS: Dict[str, Dict[str, Any]] = {
     "getIndex": {"method": "GET", "path": "/indices/{ticker}", "paid": None, "response": "json", "path_params": ["ticker"], "query": []},
     "getIndexHistoryCsv": {"method": "GET", "path": "/indices/{ticker}/history.csv", "paid": None, "response": "text", "path_params": ["ticker"], "query": []},
     "getIndexListingKit": {"method": "GET", "path": "/indices/{ticker}/listing.json", "paid": None, "response": "json", "path_params": ["ticker"], "query": []},
-    "getIndexProof": {"method": "GET", "path": "/indices/proof", "paid": None, "response": "json", "path_params": [], "query": ["day","format"]},
+    "getIndexProof": {"method": "GET", "path": "/indices/proof", "paid": None, "response": "json", "path_params": [], "query": ["day","format"], "format_responses": {"ots":"binary"}},
     "getIndexReport": {"method": "GET", "path": "/indices/{ticker}/report", "paid": None, "response": "json", "path_params": ["ticker"], "query": ["period"]},
     "getIndexRule": {"method": "GET", "path": "/indices/{ticker}/rule", "paid": None, "response": "json", "path_params": ["ticker"], "query": []},
     "getLongBook": {"method": "GET", "path": "/long-book", "paid": None, "response": "json", "path_params": [], "query": ["ticker","edition"]},
@@ -276,9 +276,9 @@ OPERATIONS: Dict[str, Dict[str, Any]] = {
     "getNumber": {"method": "GET", "path": "/number", "paid": None, "response": "json", "path_params": [], "query": ["q"]},
     "getProPass": {"method": "GET", "path": "/pass/pro", "paid": None, "response": "json", "path_params": [], "query": ["term"]},
     "getQuestion": {"method": "GET", "path": "/questions/{id}", "paid": None, "response": "json", "path_params": ["id"], "query": []},
-    "getReceiptProof": {"method": "GET", "path": "/receipts/proof", "paid": None, "response": "json", "path_params": [], "query": ["event_id","horizon","format"]},
+    "getReceiptProof": {"method": "GET", "path": "/receipts/proof", "paid": None, "response": "json", "path_params": [], "query": ["event_id","horizon","format"], "format_responses": {"ots":"binary"}},
     "getReceipts": {"method": "GET", "path": "/receipts", "paid": None, "response": "json", "path_params": [], "query": ["limit"]},
-    "getReceiptsDataset": {"method": "GET", "path": "/receipts/dataset", "paid": None, "response": "json", "path_params": [], "query": ["since","format","limit","offset"]},
+    "getReceiptsDataset": {"method": "GET", "path": "/receipts/dataset", "paid": None, "response": "json", "path_params": [], "query": ["since","format","limit","offset"], "format_responses": {"csv":"text"}},
     "getReceiptsFull": {"method": "GET", "path": "/receipts/full", "paid": "0.05", "response": "json", "path_params": [], "query": ["since","limit","offset"]},
     "getStatus": {"method": "GET", "path": "/status", "paid": None, "response": "json", "path_params": [], "query": []},
     "getTape": {"method": "GET", "path": "/tape", "paid": None, "response": "json", "path_params": [], "query": []},
@@ -371,7 +371,13 @@ class Operations:
         """List it: a market on one index, ready to paste. GET /indices/{ticker}/listing.json"""
         return self._request("getIndexListingKit", path={"ticker": ticker})
 
-    def get_index_proof(self, *, day: Optional[str] = None, format_: Optional[str] = None) -> "IndexProof":
+    @overload
+    def get_index_proof(self, *, day: Optional[str] = None, format_: None = None) -> "IndexProof": ...
+    @overload
+    def get_index_proof(self, *, day: Optional[str] = None, format_: Literal["ots"]) -> bytes: ...
+    @overload
+    def get_index_proof(self, *, day: Optional[str] = None, format_: Optional[str] = None) -> Union["IndexProof", bytes]: ...
+    def get_index_proof(self, *, day: Optional[str] = None, format_: Optional[str] = None) -> Union["IndexProof", bytes]:
         """OpenTimestamps proof for one day of the index. GET /indices/proof"""
         return self._request("getIndexProof", query={"day": day, "format": format_})
 
@@ -403,7 +409,13 @@ class Operations:
         """One question with its proofs. GET /questions/{id}"""
         return self._request("getQuestion", path={"id": id_})
 
-    def get_receipt_proof(self, event_id: str, horizon: str, *, format_: Optional[str] = None) -> "ReceiptProof":
+    @overload
+    def get_receipt_proof(self, event_id: str, horizon: str, *, format_: None = None) -> "ReceiptProof": ...
+    @overload
+    def get_receipt_proof(self, event_id: str, horizon: str, *, format_: Literal["ots"]) -> bytes: ...
+    @overload
+    def get_receipt_proof(self, event_id: str, horizon: str, *, format_: Optional[str] = None) -> Union["ReceiptProof", bytes]: ...
+    def get_receipt_proof(self, event_id: str, horizon: str, *, format_: Optional[str] = None) -> Union["ReceiptProof", bytes]:
         """OpenTimestamps proof for one event record. GET /receipts/proof"""
         return self._request("getReceiptProof", query={"event_id": event_id, "horizon": horizon, "format": format_})
 
@@ -411,7 +423,13 @@ class Operations:
         """Closed events and their receipts. GET /receipts"""
         return self._request("getReceipts", query={"limit": limit})
 
-    def get_receipts_dataset(self, *, since: Optional[str] = None, format_: Optional[str] = None, limit: Optional[int] = None, offset: Optional[int] = None) -> "ReceiptsDatasetResponse":
+    @overload
+    def get_receipts_dataset(self, *, since: Optional[str] = None, format_: Optional[Literal["json"]] = None, limit: Optional[int] = None, offset: Optional[int] = None) -> "ReceiptsDatasetResponse": ...
+    @overload
+    def get_receipts_dataset(self, *, since: Optional[str] = None, format_: Literal["csv"], limit: Optional[int] = None, offset: Optional[int] = None) -> str: ...
+    @overload
+    def get_receipts_dataset(self, *, since: Optional[str] = None, format_: Optional[str] = None, limit: Optional[int] = None, offset: Optional[int] = None) -> Union["ReceiptsDatasetResponse", str]: ...
+    def get_receipts_dataset(self, *, since: Optional[str] = None, format_: Optional[str] = None, limit: Optional[int] = None, offset: Optional[int] = None) -> Union["ReceiptsDatasetResponse", str]:
         """Open dataset of closed events. GET /receipts/dataset"""
         return self._request("getReceiptsDataset", query={"since": since, "format": format_, "limit": limit, "offset": offset})
 
