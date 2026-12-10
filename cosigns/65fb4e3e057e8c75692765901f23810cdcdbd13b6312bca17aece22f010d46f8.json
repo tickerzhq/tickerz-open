@@ -1,0 +1,10 @@
+{
+  "report_hash": "65fb4e3e057e8c75692765901f23810cdcdbd13b6312bca17aece22f010d46f8",
+  "ticker": "SAD",
+  "period": "2026-10-01",
+  "value": "5134",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "57YhehmWSPmu8vF6NedU2YVUhVFeBHztXQePvDX5tUg97PcCR1bZJpn9xnpKDaqK7LSawpvDqutpjyahaFzfWCgT",
+  "how": "CDC, National Syndromic Surveillance Program, mental health related emergency department visits, read again (cdc_mental_health)",
+  "at": "2026-12-10T06:27:15.608Z"
+}

@@ -1,0 +1,10 @@
+{
+  "report_hash": "8e60e676583feec93c572eb79d6e8dc98ba0b3227c68ec6364584bbc1ed3c5dc",
+  "ticker": "BOOM",
+  "period": "2026-11-01",
+  "value": "456",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "64rbMGFF8pYUDGdbncCGXKtsNetNsJFnsGDskC7isvPxpsPDVZNDHLUdftPiqy6u6bUEx36Pirhi7QSJwfMkWjDn",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, complaint type Illegal Fireworks, read again (socrata_months)",
+  "at": "2026-12-10T06:26:15.924Z"
+}

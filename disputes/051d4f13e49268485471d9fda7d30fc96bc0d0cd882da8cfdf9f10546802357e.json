@@ -1,0 +1,10 @@
+{
+  "report_hash": "051d4f13e49268485471d9fda7d30fc96bc0d0cd882da8cfdf9f10546802357e",
+  "ticker": "BIGQUAKE",
+  "period": "2026-11-01",
+  "signed": "161",
+  "recounted": "162",
+  "how": "US Geological Survey, ComCat earthquake catalogue, FDSN event count service, read again (usgs_quake_months)",
+  "error": null,
+  "at": "2026-12-10T06:25:19.113Z"
+}

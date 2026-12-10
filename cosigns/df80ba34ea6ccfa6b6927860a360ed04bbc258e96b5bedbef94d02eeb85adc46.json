@@ -1,0 +1,10 @@
+{
+  "report_hash": "df80ba34ea6ccfa6b6927860a360ed04bbc258e96b5bedbef94d02eeb85adc46",
+  "ticker": "ZERODAY",
+  "period": "2026-11-01",
+  "value": "44",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2sASJGtpuyZoPaD6v64CC7B39ET5LPfqSo7nwJLSBuVG1phxLbdfej9L6QJhr8Hjh3fWZEDAWdeeHqnGvE4t7F1",
+  "how": "CISA, Known Exploited Vulnerabilities catalog, read again (cisa_kev)",
+  "at": "2026-12-10T06:26:58.161Z"
+}
