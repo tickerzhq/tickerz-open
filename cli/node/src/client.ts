@@ -675,7 +675,7 @@ export const OPERATIONS = {
   getIndex: { method: "GET", path: "/indices/{ticker}", paid: null, response: "json", pathParams: ["ticker"], query: [] },
   getIndexHistoryCsv: { method: "GET", path: "/indices/{ticker}/history.csv", paid: null, response: "text", pathParams: ["ticker"], query: [] },
   getIndexListingKit: { method: "GET", path: "/indices/{ticker}/listing.json", paid: null, response: "json", pathParams: ["ticker"], query: [] },
-  getIndexProof: { method: "GET", path: "/indices/proof", paid: null, response: "json", pathParams: [], query: ["day","format"] },
+  getIndexProof: { method: "GET", path: "/indices/proof", paid: null, response: "json", pathParams: [], query: ["day","format"], formatResponses: {"ots":"binary"} },
   getIndexReport: { method: "GET", path: "/indices/{ticker}/report", paid: null, response: "json", pathParams: ["ticker"], query: ["period"] },
   getIndexRule: { method: "GET", path: "/indices/{ticker}/rule", paid: null, response: "json", pathParams: ["ticker"], query: [] },
   getLongBook: { method: "GET", path: "/long-book", paid: null, response: "json", pathParams: [], query: ["ticker","edition"] },
@@ -683,9 +683,9 @@ export const OPERATIONS = {
   getNumber: { method: "GET", path: "/number", paid: null, response: "json", pathParams: [], query: ["q"] },
   getProPass: { method: "GET", path: "/pass/pro", paid: null, response: "json", pathParams: [], query: ["term"] },
   getQuestion: { method: "GET", path: "/questions/{id}", paid: null, response: "json", pathParams: ["id"], query: [] },
-  getReceiptProof: { method: "GET", path: "/receipts/proof", paid: null, response: "json", pathParams: [], query: ["event_id","horizon","format"] },
+  getReceiptProof: { method: "GET", path: "/receipts/proof", paid: null, response: "json", pathParams: [], query: ["event_id","horizon","format"], formatResponses: {"ots":"binary"} },
   getReceipts: { method: "GET", path: "/receipts", paid: null, response: "json", pathParams: [], query: ["limit"] },
-  getReceiptsDataset: { method: "GET", path: "/receipts/dataset", paid: null, response: "json", pathParams: [], query: ["since","format","limit","offset"] },
+  getReceiptsDataset: { method: "GET", path: "/receipts/dataset", paid: null, response: "json", pathParams: [], query: ["since","format","limit","offset"], formatResponses: {"csv":"text"} },
   getReceiptsFull: { method: "GET", path: "/receipts/full", paid: "0.05", response: "json", pathParams: [], query: ["since","limit","offset"] },
   getStatus: { method: "GET", path: "/status", paid: null, response: "json", pathParams: [], query: [] },
   getTape: { method: "GET", path: "/tape", paid: null, response: "json", pathParams: [], query: [] },
@@ -867,7 +867,10 @@ export abstract class Operations {
   }
 
   /** OpenTimestamps proof for one day of the index. GET /indices/proof */
-  getIndexProof(params?: { day?: string; format?: "ots" }): Promise<IndexProof> {
+  getIndexProof(params?: { day?: string; format?: undefined }): Promise<IndexProof>;
+  getIndexProof(params: { day?: string; format: "ots" }): Promise<Uint8Array>;
+  getIndexProof(params?: { day?: string; format?: "ots" }): Promise<IndexProof | Uint8Array>;
+  getIndexProof(params?: { day?: string; format?: "ots" }): Promise<IndexProof | Uint8Array> {
     return this.transport.request("getIndexProof", { query: params });
   }
 
@@ -925,7 +928,10 @@ export abstract class Operations {
   }
 
   /** OpenTimestamps proof for one event record. GET /receipts/proof */
-  getReceiptProof(params: { event_id: string; horizon: "open" | "24h" | "7d" | "30d"; format?: "ots" }): Promise<ReceiptProof> {
+  getReceiptProof(params: { event_id: string; horizon: "open" | "24h" | "7d" | "30d"; format?: undefined }): Promise<ReceiptProof>;
+  getReceiptProof(params: { event_id: string; horizon: "open" | "24h" | "7d" | "30d"; format: "ots" }): Promise<Uint8Array>;
+  getReceiptProof(params: { event_id: string; horizon: "open" | "24h" | "7d" | "30d"; format?: "ots" }): Promise<ReceiptProof | Uint8Array>;
+  getReceiptProof(params: { event_id: string; horizon: "open" | "24h" | "7d" | "30d"; format?: "ots" }): Promise<ReceiptProof | Uint8Array> {
     return this.transport.request("getReceiptProof", { query: params });
   }
 
@@ -935,7 +941,10 @@ export abstract class Operations {
   }
 
   /** Open dataset of closed events. GET /receipts/dataset */
-  getReceiptsDataset(params?: { since?: string; format?: "json" | "csv"; limit?: number; offset?: number }): Promise<ReceiptsDatasetResponse> {
+  getReceiptsDataset(params?: { since?: string; format?: "json"; limit?: number; offset?: number }): Promise<ReceiptsDatasetResponse>;
+  getReceiptsDataset(params: { since?: string; format: "csv"; limit?: number; offset?: number }): Promise<string>;
+  getReceiptsDataset(params?: { since?: string; format?: "json" | "csv"; limit?: number; offset?: number }): Promise<ReceiptsDatasetResponse | string>;
+  getReceiptsDataset(params?: { since?: string; format?: "json" | "csv"; limit?: number; offset?: number }): Promise<ReceiptsDatasetResponse | string> {
     return this.transport.request("getReceiptsDataset", { query: params });
   }
 

@@ -1,6 +1,6 @@
 """The Tickerz client for Python. Every route in https://tickerz.com/openapi.json is a method, named by its operationId
-in snake_case (client.py is generated from the spec). Standard library only. No key: every read is free except three
-deeper Terminal reads, which raise PaymentRequiredError with their price until a payment header is attached.
+in snake_case (client.py is generated from the spec). Standard library only. Public reads need no key. Paid reads
+raise PaymentRequiredError with their price until a payment header is attached.
 
     from tickerz import Tickerz
     tz = Tickerz()
@@ -25,6 +25,13 @@ DEFAULT_BASE_URL = "https://tickerz.com/api/v1"
 
 # (method, url, headers, body, timeout) -> (status, response headers with lower-case names, body bytes)
 Send = Callable[[str, str, Dict[str, str], Optional[bytes], float], Tuple[int, Dict[str, str], bytes]]
+
+
+def response_kind(op: str, format_: Any) -> str:
+    spec = OPERATIONS[op]
+    if isinstance(format_, str):
+        return spec.get("format_responses", {}).get(format_, spec["response"])
+    return spec["response"]
 
 
 def urllib_send(method: str, url: str, headers: Dict[str, str], body: Optional[bytes], timeout: float) -> Tuple[int, Dict[str, str], bytes]:
@@ -100,7 +107,9 @@ class Tickerz(Operations):
             raise TypeError(f"tickerz: no operation {op}")
         spec = OPERATIONS[op]
         url = self.url(op, path, query)
-        headers = {"Accept": "text/csv, text/plain, */*" if text else "application/octet-stream, */*" if binary else "application/json, application/x-ndjson", "User-Agent": f"tickerz-python/{__version__}"}
+        kind = "binary" if binary else "text" if text else response_kind(op, (query or {}).get("format"))
+        accept = {"binary": "application/octet-stream, application/vnd.opentimestamps.ots, */*", "text": "text/csv, text/plain, */*"}
+        headers = {"Accept": accept.get(kind, "application/json, application/x-ndjson"), "User-Agent": f"tickerz-python/{__version__}"}
         headers.update(self.headers)
         if self.api_key:
             headers["Authorization"] = f"Bearer {self.api_key}"
@@ -111,11 +120,11 @@ class Tickerz(Operations):
         attempt = 0
         while True:
             status, rh, raw = self._send(spec["method"], url, headers, data, self.timeout)
+            if 200 <= status < 300 and kind == "binary":
+                return raw
             txt = raw.decode("utf-8", errors="replace")
             if 200 <= status < 300:
-                if binary:
-                    return raw
-                if text:
+                if kind == "text":
                     return txt
                 if any(k in (rh.get("content-type") or "").lower() for k in ("ndjson", "jsonl")):
                     return [json.loads(line) for line in txt.splitlines() if line.strip()]

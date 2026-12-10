@@ -183,8 +183,6 @@ const s2 = await new Tickerz({ fetch: flaky }).getStatus();
 ok(() => assert.equal(s2.state, "ok"));
 ok(() => assert.equal(tries, 2, "a 503 is retried once"));
 
-console.log(`${checks} passed`);
-
 // Gym pages as JSON Lines come back as an array; the Long Book proof comes back as the original bytes.
 const jl = fake({ [`${B}/gym?format=jsonl`]: { status: 200, headers: { "content-type": "application/x-ndjson" }, body: '{"id":1}\n{"id":2}\n' } });
 const rows = await new Tickerz({ fetch: jl.fetcher }).getGym({ format: "jsonl" });
@@ -193,6 +191,35 @@ const bytes = new Uint8Array([0, 255, 128, 10, 79, 84, 83]);
 const pf = fake({ [`${B}/long-book/proof?edition=2026-11`]: { status: 200, headers: { "content-type": "application/octet-stream" }, body: bytes } });
 const got2 = await new Tickerz({ fetch: pf.fetcher }).getLongBookProof({ edition: "2026-11" });
 ok(() => assert.deepEqual([...got2], [...bytes]));
+ok(() => assert.equal(pf.calls[0].init.headers.Authorization, undefined));
+
+const csv = "ticker,period,value\nJOBS,2026-11-01,64000\n";
+const formats = fake({
+  [`${B}/long-book/proof?edition=2026-11`]: { status: 200, body: bytes },
+  [`${B}/indices/MINTS/history.csv`]: { status: 200, body: csv },
+  [`${B}/indices/proof`]: { status: 200, body: { day: "2026-12-08" } },
+  [`${B}/indices/proof?format=ots`]: { status: 200, body: bytes },
+  [`${B}/receipts/proof?event_id=example&horizon=24h&format=ots`]: { status: 200, body: bytes },
+  [`${B}/receipts/dataset?format=csv`]: { status: 200, body: csv },
+  [`${B}/indices/proof?day=2026-12-01&format=ots`]: { status: 404, body: { title: "No proof on file", error: "not_found" } },
+});
+const typed = new Tickerz({ fetch: formats.fetcher });
+const genericProof = await typed.request("getLongBookProof", { query: { edition: "2026-11" } });
+const genericCsv = await typed.request("getIndexHistoryCsv", { path: { ticker: "MINTS" } });
+const jsonProof = await typed.getIndexProof();
+const dayProof = await typed.getIndexProof({ format: "ots" });
+const receiptProof = await typed.getReceiptProof({ event_id: "example", horizon: "24h", format: "ots" });
+const receiptsCsv = await typed.getReceiptsDataset({ format: "csv" });
+ok(() => assert.deepEqual(genericProof, bytes));
+ok(() => assert.equal(genericCsv, csv));
+ok(() => assert.deepEqual(jsonProof, { day: "2026-12-08" }));
+ok(() => assert.deepEqual(dayProof, bytes));
+ok(() => assert.deepEqual(receiptProof, bytes));
+ok(() => assert.equal(receiptsCsv, csv));
+ok(() => assert.match(formats.calls[3].init.headers.Accept, /application\/octet-stream/));
+await assert.rejects(() => typed.getIndexProof({ day: "2026-12-01", format: "ots" }),
+  (e) => e instanceof TickerzError && e.status === 404 && e.problem.error === "not_found");
+checks++;
 
 // `tickerz api getLongBookProof` writes the proof bytes, not JSON.
 {
@@ -202,4 +229,13 @@ ok(() => assert.deepEqual([...got2], [...bytes]));
   ok(() => assert.equal(code, 0));
   ok(() => assert.deepEqual([...chunks[0]], [...bytes]));
 }
+
+{
+  const chunks = [];
+  const code = await run(["api", "getIndexProof", "format=ots"], { fetcher: formats.fetcher, out: () => {}, err: () => {}, bytes: (b) => chunks.push(b), color: false });
+  ok(() => assert.equal(code, 0));
+  ok(() => assert.deepEqual(chunks, [bytes]));
+}
+
+console.log(`${checks} passed`);
 

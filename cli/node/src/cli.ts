@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { ANSI, HELP, PLAIN, USER_AGENT, VERSION, num, periodWords, renderIndex, renderList, slugOf, type Index, type ListEntry, type Paint } from "./core.js";
-import { OPERATIONS, PaymentRequiredError, Tickerz, TickerzError, type FetchLike, type OperationId } from "./index.js";
+import { OPERATIONS, PaymentRequiredError, responseKind, Tickerz, TickerzError, type FetchLike, type OperationId } from "./index.js";
 
 /** The fetch the CLI uses; the tests pass their own, so no test reaches tickerz.com. */
 export type Fetcher = FetchLike;
@@ -142,12 +142,10 @@ export async function run(argv: string[], io: IO): Promise<number> {
         for (const [k, v] of Object.entries(kv)) ((spec.pathParams as readonly string[]).includes(k) ? path : query)[k] = v;
         let body: unknown;
         if (typeof flags.body === "string") { try { body = JSON.parse(flags.body); } catch { io.err("tickerz: --body is not JSON"); return 1; } }
-        const kind = (spec as { response?: string }).response;
-        const text = kind === "text" || /\.csv$/.test(spec.path);
-        const binary = kind === "binary";
-        const r = await tz.request(op, { path, query, body, text, binary });
-        if (binary) { if (io.bytes) io.bytes(r as Uint8Array); else io.out(Buffer.from(r as Uint8Array).toString("base64")); }
-        else if (text) io.out(String(r).replace(/\n$/, "")); else print(r);
+        const kind = responseKind(op, query.format);
+        const r = await tz.request(op, { path, query, body });
+        if (kind === "binary") { if (io.bytes) io.bytes(r as Uint8Array); else io.out(Buffer.from(r as Uint8Array).toString("base64")); }
+        else if (kind === "text") io.out(String(r).replace(/\n$/, "")); else print(r);
         return 0;
       }
       default: {

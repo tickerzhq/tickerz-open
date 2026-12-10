@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## Unreleased
+
+- Fixed: typed methods, `request`, and `tickerz api` preserve CSV text and `.ots` proof bytes when an operation returns those formats. Omitting `format` on an operation that also serves JSON still returns the typed JSON response.
+
 ## 0.3.2 (2026-12-09)
 
 - Fixed: `tickerz api getLongBookProof edition=YYYY-MM` writes the proof bytes (redirect to a file) instead of failing on JSON. OPERATIONS now carry each operation's response kind.
