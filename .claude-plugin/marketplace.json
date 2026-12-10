@@ -5,13 +5,13 @@
     "email": "desk@tickerz.com"
   },
   "metadata": {
-    "description": "Tickerz plugins for Claude: numbers markets can be built on, each with its rule, source and proof."
+    "description": "Public indexes, signed readings, research, and unusual trading scores from Tickerz."
   },
   "plugins": [
     {
       "name": "tickerz",
       "source": "./plugin",
-      "description": "Tickerz indexes in Claude: the MCP server and six skills: read an index, verify a number, list a market, the Terminal, the Arena and asking for a new number."
+      "description": "Look up public indexes with their counting rules and sources. Check signed proofs where available, and read research and unusual trading scores. Includes the Tickerz MCP server and six skills. No Tickerz key required."
     }
   ]
 }

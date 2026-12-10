@@ -1,8 +1,8 @@
 {
   "name": "tickerz",
   "displayName": "Tickerz",
-  "version": "0.5.0",
-  "description": "Tickerz in Claude: everything gets a ticker. Numbers markets can be built on, each with its rule, source and proof: indexes of what people do, signed oracle prints you can verify on Bitcoin and Base, the unusual trading score for crypto and US stocks, research, and the Arena. The MCP server and six skills. No key, no signup.",
+  "version": "0.5.1",
+  "description": "Look up public index readings with their counting rules and source links. Check signed reports and proofs where available, read research, and see unusual trading scores for US stocks and cryptocurrencies. The Tickerz MCP server and six skills work without a Tickerz account or API key.",
   "author": { "name": "Tickerz", "email": "desk@tickerz.com", "url": "https://tickerz.com" },
   "homepage": "https://tickerz.com/connect",
   "repository": "https://github.com/tickerzhq/tickerz-open",
