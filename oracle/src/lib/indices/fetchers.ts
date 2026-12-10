@@ -21,6 +21,7 @@ import { readEdgarItem, readEdgarText } from "./edgar";
 import { readDamHubs, readGisQueue } from "./power";
 import { readH100 } from "./compute";
 import { readFxFix, type RpcPost } from "./fx";
+import { TYPESHI_ROW_LIMIT, TYPESHI_ROW_RULES } from "./typeshiRows";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 
@@ -270,6 +271,17 @@ export async function readSource(
   const since = addDays(today, -window);
   const f = def.fetch;
   switch (f.kind) {
+    case "typeshi_rows": {
+      const rule = TYPESHI_ROW_RULES[f.rule];
+      const response = await ctx.get(rule.FILE, {}, { timeoutMs: 20_000 });
+      const body = json(response, "typeshi rows");
+      if (!Array.isArray(body) || body.length >= TYPESHI_ROW_LIMIT) throw new Error("typeshi rows: invalid or capped source response");
+      const counts = rule.count(response.text, { since, today });
+      return completeDays(counts, today, def.trailingPartial).map((reading) => ({
+        ...reading,
+        ...(reading.period < f.historyBefore ? { backfill: true } : {}),
+      }));
+    }
     case "socrata": {
       const where = [`${f.dateField}>='${since}T00:00:00'`, f.where].filter(Boolean).join(" AND ");
       const params = new URLSearchParams({
