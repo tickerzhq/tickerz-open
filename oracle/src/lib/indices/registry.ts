@@ -22,6 +22,7 @@
 
 export type SourceKind =
   | { kind: "socrata"; domain: string; dataset: string; dateField: string; where?: string }
+  | { kind: "typeshi_rows"; rule: import("./typeshiRows").TypeshiRowRule; historyBefore: string }
   | { kind: "hf_trending"; limit: number }
   | { kind: "defillama_fees"; slugs: string[] }
   | { kind: "defillama_volume"; slugs: string[] }
@@ -277,6 +278,8 @@ export type IndexDef = {
   why?: string;
   /** The weekday a weekly index's week ends on, 0 Sunday to 6 Saturday, when it is not Saturday. */
   weekEnds?: number;
+  /** Exclude a series with irregular source dates from the daily Close. */
+  close?: false;
   /** The URL segment: /x/{slug}. */
   slug: string;
   name: string;
@@ -406,7 +409,7 @@ const CRUX_SOURCE = {
   attribution: "Contains data from the Chrome UX Report by Google, licensed under CC BY 4.0.",
 };
 /** The City of Chicago's data terms ask every derivative use to carry this notice. */
-const CHICAGO_DISCLAIMER =
+export const CHICAGO_DISCLAIMER =
   "This site provides applications using data that has been modified for use from its original source, www.cityofchicago.org, the official website of the City of Chicago. The City of Chicago makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.";
 
 const MONTHLY_CALLS_OFF = { on: false as const, why: "Calls open when the Arena takes monthly rounds." };
@@ -2499,6 +2502,76 @@ export const INDICES: IndexDef[] = [
       manipulation: "Cheap for two sellers acting together, or for one seller whose price is the middle one: changing the number on a pricing page costs nothing. One seller at either end moves nothing until its price crosses the middle one.",
       fallback: "A day prints from the first good read of that UTC day, with the three core sellers, or two of them and Nebius. With fewer than three the day stays open and the pages are read again on a later run that day; a day with no good read is void. It is never carried forward from the day before and the remaining sellers are never reweighted.",
       precision: "US dollars per GPU hour: each seller's posted on demand price, an 8 GPU machine's divided by 8, then the median of the three sellers used, rounded to the cent, half up.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "PERM",
+    slug: "perm",
+    lead: true,
+    name: "Permit filings in New Orleans",
+    counts: "Records in the City of New Orleans Permits dataset by the date filed with Safety and Permits. Each dated source row counts once, from January 2026.",
+    why: "Permit filings give a day-by-day view of work going through the city's permits office.",
+    unit: ["permit filing", "permit filings"],
+    format: "count",
+    source: {
+      name: "City of New Orleans, Permits",
+      url: "https://data.nola.gov/d/rcm3-fn58",
+      terms: "Creative Commons CC0 1.0 Universal public domain dedication.",
+      termsUrl: "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    },
+    fetch: { kind: "typeshi_rows", rule: "PERM", historyBefore: "2026-12-10" },
+    close: false,
+    cadence: "Daily, by the city's filing date. The two most recent reported days stay open.",
+    step: 1,
+    baseline: "daily",
+    trailingPartial: 2,
+    live: false,
+    everyHours: 24,
+    window: 370,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "The city's records can change after filing. Display only.",
+      manipulation: "One additional record changes its filing day's count by one.",
+      fallback: "The two most recent reported days stay open. A date the source never reports is void.",
+      precision: "Whole source rows by the city's filing date, counted with the typeshi rule.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "STRPA",
+    slug: "strpa",
+    lead: true,
+    name: "New Orleans short-term rental filings",
+    counts: "Records in the City of New Orleans Short-Term Rental Permit Applications dataset by application date. Each dated source row counts once, from January 2026.",
+    why: "The applications show how often properties enter the city's short-term rental permit process.",
+    unit: ["permit application", "permit applications"],
+    format: "count",
+    source: {
+      name: "City of New Orleans, Short-Term Rental Permit Applications",
+      url: "https://data.nola.gov/d/en36-xvxg",
+      terms: "Creative Commons CC0 1.0 Universal public domain dedication.",
+      termsUrl: "https://creativecommons.org/publicdomain/zero/1.0/legalcode",
+    },
+    fetch: { kind: "typeshi_rows", rule: "STRPA", historyBefore: "2026-12-10" },
+    close: false,
+    cadence: "Daily, by the city's application date. The two most recent reported days stay open.",
+    step: 1,
+    baseline: "daily",
+    trailingPartial: 2,
+    live: false,
+    everyHours: 24,
+    window: 370,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "The city's application records can change after filing. Display only.",
+      manipulation: "One additional record changes its application day's count by one.",
+      fallback: "The two most recent reported days stay open. A date the source never reports is void.",
+      precision: "Whole source rows by the city's application date, counted with the typeshi rule.",
       version: RULEBOOK_VERSION,
     },
   },

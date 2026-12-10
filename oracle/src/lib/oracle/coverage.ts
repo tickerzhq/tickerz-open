@@ -48,6 +48,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   EBT: {}, COYOTE: {}, TAG: {}, SPIN: {}, PARLAY: {}, KENO: {}, DUMP: {}, ROBOCAR: {}, STRAY: {}, BIGQUAKE: {},
   PPM: {}, KPSTORM: {}, TSA: {}, EO: {}, DEFENSE: {}, FORMD: {}, NEWBIZ: {}, LEMON: {}, RECALLED: {}, CLEARED: {},
   GRID: {}, MWH: {}, QUEUE: {}, NAIRA: {}, REAIS: {},
+  // City files can skip days. Two later reported dates may take more than three calendar days to land.
+  PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
 
 /**
@@ -120,7 +122,7 @@ export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean
 /** Who publishes the source, by source kind, so the Oracle can say what its recount reads. */
 export type Family = "portal" | "agency" | "science" | "publisher" | "chain";
 export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>> = {
-  socrata_months: "portal", socrata_wide: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
+  socrata_months: "portal", socrata_wide: "portal", typeshi_rows: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
   cdc_overdose: "portal", cdc_mental_health: "portal",
   cfpb_weekly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", usgs_quake_months: "science",
