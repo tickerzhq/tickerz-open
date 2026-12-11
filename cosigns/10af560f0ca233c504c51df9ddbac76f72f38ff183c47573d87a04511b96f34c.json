@@ -1,0 +1,10 @@
+{
+  "report_hash": "10af560f0ca233c504c51df9ddbac76f72f38ff183c47573d87a04511b96f34c",
+  "ticker": "CPI",
+  "period": "2026-11-01",
+  "value": "-1",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "4oorUW8HKQkkAUDurgLnDC4btcodQ5cp1MssnqfT1KWjTuoWjtSEiY35WdDxyv7UBLkhqafe1DxJRRqeon2TnZv3",
+  "how": "BLS API v1 CUSR0000SA0",
+  "at": "2026-12-11T08:12:32.897Z"
+}

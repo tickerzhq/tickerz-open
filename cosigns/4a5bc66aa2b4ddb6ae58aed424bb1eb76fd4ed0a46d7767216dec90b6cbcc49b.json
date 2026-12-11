@@ -1,0 +1,10 @@
+{
+  "report_hash": "4a5bc66aa2b4ddb6ae58aed424bb1eb76fd4ed0a46d7767216dec90b6cbcc49b",
+  "ticker": "QUEUE",
+  "period": "2026-11-01",
+  "value": "983",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2FAUMTHppnD4nQU7g1hQMdkEdThiaWy82qQQjPWJ26umoYMxD73HY28mZTGnkbBQ1iC3ZZJvxY991HUX5KgJsjV5",
+  "how": "ERCOT Generator Interconnection Status report (report 15933), Project Details, Large Gen, read again (ercot_gis_queue)",
+  "at": "2026-12-11T08:12:34.626Z"
+}

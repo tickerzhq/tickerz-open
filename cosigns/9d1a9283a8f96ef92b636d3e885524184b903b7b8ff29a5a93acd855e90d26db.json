@@ -1,0 +1,10 @@
+{
+  "report_hash": "9d1a9283a8f96ef92b636d3e885524184b903b7b8ff29a5a93acd855e90d26db",
+  "ticker": "CLEARED",
+  "period": "2026-10-01",
+  "value": "295",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3jYgHCdB4jgrXxeKAZ2mcniRVmNAqH7pKjk6ZXnMmtaJBWFMwxFUbMRd56UqRZGS4hsGs4JkQHWGY1MTgjt2WqDY",
+  "how": "US Food and Drug Administration, openFDA device 510(k) endpoint, read again (fda_clearances)",
+  "at": "2026-12-11T08:13:00.079Z"
+}

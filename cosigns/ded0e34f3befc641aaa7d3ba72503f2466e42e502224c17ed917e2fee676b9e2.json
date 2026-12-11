@@ -1,0 +1,10 @@
+{
+  "report_hash": "ded0e34f3befc641aaa7d3ba72503f2466e42e502224c17ed917e2fee676b9e2",
+  "ticker": "CORECPI",
+  "period": "2026-11-01",
+  "value": "2",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5HHzowJPvUJ5z2RYfmFJaRbUbnSvgfVBMPYgf81oSWRnNauHbh866Tc49TWjUwYLtUSvAXAuWNiwS9DX2uMDmfmR",
+  "how": "BLS API v1 CUSR0000SA0L1E",
+  "at": "2026-12-11T08:12:35.375Z"
+}

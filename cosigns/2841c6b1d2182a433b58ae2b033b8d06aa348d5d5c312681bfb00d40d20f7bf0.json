@@ -1,0 +1,10 @@
+{
+  "report_hash": "2841c6b1d2182a433b58ae2b033b8d06aa348d5d5c312681bfb00d40d20f7bf0",
+  "ticker": "TAXMAN",
+  "period": "2026-11-01",
+  "value": "59433",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "QBpRhB1f52mQ9vnnCkStTzB6BnmsT7c2HmbXktWjZXPtAKwBqFSWYXQ4C8yDMDa9LYm9nXg98zQuPZWbMobe26L",
+  "how": "New York State Open Data, Tax Warrants beginning 7/1/2025 (Department of Taxation and Finance), read again (socrata_months)",
+  "at": "2026-12-11T08:12:54.262Z"
+}
