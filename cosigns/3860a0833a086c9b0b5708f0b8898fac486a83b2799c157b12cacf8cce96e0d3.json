@@ -1,0 +1,10 @@
+{
+  "report_hash": "3860a0833a086c9b0b5708f0b8898fac486a83b2799c157b12cacf8cce96e0d3",
+  "ticker": "RECALLED",
+  "period": "2026-11-01",
+  "value": "35",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3oAsVkE3KTAreg6x49a5ahcvXWJsD9SFgQ6uS8YCzwkHC5MSE6EMtqc7ATRJMCKgZWFnGpjD2jiVhe9h1s252rGs",
+  "how": "US Consumer Product Safety Commission, Recalls API, read again (cpsc_recalls)",
+  "at": "2026-12-12T08:25:03.022Z"
+}

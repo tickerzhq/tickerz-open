@@ -1,0 +1,10 @@
+{
+  "report_hash": "6d77b26887ba0640e9c861491e8298a8c89eedcfc2e55a66a745f26d397b558f",
+  "ticker": "DUMP",
+  "period": "2026-11-01",
+  "value": "1535",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "41jCaqPRzZszJjXu5uK5r9umDejqMFDXPnaVXSvJEMhFajuVKwzN24C2FmmuDVMm9dbL3MayPhkfQadEYoUtgK6p",
+  "how": "City of Oakland, Service requests received by the Oakland Call Center (OAK 311), read again (socrata_months)",
+  "at": "2026-12-12T08:25:04.444Z"
+}
