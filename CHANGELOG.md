@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Mirror
+
+- $MINTS now waits for a settlement value and a proof day before adding a new period. The [December 8 observation and settlement](README.md#mints-on-december-8-2026) remain separate. The mirror checks the evidence for both and warns on each run. It checks all downloads before writing any files.
+
 ### Plugin listing
 
 - The Claude Code plugin is 0.5.0: its description and the marketplace's name every part of Tickerz, not only the indexes, and its support link is https://tickerz.com/support. The count of indexes left the description, so it cannot go stale.

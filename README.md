@@ -217,6 +217,14 @@ A scheduled job (`.github/workflows/mirror.yml`, `scripts/mirror.ts`) copies the
 
 Raw files: `https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/prints/MINTS.csv`
 
+### $MINTS on December 8, 2026
+
+**45,107 is the settlement value.** Read the [December 9 proof](https://tickerz.com/api/indices/proof?day=2026-12-09) or its mirrored copy at `daily-proofs/2026-12-09.json`. Parse `canonical_json` and select the row with ticker `MINTS` and period `2026-12-08`. Its value is 45107 with zero revisions. The SHA-256 of the canonical text is `99b6ebce40451753d2b9ced537f0acd2efb0bbd59f088e9efe4c0cc09abe2b68`. The [independent recount](cosigns/f7d88892daed5ddb4f21cd2ed7cf6394013280b8bd55052c97c337301a4c50a0.json) agrees.
+
+**44,323 is the earlier observation.** The [00:18 UTC copy on December 9](https://github.com/tickerzhq/tickerz-open/commit/c82b104b54f51a77e2b3601016ccebeef5210a64) recorded it before settlement. Its line in `prints/MINTS.csv` stays unchanged with empty `settlement_value` and `proof_day` fields. Never substitute `value` for a blank settlement. By 00:46 UTC the [forecast job's last observed count](https://github.com/tickerzhq/tickerz-open/blob/483c7a1e6e0f412cb3cca6826a58e16a365ffbbb/forecasts/latest.json#L10580-L10586) was 45,107. The seal followed at 12:40 UTC. The snapshots do not identify the 784 individual transactions behind the difference.
+
+The mirror reports both counts in a warning on each run. It checks both exact lines, the saved recount and the seal before it writes any file. Missing, repeated or changed evidence stops the run. Only when the oldest period in the source file moves past December 8 may the source omit that line. The mirror keeps the original line and continues checking the local evidence. For new $MINTS days the mirror waits for a settlement value and a proof day before saving the first line.
+
 ## Recompute $MINTS
 
 ```
