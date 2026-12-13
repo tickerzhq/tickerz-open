@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-12T08:42:48Z",
+  "updated_utc": "2026-12-13T08:42:59Z",
   "system": "The Tickerz Floor",
   "model": "v4",
   "since": "2026-10-02",
@@ -19,10 +19,6 @@
       "change_close": 0,
       "change_7d": 5,
       "history": [
-        {
-          "date": "2026-11-13",
-          "level": 219
-        },
         {
           "date": "2026-11-14",
           "level": 219
@@ -138,6 +134,10 @@
         {
           "date": "2026-12-12",
           "level": 244
+        },
+        {
+          "date": "2026-12-13",
+          "level": 244
         }
       ],
       "own_numbers": [],
@@ -202,14 +202,10 @@
       "title": "Engineering: builds, merges, ships",
       "team": "Product",
       "model": "Claude Opus and Codex",
-      "level": 205.5,
-      "change_close": 3.0,
-      "change_7d": 23.5,
+      "level": 212.5,
+      "change_close": 5.0,
+      "change_7d": 30.5,
       "history": [
-        {
-          "date": "2026-11-13",
-          "level": 134.5
-        },
         {
           "date": "2026-11-14",
           "level": 134.5
@@ -324,16 +320,20 @@
         },
         {
           "date": "2026-12-12",
-          "level": 205.5
+          "level": 207.5
+        },
+        {
+          "date": "2026-12-13",
+          "level": 212.5
         }
       ],
       "own_numbers": [],
       "skills": {
         "Shipping": {
           "estimate": 0.944,
-          "low": 0.933,
-          "high": 0.954,
-          "n": 743,
+          "low": 0.934,
+          "high": 0.955,
+          "n": 769,
           "minimum": 20,
           "tier": "rated"
         },
@@ -365,7 +365,7 @@
         "last": "2026-12-11T20:51:19Z"
       },
       "week": {
-        "shipped": 23,
+        "shipped": 30,
         "reverted": 0,
         "signed": 0,
         "lesson": 1,
@@ -410,10 +410,6 @@
       "change_close": 0.0,
       "change_7d": 0.0,
       "history": [
-        {
-          "date": "2026-11-13",
-          "level": 128.5
-        },
         {
           "date": "2026-11-14",
           "level": 128.5
@@ -528,6 +524,10 @@
         },
         {
           "date": "2026-12-12",
+          "level": 128.5
+        },
+        {
+          "date": "2026-12-13",
           "level": 128.5
         }
       ],
@@ -623,10 +623,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-13",
-          "level": 113
-        },
-        {
           "date": "2026-11-14",
           "level": 113
         },
@@ -741,6 +737,10 @@
         {
           "date": "2026-12-12",
           "level": 113
+        },
+        {
+          "date": "2026-12-13",
+          "level": 113
         }
       ],
       "own_numbers": [],
@@ -818,10 +818,6 @@
       "change_close": 0.0,
       "change_7d": 0.0,
       "history": [
-        {
-          "date": "2026-11-13",
-          "level": 100.5
-        },
         {
           "date": "2026-11-14",
           "level": 100.5
@@ -937,6 +933,10 @@
         {
           "date": "2026-12-12",
           "level": 112.5
+        },
+        {
+          "date": "2026-12-13",
+          "level": 112.5
         }
       ],
       "own_numbers": [
@@ -950,7 +950,7 @@
       ],
       "skills": {
         "Shipping": {
-          "estimate": 0.953,
+          "estimate": 0.954,
           "low": 0.913,
           "high": 0.994,
           "n": 23,
@@ -968,7 +968,7 @@
         "label": "Its view, written for the seat Oct 9"
       },
       "working": {
-        "when": null,
+        "when": "2026-12-02 12:33 AM ET",
         "doing": "Two agents found 81 owner logos for the coins and stocks that showed a letter.",
         "learned": "Ask \"where does this rule already live\" before picking a source, and keep each file's source and confirming page beside it, so \"real logos\" stays defensible."
       },
@@ -1022,10 +1022,6 @@
       "change_close": 0.0,
       "change_7d": 0.0,
       "history": [
-        {
-          "date": "2026-11-13",
-          "level": 103.5
-        },
         {
           "date": "2026-11-14",
           "level": 103.5
@@ -1141,6 +1137,10 @@
         {
           "date": "2026-12-12",
           "level": 103.5
+        },
+        {
+          "date": "2026-12-13",
+          "level": 103.5
         }
       ],
       "own_numbers": [
@@ -1155,7 +1155,7 @@
       "skills": {
         "Shipping": {
           "estimate": 0.957,
-          "low": 0.903,
+          "low": 0.904,
           "high": 1,
           "n": 3,
           "minimum": 20,
@@ -1222,10 +1222,6 @@
       "change_7d": 0.0,
       "history": [
         {
-          "date": "2026-11-13",
-          "level": 102.25
-        },
-        {
           "date": "2026-11-14",
           "level": 102.25
         },
@@ -1340,6 +1336,10 @@
         {
           "date": "2026-12-12",
           "level": 102.25
+        },
+        {
+          "date": "2026-12-13",
+          "level": 102.25
         }
       ],
       "own_numbers": [
@@ -1361,7 +1361,7 @@
       "skills": {
         "Shipping": {
           "estimate": 0.963,
-          "low": 0.917,
+          "low": 0.918,
           "high": 1,
           "n": 7,
           "minimum": 20,
@@ -1441,10 +1441,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-13",
-          "level": 100
-        },
-        {
           "date": "2026-11-14",
           "level": 100
         },
@@ -1558,6 +1554,10 @@
         },
         {
           "date": "2026-12-12",
+          "level": 100
+        },
+        {
+          "date": "2026-12-13",
           "level": 100
         }
       ],
@@ -1610,10 +1610,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-13",
-          "level": 100
-        },
-        {
           "date": "2026-11-14",
           "level": 100
         },
@@ -1727,6 +1723,10 @@
         },
         {
           "date": "2026-12-12",
+          "level": 100
+        },
+        {
+          "date": "2026-12-13",
           "level": 100
         }
       ],
@@ -1771,10 +1771,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-13",
-          "level": 100
-        },
-        {
           "date": "2026-11-14",
           "level": 100
         },
@@ -1888,6 +1884,10 @@
         },
         {
           "date": "2026-12-12",
+          "level": 100
+        },
+        {
+          "date": "2026-12-13",
           "level": 100
         }
       ],
@@ -1932,10 +1932,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-13",
-          "level": 97
-        },
-        {
           "date": "2026-11-14",
           "level": 97
         },
@@ -2049,6 +2045,10 @@
         },
         {
           "date": "2026-12-12",
+          "level": 97
+        },
+        {
+          "date": "2026-12-13",
           "level": 97
         }
       ],
