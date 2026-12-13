@@ -9,7 +9,7 @@
  *   - Recounted in public and made final: tickerz-open counts it again and co-signs; then it is marked final. The
  *     indexes the public cosigner covers: PUBLIC_COSIGNED, every index in RECOUNTED (below).
  *   - Settleable: a market may settle on it. Only a recounted index, with clean rights, a grade above display, nothing
- *     about deaths or violence (the registry's harm flag, and OFF_SETTLEMENT below), and no rule version still pending.
+ *     about deaths or violence, no exclusion under OFF_SETTLEMENT, and no rule version still pending.
  *     rules.ts computes it.
  *
  * Three recount paths. BLS, the Labor Department claims file and the Solana signature count have their own code in
@@ -47,6 +47,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   BOOM: {}, COE: {}, ROADKILL: {}, POTHOLE: {}, JUNKER: {}, LEAF: {}, ICE: {}, EVICTED: {}, TAXMAN: {}, TENTS: {},
   EBT: {}, COYOTE: {}, TAG: {}, SPIN: {}, PARLAY: {}, KENO: {}, DUMP: {}, ROBOCAR: {}, STRAY: {}, BIGQUAKE: {},
   PPM: {}, KPSTORM: {}, TSA: {}, EO: {}, DEFENSE: {}, FORMD: {}, NEWBIZ: {}, LEMON: {}, RECALLED: {}, CLEARED: {},
+  QFEAR: {}, AIFIRED: {}, RESTATED: {}, CHAPTER11: {}, DELIST: {}, GOINGCONCERN: {},
   GRID: {}, MWH: {}, QUEUE: {}, NAIRA: {}, REAIS: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
@@ -72,9 +73,12 @@ export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
 
 /**
  * Signed, never settled: indexes about deaths or violence (founder, Nov 11 2026: watch only, never called or bet on).
- * The registry's harm flag ($OD) is the first test; this list adds what the flag does not carry.
+ * A filing tag also stays off settlement. It can apply to different events or repeat at later stages of one case.
  */
 export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
+  RESTATED: "Item 4.02 covers non-reliance notices, including audit and review issues. For reference only.",
+  CHAPTER11: "Item 1.03 includes receiverships and updates on existing cases. For reference only.",
+  DELIST: "Item 3.01 includes listing deficiencies and transfers. For reference only.",
   OD: "Counts deaths: signed, never settled",
   STRAPPED: "Counts gun checks: signed, never settled",
 };
@@ -116,7 +120,7 @@ export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) =>
 /** The line each waiting index carries where it is not yet recounted in public (list_feeds not_recounted_reason). */
 export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is signed; its public recount starts once the recount in tickerz-open covers it";
 
-/** Kept off settlement whatever its rights and grade: harm to people, deaths or violence. */
+/** Kept off settlement whatever its rights and grade. */
 export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT;
 
 /** Who publishes the source, by source kind, so the Oracle can say what its recount reads. */
@@ -126,6 +130,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   cdc_overdose: "portal", cdc_mental_health: "portal",
   cfpb_weekly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", usgs_quake_months: "science",
+  edgar_8k_item: "agency", edgar_text: "agency",
   usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency",
   dam_hubs: "publisher", ercot_gis_queue: "publisher", h100_list: "publisher",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",

@@ -337,19 +337,27 @@ function scan8k(ctx: HumanCtx, sat: string): Promise<EftsHit[]> {
 }
 
 /** $DELIST, $CHAPTER11, $RESTATED: 8-Ks filed Sunday to Saturday that tag `item`, keyed by the Saturday. */
-export async function readEdgarItem(f: { item: string; from: string; settleDays: number }, ctx: HumanCtx): Promise<Observation[]> {
+export async function readEdgarItem(f: { item: string; from: string; settleDays: number }, ctx: HumanCtx, period?: string): Promise<Observation[]> {
   if (!/^\d\.\d{2}$/.test(f.item)) fail("edgar_bad_item");
   const weeks = edgarWeeks(f.from, f.settleDays, ctx);
+  // The Oracle must receive its own full snapshot. A shared item scan
+  // records bytes only for the first caller and includes no later corrections.
+  if (period !== undefined) {
+    if (!weeks.includes(period)) return [];
+    const hits = await eftsScan(ctx, { forms: ["8-K"], start: addDays(period, -6), end: period });
+    return [{ period, value: countItem(hits, f.item) }];
+  }
   const done = refreshedIn(ctx, `item:${f.item}`);
   return readWeeks(wanted(weeks, ctx, done), async (sat) => countItem(await scan8k(ctx, sat), f.item), done);
 }
 
 /** $QFEAR, $GOINGCONCERN, $AIFIRED: filings Sunday to Saturday whose text matches the rule, keyed by the Saturday. */
-export async function readEdgarText(f: TextRule & { from: string; settleDays: number }, ctx: HumanCtx): Promise<Observation[]> {
+export async function readEdgarText(f: TextRule & { from: string; settleDays: number }, ctx: HumanCtx, period?: string): Promise<Observation[]> {
   const weeks = edgarWeeks(f.from, f.settleDays, ctx);
   const queries = textQueries(f);
-  const done = refreshedIn(ctx, `text:${JSON.stringify([queries, f.forms, f.docTypes ?? null, f.excludeSic ?? null, f.per])}`);
-  return readWeeks(wanted(weeks, ctx, done), async (sat) => {
+  const done = period === undefined ? refreshedIn(ctx, `text:${JSON.stringify([queries, f.forms, f.docTypes ?? null, f.excludeSic ?? null, f.per])}`) : new Set<string>();
+  const want = period === undefined ? wanted(weeks, ctx, done) : weeks.filter(w => w === period);
+  return readWeeks(want, async (sat) => {
     const hits = (await Promise.all(queries.map((q) => eftsScan(ctx, { q, forms: f.forms, start: addDays(sat, -6), end: sat })))).flat();
     return countText(hits, f);
   }, done);

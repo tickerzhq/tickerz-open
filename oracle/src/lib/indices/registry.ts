@@ -195,7 +195,7 @@ const EDGAR_WINDOW = 1100;
 const EDGAR_CADENCE = "Weekly. EDGAR posts filings as they are accepted; a week prints the Monday after it ends.";
 const EDGAR_SOURCE = {
   name: "US Securities and Exchange Commission, EDGAR full-text search",
-  url: "https://efts.sec.gov/LATEST/search-index",
+  url: "https://www.sec.gov/edgar/search/",
   terms: "US government work. The SEC's site policy: information presented on sec.gov is considered public information and may be copied or further distributed without the SEC's permission. Read within the SEC's fair access limit of 10 requests a second, with a declared User-Agent.",
   termsUrl: "https://www.sec.gov/about/privacy-information",
   attribution: "Source: US Securities and Exchange Commission, EDGAR.",
@@ -424,19 +424,14 @@ const MACHINE_SOURCE = {
 const MACHINE_METHOD =
   "Every USDC signed transfer (EIP-3009) on Base is counted from the chain; one transaction in sixteen, chosen by the low byte of keccak256(tx hash, block hash), is read in full. A payment counts when one of the 128 x402 facilitator wallets on the list settled it. A payer paying itself is left out.";
 
-/**
- * The ninth batch (Dec 7 2026), built and backfilled but not yet on the board. Every index on the board needs its
- * rights and decimals in the oracle's rule set (src/lib/oracle/rules.ts, RIGHTS, DECIMALS, JOINED and a method case
- * per source kind), and that file was held for open oracle work when these were built. Moving these six into INDICES,
- * with that change, is what puts them on /x. Until then the cron does not read them; scripts/indices-backfill.ts does.
- */
-export const PENDING_INDICES: IndexDef[] = [
+/** SEC filings share the weekly reader and appear together in the Filings family. */
+const EDGAR_INDICES: IndexDef[] = [
   // Ordered by the evidence of interest found on Dec 7 2026 (the ninth batch in the source contracts).
   {
     ticker: "QFEAR",
     slug: "qfear",
     lead: true,
-    name: "Company reports that mention quantum computing",
+    name: "Companies mentioning quantum computing",
     counts: `Companies whose quarterly report (10-Q) or annual report (10-K) filed with the SEC in the week, Sunday to Saturday, contains the phrase quantum computing, quantum computer or quantum computers anywhere in the report or its exhibits, ignoring case, as EDGAR full-text search finds it. Each company counts once a week; amended reports do not count. A mention is not a warning: companies that build quantum computers count the same as banks and bitcoin funds naming it as a risk. Reports cluster in earnings season, so a week reads against the same week a year earlier. Counted from January 2025.`,
     why: "Banks and bitcoin funds now name quantum computing as a risk to the encryption they rely on, and the reports they file say how far that worry has spread.",
     unit: ["company", "companies"],
@@ -494,9 +489,9 @@ export const PENDING_INDICES: IndexDef[] = [
     ticker: "RESTATED",
     slug: "restated",
     lead: true,
-    name: "Companies saying past results can't be relied on",
-    counts: `Current reports (8-K) filed with the SEC in the week, Sunday to Saturday, that the company tags Item 4.02: its earlier financial statements should no longer be relied on, the notice that comes before a restatement. Each filing counts once; amended reports (8-K/A) do not count. The item is the company's own tag, read from EDGAR. Counted from January 2025.`,
-    why: "The plainest admission a public company makes: numbers it already published were wrong, and it has four business days to say so.",
+    name: "Filings warning against reliance on past results",
+    counts: `Current reports (8-K) filed with the SEC in the week, Sunday to Saturday, that the company tags Item 4.02: a warning against relying on prior financial statements, an audit report or a completed interim review. Each filing counts once; amended reports (8-K/A) do not count. The item is the company's own tag, read from EDGAR. Counted from January 2025.`,
+    why: "These warnings tell investors to check the earlier figures before relying on them.",
     unit: ["filing", "filings"],
     format: "count",
     moves: "difference",
@@ -511,13 +506,13 @@ export const PENDING_INDICES: IndexDef[] = [
     window: EDGAR_WINDOW,
     predict: { on: true },
     linked: [],
-    settlement: { ...EDGAR_ITEM_SETTLEMENT, why: "The SEC's own record: the item number each company tags on its 8-K. A venue can recount the week from EDGAR; Tickerz keeps the number as it was published." },
+    settlement: { ...EDGAR_ITEM_SETTLEMENT, why: "The SEC records the item number on each filing. The count covers those tags, which can describe several stages of the same event. For reference only." },
   },
   {
     ticker: "CHAPTER11",
     slug: "chapter11",
     lead: true,
-    name: "Public companies reporting bankruptcy",
+    name: "Bankruptcy or receivership filings",
     counts: `Current reports (8-K) filed with the SEC in the week, Sunday to Saturday, that the company tags Item 1.03, bankruptcy or receivership: a filing under Chapter 11 or Chapter 7, a receiver appointed, or a court acting on a plan, so one case can be reported more than once. Each filing counts once; amended reports (8-K/A) do not count. The item is the company's own tag, read from EDGAR. Counted from January 2025.`,
     why: "A public company that goes bankrupt has to tell its shareholders within four business days, on the same form every time.",
     unit: ["filing", "filings"],
@@ -534,13 +529,13 @@ export const PENDING_INDICES: IndexDef[] = [
     window: EDGAR_WINDOW,
     predict: { on: true },
     linked: [],
-    settlement: { ...EDGAR_ITEM_SETTLEMENT, why: "The SEC's own record: the item number each company tags on its 8-K. A venue can recount the week from EDGAR; Tickerz keeps the number as it was published." },
+    settlement: { ...EDGAR_ITEM_SETTLEMENT, why: "The SEC records the item number on each filing. The count covers those tags, which can describe several stages of the same event. For reference only." },
   },
   {
     ticker: "DELIST",
     slug: "delist",
     lead: true,
-    name: "Delisting notices filed",
+    name: "Exchange listing notices filed",
     counts: `Current reports (8-K) filed with the SEC in the week, Sunday to Saturday, that the company tags Item 3.01: notice that it has failed a stock exchange's listing rule, has been told it will be delisted, or is moving or ending its listing. Each filing counts once; amended reports (8-K/A) do not count. The item is the company's own tag, read from EDGAR. Counted from January 2025.`,
     why: "When a company falls below an exchange's rules, often a share price under a dollar, the law makes it say so within four business days.",
     unit: ["filing", "filings"],
@@ -556,15 +551,15 @@ export const PENDING_INDICES: IndexDef[] = [
     window: EDGAR_WINDOW,
     predict: { on: true },
     linked: [],
-    settlement: { ...EDGAR_ITEM_SETTLEMENT, why: "The SEC's own record: the item number each company tags on its 8-K. A venue can recount the week from EDGAR; Tickerz keeps the number as it was published." },
+    settlement: { ...EDGAR_ITEM_SETTLEMENT, why: "The SEC records the item number on each filing. The count covers those tags, which can describe several stages of the same event. For reference only." },
   },
   {
     ticker: "GOINGCONCERN",
     slug: "goingconcern",
     lead: true,
-    name: "Companies doubting they can last a year",
+    name: "Companies mentioning going concern doubts",
     counts: `Companies whose quarterly report (10-Q) or annual report (10-K) filed with the SEC in the week, Sunday to Saturday, contains going concern and a statement of substantial doubt (conditions raise substantial doubt, raises substantial doubt, there is substantial doubt, plans in regard to these matters and the other forms the rule lists), and none of the phrases that say the doubt was alleviated or does not exist. Blank-check companies (SIC 6770) are left out: nearly all of them carry the doubt until they merge. Each company counts once a week; amended reports do not count. Counted from January 2025.`,
-    why: "A company that doubts it can pay its way for the next twelve months has to say so in its own report, in nearly the same words every time.",
+    why: "These phrases can flag doubts about a company’s ability to keep operating. A matching disclosure can also describe past risks.",
     unit: ["company", "companies"],
     format: "count",
     source: EDGAR_SOURCE,
@@ -2575,6 +2570,7 @@ export const INDICES: IndexDef[] = [
       version: RULEBOOK_VERSION,
     },
   },
+  ...EDGAR_INDICES,
   {
     // The stablecoin FX batch (fx.ts): stablecoin FX fixes counted from the chain by Tickerz.
     ticker: "NAIRA",
