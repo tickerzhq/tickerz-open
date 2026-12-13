@@ -4,7 +4,9 @@
  * Run: node --import tsx test/mirror.test.ts
  */
 import assert from "node:assert/strict";
-import { agedOut, check, parseCsv, splitLines } from "../scripts/mirror";
+import { readFileSync } from "node:fs";
+import { agedOut, check, parseCsv, planMirror, planPrints, splitLines } from "../scripts/mirror";
+import { checkSeal } from "../src/seal";
 
 let passed = 0;
 function ok(name: string, fn: () => void) {
@@ -42,6 +44,54 @@ ok("a period with no first print yet keeps its value", () => {
   assert.deepEqual(check("MINTS", rows(unsettled), rows(unsettled.replace("48973,,", "48973,48973,"))), [], "its first print arriving is not a change");
 });
 
+// The Dec 9 mirror saw the live Dec 8 count at 00:18 UTC, before the next hourly read and the daily seal.
+const prior = "MINTS,2026-12-07,43458,43458,false,,Normal,0.7,2026-12-08,979286,https://tickerz.com/api/indices/proof?day=2026-12-08\n";
+const early = "MINTS,2026-12-08,44323,,false,,Quiet,0.9,,,\n";
+const sealed = "MINTS,2026-12-08,45107,45107,false,,Quiet,1.1,2026-12-09,979432,https://tickerz.com/api/indices/proof?day=2026-12-09\n";
+
+ok("a new MINTS day waits through the last hourly read until the seal arrives", () => {
+  const history = HEAD + prior;
+  const before = planPrints("MINTS", history, history + early);
+  assert.equal(before?.text, history);
+  const after = planPrints("MINTS", history, history + early.replace("44323", "45107"));
+  assert.equal(after?.text, history);
+  const final = planPrints("MINTS", history, history + sealed);
+  assert.deepEqual(final?.problems, []);
+  assert.equal(final?.text, history + sealed);
+});
+
+ok("new MINTS days need both settlement and proof day, even on the first run", () => {
+  const valueOnly = early.replace("44323,,", "44323,44323,");
+  const dayOnly = sealed.replace("45107,45107,", "45107,,");
+  for (const pending of [early, valueOnly, dayOnly]) {
+    assert.equal(planPrints("MINTS", null, HEAD + pending)?.text, null);
+    assert.equal(planPrints("MINTS", null, HEAD + prior + pending)?.text, HEAD + prior);
+  }
+  const awaitingBlock = sealed.replace(",979432,", ",,").trimEnd() + "\r\n";
+  assert.equal(planPrints("MINTS", null, HEAD + awaitingBlock)?.text, HEAD + awaitingBlock);
+});
+
+ok("an existing unsealed MINTS observation still blocks a conflicting seal", () => {
+  const history = HEAD + prior + early;
+  assert.equal(planPrints("MINTS", history, history)?.text, history);
+  assert.deepEqual(planPrints("MINTS", history, HEAD + prior + sealed)?.problems,
+    ["MINTS 2026-12-08: first print was 44323, the new file says 45107"]);
+});
+
+ok("a pending new MINTS row cannot hide a missing period or erase older history", () => {
+  const pending = early.replace("12-08", "12-06");
+  const history = HEAD + prior;
+  assert.deepEqual(planPrints("MINTS", history, HEAD + pending + sealed)?.problems,
+    ["MINTS 2026-12-07: in this repo, missing from the new file"]);
+  assert.equal(planPrints("MINTS", history, HEAD + early)?.text, history);
+});
+
+ok("other tickers still mirror new observations before the first seal", () => {
+  const download = HEAD + "BROKE,2026-09-19,4990,,false,,Quiet,-0.6,,,\n";
+  assert.equal(planPrints("BROKE", null, download)?.text, download);
+  assert.equal(planPrints("LAYOFFS", HEAD + HELD, HEAD + REVISED)?.text, HEAD + REVISED);
+});
+
 ok("a first print that arrives with a revision is clean when it is the value held here", () => {
   // BROKE 2026-09-19 as this repo held it from Nov 13 2026 (mirrored before its seal), and as the settlement file
   // served it on Nov 17: sealed at 4990, the value held here, then revised by the source to 5004.
@@ -70,6 +120,98 @@ ok("CSV and lines are read as Python reads them", () => {
   assert.deepEqual(parseCsv('a,"b,c","say ""hi"""\r\n\n,x\n'), [["a", "b,c", 'say "hi"'], [], ["", "x"]]);
   assert.deepEqual(splitLines("a\r\nb\nc"), ["a\r\n", "b\n", "c"]);
   assert.deepEqual(splitLines(""), []);
+});
+
+// Replay the two files as held and served, plus a later print, a still open day and another ticker.
+const later = "MINTS,2026-12-09,43636,43636,false,,Quiet,0.7,2026-12-10,979550,https://tickerz.com/api/indices/proof?day=2026-12-10\n";
+const pending = "MINTS,2026-12-11,48300,,false,,Normal,2.1,,,\n";
+const sealFile = "daily-proofs/2026-12-09.json";
+const sealBody = readFileSync("test/fixtures/seal-2026-12-09.json", "utf8");
+const recountFile = "cosigns/f7d88892daed5ddb4f21cd2ed7cf6394013280b8bd55052c97c337301a4c50a0.json";
+const local = new Map([
+  ["prints/MINTS.csv", HEAD + prior + early], ["prints/LAYOFFS.csv", HEAD + HELD],
+  [recountFile, readFileSync(recountFile, "utf8")],
+]);
+const incoming = HEAD + prior + sealed + later + pending;
+const replay = (files = local, mints = incoming, seal = sealBody, layoffs = HEAD + REVISED) =>
+  planMirror((file) => files.get(file) ?? null, async (url) => {
+    if (url === "/api/indices/mints/history.csv") return mints;
+    if (url === "/api/indices/layoffs/history.csv") return layoffs;
+    if (url === "/api/indices/proof?day=2026-12-09") return seal;
+    if (url.startsWith("/api/indices/proof?day=")) return JSON.stringify({ day: url.slice(-10), bitcoin_height: 1 });
+    return HEAD;
+  });
+
+const run = await replay();
+ok("the reviewed Dec 8 observation stays visible beside its separate proof while later days and other files advance", () => {
+  const proof = JSON.parse(sealBody);
+  assert.ok(checkSeal(proof, Buffer.from(proof.ots_proof_base64, "base64"), "2026-12-09").every((c) => c.ok));
+  assert.equal(run.warnings.length, 1);
+  assert.match(run.warnings[0], /MINTS 2026-12-08.*44323.*45107.*2026-12-09/);
+  const writes = new Map(run.changed.map(([file, body]) => [file, body]));
+  assert.equal(writes.get("prints/MINTS.csv"), HEAD + prior + early + later);
+  assert.equal(writes.get("prints/LAYOFFS.csv"), HEAD + REVISED);
+  assert.equal(writes.get(sealFile)?.trim(), sealBody.trim());
+  assert.ok(writes.has("daily-proofs/2026-12-10.json"));
+});
+
+async function scenario(name: string, fn: () => Promise<void>) {
+  await fn();
+  passed++;
+  console.log(`ok ${name}`);
+}
+
+const saved = new Map(local);
+for (const [file, body] of run.changed) saved.set(file, body);
+
+await scenario("the next run checks the copy already on disk and keeps the warning, without fetching the seal again", async () => {
+  const next = await replay(saved, incoming, "should never be read");
+  assert.deepEqual(next.changed, []);
+  assert.deepEqual(next.warnings, run.warnings);
+  await assert.rejects(replay(new Map(saved).set(sealFile, sealBody.replace("45107", "45108"))), /changed 2026-12-09 proof/);
+});
+
+await scenario("neither side of the reviewed pair may change, disappear or repeat", async () => {
+  for (const row of ["", early + early, early.replace("44323", "44322"), sealed]) {
+    await assert.rejects(replay(new Map(local).set("prints/MINTS.csv", HEAD + prior + row)), /original row/);
+  }
+  for (const row of ["", sealed + sealed, early, sealed.replace("45107", "45108"), sealed.replace("45107,false", "45108,true"),
+    sealed.replace("false", "true"), sealed.replace("979432", "979433"), sealed.replace("12-09", "12-10")]) {
+    await assert.rejects(replay(local, incoming.replace(sealed, row)), /settlement row/);
+  }
+  await assert.rejects(replay(saved, HEAD + prior + later), /settlement row/);
+});
+
+await scenario("the source window may move past Dec 8 while the original and its proof stay on file", async () => {
+  const aged = await replay(saved, HEAD + later, "the proof is already stored");
+  assert.deepEqual(aged.changed, []);
+  assert.deepEqual(aged.warnings, run.warnings);
+  const missing = new Map(saved).set("prints/MINTS.csv", HEAD + prior + later);
+  await assert.rejects(replay(missing, HEAD + later), /original row/);
+  const wrong = new Map(saved).set(sealFile, sealBody.replace("45107", "45108"));
+  await assert.rejects(replay(wrong, HEAD + later), /changed 2026-12-09 proof/);
+  await assert.rejects(replay(saved, HEAD + later + prior), /settlement row/);
+});
+
+await scenario("the exact recount and proof are required before a write can be planned", async () => {
+  const missing = new Map(local);
+  missing.delete(recountFile);
+  await assert.rejects(replay(missing), /independent recount/);
+  await assert.rejects(replay(new Map(local).set(recountFile, local.get(recountFile)!.replace("45107", "44323"))), /independent recount/);
+  for (const wrong of [{ day: "2026-12-10" }, { digest_sha256: "changed" }, { canonical_json: "{}" },
+    { bitcoin_height: 123 }, { ots_proof_base64: "" }]) {
+    await assert.rejects(replay(local, incoming, JSON.stringify({ ...JSON.parse(sealBody), ...wrong })), /changed 2026-12-09 proof/);
+  }
+});
+
+await scenario("the retained observation cannot mask another missing row, changed first print or proof", async () => {
+  await assert.rejects(replay(saved, incoming.replace(later, "")), /MINTS 2026-12-09: .*missing/);
+  await assert.rejects(replay(saved, incoming.replace(later, later + later)), /duplicate period/);
+  await assert.rejects(replay(saved, incoming.replace("43636,false", "43637,true")), /first print was 43636/);
+  await assert.rejects(replay(saved, incoming.replace("43636,", "43637,")), /with no revision/);
+  await assert.rejects(replay(local, incoming, sealBody, HEAD + REVISED.replace("191033", "191034")), /LAYOFFS .*first print was 191033/);
+  const wrong = new Map(local).set("daily-proofs/2026-12-10.json", JSON.stringify({ digest_sha256: "held" }));
+  await assert.rejects(replay(wrong), /proof 2026-12-10: digest was held/);
 });
 
 console.log(`\n${passed} passed`);

@@ -4,7 +4,7 @@
  * For each index below it downloads the public settlement file (one row per complete period: the first print, the value
  * a contract settles on, any later revision, and the Bitcoin proof day) and writes it to prints/<TICKER>.csv. It also
  * saves each daily proof to daily-proofs/<day>.json, and fills in the Bitcoin block once when it confirms. Git history
- * then shows every change anyone ever made.
+ * then shows every change anyone ever made. New $MINTS days wait for both a settlement value and a proof day.
  *
  * It refuses to write when the new file would break the record:
  *   - a first print that is already in this repo has a different value (the first print is settlement_value; a
@@ -15,10 +15,12 @@
  * period older than its first one has aged out of the file, not out of the record: this repo keeps it.
  *
  * Run: node scripts/mirror.ts (Node 24 or later runs TypeScript as is; no install, no dependencies). The downloaded
- * text is written as it came, and the lines kept from this repo are the repo's own lines, never rewritten.
+ * text is written as it came, and the lines kept from this repo are the repo's own lines, never rewritten. Dec 8
+ * $MINTS keeps its original observation here and its settlement in the daily proof. See README, "The prints".
  * test/mirror.test.ts pins the rules.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -94,7 +96,7 @@ function rowsOf(text: string): Row[] {
 
 const minOf = (values: string[]) => values.reduce((a, b) => (b < a ? b : a));
 
-const VALUE = 2, SETTLEMENT = 3, REVISED = 4;
+const VALUE = 2, SETTLEMENT = 3, REVISED = 4, PROOF_DAY = 8;
 
 /**
  * The record only grows: no period inside the new file's range disappears and no first print changes. A period with a
@@ -106,9 +108,13 @@ const VALUE = 2, SETTLEMENT = 3, REVISED = 4;
  */
 export function check(ticker: string, oldRows: Row[], newRows: Row[]): string[] {
   const fresh = new Map<string, Row>();
-  for (const row of newRows) fresh.set(at(row, 1), row);
-  const oldest = minOf([...fresh.keys()]);
   const problems: string[] = [];
+  for (const row of newRows) {
+    const period = at(row, 1);
+    if (fresh.has(period)) problems.push(`${ticker} ${period}: duplicate period in the new file`);
+    fresh.set(period, row);
+  }
+  const oldest = minOf([...fresh.keys()]);
   for (const row of oldRows) {
     const period = at(row, 1);
     if (period < oldest) continue; // aged out of the settlement file's window; kept here by agedOut()
@@ -147,45 +153,125 @@ function readIfThere(file: string): string | null {
   try { return readText(file); } catch (e) { if ((e as NodeJS.ErrnoException).code === "ENOENT") return null; throw e; }
 }
 
-async function main() {
-  const problems: string[] = [], changed: [string, string, string][] = [], proofDays = new Set<string>();
-  for (const folder of ["prints", "daily-proofs"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
+/** Check the full download before choosing which lines to write. */
+export function planPrints(ticker: string, oldText: string | null, text: string) {
+  const newRows = rowsOf(text);
+  // An index that has not printed yet has nothing to mirror. Once a file is here, an empty download is a failure.
+  if (!newRows.length && oldText === null) return null;
+  if (!newRows.length) fail(`${ticker}: the settlement file is empty`);
+  const oldRows = oldText ? rowsOf(oldText) : [];
+  const problems = check(ticker, oldRows, newRows);
+  if (ticker === "MINTS") {
+    // Midnight can expose the previous hour's count before the last read of the day. Wait only on new periods.
+    // Check the full range above so a pending row cannot move the cutoff for a missing period.
+    const held = new Set(oldRows.map((row) => at(row, 1)));
+    const [header, ...lines] = splitLines(text);
+    if (lines.length !== newRows.length) fail("MINTS: expected one line per settlement row");
+    const ready = lines.filter((_, i) => {
+      const row = newRows[i];
+      return held.has(at(row, 1)) || (at(row, SETTLEMENT).trim() && at(row, PROOF_DAY).trim());
+    });
+    if (!ready.length) return { text: oldText, problems, oldRows, newRows };
+    text = header + ready.join("");
+  }
+  if (oldText) text = agedOut(oldText, text);
+  return { text, problems, oldRows, newRows };
+}
+
+// One documented conflict. Neither number replaces the other. Do not generalize this to unsettled rows:
+// the original line, the independent recount and the exact seal are required even after the source window moves on.
+const observation = "MINTS,2026-12-08,44323,,false,,Quiet,0.9,,,";
+const settlement = "MINTS,2026-12-08,45107,45107,false,,Quiet,1.1,2026-12-09,979432,https://tickerz.com/api/indices/proof?day=2026-12-09";
+const sealDay = "2026-12-09";
+const report = "f7d88892daed5ddb4f21cd2ed7cf6394013280b8bd55052c97c337301a4c50a0";
+const digest = "99b6ebce40451753d2b9ced537f0acd2efb0bbd59f088e9efe4c0cc09abe2b68";
+const sha256 = (body: string | Buffer) => createHash("sha256").update(body).digest("hex");
+
+function retainObservation(oldText: string | null, incoming: string, recount: string | null): string {
+  // Pin the complete co-sign file, including its value and signature. The signature alone covers the report hash.
+  if (!recount || sha256(recount) !== "c8946a16d8e641a3efd5b782e2cd2369d929ee522c47637ba7354de617f1249e") {
+    throw new Error("MINTS 2026-12-08: missing or changed independent recount");
+  }
+  function locate(text: string, rows: Row[], expected: string, source: string) {
+    const lines = splitLines(text);
+    const matches = rows.flatMap((r, i) => at(r, 1) === "2026-12-08" ? [i + 1] : []);
+    if (matches.length !== 1 || lines.length !== rows.length + 1 || lines[matches[0]].replace(/[\r\n]+$/, "") !== expected) {
+      throw new Error(`MINTS 2026-12-08: missing, repeated or changed ${source} row`);
+    }
+    return { lines, index: matches[0] };
+  }
+  const held = locate(oldText ?? "", oldText ? rowsOf(oldText) : [], observation, "original");
+  const rows = rowsOf(incoming);
+  // Only the entire window moving past Dec 8 lets the source omit that day. agedOut keeps the local line.
+  if (rows.length && rows.every((r) => /^\d{4}-\d{2}-\d{2}$/.test(at(r, 1)) && at(r, 1) > "2026-12-08")) return incoming;
+  const fresh = locate(incoming, rows, settlement, "settlement");
+  const line = held.lines[held.index];
+  fresh.lines[fresh.index] = line.endsWith("\n") ? line : line + "\n";
+  return fresh.lines.join("");
+}
+
+/** Validate both a downloaded seal and an already confirmed local copy against the same reviewed evidence. */
+function checkMintsProof(proof: unknown) {
+  const canonical = field(proof, "canonical_json"), ots = field(proof, "ots_proof_base64");
+  if (field(proof, "day") !== sealDay || field(proof, "bitcoin_height") !== 979432 ||
+      field(proof, "digest_sha256") !== digest || typeof canonical !== "string" || sha256(canonical) !== digest ||
+      typeof ots !== "string" || sha256(Buffer.from(ots, "base64")) !== "025453b228c23568730ee9da78c9da9acb444990d0602116d64b475e850eb50a") {
+    throw new Error("MINTS 2026-12-08: missing or changed 2026-12-09 proof");
+  }
+  const rows = JSON.parse(canonical).rows.filter((r: Json) => r.ticker === "MINTS" && r.period === "2026-12-08");
+  if (rows.length !== 1 || rows[0].value !== 45107 || rows[0].revisions !== 0) {
+    throw new Error("MINTS 2026-12-08: expected one unrevised settlement of 45107");
+  }
+}
+
+/** Read every file and check every proof before writing the first change. The tests supply saved responses. */
+export async function planMirror(read: (file: string) => string | null, download: (url: string) => Promise<string>) {
+  const problems: string[] = [], changed: [string, string, string][] = [], proofDays = new Set<string>(), warnings: string[] = [];
   for (const ticker of TICKERS) {
-    let text = await get(`/api/indices/${ticker.toLowerCase()}/history.csv`);
-    const newRows = rowsOf(text);
-    const file = path.join(ROOT, "prints", `${ticker}.csv`);
-    // An index that has not printed yet has nothing to mirror. Once a file is here, an empty download is a failure.
-    if (!newRows.length && !existsSync(file)) { console.log(`${ticker}: nothing printed yet`); continue; }
-    if (!newRows.length) fail(`${ticker}: the settlement file is empty`);
-    const oldText = readIfThere(file) ?? "";
-    const oldRows = oldText ? rowsOf(oldText) : [];
-    problems.push(...check(ticker, oldRows, newRows));
-    if (oldText) text = agedOut(oldText, text);
-    for (const row of newRows.slice(-14)) if (at(row, 8)) proofDays.add(at(row, 8));
-    if (text !== oldText) changed.push([file, text, `${ticker}: ${oldRows.length} to ${rowsOf(text).length} periods`]);
+    let incoming = await download(`/api/indices/${ticker.toLowerCase()}/history.csv`);
+    const file = `prints/${ticker}.csv`;
+    const oldText = read(file);
+    if (ticker === "MINTS") {
+      incoming = retainObservation(oldText, incoming, read(`cosigns/${report}.json`));
+      proofDays.add(sealDay); // This day's proof stays required even outside the latest 14 rows.
+      warnings.push("MINTS 2026-12-08: retained observation 44323 in prints/MINTS.csv. Settlement 45107 is in daily-proofs/2026-12-09.json. See README.");
+    }
+    const plan = planPrints(ticker, oldText, incoming);
+    if (!plan) continue;
+    const { text, oldRows, newRows } = plan;
+    problems.push(...plan.problems);
+    for (const row of newRows.slice(-14)) if (at(row, PROOF_DAY)) proofDays.add(at(row, PROOF_DAY));
+    if (text !== null && text !== oldText) changed.push([file, text, `${ticker}: ${oldRows.length} to ${rowsOf(text).length} periods`]);
   }
-  if (problems.length) {
-    console.log("The record changed. Nothing was written.\n" + problems.join("\n"));
-    process.exit(1);
-  }
-  for (const [file, text, note] of changed) {
-    writeFileSync(file, text);
-    console.log(note);
-  }
+  if (problems.length) throw new Error(problems.join("\n"));
   for (const day of [...proofDays].sort()) {
-    const file = path.join(ROOT, "daily-proofs", `${day}.json`);
-    const haveText = readIfThere(file);
+    const file = `daily-proofs/${day}.json`;
+    const haveText = read(file);
     const have: unknown = haveText === null ? null : JSON.parse(haveText);
-    if (truthy(have) && truthy(field(have, "bitcoin_height"))) continue; // complete: a proof with its Bitcoin block is never rewritten
-    const body = await get(`/api/indices/proof?day=${day}`);
+    if (truthy(have) && truthy(field(have, "bitcoin_height"))) {
+      if (day === sealDay) checkMintsProof(have);
+      continue; // complete: a proof with its Bitcoin block is never rewritten
+    }
+    const body = await download(`/api/indices/proof?day=${day}`);
     const fresh: unknown = JSON.parse(body);
+    if (day === sealDay) checkMintsProof(fresh);
     if (truthy(have) && field(fresh, "digest_sha256") !== field(have, "digest_sha256")) {
-      console.log(`The record changed. proof ${day}: digest was ${str(field(have, "digest_sha256"))}, now ${str(field(fresh, "digest_sha256"))}`);
-      process.exit(1);
+      throw new Error(`proof ${day}: digest was ${str(field(have, "digest_sha256"))}, now ${str(field(fresh, "digest_sha256"))}`);
     }
     if (truthy(have) && !truthy(field(fresh, "bitcoin_height"))) continue; // still waiting for its Bitcoin block
-    writeFileSync(file, body.endsWith("\n") ? body : body + "\n");
-    console.log(`proof ${day}` + (truthy(field(fresh, "bitcoin_height")) ? "" : " (Bitcoin block pending)"));
+    changed.push([file, body.endsWith("\n") ? body : body + "\n", `proof ${day}` + (truthy(field(fresh, "bitcoin_height")) ? "" : " (Bitcoin block pending)")]);
+  }
+  return { changed, warnings };
+}
+
+async function main() {
+  const { changed, warnings } = await planMirror((file) => readIfThere(path.join(ROOT, file)), get)
+    .catch((e: Error) => fail(`Nothing was written.\n${e.message}`));
+  for (const warning of warnings) console.log(`::warning::${warning}`);
+  for (const folder of ["prints", "daily-proofs"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
+  for (const [file, text, note] of changed) {
+    writeFileSync(path.join(ROOT, file), text);
+    console.log(note);
   }
   if (!changed.length) console.log("no new prints");
 }
