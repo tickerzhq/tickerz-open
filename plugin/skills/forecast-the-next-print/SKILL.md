@@ -19,7 +19,7 @@ See available ranges at https://tickerz.com/forecast. Some indexes have too litt
 
 ## Call it in the Arena (writes)
 
-1. MCP `arena`: each open question with its period, the level it is called against, and when forecasts close (when the period called begins). `arena` with `id` gives one question; forecasts are listed only after it closes.
+1. MCP `get_forecast_questions`: each open question with its period, the level it is called against, and when forecasts close (when the period called begins). `get_forecast_questions` with `id` gives one question; forecasts are listed only after it closes.
 2. Get explicit consent before sending the number, handle and question. Explain that the handle and forecast become public after close and a later entry replaces the previous one. Only submit the forecast the person approved.
 3. MCP `submit_forecast` with `ticker` (or `question_id`), `handle` (3 to 20 letters, digits or underscores) and a nonnegative `value` in the index's unit. The first forecast under a new handle returns `handle_key` once: tell the person to keep it secret and send it with later forecasts. One forecast per handle per question; the latest before close stands.
 

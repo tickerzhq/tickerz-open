@@ -32,7 +32,7 @@ Use MCP `get_report` with `ticker` and the exact `period` (a month starts on `YY
 Get explicit consent before submitting a forecast or sending a request for a new number.
 
 - A market question ready to paste for an index's next print: `get_listing_kit` with `ticker`. Say when it returns `no_kit`.
-- Call the next number for points in the Arena: `arena`, then `submit_forecast`. Points only, no money.
+- Call the next number for points in the Arena: `get_forecast_questions`, then `submit_forecast`. Points only, no money.
 - Use `name_a_number` only with permission to send the proposed request. The published response target is 48 hours. Check the actual outcome before reporting it.
 - What is unusual in crypto or US stocks right now: `board`, then `asset` for one name, `base_rate` and `receipts` for how past spikes turned out. The Terminal's 0 to 100 score is the unusual trading score: how unusual today's trading is for that asset, not whether it is good.
 
