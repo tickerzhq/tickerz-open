@@ -67,7 +67,7 @@ ok("new MINTS days need both settlement and proof day, even on the first run", (
     assert.equal(planPrints("MINTS", null, HEAD + pending)?.text, null);
     assert.equal(planPrints("MINTS", null, HEAD + prior + pending)?.text, HEAD + prior);
   }
-  const awaitingBlock = sealed.replace(",979432,", ",,").replace("\n", "\r\n");
+  const awaitingBlock = sealed.replace(",979432,", ",,").trimEnd() + "\r\n";
   assert.equal(planPrints("MINTS", null, HEAD + awaitingBlock)?.text, HEAD + awaitingBlock);
 });
 
