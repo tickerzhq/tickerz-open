@@ -10,7 +10,8 @@
  */
 import { createHash } from "node:crypto";
 import { pctChange1dp } from "../indices/bls";
-import { SIGS_PAGE, emptyTally, parseDolClaims, readSource, tallySigs, type Getter, type Poster, type SigInfo } from "../indices/fetchers";
+import { claimsSaturday, fullClaimsWeek } from "../indices/claims";
+import { SIGS_PAGE, csvFields, emptyTally, readSource, tallySigs, type Getter, type Poster, type SigInfo } from "../indices/fetchers";
 import type { BytesGetter } from "../indices/human";
 import type { RpcPost } from "../indices/fx";
 import type { IndexDef } from "../indices/registry";
@@ -187,17 +188,50 @@ export function blsValue(levels: Record<string, number>, month: string, transfor
 /** The Labor Department's weekly claims file, every state row since 2015 (about 13 MB). */
 export const DOL_CLAIMS_FILE = "https://oui.doleta.gov/unemploy/csv/ar539.csv";
 
-/**
- * $LAYOFFS from the Labor Department's own file: initial claims (c3) summed over every jurisdiction, by the week's
- * Saturday, with parseDolClaims (the live reader's own parser, which drops a week missing a state). `weeks` is empty
- * and `error` set when the file cannot be read.
- */
+/** Count raw c3 values independently of the compiled reader. Reject incomplete or conflicting
+ * weeks in isolation. An identical repeated row is one claim count for that jurisdiction. */
+function recountClaims(text: string, since: string, today: string): Map<string, number> {
+  const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
+  const header = csvFields(lines[0]).map(s => s.trim().toLowerCase());
+  const [state, date, claims] = ["st", "rptdate", "c3"].map(name => {
+    const i = header.indexOf(name);
+    if (i < 0 || header.lastIndexOf(name) !== i) throw new Error("dol_columns_invalid");
+    return i;
+  });
+  const weeks = new Map<string, Map<string, number>>();
+  const invalid = new Set<string>();
+  for (let i = 1; i < lines.length; i++) {
+    if (!lines[i]) continue;
+    const fields = csvFields(lines[i]);
+    const day = fields[date]?.trim().slice(0, 10);
+    if (!day || day < since || day >= today || invalid.has(day) || !claimsSaturday(day)) continue;
+    const code = fields[state]?.trim().toUpperCase();
+    const value = fields[claims]?.trim();
+    const totals = weeks.get(day) ?? new Map<string, number>();
+    if (!code || !value || !/^\d+$/.test(value) || (totals.has(code) && totals.get(code) !== Number(value))) {
+      invalid.add(day);
+      continue;
+    }
+    totals.set(code, Number(value));
+    weeks.set(day, totals);
+  }
+  const out = new Map<string, number>();
+  for (const day of [...weeks.keys()].sort()) {
+    const counts = weeks.get(day)!;
+    if (invalid.has(day) || !fullClaimsWeek(counts)) continue;
+    const sum = [...counts.values()].reduce((a, b) => a + b, 0);
+    if (Number.isSafeInteger(sum)) out.set(day, sum);
+  }
+  return out;
+}
+
+/** $LAYOFFS from the Labor Department's own file, retaining the original bytes for verification. */
 export async function readDolClaims(opts: { fetchImpl?: Fetcher; since?: string } = {}): Promise<{ weeks: Map<string, number>; bytes: Buffer; error?: string }> {
   try {
     const r = await (opts.fetchImpl ?? fetch)(DOL_CLAIMS_FILE, { headers: { "user-agent": "tickerz-agent/oracle (desk@tickerz.com)" }, signal: AbortSignal.timeout(60_000) });
     if (r.status !== 200) return { weeks: new Map(), bytes: Buffer.alloc(0), error: `http_${r.status}` };
     const bytes = Buffer.from(await r.arrayBuffer());
-    return { weeks: parseDolClaims(bytes.toString("utf8"), opts.since ?? "2000-01-01"), bytes };
+    return { weeks: recountClaims(bytes.toString("utf8"), opts.since ?? "2000-01-01", new Date().toISOString().slice(0, 10)), bytes };
   } catch (e) {
     return { weeks: new Map(), bytes: Buffer.alloc(0), error: String(e).slice(0, 80) };
   }

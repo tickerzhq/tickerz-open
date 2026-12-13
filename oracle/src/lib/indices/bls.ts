@@ -13,6 +13,10 @@
  * proof. After that, the newest month of a read, when it is newer than anything stored, is the first print the
  * next proof holds. A later Bureau figure for that month is a revision beside it.
  */
+import * as jobs from "../../data/typeshi/jobs.count";
+import * as unemployment from "../../data/typeshi/unemp.count";
+import * as cpi from "../../data/typeshi/cpi.count";
+import * as coreCpi from "../../data/typeshi/corecpi.count";
 import type { IndexDef } from "./registry";
 import type { Observation, Poster } from "./fetchers";
 
@@ -241,10 +245,25 @@ export function blsRequest(series: readonly string[], startyear: string, endyear
   };
 }
 
+// The compiled counter supplies each reading. A separately implemented transform of the same
+// response must reproduce every period and value before this ticker can be published.
+const BLS_COUNTERS = { JOBS: jobs, UNEMP: unemployment, CPI: cpi, CORECPI: coreCpi };
+
+/** Upgrade the old shared timestamp once. A partial response must never make a missing series
+ * look watched when deciding whether its next print belongs to the historical backfill. */
+export function blsReadTimes(cursor: { read_at?: unknown; read_by_ticker?: unknown }): Record<string, string | null> {
+  const perTicker = cursor.read_by_ticker;
+  return Object.fromEntries(Object.keys(BLS_COUNTERS).map(ticker => {
+    const at = perTicker === undefined ? cursor.read_at :
+      perTicker && typeof perTicker === "object" ? (perTicker as Record<string, unknown>)[ticker] : null;
+    return [ticker, typeof at === "string" && Number.isFinite(Date.parse(at)) ? at : null];
+  }));
+}
+
 /** One POST for every BLS index in `defs`. The caller has already checked the query budget. */
 export async function readBlsBatch(
   defs: readonly Pick<IndexDef, "ticker" | "fetch">[],
-  ctx: { now: number; post: Poster },
+  ctx: { now: number; post: Poster; onHold?: (ticker: string, reason: string) => void },
 ): Promise<Map<string, Observation[]>> {
   const span = blsYearSpan(ctx.now);
   const series: string[] = [];
@@ -260,8 +279,31 @@ export async function readBlsBatch(
   for (const d of defs) {
     if (d.fetch.kind !== "bls") continue;
     const pts = parsed.get(d.fetch.series);
-    if (!pts) throw new Error(`bls_series_missing:${d.fetch.series}`);
-    out.set(d.ticker, transformBls(pts, d.fetch.transform, span.keepFrom, span.before));
+    const counter = BLS_COUNTERS[d.ticker as keyof typeof BLS_COUNTERS];
+    let reason: string;
+    if (!pts?.length) reason = "series_missing";
+    else if (!counter) reason = "counter_missing";
+    else if (counter.SERIES !== d.fetch.series || counter.RELEASE !== d.fetch.release ||
+      counter.TRANSFORM !== d.fetch.transform || counter.FILE !== req.url) reason = "rule_mismatch";
+    else {
+      const check = transformBls(pts, d.fetch.transform, span.keepFrom, span.before);
+      let values: Map<string, number> | undefined;
+      try {
+        values = counter.count(res.text, { since: span.keepFrom, today: span.before });
+      } catch {
+        // Treat a compiler rejection as a hold for this series. Never write the unchecked fallback.
+        values = undefined;
+      }
+      if (!values) reason = "counter_rejected";
+      else if (!values.size) reason = "no_closed_months";
+      else if (values.size !== check.length || check.some(row => values.get(row.period) !== row.value)) reason = "counter_mismatch";
+      else {
+        out.set(d.ticker, check.map(({ period }) => ({ period, value: values.get(period)! })));
+        continue;
+      }
+    }
+    if (!ctx.onHold) throw new Error(`bls_${reason}:${d.fetch.series}`);
+    ctx.onHold(d.ticker, reason);
   }
   return out;
 }
