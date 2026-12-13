@@ -1,0 +1,10 @@
+{
+  "report_hash": "79dc7feb65df687782c78c9a1ffa140c5aafe82d0e8b8967d0ed0a20dd1134af",
+  "ticker": "NEWBIZ",
+  "period": "2026-11-28",
+  "value": "88700",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5XsrgWYuXNQyWgJSviYjbynjBSYshVa47kRFP4pr12S2yjXDLwZTKQvBuiNZkekWPsRz6wGQzY4HtGnu5JaAkjga",
+  "how": "US Census Bureau, Business Formation Statistics, weekly business applications (BA_NSA), read again (census_bfs_weekly)",
+  "at": "2026-12-13T06:36:12.194Z"
+}
