@@ -13,6 +13,7 @@ Small recipes that use only the public, keyless Tickerz API (`https://tickerz.co
 | [readme-badge](readme-badge) | Print the Markdown and HTML for a live index badge | Nothing |
 | [typescript-sdk](typescript-sdk) | Check claimed numbers against the record with the typed TypeScript client; exits 3 on a mismatch | Node |
 | [python-stdlib](python-stdlib) | Read indexes from Python with the `tickerz` package, standard library only | Python 3.10 or later |
+| [transfer-forecast](transfer-forecast) | Test a Labs forecast rule against recent counts on your own data or a public example | Node |
 
 The two recipes that call an LLM need your own key, read from the environment. They are not run in tests, and a key never goes in a file here.
 
