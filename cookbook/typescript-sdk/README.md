@@ -18,4 +18,4 @@ $MINTS 50000: no_match, recorded 43458 for 2026-12-07
 
 Exit code 3. Without a period, a claim is checked against the newest period. `match_rounded` means the claim matches only once the recorded number is rounded.
 
-In your own project, install the client from this repo (see [cli/node](../../cli/node)) and import `Tickerz` from `tickerz`. Every route in https://tickerz.com/openapi.json is a typed method on it; the same client in Python is in [cli/python](../../cli/python).
+In your own project, run `npm install tickerz` and import `Tickerz` from `tickerz`. See the [TypeScript client](../../cli/node) and [Python client](../../cli/python) for examples.

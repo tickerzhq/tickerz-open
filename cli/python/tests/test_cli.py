@@ -263,9 +263,13 @@ class Client(unittest.TestCase):
     def test_client(self):
         from tickerz import OPERATIONS, API_VERSION, PaymentRequiredError, Tickerz, TickerzError
 
-        self.assertEqual(len(OPERATIONS), 40)
         spec = json.loads((pathlib.Path(__file__).resolve().parents[2] / "openapi.json").read_text(encoding="utf-8"))
+        ids = [op["operationId"] for path in spec["paths"].values() for op in path.values() if isinstance(op, dict) and "operationId" in op]
+        self.assertCountEqual(OPERATIONS, ids)
         self.assertEqual(API_VERSION, spec["info"]["version"])
+        candidates = {"ok": True, "q": "food permits", "state": "quiet", "count": 0, "series": []}
+        send, _ = fake({f"{B}/crawler/series?q=food+permits&state=quiet": (200, candidates)})
+        self.assertEqual(Tickerz(send=send).list_crawler_series(q="food permits", state="quiet"), candidates)
         send, seen = fake({f"{B}/indices/MINTS": (200, fixture("mints")), f"{B}/indices/nope": (404, {"title": "Not listed", "status": 404, "detail": "no index nope"})})
         tz = Tickerz(send=send)
         self.assertEqual(tz.base_url, B)
