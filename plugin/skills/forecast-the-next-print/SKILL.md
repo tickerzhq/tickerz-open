@@ -7,19 +7,21 @@ description: Forecast the next number of a Tickerz index, or read the forecast e
 
 ## The engine's range (read only)
 
-MCP `get_index` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}`. The `engine` field:
+Use MCP `get_index` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}`. Check `engine` and `engine.next` before quoting a range. If either is null, say that no next forecast is available.
 
-- `next`: `period`, `p10`, `p50`, `p90`. Say it as "likely X, 8 in 10 between p10 and p90".
-- `newest`: the newest number against the range given before it came in: `where` (`below`, `inside`, `above`) and `one_in` ("about 1 in N").
-- `record`: `scored` and `inside_80`, the live record.
+- Give `next.period`, the median `p50` and the 80% range from `p10` to `p90` in the index's unit. The range is an estimate.
+- For the last outcome use `newest.where` and `newest.one_in` when available. For the scored record, give `record.scored` and `record.inside_80`.
+- When `engine.receipt_url` is present, fetch it to check the forecast. Match `receipt.ticker` and `receipt.period` to the forecast. Read `receipt.output` using its `decimals`. If the receipt is unavailable, say so.
+- Check `receipt.model_version` against `model_version` at https://tickerz.com/data/engine.json only for the same run. Match `made_at`, ticker and forecast period first. If the file has advanced, say that the earlier run could not be checked against this file. `issued_at` dates the receipt and can be later than the forecast.
+- A signed forecast receipt records an estimate. It remains `display_only` and cannot verify an observed number or settle a market. Use MCP `get_report` for the observed number.
 
-It is display only: never a printed, signed or settled number, and never advice. Every index's range: https://tickerz.com/forecast. Tickerz Forecast v1, the open baseline, runs in full in https://github.com/tickerzhq/tickerz-open (`models/forecast.py`, record in `forecasts/`).
+See available ranges at https://tickerz.com/forecast. Some indexes have too little history for a forecast. The open baseline runs in https://github.com/tickerzhq/tickerz-open (`models/forecast.py`, record in `forecasts/`).
 
 ## Call it in the Arena (writes)
 
 1. MCP `arena`: each open question with its period, the level it is called against, and when forecasts close (when the period called begins). `arena` with `id` gives one question; forecasts are listed only after it closes.
-2. Ask the person for their number and handle. Do not submit a number they did not give.
-3. MCP `submit_forecast` with `ticker` (or `question_id`), `handle` (3 to 20 letters, digits or underscores) and `value` in the index's unit. The first forecast under a new handle returns `handle_key` once: tell the person to keep it secret and send it with later forecasts. One forecast per handle per question; the latest before close stands.
+2. Get explicit consent before sending the number, handle and question. Explain that the handle and forecast become public after close and a later entry replaces the previous one. Only submit the forecast the person approved.
+3. MCP `submit_forecast` with `ticker` (or `question_id`), `handle` (3 to 20 letters, digits or underscores) and a nonnegative `value` in the index's unit. The first forecast under a new handle returns `handle_key` once: tell the person to keep it secret and send it with later forecasts. One forecast per handle per question; the latest before close stands.
 
 Graded on the number as first published: `100 * max(0, 1 - abs(percent error) / 25%)`, rounded. Standings rank handles with 3 or more graded. Points only: no money, no prizes.
 
