@@ -126,6 +126,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`cosigns/`](cosigns), [`disputes/`](disputes) | Its output: one file per co-signed report, one per disagreement | Daily |
 | [`src/`](src), [`scripts/`](scripts) | The $MINTS counter, the daily seal check, the mirror, and the retired $GIGS and $WAGE math kept as history | `npm run verify`, `mints`, `gigs` |
 | [`prints/`](prints), [`daily-proofs/`](daily-proofs) | The settlement files and daily proofs, mirrored from tickerz.com | Twice a day (`mirror.yml`) |
+| [`snapshots/`](snapshots) | Unsigned counts from three city datasets, with a dated copy and a [recount command](#city-source-snapshots) | Daily (`source-snapshots.yml`) |
 | [`models/`](models), [`forecasts/`](forecasts) | Tickerz Forecast v1, the open forecast baseline, and its live record | Daily (`forecast.yml`) |
 | [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
 | [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |
@@ -224,6 +225,28 @@ Raw files: `https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/prints
 **44,323 is the earlier observation.** The [00:18 UTC copy on December 9](https://github.com/tickerzhq/tickerz-open/commit/c82b104b54f51a77e2b3601016ccebeef5210a64) recorded it before settlement. Its line in `prints/MINTS.csv` stays unchanged with empty `settlement_value` and `proof_day` fields. Never substitute `value` for a blank settlement. By 00:46 UTC the [forecast job's last observed count](https://github.com/tickerzhq/tickerz-open/blob/483c7a1e6e0f412cb3cca6826a58e16a365ffbbb/forecasts/latest.json#L10580-L10586) was 45,107. The seal followed at 12:40 UTC. The snapshots do not identify the 784 individual transactions behind the difference.
 
 The mirror reports both counts in a warning on each run. It checks both exact lines, the saved recount and the seal before it writes any file. Missing, repeated or changed evidence stops the run. Only when the oldest period in the source file moves past December 8 may the source omit that line. The mirror keeps the original line and continues checking the local evidence. For new $MINTS days the mirror waits for a settlement value and a proof day before saving the first line.
+
+## City source snapshots
+
+[`snapshots/latest.json`](snapshots/latest.json) holds the last successful read of three [CC0](https://creativecommons.org/publicdomain/zero/1.0/) datasets. [Dated copies](snapshots/) keep the counts as each city showed them at the time of the read. The cities can add or revise rows later. These are unsigned observations for checking sources. They cannot settle a market. The indexes apply their own release rules.
+
+| Code | Publisher and dataset | Date column |
+| --- | --- | --- |
+| PERM | [New Orleans, Permits](https://data.nola.gov/d/rcm3-fn58) | `filingdate` |
+| STRPA | [New Orleans, Short-Term Rental Permit Applications](https://data.nola.gov/d/en36-xvxg) | `application_date` |
+| ROBO | [Los Angeles, RAMP Open Bid Opportunities](https://data.lacity.org/d/hf3r-utnq) | `bidpost` |
+
+Each read selects just the date column for the 60 calendar days preceding the UTC read date. Each row counts once on the date the city gives it, without a time zone conversion. The file stores only the dataset ID, code, UTC read time, the SHA-256 of the decoded HTTP body, total row count and daily counts. Missing dates stay absent. The job runs at 03:23 UTC. If a response is empty, malformed, reaches the 50,000-row limit or fails to arrive, the job fails and all three previous read times stay in place.
+
+Run with Node 24 from this checkout. No install or key is needed.
+
+```sh
+node scripts/source-snapshots.ts verify  # offline, check the archive, totals and latest copy
+node scripts/source-snapshots.ts check   # reread the latest window from each publisher
+node scripts/source-snapshots.ts check 2026-12-13  # check an earlier snapshot
+```
+
+`check` prints the exact source URLs. It exits with an error on any difference in response bytes or counts, and reports each changed day as saved count followed by current count. A change to JSON formatting alone can change the hash. For the revision history, compare two dated files or inspect [the commits](https://github.com/tickerzhq/tickerz-open/commits/main/snapshots/latest.json).
 
 ## Recompute $MINTS
 
@@ -327,7 +350,7 @@ The tests run the $MINTS counter against a fake chain (UTC day edges, failed and
 Report a security problem to desk@tickerz.com, not in an issue: [SECURITY.md](SECURITY.md) has the scope, what happens next and how to verify a signed report. In this repo:
 
 - Every action in `.github/workflows` is pinned to a full commit SHA, with its version in a comment. npm installs with `npm ci` from the lock file; the forecast installs its Python packages with `pip install --require-hashes` from files that pin every package and the sha256 of each file (`models/requirements*.txt`, written by pip-compile from the `.in` files).
-- Each workflow's token has the least it needs. Only the three jobs that commit their own folders (cosign, forecast, mirror) can push, each one run at a time; uptime can open and close its own issue; everything else only reads.
+- Each workflow's token has the least it needs. The cosign, forecast, mirror and city snapshot jobs can push their updates. Each runs one at a time. Uptime can open and close its own issue.
 - CodeQL scans the TypeScript, the Python and the workflows on every pull request, on code pushed to main and weekly. OpenSSF Scorecard grades the setup weekly and publishes the badge above.
 - Dependabot proposes updates to the npm and pip packages and the actions every week, grouped, once a release is 7 days old.
 
@@ -354,6 +377,7 @@ scripts/
   count-mints.ts    npm run mints: recount $MINTS from the chain and set it beside the print.
   recompute-gigs-wage.ts  npm run gigs: recompute $GIGS and $WAGE for a day from the chain.
   mirror.ts         The twice-daily mirror of the prints and daily proofs. node scripts/mirror.ts
+  source-snapshots.ts  Count public city rows, verify saved totals or compare them to a new read.
   test-all.ts       npm test: runs every file in test/.
 test/               Plain-assert tests, no network. Most are copied from Tickerz's own suite.
   *.property.test.ts   Property tests (fast-check) for the recount and the seal check.
