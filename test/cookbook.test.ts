@@ -15,6 +15,7 @@ import { settleRows } from "../cookbook/which-tickers-can-list/which-can-list";
 import { canonicalJson as oracleCanonicalJson } from "../oracle/src/lib/oracle/canonicalCore";
 import { base58Encode } from "../oracle/src/lib/solanaTx";
 import { copyProblems } from "./skill-rules";
+import { replay, vote } from "../cookbook/transfer-forecast/replay";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const cookbook = path.join(root, "cookbook");
@@ -30,13 +31,14 @@ const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook,
 const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).sort();
 const CODE = /\.(ts|py|sh)$/;
 
-check("nine recipes, each a folder with a README and code", () => {
+check("ten recipes, each a folder with a README and code", () => {
   assert.deepEqual(recipes, [
     "check-a-signed-report",
     "claude-mcp-connector",
     "openai-responses-mcp",
     "python-stdlib",
     "readme-badge",
+    "transfer-forecast",
     "typescript-sdk",
     "verify-a-day",
     "verify-settlement",
@@ -65,6 +67,27 @@ check("no recipe holds a key: no sk- token, no key assigned in code", () => {
       assert.ok(!/(API_KEY|api_key)\s*=\s*["'][^"'$]{8,}["']/.test(text), `${r}/${f}`);
     }
   }
+});
+
+check("transfer: exclude a whole publisher, count each remaining portal once and keep the control", () => {
+  const fit = { n: 8, base: 20, blend: 10 };
+  const sources = ["a", "a", "b", "c", "d"].map(domain => ({
+    ticker: domain, domain, history_sha256: "", fit: { weekday: fit, weekend: fit },
+  }));
+  assert.deepEqual(vote(sources, "a", "weekday"), { yes: 3, no: 0, method: "blend" });
+  assert.equal(vote(sources.slice(0, 4), "c", "weekday").method, "base");
+  const packet: Parameters<typeof replay>[0] = { sources, test: ["2026-09-01", "2026-09-02"], lagDays: 7 };
+  const points: [string, number][] = Array.from({ length: 50 }, (_, i) => {
+    const date = new Date(Date.UTC(2026, 8, 1 - 49 + i));
+    return [date.toISOString().slice(0, 10), date.getUTCDay() === 2 ? 9 : 1];
+  });
+  const history = { publisher: "https://a/rows", points };
+  const result = replay(packet, history);
+  assert.deepEqual(result.score, { n: 1, base: 96, alwaysBlend: 48, transfer: 48 });
+  points[43][1] = 123;
+  assert.deepEqual(replay(packet, history), result);
+  assert.throws(() => replay(packet, { ...history, points: points.slice(-20) }), /No test days/);
+  assert.throws(() => replay(packet, { ...history, points: [...points, points[49]] }), /increasing/);
 });
 
 check("every Python recipe parses", () => {
