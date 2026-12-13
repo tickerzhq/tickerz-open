@@ -9,11 +9,9 @@ Tickerz publishes the number and never runs the market: it takes no bets and hol
 
 ## 1. May a market be built on it?
 
-Read it, never assume it. Today's answer is in the record:
-
-- MCP `get_rule` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}/rule`: source, query, transform, cadence, unit, rounding, revision policy, settlement rights with the terms page and the quoted clause, `version`, `hash` (sha256 of the canonical JSON) and `settleable`. A rule is never edited; a change is a new version with the date it applies from.
-- Every index at once: the `rules` block of https://tickerz.com/.well-known/tickerz-signer.json (`settleable`, `rights`, `version`, `hash`). Runnable: `npx tsx cookbook/which-tickers-can-list/which-can-list.ts` in https://github.com/tickerzhq/tickerz-open.
-- `settleable: false` means display only: the source's terms or the grade do not allow settlement. Say so and stop.
+- Use MCP `list_feeds` for the current list. Read `settleable`, `settle_reason` and `recounted_in_public` for the ticker. A signature or a Solana feed alone grants no settlement rights.
+- Check MCP `get_rule` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}/rule`. Read `current.settleable`, the source terms, grade, precision and revision policy. If settlement is disallowed or the rule cannot be checked, stop.
+- Record `current.version`, `hash` and the dates in `versions`. Check the rule in force for the contracted period. A new version can change rights. Follow the venue's terms and any licensing requirements.
 
 ## 2. The market
 
@@ -22,9 +20,12 @@ Read it, never assume it. Today's answer is in the record:
 
 ## 3. The number it settles on
 
-- Settle on the number as first published: `settlement_value` in the index's `days[]` (`GET https://tickerz.com/api/v1/indices/{ticker}`, MCP `get_index`), and column `settlement_value` of `history.csv`. A later revision by the source is shown beside it, never over it. Months loaded as history carry a note and no `settlement_value`: do not settle on those.
-- The signed report for the print: MCP `get_report`. Check it with the `verify-a-tickerz-number` skill. It is final 24 hours after the recount co-signs it with no dispute.
-- On Solana: MCP `list_feeds` gives each feed's account, status, and `live` (whether the program is written to yet). Feed accounts and the program id are also in `tickerz-signer.json` under `solana`. Before `live`, settle from the signed report.
+1. Read `settlement_value` for the contracted period in MCP `get_index` (`days[]`) or `history.csv`. Keep revisions separate. Stop if the period is still counting or the value is missing, including history loaded without an original reading.
+2. Use MCP `get_report` with `ticker` and the exact `period` (`YYYY-MM-DD`, a month as `YYYY-MM-01`). Verify the signatures with `verify-a-tickerz-number`. Check the ticker, period, scaled value, rule version and hash against the contract. Require `report.settleable` to be true.
+3. Read recent recounts with MCP `signed_numbers` filtered by `ticker`. Match the period and `report_hash` to the report's `hash`. Stop on a disputed or provisional report, a mismatch or missing evidence. An elapsed window or co-signature alone never establishes finality. Require a signed `final` report or a verified `corrected` replacement under the contract.
+4. If MCP `check_number` includes `verification`, require `settlement_eligible` to be true. A matching claim or a successful forecast carries no settlement rights. When evidence conflicts, report the conflict and follow the contract's fallback.
+
+On Solana, MCP `list_feeds` gives the program's `live` flag and each feed's account when present. Neither proves the requested report is final.
 
 ## Rules
 

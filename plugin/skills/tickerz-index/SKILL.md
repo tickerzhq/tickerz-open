@@ -5,25 +5,42 @@ description: Read Tickerz indexes and answer with the number, its unit, its peri
 
 # Tickerz indexes
 
-Tickerz publishes 50 live indexes, each counted from a named public source under a fixed rule, in nine families: Vice, Hard times, Mind, Streets, Wild, Net, Planet, Markets and Power. The human ones lead: $GOON (porn among the web's top 1,000 sites), $LONELY, $TILT (New York phone bets), $BROKE (debt collector complaints), $SHELTER (the New York City shelter census), $EVICTED and more. The list is at https://tickerz.com/x. Use the `tickerz` MCP tools; no key is needed.
+Use MCP `list_indices` for the current index list and https://tickerz.com/x for the pages. No key is needed.
 
-## Which tool
+## Read a number or check a claim
 
-- A question in plain words and you do not know the index: `find_index` first ("how many Americans feel lonely", "is NYC eviction rising"). An empty answer means no index measures it.
-- Where things stand across all indexes: `list_indices`.
-- One index, its recent periods and its newest complete number: `get_index` (for example `SHELTER`, `TILT`, `JOBS`). Its `engine` field is the forecast: the likely range of the next number, and how unusual the newest one was ("about 1 in N"). Display only, never a settled number.
-- How an index is counted, and whether a market may settle on it: `get_rule`.
-- The signed report behind a print: `get_report`. Only $LAYOFFS, $JOBS, $UNEMP, $CPI, $CORECPI and $MINTS are signed today; for any other index say plainly that none exists. Every feed and its status at once: `list_feeds`.
-- A market question ready to paste for an index's next print: `get_listing_kit` ($LAYOFFS and $MINTS).
+- For a question, use MCP `number` with `{"question":"BIGQUAKE in November 2026","explain":true}`. Include the time in `question`. Optional `explain` adds an explanation where receipts exist. Check that the source, period and what the index counts fit the question.
+- For a claim, use MCP `check_number` with `{"ticker":"BIGQUAKE","claim":"161","period":"2026-11"}`. The claim is text. A month takes `YYYY-MM`, a day takes `YYYY-MM-DD`. Omit `period` for the newest complete period.
+- Without a ticker, use MCP `check_number` with `{"question":"US jobless claims","claim":"230k","period":"2026-11-28"}`. Check the returned ticker and period, including any `period_note`. The verdict compares the claim with the number as first published and the number now. Say which matched and whether it took rounding. Treat `unverified` as inconclusive.
+- To compare candidate indexes use MCP `find_index` with `question`. For recent periods and the next forecast use MCP `get_index` with `ticker`. A factory series can answer `number` with a count and its crawler page. Cite that page without claiming a signed report.
+
+## Read verification on MCP `number` and MCP `check_number`
+
+- `verification.period_complete` says whether the period finished counting. On `check_number`, `provisional` refers to that period.
+- `verification.report_final` says whether a signed final or corrected report stands. A complete period can have a provisional report.
+- If `verification.disputed` is true, flag the dispute and cite `verification.dispute_url`. A null or missing flag means unknown.
+- Only `verification.settlement_eligible` set to true indicates that the signed rule allows this report to settle. A claim can match even if the report cannot settle.
+
+## Check the report
+
+Use MCP `list_feeds` for current coverage. Read `signed_by_oracle`, `recounted_in_public` and `settleable` separately. The latest feed status covers only its own period.
+
+Use MCP `get_report` with `ticker` and the exact `period` (a month starts on `YYYY-MM-01`). For recent recounts use MCP `signed_numbers` with `ticker`. Match the ticker, period and `report_hash` to the report's `hash`. Never use a disputed report for settlement. Compare the rule in the signed report with MCP `get_rule` before discussing settlement.
+
+## Other tools
+
+Get explicit consent before submitting a forecast or sending a request for a new number.
+
+- A market question ready to paste for an index's next print: `get_listing_kit` with `ticker`. Say when it returns `no_kit`.
 - Call the next number for points in the Arena: `arena`, then `submit_forecast`. Points only, no money.
-- Ask for a number Tickerz does not publish yet: `name_a_number`. Tickerz answers within 48 hours with a ticker or the reason it cannot be built.
+- Use `name_a_number` only with permission to send the proposed request. The published response target is 48 hours. Check the actual outcome before reporting it.
 - What is unusual in crypto or US stocks right now: `board`, then `asset` for one name, `base_rate` and `receipts` for how past spikes turned out. The Terminal's 0 to 100 score is the unusual trading score: how unusual today's trading is for that asset, not whether it is good.
 
 ## How to answer
 
-1. Lead with the number, its unit and its period: "83,508 people. New York City shelter census, Nov 17."
-2. Name the index with its ticker in code style (`$SHELTER`) and link its page, `https://tickerz.com/x/<ticker in lowercase>`.
-3. For US government series, say whether the number is as first published or revised since. Markets usually settle on the first published number, and Tickerz keeps it.
+1. Lead with the number, its unit, period and source.
+2. Name the index with its ticker in code style (`$SHELTER`) and link the page in the answer.
+3. Say whether a number was revised. Keep the value as first published beside the revision.
 4. If the current period is still being counted, say so and give the last complete period instead of the partial count.
 5. $OD (overdose deaths) is shown, never called or bet on.
 6. Never present an index or a score as a price or as advice to trade.
