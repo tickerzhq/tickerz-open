@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### City source snapshots
+
+- [Daily counts from three city datasets](README.md#city-source-snapshots) can be checked against the publishers with Node 24. Each successful run saves a dated copy under `snapshots/`. The counts are unsigned.
+
 ### Mirror
 
 - $MINTS now waits for a settlement value and a proof day before adding a new period. The [December 8 observation and settlement](README.md#mints-on-december-8-2026) remain separate. The mirror checks the evidence for both and warns on each run. It checks all downloads before writing any files.
