@@ -3110,7 +3110,7 @@
         ],
         "summary": "The Arena",
         "operationId": "getArena",
-        "description": "Every open question with its forecast count, the newest closed ones with the Arena number and the number as first published once it lands, and the standings (mean points over graded questions, ranked from 3 graded). No forecast is shown before its question closes. Same data as the MCP tool arena.",
+        "description": "Every open question with its forecast count, the newest closed ones with the Arena number and the number as first published once it lands, and the standings (mean points over graded questions, ranked from 3 graded). No forecast is shown before its question closes. Same data as the MCP tool get_forecast_questions.",
         "responses": {
           "200": {
             "description": "open, recent and standings",

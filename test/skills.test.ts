@@ -64,7 +64,7 @@ check("every skill file follows the copy rules", () => {
 });
 
 check("every MCP tool a skill names is a tool the Tickerz server lists", () => {
-  const tools = new Set(["number", "check_number", "signed_numbers", "verify_close", "find_index", "list_indices", "get_index", "get_rule", "get_report", "list_feeds", "get_listing_kit", "name_a_number", "arena", "submit_forecast", "get_question", "open_questions", "board", "asset", "base_rate", "receipts", "methodology"]);
+  const tools = new Set(["board", "asset", "base_rate", "receipts", "open_questions", "get_question", "get_forecast_questions", "submit_forecast", "number", "find_index", "list_indices", "get_index", "get_listing_kit", "name_a_number", "get_rule", "get_report", "check_number", "list_feeds", "compare", "verify_close", "signed_numbers", "get_long_term_forecasts", "research", "connections", "search_community_tickers", "methodology"]);
   for (const f of folders) {
     const text = readFileSync(path.join(skillsDir, f, "SKILL.md"), "utf8");
     for (const m of text.matchAll(/MCP `([a-z_]+)`/g)) assert.ok(tools.has(m[1]), `${f}: MCP tool ${m[1]}`);
@@ -122,6 +122,15 @@ check("both lookup guides distinguish period, report, dispute and eligibility, i
 check("write instructions require consent before calling either write tool", () => {
   for (const name of ["forecast-the-next-print", "request-a-new-number"]) {
     assert.match(skill(name), /explicit consent before/i);
+  }
+});
+
+check("Arena examples use the advertised read tool and keep submission separate", () => {
+  for (const name of ["tickerz-index", "forecast-the-next-print"]) {
+    const text = skill(name);
+    assert.ok(text.includes("`get_forecast_questions`"));
+    assert.ok(text.includes("`submit_forecast`"));
+    assert.ok(!text.includes("`arena`"));
   }
 });
 
