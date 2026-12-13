@@ -8,6 +8,8 @@
  * Nothing here writes. Partial days are dropped here, never scored: a source's newest dates that are still filling
  * in (trailingPartial) and any date on or after today for a daily source.
  */
+import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
+import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
 import { fetchBytes, readCfpbWeekly, readCrux, readLonely, readMentalHealthVisits, readNics, readNySports, readOverdose, readShelter, readTexasReceipts, type BytesGetter, type HumanCtx } from "./human";
 import { readCloseApproaches, readCo2Monthly, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
@@ -200,17 +202,17 @@ export function sumFees(series: Map<string, number>[], today: string, since: str
 /**
  * The Department of Labor's ETA 539 file: one row per state per week. Columns are found by the header (st, rptdate,
  * c3), never by position. rptdate is the week ending Saturday; c3 is the state's initial claims. A national week is
- * the sum of c3 over its rows, for weeks from `since`. The file fills in state by state, so a week counts only when
- * it has rows from as many jurisdictions as the most common count among the weeks read (53: the 50 states, DC,
- * Puerto Rico and the Virgin Islands); a week with fewer is still filling and is dropped.
+ * the sum of c3 from every named jurisdiction. The sample mode retains the modal coverage estimate for
+ * comparing partial extracts. Only national mode may supply the production reader.
  */
-export function parseDolClaims(text: string, since: string): Map<string, number> {
+export function parseDolClaims(text: string, since: string, mode: "sample" | "national" = "sample"): Map<string, number> {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const head = csvFields(lines[0] ?? "").map((h) => h.trim().toLowerCase());
   const iSt = head.indexOf("st");
   const iWeek = head.indexOf("rptdate");
   const iIc = head.indexOf("c3");
   if (iSt < 0 || iWeek < 0 || iIc < 0) throw new SourceError("dol_columns_missing");
+  if ([iSt, iWeek, iIc].some(i => head.lastIndexOf(head[i]) !== i)) throw new SourceError("dol_columns_duplicate");
   // One figure per state per week. A repeated row with the same figure is ignored; a state listed twice with two
   // different figures makes the week unreadable, so it is dropped rather than counted twice.
   const weeks = new Map<string, { byState: Map<string, number>; conflict: boolean }>();
@@ -223,8 +225,13 @@ export function parseDolClaims(text: string, since: string): Map<string, number>
     const st = (f[iSt] ?? "").trim().toUpperCase();
     const raw = (f[iIc] ?? "").trim();
     const ic = Number(raw);
-    if (!st || raw === "" || !Number.isFinite(ic)) continue;
     const w = weeks.get(week) ?? { byState: new Map<string, number>(), conflict: false };
+    if (mode === "national" && (!st || !/^\d+$/.test(raw))) {
+      w.conflict = true;
+      weeks.set(week, w);
+      continue;
+    }
+    if (!st || raw === "" || !Number.isFinite(ic)) continue;
     const prev = w.byState.get(st);
     if (prev === undefined) w.byState.set(st, ic);
     else if (prev !== ic) w.conflict = true;
@@ -238,10 +245,10 @@ export function parseDolClaims(text: string, since: string): Map<string, number>
   for (const [size, n] of freq) if (n > best || (n === best && size > full)) { full = size; best = n; }
   const out = new Map<string, number>();
   for (const [week, w] of [...weeks].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
-    if (w.conflict || w.byState.size < full) continue;
+    if (w.conflict || (mode === "national" ? !claimsSaturday(week) || !fullClaimsWeek(w.byState) : w.byState.size < full)) continue;
     let total = 0;
     for (const v of w.byState.values()) total += v;
-    out.set(week, Math.round(total));
+    if (mode === "sample" || Number.isSafeInteger(total)) out.set(week, Math.round(total));
   }
   return out;
 }
@@ -319,10 +326,15 @@ export async function readSource(
       // $GIGS and $WAGE, retired: their reader was removed on Nov 18 2026, so nothing reads this kind.
       throw new SourceError("base_x402_retired");
     case "dol_claims": {
-      const res = await ctx.get("https://oui.doleta.gov/unemploy/csv/ar539.csv", {}, { timeoutMs: LARGE_FILE_TIMEOUT_MS });
+      const res = await ctx.get(CLAIMS_FILE, {}, { timeoutMs: LARGE_FILE_TIMEOUT_MS });
       if (res.status !== 200) throw new SourceError(`dol_http_${res.status}`);
-      // A week keyed by a Saturday still to come is never counted (completeDays drops today and later).
-      return completeDays(parseDolClaims(res.text, since), today, def.trailingPartial);
+      // The compiled rule checks the number of rows. Check their identities independently.
+      const check = completeDays(parseDolClaims(res.text, since, "national"), today, 0);
+      const weeks = countClaims(res.text, { since, today });
+      if (!weeks.size || weeks.size !== check.length || check.some(row => weeks.get(row.period) !== row.value)) {
+        throw new SourceError("dol_counter_mismatch");
+      }
+      return completeDays(weeks, today, def.trailingPartial);
     }
     case "bls":
       // All four series go out in one POST from the cron (bls.ts). A call here would spend four queries.
