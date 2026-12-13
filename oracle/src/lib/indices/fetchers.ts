@@ -263,7 +263,7 @@ export function completeDays(series: Map<string, number>, today: string, trailin
 
 export async function readSource(
   def: IndexDef,
-  ctx: { now: number; get: Getter; window?: number; /** For files that are not text. */ bytes?: BytesGetter; /** Periods already on file. */ have?: ReadonlySet<string>; /** For a source that answers only a POST ($DEFENSE). */ post?: Poster; /** JSON RPC over POST, for the chain readers (fx.ts); fetch when not given. */ rpc?: RpcPost; /** One day to read, for a reader that can (fx.ts); the backfill names them. */ day?: string },
+  ctx: { now: number; get: Getter; window?: number; /** For files that are not text. */ bytes?: BytesGetter; /** Periods already on file. */ have?: ReadonlySet<string>; /** For a source that answers only a POST ($DEFENSE). */ post?: Poster; /** JSON RPC over POST, for the chain readers (fx.ts); fetch when not given. */ rpc?: RpcPost; /** One period for the Oracle or backfill (FX day or EDGAR week ending Saturday). */ day?: string },
 ): Promise<Observation[]> {
   const today = dayOf(ctx.now);
   const window = ctx.window ?? def.window;
@@ -391,9 +391,9 @@ export async function readSource(
     case "fda_clearances":
       return readFdaClearances(f, human);
     case "edgar_8k_item":
-      return readEdgarItem(f, human);
+      return readEdgarItem(f, human, ctx.day);
     case "edgar_text":
-      return readEdgarText(f, human);
+      return readEdgarText(f, human, ctx.day);
     case "dam_hubs":
       return readDamHubs(f, human);
     case "ercot_gis_queue":
