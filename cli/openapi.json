@@ -3,7 +3,7 @@
   "info": {
     "title": "Tickerz API",
     "version": "1.5.0",
-    "description": "Tickerz is the reference layer for reality, for people, AI, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 only. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 only. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read is free with no key except four, tagged Machine tier: getHistory $0.02, getBoardAt $0.01 and getReceiptsFull $0.05 a call, and getGym $0.05 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -38,6 +38,10 @@
     {
       "name": "Oracle",
       "description": "The signed record: every feed, and every signed number with its recount status. One index's report and rule are under Index."
+    },
+    {
+      "name": "Crawler",
+      "description": "Daily candidate series counted from publisher datasets."
     },
     {
       "name": "Terminal"
@@ -129,7 +133,7 @@
         ],
         "summary": "Answer a question about a number",
         "operationId": "getNumber",
-        "description": "Any question about a number in plain words, answered with the number, its period, its source, when Tickerz recorded it, the number as first published and any revision, the signed report when the print is signed, and the engine's next range (display only). Time words are read: an ISO day, a month (2026-10, Oct 2026), yesterday, last week; \"as first published\" returns that number as value. When no index counts it, status is no_ticker and start says how to have one built. Same as the MCP tool number. Read only. Tickerz keeps no record of who asked.",
+        "description": "Any question about a number in plain words, answered with the number, its period, its source, when Tickerz recorded it, the number as first published and any revision, the signed report when the print is signed, verification (disputes, finality and settlement eligibility), and the engine's next range (display only). Time words are read: an ISO day, a month (2026-10, Oct 2026), yesterday, last week; \"as first published\" returns that number as value. When no index counts it, status is no_ticker and start says how to have one built. Same as the MCP tool number. Read only. Tickerz keeps no record of who asked.",
         "parameters": [
           {
             "name": "q",
@@ -390,6 +394,104 @@
         "security": []
       }
     },
+    "/crawler/series": {
+      "get": {
+        "tags": ["Crawler"],
+        "summary": "Find candidate daily series",
+        "operationId": "listCrawlerSeries",
+        "description": "Search candidate series counted from public datasets, with the publisher link, counting rule, usage rights when known, and recent counts. These series are separate from the published Oracle indexes. No key, 30 requests per minute per address.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "schema": { "type": "string", "maxLength": 200 },
+            "description": "Search text. Omit for the newest matches."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "schema": { "type": "string", "enum": ["live", "quiet", "all"], "default": "live" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 100 matching series",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": ["ok", "q", "state", "count", "series"],
+                  "properties": {
+                    "ok": { "const": true },
+                    "q": { "type": "string" },
+                    "state": { "type": "string", "enum": ["live", "quiet", "all"] },
+                    "count": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": ["id", "domain", "resource", "name", "url", "state", "points", "page"],
+                        "properties": {
+                          "id": { "type": "string" },
+                          "domain": { "type": "string" },
+                          "resource": { "type": "string" },
+                          "name": { "type": "string" },
+                          "url": { "type": "string", "format": "uri" },
+                          "code": { "type": ["string", "null"] },
+                          "field_label": { "type": ["string", "null"] },
+                          "state": { "type": "string" },
+                          "why": { "type": ["string", "null"] },
+                          "rule": { "type": ["string", "null"] },
+                          "rights": { "type": ["string", "null"] },
+                          "rights_url": { "type": ["string", "null"], "format": "uri" },
+                          "recount": { "type": ["string", "null"] },
+                          "last_day": { "type": ["string", "null"], "format": "date" },
+                          "last_n": { "type": ["integer", "null"] },
+                          "days_seen": { "type": "integer" },
+                          "points": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [{ "type": "string", "format": "date" }, { "type": "integer" }],
+                              "minItems": 2,
+                              "maxItems": 2
+                            }
+                          },
+                          "no_calls": { "type": "boolean" },
+                          "notice": { "type": ["string", "null"] },
+                          "checked_at": { "type": "string", "format": "date-time" },
+                          "found_at": { "type": ["string", "null"], "format": "date-time" },
+                          "page": { "type": "string" }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid search text or state",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" },
+          "500": { "$ref": "#/components/responses/ServerError" },
+          "503": {
+            "description": "Crawler data is currently unavailable",
+            "content": {
+              "application/problem+json": {
+                "schema": { "$ref": "#/components/schemas/Problem" }
+              }
+            }
+          }
+        }
+      }
+    },
     "/indices/{ticker}": {
       "get": {
         "tags": [
@@ -466,7 +568,7 @@
         ],
         "summary": "One index as CSV",
         "operationId": "getIndexHistoryCsv",
-        "description": "Every complete period of one index, oldest first: the level, the number as first published, which settles, whether the source revised it later, and the proof. A level a source's terms keep out of the API is empty. A period with no proof yet leaves the proof columns empty.",
+        "description": "Every complete period of one index, oldest first: the level, the number as first published, whether the source revised it later, and the proof. A level a source's terms keep out of the API is empty. A period with no proof yet leaves the proof columns empty.",
         "parameters": [
           {
             "name": "ticker",
@@ -743,7 +845,7 @@
         ],
         "summary": "Check a claimed number against the record",
         "operationId": "checkNumber",
-        "description": "Number Check: does a claimed number match what Tickerz recorded for that period? Name the index by ticker, or by q, a plain question ranked as /indices/search ranks it. Returns the number on record, the number as first published (first_print, which settles) and any revision, verdict (match: equal at the index's own decimals; match_rounded: the claim was written with fewer digits and the recorded number rounds to it; no_match, with difference and difference_pct; unverified: no match with the number now, and the number as first published could not be read just now), matches (first_print, revised, both or recorded), rounding, the source, the rule version and hash, the signed oracle report's hash and status when the print is signed, and the index page. Indexes Tickerz carries only; a source whose terms keep its levels out of the API answers withheld. Read from stored copies. Same as the MCP tool check_number.",
+        "description": "Number Check: does a claimed number match what Tickerz recorded for that period? Name the index by ticker, or by q, a plain question ranked as /indices/search ranks it. Returns the number on record, the number as first published (first_print) and any revision, verdict (match: equal at the index's own decimals; match_rounded: the claim was written with fewer digits and the recorded number rounds to it; no_match, with difference and difference_pct; unverified: no match with the number now, and the number as first published could not be read just now), matches (first_print, revised, both or recorded), rounding, the source, the rule version and hash, the signed oracle report's hash and status when the print is signed, and the index page. The verdict compares numbers only. Read verification for disputes, finality and settlement eligibility. Indexes Tickerz carries only; a source whose terms keep its levels out of the API answers withheld. Read from stored copies. Same as the MCP tool check_number.",
         "parameters": [
           {
             "name": "ticker",
@@ -803,6 +905,13 @@
                     },
                     "period": {
                       "type": "string"
+                    },
+                    "provisional": {
+                      "type": "boolean",
+                      "description": "Whether the period is still counting. See verification for the report's status."
+                    },
+                    "verification": {
+                      "$ref": "#/components/schemas/NumberVerification"
                     },
                     "verdict": {
                       "type": "string",
@@ -1725,7 +1834,7 @@
           "Status"
         ],
         "summary": "Public Terminal health",
-        "description": "ok, degraded, or halted from Terminal freshness, receipt clocks and proofs. HTML twin at /status.",
+        "description": "Reader health is reported in state and background job health in jobs_state. HTML twin at /status.",
         "operationId": "getStatus",
         "responses": {
           "200": {
@@ -3583,9 +3692,9 @@
         "tags": [
           "Oracle"
         ],
-        "summary": "Every signed number and its recount status",
+        "summary": "Recent signed readings and their recount status",
         "operationId": "listSignedNumbers",
-        "description": "Every number the Tickerz Oracle has signed, newest period first, as https://tickerz.com/signed and the MCP tool signed_numbers show them: ticker, period, value, recount_status (signed, recounted, final, corrected or disputed), report_status, published_at, dispute_window_ends_at, report_hash, report_url, rule_url, recount_url, dispute_url, solana_tx and the index page. counts gives how many are signed, recounted and final. The full report of one number: GET /indices/{ticker}/report. Read from a stored copy; read_at says when.",
+        "description": "Recent readings the Tickerz Oracle has signed, newest period first, as https://tickerz.com/signed and the MCP tool signed_numbers show them: ticker, period, value, recount_status (signed, recounted, final, corrected or disputed), report_status, published_at, dispute_window_ends_at, report_hash, report_url, rule_url, recount_url, dispute_url, solana_tx and the index page. counts covers the stored window of up to 200 report rows before ticker and limit filters. The full report of one number: GET /indices/{ticker}/report. Read from a stored copy; read_at says when.",
         "parameters": [
           {
             "name": "ticker",
@@ -4181,11 +4290,56 @@
         "properties": {
           "state": {
             "type": "string",
+            "description": "Reader health from Terminal freshness, receipt clocks and proofs. This is the field used to set the HTTP status.",
             "enum": [
               "ok",
               "degraded",
               "halted"
             ]
+          },
+          "jobs_state": {
+            "type": "string",
+            "description": "Background job health from the hourly watcher. ok means the current watcher found no late or failing jobs. degraded means it found either. stale means the last reported watcher result is over 150 minutes old. unknown means there is no usable watcher result. Read jobs.checked_at for the watcher's timestamp when available.",
+            "enum": [
+              "ok",
+              "degraded",
+              "stale",
+              "unknown"
+            ]
+          },
+          "jobs": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Last usable background job report, including its original timestamp even when it is stale.",
+            "properties": {
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "watched": {
+                "type": "integer"
+              },
+              "overdue": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "failing": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "why": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
           },
           "checked_at": {
             "type": "string",
@@ -6241,6 +6395,70 @@
           }
         }
       },
+      "NumberVerification": {
+        "type": "object",
+        "description": "What is known about this period and its signed report. A null flag means unknown. Eligibility only applies to the signed value, never to a claim, revision or forecast.",
+        "required": [
+          "period_complete",
+          "report_final",
+          "recount_status",
+          "disputed",
+          "rule_settleable",
+          "settlement_eligible"
+        ],
+        "properties": {
+          "period_complete": {
+            "type": "boolean",
+            "description": "Whether the source period has finished counting."
+          },
+          "report_final": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True only for a final or corrected report."
+          },
+          "recount_status": {
+            "type": "string",
+            "enum": [
+              "unknown",
+              "unsigned",
+              "signed",
+              "recounted",
+              "disputed",
+              "final",
+              "corrected"
+            ],
+            "description": "Signed alone establishes no recount. Unknown means the signed reports could not be read."
+          },
+          "disputed": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True for an open dispute against this report hash. Null when there is no conclusive evidence."
+          },
+          "dispute_url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The public dispute file, when disputed."
+          },
+          "rule_settleable": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "Whether the rule in the signed report permits settlement."
+          },
+          "settlement_eligible": {
+            "type": [
+              "boolean",
+              "null"
+            ],
+            "description": "True only for a complete period with a final or corrected report whose rule permits settlement."
+          }
+        }
+      },
       "NumberAnswer": {
         "type": "object",
         "properties": {
@@ -6354,6 +6572,9 @@
                 "type": "string"
               }
             }
+          },
+          "verification": {
+            "$ref": "#/components/schemas/NumberVerification"
           },
           "receipt": {
             "type": [

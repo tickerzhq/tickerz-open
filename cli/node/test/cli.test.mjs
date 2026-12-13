@@ -157,8 +157,14 @@ for (const m of [...readme.matchAll(/^tickerz ([a-z]+)/gm)]) {
 
 // The client.
 const { Tickerz, TickerzError, PaymentRequiredError, OPERATIONS, API_VERSION } = await import("../dist/index.js");
-ok(() => assert.equal(Object.keys(OPERATIONS).length, 40));
-ok(() => assert.equal(API_VERSION, JSON.parse(readFileSync(new URL("../../openapi.json", import.meta.url), "utf8")).info.version));
+const spec = JSON.parse(readFileSync(new URL("../../openapi.json", import.meta.url), "utf8"));
+const ids = Object.values(spec.paths).flatMap((path) => Object.values(path).map((op) => op.operationId).filter(Boolean));
+ok(() => assert.deepEqual(Object.keys(OPERATIONS).sort(), ids.sort()));
+ok(() => assert.equal(API_VERSION, spec.info.version));
+const candidates = { ok: true, q: "food permits", state: "quiet", count: 0, series: [] };
+const crawler = fake({ [`${B}/crawler/series?q=food+permits&state=quiet`]: { status: 200, body: candidates } });
+const found = await new Tickerz({ fetch: crawler.fetcher }).listCrawlerSeries({ q: candidates.q, state: candidates.state });
+ok(() => assert.deepEqual(found, candidates));
 const f1 = fake({ [`${B}/indices/MINTS`]: { status: 200, body: fixture("mints") }, [`${B}/indices/nope`]: { status: 404, body: { type: "about:blank", title: "Not listed", status: 404, detail: "no index nope", error: "not_found", docs: "x" } } });
 const tz = new Tickerz({ fetch: f1.fetcher });
 ok(() => assert.equal(tz.baseUrl, B));

@@ -4,6 +4,7 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
 
 ## Unreleased
 
+- Added `listCrawlerSeries` (TypeScript) and `list_crawler_series` (Python) to search daily series counted from public datasets.
 - Fixed: typed methods, `request`, and `tickerz api` preserve CSV text and `.ots` proof bytes when an operation returns those formats. Omitting `format` on an operation that also serves JSON still returns the typed JSON response.
 
 ## 0.3.2 (2026-12-09)
