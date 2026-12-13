@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Settlement verification
+
+- [Check a threshold offline](cookbook/verify-settlement) with the original question, a trusted signer file and both reports. Missing evidence and mismatches stop the check.
+
 ### City source snapshots
 
 - [Daily counts from three city datasets](README.md#city-source-snapshots) can be checked against the publishers with Node 24. Each successful run saves a dated copy under `snapshots/`. The counts are unsigned.
