@@ -8,6 +8,7 @@
  * Nothing here writes. Partial days are dropped here, never scored: a source's newest dates that are still filling
  * in (trailingPartial) and any date on or after today for a daily source.
  */
+import { readCsoMonths, readEcbMonths, readFiscalMonths } from "./world";
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
@@ -414,6 +415,12 @@ export async function readSource(
       return readH100(human);
     case "evm_fx_fix":
       return readFxFix(f, human, ctx.rpc, ctx.day);
+    case "fiscal_month":
+      return readFiscalMonths(f, human);
+    case "ecb_month":
+      return readEcbMonths(f, human);
+    case "cso_month":
+      return readCsoMonths(f, human);
   }
 }
 
