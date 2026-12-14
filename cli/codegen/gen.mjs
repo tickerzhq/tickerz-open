@@ -62,7 +62,7 @@ for (const [path, item] of Object.entries(spec.paths)) {
       }
       const text = Object.keys(r.content).find((k) => k.startsWith("text/"));
       if (text) { okType = "text"; break; }
-      if (r.content["application/octet-stream"]) { okType = "binary"; break; }
+      if (Object.keys(r.content).some((k) => k === "application/octet-stream" || k.startsWith("image/"))) { okType = "binary"; break; }
     }
     const jsonFormats = formats.filter((f) => !formatResponses.some(([alternate]) => f === alternate));
     ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType, ndjson, formatResponses, jsonFormats });
