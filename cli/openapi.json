@@ -3,7 +3,7 @@
   "info": {
     "title": "Tickerz API",
     "version": "1.6.0",
-    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read is free with no key except four, tagged Machine tier: getHistory $0.02, getBoardAt $0.01 and getReceiptsFull $0.05 a call, and getGym $0.05 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -399,7 +399,7 @@
         "tags": ["Crawler"],
         "summary": "Find candidate daily series",
         "operationId": "listCrawlerSeries",
-        "description": "Search candidate series counted from public datasets, with the publisher link, counting rule, usage rights when known, and recent counts. These series are separate from the published Oracle indexes. No key, 30 requests per minute per address.",
+        "description": "Search candidate series counted from public datasets, with the publisher link, counting rule, usage rights when known, and recent counts. These series are separate from the published Oracle indexes. No key, 30 requests a minute per IP address.",
         "security": [],
         "parameters": [
           {
@@ -1136,6 +1136,89 @@
         "security": []
       }
     },
+    "/indices/{ticker}/receipt": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "A print's whole Number Receipt",
+        "operationId": "getIndexReceipt",
+        "description": "A print's whole Number Receipt (tickerz-receipt/1): the signed report, its daily seal with the OpenTimestamps proof, the rule hash and the number as first published. checked is the reference verifier's verdict; sealed is the seal day and its .ots link; record is the number as first published and as it stands now; verify gives the steps to check it with public keys alone. Format: https://tickerz.com/spec.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-09-01",
+            "description": "The period, YYYY-MM-DD (a month as YYYY-MM-01). Newest when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The receipt, the verdict, the seal and the steps to verify",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "bad_period: the period is not a period key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_report: nothing signed yet for this index and period. not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/check": {
       "get": {
         "tags": [
@@ -1658,6 +1741,26 @@
               }
             }
           },
+          "404": {
+            "description": "not_listed: the Terminal does not track that symbol",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           },
@@ -1757,6 +1860,16 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
@@ -3165,7 +3278,7 @@
           "Questions"
         ],
         "summary": "Answer an open question",
-        "description": "No key, no login. One answer per caller per question (a keyed hash of the question, address and user agent, never published) and at most 3 answers per question from one address, whatever the user agent (IPv6 counted by its /64). A repeat returns 200 with already_answered true and does not echo the first answer. Answers close 4 hours after the question opens. 20 answers per minute per address. No ranking, no prizes. The body must be JSON. Unlike the reads, this route sends no CORS headers, and a browser call marked cross-site is refused, so another site's page cannot answer from its visitors' browsers.",
+        "description": "No key, no login. One answer per caller per question (a keyed hash of the question, address and user agent, never published) and at most 3 answers per question from one address, whatever the user agent (IPv6 counted by its /64). A repeat returns 200 with already_answered true and does not echo the first answer. Answers close 4 hours after the question opens. 20 answers a minute per IP address. No ranking, no prizes. The body must be JSON. Unlike the reads, this route sends no CORS headers, and a browser call marked cross-site is refused, so another site's page cannot answer from its visitors' browsers.",
         "operationId": "answerQuestion",
         "parameters": [
           {
@@ -3846,9 +3959,9 @@
         "tags": [
           "Assets"
         ],
-        "summary": "Share card for one asset",
+        "summary": "Share card for one Terminal ticker",
         "operationId": "getAssetCard",
-        "description": "A 1200 by 630 PNG of one tracked asset's unusual trading score, the card its page shares. Cached for 15 minutes. A ticker the Terminal does not track answers 404.",
+        "description": "A 1200 by 630 PNG of one tracked asset's unusual trading score, the card its page shares. Cached for 15 minutes.",
         "parameters": [
           {
             "name": "symbol",
@@ -3907,7 +4020,7 @@
         ],
         "summary": "City recounts",
         "operationId": "getCrawlerRecount",
-        "description": "Unsigned daily counts of New Orleans permits, short-term rental applications and Los Angeles bids, each with the city query, when it was read, the SHA-256 of the source file and the change from the earlier read. Display only: never use these to settle a market.",
+        "description": "Unsigned daily counts of New Orleans permits, short-term rental applications and Los Angeles bids. Each carries the city query, read time, source file SHA-256 and change from the earlier read. Not for settlement.",
         "parameters": [
           {
             "name": "code",
@@ -3922,14 +4035,6 @@
         "responses": {
           "200": {
             "description": "Every series, or the one asked for",
-            "headers": {
-              "RateLimit": {
-                "$ref": "#/components/headers/RateLimit"
-              },
-              "RateLimit-Policy": {
-                "$ref": "#/components/headers/RateLimit-Policy"
-              }
-            },
             "content": {
               "application/json": {
                 "schema": {
@@ -3977,6 +4082,189 @@
         "security": []
       }
     },
+    "/crawler/close": {
+      "get": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "Signed factory close",
+        "operationId": "getCrawlerClose",
+        "description": "The signed close of the series the crawler counts: digest, series root, run, ML-DSA-65 signature and OpenTimestamps proof. With series, that series' leaf (its rule sentence, the SHA-256 of the publisher's response and the GET it came from) and its inclusion proof to the signed root. canonical is the exact bytes signed. Free, no key, 30 a minute per address.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "A UTC day, YYYY-MM-DD; without it, the newest signed close"
+          },
+          {
+            "name": "series",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One series id, for its leaf and inclusion proof"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The close, or one series' leaf with its proof",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "day",
+                    "digest_sha256"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "day": {
+                      "type": "string"
+                    },
+                    "digest_sha256": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: day is not YYYY-MM-DD, or series is too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_close, or no leaf for that series",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: 30 a minute per address; Retry-After says when",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "crawler_offline: the crawler's record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/crawler/source/{sha256}": {
+      "get": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "Publisher bytes behind a count",
+        "operationId": "getCrawlerSource",
+        "description": "The publisher's response a factory count was read from, byte for byte as received. The body's SHA-256 is its address; a signed close leaf names it. X-Source-Url and X-Fetched-At say which GET returned it and when. Cached a year: the bytes never change. Free, no key, 30 a minute per address.",
+        "parameters": [
+          {
+            "name": "sha256",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "example": "0000000000000000000000000000000000000000000000000000000000000000",
+            "description": "The SHA-256 a close leaf names, 64 lowercase hex characters"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The publisher's bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "The publisher's response as received"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: not 64 lowercase hex characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_source: no stored response has that SHA-256",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: 30 a minute per address; Retry-After says when",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "crawler_offline: the crawler's record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/radar": {
       "get": {
         "tags": [
@@ -3984,7 +4272,7 @@
         ],
         "summary": "Jobs and filings radar",
         "operationId": "getRadar",
-        "description": "Research series behind https://tickerz.com/x/radar: monthly net US jobs by industry from the Bureau of Labor Statistics and weekly SEC filing counts by form. Negative monthly changes are job losses. Filing counts do not measure completed deals. Not for settlement.",
+        "description": "Research series behind https://tickerz.com/x/radar: the monthly net change in US jobs by industry from the Bureau of Labor Statistics and weekly SEC filing counts by form. Filing counts do not measure completed deals. Not for settlement.",
         "parameters": [
           {
             "name": "code",
@@ -4147,7 +4435,7 @@
         ],
         "summary": "Food prices and work time",
         "operationId": "getGroceries",
-        "description": "US average food prices from the Bureau of Labor Statistics and the minutes of average private-sector pay a basket costs, month by month. Without items, the whole basket. Prices and pay can be revised. Not for settlement.",
+        "description": "US average food prices from the Bureau of Labor Statistics and the minutes of average private-sector pay a basket costs, month by month. Prices and pay can be revised. Not for settlement.",
         "parameters": [
           {
             "name": "items",
@@ -4157,7 +4445,7 @@
               "type": "string"
             },
             "example": "eggs.1,milk.2",
-            "description": "A basket as item.quantity, comma separated"
+            "description": "A basket as item.quantity, comma separated; without it, the whole basket"
           },
           {
             "name": "format",
@@ -4272,7 +4560,7 @@
               "text/csv": {
                 "schema": {
                   "type": "string",
-                  "description": "One row per month: month, retrieved, hourly pay, basket cost, minutes, then each item's price and quantity"
+                  "description": "One row per month: month, retrieved, hourly pay, pay_preliminary (1 when the pay figure is preliminary), basket cost, minutes, then each item's price and quantity"
                 }
               }
             }
