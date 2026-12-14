@@ -6,3 +6,6 @@ tickerz-seal-*
 proofs/
 .DS_Store
 __pycache__/
+
+# Lean build output
+lean/.lake/
