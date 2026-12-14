@@ -393,7 +393,7 @@ export type IndexDef = {
    * unset the run does not ask the source and says so (report.read: "source_key_not_set"), never an error, and the
    * reader never falls back to a shared demo key. pending: the key is not set in production yet, so the index stays
    * out of the Close (close.ts, inClose) and takes no calls until the PR that follows the key removes it and turns
-   * predict on. $GRID and EIA_API_KEY, Dec 8 2026.
+   * predict on. No index needs one since Dec 14 2026; $GRID waited on EIA_API_KEY from Dec 8 to Dec 14.
    */
   sourceKey?: { env: string; pending?: true };
   /**
@@ -2174,9 +2174,8 @@ export const INDICES: IndexDef[] = [
     live: false,
     everyHours: 12,
     window: 2900,
-    // Off until EIA_API_KEY is set in production (TICKERZ.md section 12): with no key there is no number to call.
-    predict: { on: false, why: "Calls open once Tickerz reads EIA's data on its own key." },
-    sourceKey: { env: "EIA_API_KEY", pending: true },
+    // Read with no key from EIA's Grid Monitor since Dec 14 2026 (energy.ts), so the week has a number to call.
+    predict: { on: true },
     linked: ["VST", "CEG", "NRG", "NEE", "DUK", "SO"],
     settlement: {
       grade: "reference",
