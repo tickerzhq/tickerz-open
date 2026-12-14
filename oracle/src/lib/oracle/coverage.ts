@@ -9,7 +9,7 @@
  *   - Recounted in public and made final: tickerz-open counts it again and co-signs; then it is marked final. The
  *     indexes the public cosigner covers: PUBLIC_COSIGNED, every index in RECOUNTED (below).
  *   - Settleable: a market may settle on it. Only a recounted index, with clean rights, a grade above display, nothing
- *     about deaths or violence, no exclusion under OFF_SETTLEMENT, and no rule version still pending.
+ *     about deaths or violence, no exclusion under OFF_SETTLEMENT or AWAITING_ANNOUNCEMENT, and no rule version still pending.
  *     rules.ts computes it.
  *
  * Three recount paths. BLS, the Labor Department claims file and the Solana signature count have their own code in
@@ -49,6 +49,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   PPM: {}, KPSTORM: {}, TSA: {}, EO: {}, DEFENSE: {}, FORMD: {}, NEWBIZ: {}, LEMON: {}, RECALLED: {}, CLEARED: {},
   QFEAR: {}, AIFIRED: {}, RESTATED: {}, CHAPTER11: {}, DELIST: {}, GOINGCONCERN: {},
   GRID: {}, MWH: {}, QUEUE: {}, NAIRA: {}, REAIS: {},
+  // The world batch (Dec 14 2026).
+  TARIFF: {}, REFUNDS: {}, EUROCASH: {}, IRISHHOMES: {}, IRISHCARS: {}, IRISHMILK: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
@@ -82,6 +84,15 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
   OD: "Counts deaths: signed, never settled",
   STRAPPED: "Counts gun checks: signed, never settled",
 };
+
+/**
+ * Recounted from the day they join, but not offered for settlement until a rule version that makes them settleable is
+ * announced on /methodology NOTICE_DAYS ahead (as SETTLEABLE_PENDING was on Dec 8 2026). Until that announcement there
+ * is no date to give, so they are listed here, not in SETTLEABLE_PENDING.
+ */
+export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
+  ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK"].map((t) => [t, "Joined Dec 14 2026. Offered for settlement only after a rule change announced 14 days ahead."]),
+);
 
 /**
  * Recounted by the run from Dec 8 2026 and settleable from the day their rule version 2 applies. Until then no human index was recounted,
@@ -121,7 +132,7 @@ export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) =>
 export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is signed; its public recount starts once the recount in tickerz-open covers it";
 
 /** Kept off settlement whatever its rights and grade. */
-export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT;
+export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT || def.ticker in AWAITING_ANNOUNCEMENT;
 
 /** Who publishes the source, by source kind, so the Oracle can say what its recount reads. */
 export type Family = "portal" | "agency" | "science" | "publisher" | "chain";
@@ -135,6 +146,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   dam_hubs: "publisher", ercot_gis_queue: "publisher", h100_list: "publisher",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
   evm_fx_fix: "chain",
+  fiscal_month: "agency", ecb_month: "agency", cso_month: "agency",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
