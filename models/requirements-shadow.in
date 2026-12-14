@@ -5,7 +5,7 @@
 --extra-index-url https://download.pytorch.org/whl/cpu
 -c requirements.txt
 torch==2.15.0+cpu
-chronos-forecasting==2.3.2
+chronos-forecasting==3.0.0
 timesfm==3.0.2
 transformers==5.26.0
 huggingface-hub==2.6.0

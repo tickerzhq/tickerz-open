@@ -24,9 +24,9 @@ anyio==4.16.0 \
     --hash=sha256:59bb03251907983d1603d27c3087ddb1e93299ea2163adcdba37899a4fb12ffb \
     --hash=sha256:c66ae634e0b8228396b801741beb3294326d4b6102f7bba4041c0dfb58c29026
     # via httpx2
-chronos-forecasting==2.3.2 \
-    --hash=sha256:0f0d9a1972f252d6cf584b9fa749bd1b389b3c1cf05a889c4130cb10652c2117 \
-    --hash=sha256:910b0891310b74598a937bb9fe8447ea16393bcc2e1ad8d328c1f8099f909201
+chronos-forecasting==3.0.0 \
+    --hash=sha256:0a2c3b164c4bbd8484d4669e6fa2ae138292a00178091deff47f0974021e0a8e \
+    --hash=sha256:8d0fada954b4823477ecfe5d06672183083bb6081751541cdc0184afe3894119
     # via -r requirements-shadow.in
 click==8.5.1 \
     --hash=sha256:8bb5376d2006950386f8c6427613334a2acadc5f559cb80e638d00b4df957e37 \
@@ -406,6 +406,7 @@ packaging==26.3 \
     # via
     #   -c requirements.txt
     #   accelerate
+    #   chronos-forecasting
     #   huggingface-hub
     #   kernels
     #   transformers
