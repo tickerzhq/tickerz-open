@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Chainlink CRE
+
+- [A CRE workflow](cre) reads a Tickerz signed report and checks its hash and Ed25519 signatures against pinned keys before it returns the reading. Tested in the CRE test runtime against the $JOBS 2026-11-01 report. The guide covers a venue on Chainlink for Prediction Markets, and [OTHER-ORACLES.md](cre/OTHER-ORACLES.md) covers Pyth and UMA.
+
 ### Settlement verification
 
 - [Check a threshold offline](cookbook/verify-settlement) with the original question, a trusted signer file and both reports. Missing evidence and mismatches stop the check.

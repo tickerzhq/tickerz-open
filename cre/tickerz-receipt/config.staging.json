@@ -1,0 +1,10 @@
+{
+  "schedule": "0 */10 * * * *",
+  "api": "https://tickerz.com/api/v1",
+  "ticker": "JOBS",
+  "period": "2026-11-01",
+  "ruleHash": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "cosigners": ["7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"],
+  "requireCosign": true
+}

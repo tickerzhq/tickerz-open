@@ -6,3 +6,5 @@ tickerz-seal-*
 proofs/
 .DS_Store
 __pycache__/
+cre/tickerz-receipt/tickerz-receipt.js
+cre/tickerz-receipt/tickerz-receipt.wasm
