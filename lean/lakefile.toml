@@ -1,9 +1,16 @@
 name = "recount"
-defaultTargets = ["recount-model"]
+defaultTargets = ["recount-model", "mirror-model"]
 
 [[lean_lib]]
 name = "Recount"
 
+[[lean_lib]]
+name = "Mirror"
+
 [[lean_exe]]
 name = "recount-model"
 root = "Main"
+
+[[lean_exe]]
+name = "mirror-model"
+root = "MirrorMain"

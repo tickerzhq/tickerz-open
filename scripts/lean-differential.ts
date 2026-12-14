@@ -1,9 +1,13 @@
 /**
- * Differential test between the Lean model in lean/Recount.lean and the TypeScript that recounts $MINTS
- * (countSolanaDay in oracle/src/lib/oracle/recount.ts, which pages with tallySigs). The Lean theorems are about the
- * model. This test checks that the model and the code give the same answer on generated chains, so the theorems
+ * Differential tests between the Lean models in lean/ and the TypeScript they model. The Lean theorems are about the
+ * models. These tests check that each model and its code give the same answer on generated inputs, so the theorems
  * hold for the code on every case run here.
  *
+ * 1. lean/Recount.lean and countSolanaDay in oracle/src/lib/oracle/recount.ts (which pages with tallySigs), the
+ *    $MINTS recount.
+ * 2. lean/Mirror.lean and planPrints in scripts/mirror.ts, the mirror's rule that the record only grows.
+ *
+ * Recount cases:
  * Each case is a chain answered newest first (the order getSignaturesForAddress returns), with successful and failed
  * signatures, signatures with no block time, signatures newer than the day and older than it. The TypeScript reads it
  * through a fake RPC that pages with `before` and `limit`, so there is no network. Both sides must give the same count,
@@ -17,6 +21,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SIGS_PAGE } from "../oracle/src/lib/indices/fetchers";
 import { countSolanaDay } from "../oracle/src/lib/oracle/recount";
+import { planPrints } from "./mirror";
 
 declare global {
   interface RequestInit {
@@ -26,6 +31,7 @@ declare global {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODEL = path.join(root, "lean", ".lake", "build", "bin", "recount-model");
+const MIRROR_MODEL = path.join(root, "lean", ".lake", "build", "bin", "mirror-model");
 const RPC = "http://rpc.invalid/";
 const DAY = "2026-11-17";
 const LO = Date.parse(`${DAY}T00:00:00Z`) / 1000;
@@ -77,8 +83,7 @@ function fakeRpc(sigs: Sig[]): typeof fetch {
 const line = (sigs: Sig[], maxPages: number) =>
   [SIGS_PAGE, LO, HI, maxPages, ...sigs.map((s) => `${s.blockTime ?? "_"}:${s.err == null ? 1 : 0}`)].join(" ");
 
-async function main() {
-  const cases = Number(process.argv[2] ?? 300);
+async function recountCases(cases: number): Promise<number> {
   const inputs: { seed: number; sigs: Sig[]; maxPages: number }[] = [];
   for (let seed = 1; seed <= cases; seed++) {
     const sigs = chain(seed);
@@ -102,8 +107,85 @@ async function main() {
     else counted++;
   }
   assert.ok(counted > 0 && capped > 0, "the cases must cover both a count and the page cap");
-  console.log(`ok ${counted} counts and ${capped} page caps agree between the TypeScript and the Lean model`);
-  console.log(`${inputs.length} passed`);
+  console.log(`ok ${counted} counts and ${capped} page caps agree between countSolanaDay and lean/Recount.lean`);
+  return inputs.length;
 }
 
-await main();
+// ---------------------------------------------------------------------------------------------------------------
+// The mirror
+// ---------------------------------------------------------------------------------------------------------------
+
+type MRow = { period: string; value: string; settlement: string; revised: boolean };
+const HEADER = "ticker,period,value,settlement_value,revised,revised_on,band,z,proof_day,bitcoin_height,proof_url\n";
+const csv = (rows: MRow[]) => HEADER + rows.map((r) => `LONELY,${r.period},${r.value},${r.settlement},${r.revised},,Quiet,0.1,,,\n`).join("");
+const enc = (rows: MRow[]) => rows.map((r) => `${r.period},${r.value},${r.settlement},${r.revised ? 1 : 0}`).join(";");
+
+/** A file held here and the next download: a window that moves on, with first prints, revisions and every way to break the record. */
+function mirrorCase(seed: number): { old: MRow[] | null; fresh: MRow[] } {
+  const r = rng(seed);
+  const pick = <T>(xs: T[]) => xs[Math.floor(r() * xs.length)];
+  const day = (i: number) => `2026-01-${String(i).padStart(2, "0")}`;
+  const values = ["", "1", "2", "3"];
+  const start = 1 + Math.floor(r() * 5), len = Math.floor(r() * 12);
+  const old: MRow[] = [];
+  for (let i = start; i < start + len; i++) {
+    const v = pick(values.slice(1));
+    old.push({ period: day(i), value: v, settlement: r() < 0.7 ? v : "", revised: false });
+  }
+  // The download: the same periods from a later start, with new periods after them.
+  const shift = Math.floor(r() * 4), extra = Math.floor(r() * 4);
+  const fresh: MRow[] = old.slice(shift).map((x) => {
+    const y = { ...x };
+    if (!y.settlement && r() < 0.6) y.settlement = r() < 0.8 ? y.value : pick(values); // its first print arrives
+    if (r() < 0.15) { y.value = pick(values); y.revised = r() < 0.5; } // a new value, a revision or not
+    if (r() < 0.06) y.settlement = pick(values); // a first print changes
+    return y;
+  });
+  for (let i = 0; i < extra; i++) fresh.push({ period: day(start + len + i), value: pick(values), settlement: pick(values), revised: false });
+  if (fresh.length > 2 && r() < 0.1) fresh.splice(1 + Math.floor(r() * (fresh.length - 1)), 1); // a period disappears
+  if (fresh.length && r() < 0.05) fresh.push({ ...pick(fresh) }); // a period twice
+  if (r() < 0.04) fresh.length = 0; // an empty download
+  return { old: r() < 0.1 ? null : old, fresh };
+}
+
+class Exit extends Error {}
+
+/** planPrints as the run uses it: null is skip, a problem or a stop is fail, else the rows it would write. */
+function runPlan(old: MRow[] | null, fresh: MRow[]): string {
+  const exit = process.exit, error = console.error;
+  process.exit = (() => { throw new Exit(); }) as typeof process.exit;
+  console.error = () => {};
+  try {
+    const p = planPrints("LONELY", old === null ? null : csv(old), csv(fresh));
+    if (p === null) return "skip";
+    if (p.problems.length) return "fail";
+    const rows = (p.text ?? "").split("\n").slice(1).filter(Boolean).map((l) => l.split(","));
+    return rows.map((f) => `${f[1]},${f[2]},${f[3]},${f[4] === "true" ? 1 : 0}`).join(";");
+  } catch (e) {
+    if (e instanceof Exit) return "fail";
+    throw e;
+  } finally {
+    process.exit = exit;
+    console.error = error;
+  }
+}
+
+function mirrorCases(cases: number): number {
+  const inputs = Array.from({ length: cases }, (_, i) => ({ seed: i + 1, ...mirrorCase(i + 1) }));
+  const run = spawnSync(MIRROR_MODEL, [], { input: inputs.map((c) => `${c.old === null ? "-" : enc(c.old)}\t${enc(c.fresh)}`).join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean mirror model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
+  const lean = run.stdout.split("\n").slice(0, inputs.length);
+  const seen = { skip: 0, fail: 0, write: 0 };
+  for (const [i, c] of inputs.entries()) {
+    const ts = runPlan(c.old, c.fresh);
+    assert.equal(ts, lean[i], `mirror seed ${c.seed}: TypeScript ${ts}, Lean ${lean[i]}`);
+    seen[ts === "skip" || ts === "fail" ? ts : "write"]++;
+  }
+  assert.ok(seen.fail > 0 && seen.write > 0 && seen.skip > 0, "the cases must cover a skip, a failure and a write");
+  console.log(`ok ${seen.write} writes, ${seen.fail} failures and ${seen.skip} skips agree between planPrints and lean/Mirror.lean`);
+  return inputs.length;
+}
+
+const cases = Number(process.argv[2] ?? 300);
+const total = (await recountCases(cases)) + mirrorCases(cases);
+console.log(`${total} passed`);
