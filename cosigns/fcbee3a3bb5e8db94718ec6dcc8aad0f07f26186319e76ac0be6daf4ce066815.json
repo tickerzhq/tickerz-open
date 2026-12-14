@@ -1,0 +1,10 @@
+{
+  "report_hash": "fcbee3a3bb5e8db94718ec6dcc8aad0f07f26186319e76ac0be6daf4ce066815",
+  "ticker": "REAIS",
+  "period": "2026-12-12",
+  "value": "58012",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3b8FrYLSGJrmq2PRwKG6pTuCLHi8RzSwPueEh5SvdHRaodDoPdyZwTqbuPwMRyotULhCBqYtPNQRGenCT4gv8GG1",
+  "how": "Polygon and Celo mainnet, three Uniswap v3 pools of BRLA and BRZ against dollar stablecoins, read again (evm_fx_fix)",
+  "at": "2026-12-14T06:42:57.817Z"
+}

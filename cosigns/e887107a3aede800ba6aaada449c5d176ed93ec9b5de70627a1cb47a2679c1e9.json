@@ -1,0 +1,10 @@
+{
+  "report_hash": "e887107a3aede800ba6aaada449c5d176ed93ec9b5de70627a1cb47a2679c1e9",
+  "ticker": "NAIRA",
+  "period": "2026-12-12",
+  "value": "149587",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "44v1c4SrjfFLz16ukuqke5VTwCrkDUsHrByBcfL7B5FbrKEaonM22XMqxiNb8HqWjM9TXDJyCPG5ZctzKZhx3T85",
+  "how": "Celo mainnet, the cNGN / USDT Uniswap v3 pool, read again (evm_fx_fix)",
+  "at": "2026-12-14T06:42:54.203Z"
+}
