@@ -163,6 +163,8 @@ The co-signing key is this repo's own, separate from the publisher's:
 
 Both are listed, with the exact bytes each one signs, at https://tickerz.com/.well-known/tickerz-signer.json, and [SECURITY.md](SECURITY.md) walks through the check. `npm run recount` (`oracle/scripts/recount.ts`) runs the same check and the same count as the daily job, and writes and signs nothing. To co-sign yourself: `npx tsx oracle/scripts/cosign.ts --out .` with your own `TICKERZ_COSIGNER_KEY`.
 
+The $MINTS day count and the co-sign rule are also proved in Lean. The proof shows that the paged count of a newest-first chain equals the rule's count, and that a co-signed value equals the recount. A differential test runs the Lean model and the TypeScript on the same chains. [lean/README.md](lean/README.md) lists the theorems and what they assume.
+
 `oracle/` is copied from Tickerz's production code so anyone can read exactly what co-signs. Every signed number is listed at https://oracle.tickerz.com and https://tickerz.com/signed. The oracle's Solana program runs on devnet; its mainnet address is reserved and not deployed yet, so until it is, the signed report is the record.
 
 ## The indexes

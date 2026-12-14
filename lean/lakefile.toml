@@ -1,0 +1,9 @@
+name = "recount"
+defaultTargets = ["recount-model"]
+
+[[lean_lib]]
+name = "Recount"
+
+[[lean_exe]]
+name = "recount-model"
+root = "Main"
