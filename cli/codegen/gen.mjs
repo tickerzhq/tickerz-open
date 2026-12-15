@@ -6,7 +6,7 @@
  *
  *   node codegen/gen.mjs           write node/src/client.ts and python/src/tickerz/client.py
  *   node codegen/gen.mjs --check   exit 1 if either file is stale
- *   node codegen/gen.mjs --fetch   refresh cli/openapi.json from tickerz.com first (one request), byte for byte
+ *   node codegen/gen.mjs --fetch   refresh cli/openapi.json from tickerz.com first (one request)
  *   node codegen/gen.mjs --drift   exit 1 if cli/openapi.json differs from tickerz.com, 2 if it did not answer
  *                                  (one request, writes nothing)
  */
@@ -24,8 +24,7 @@ const pyPath = join(root, "python", "src", "tickerz", "client.py");
 async function liveSpec() {
   const r = await fetch("https://tickerz.com/openapi.json", { headers: { "User-Agent": "tickerz-agent/sdk-codegen" } });
   if (!r.ok) throw new Error(`openapi.json answered ${r.status}`);
-  const text = await r.text();
-  return { text, spec: JSON.parse(text) };
+  return { spec: await r.json() };
 }
 
 if (process.argv.includes("--drift")) {
@@ -46,9 +45,8 @@ if (process.argv.includes("--drift")) {
 }
 
 if (process.argv.includes("--fetch")) {
-  // The published text as served, so the committed copy is the same bytes as tickerz.com/openapi.json.
-  const { text } = await liveSpec();
-  writeFileSync(specPath, text.endsWith("\n") ? text : text + "\n");
+  const { spec: live } = await liveSpec();
+  writeFileSync(specPath, JSON.stringify(live, null, 2) + "\n");
 }
 
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
