@@ -4213,7 +4213,9 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "description": "The publisher's response as received"
+                  "type": "string",
+                  "format": "binary",
+                  "description": "The publisher's response as received, byte for byte: hash these bytes, never a parsed copy"
                 }
               }
             }

@@ -51,6 +51,10 @@ for (const [path, item] of Object.entries(spec.paths)) {
       let r = o.responses?.[code];
       if (r?.$ref) r = sharedResponses[r.$ref.split("/").pop()];
       if (!r?.content) continue;
+      // A JSON body declared as a binary string (the publisher's bytes behind a count) is kept byte for byte: its
+      // SHA-256 is its address, and parsing it would lose whitespace and number spellings.
+      const jsonSchema = r.content["application/json"]?.schema;
+      if (jsonSchema?.type === "string" && jsonSchema.format === "binary") { okType = "binary"; break; }
       if (r.content["application/json"]) {
         ok = r.content["application/json"].schema ?? null;
         ndjson = Boolean(r.content["application/x-ndjson"]);

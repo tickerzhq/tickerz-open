@@ -282,7 +282,7 @@ OPERATIONS: Dict[str, Dict[str, Any]] = {
     "getClose": {"method": "GET", "path": "/indices/close", "paid": None, "response": "json", "path_params": [], "query": ["day"]},
     "getCrawlerClose": {"method": "GET", "path": "/crawler/close", "paid": None, "response": "json", "path_params": [], "query": ["day","series"]},
     "getCrawlerRecount": {"method": "GET", "path": "/crawler/recount", "paid": None, "response": "json", "path_params": [], "query": ["code"]},
-    "getCrawlerSource": {"method": "GET", "path": "/crawler/source/{sha256}", "paid": None, "response": "json", "path_params": ["sha256"], "query": []},
+    "getCrawlerSource": {"method": "GET", "path": "/crawler/source/{sha256}", "paid": None, "response": "binary", "path_params": ["sha256"], "query": []},
     "getGroceries": {"method": "GET", "path": "/groceries", "paid": None, "response": "json", "path_params": [], "query": ["items","format"], "format_responses": {"csv":"text"}},
     "getGym": {"method": "GET", "path": "/gym", "paid": "0.05", "response": "json", "path_params": [], "query": ["ticker","kind","since","limit","offset","format"]},
     "getHistory": {"method": "GET", "path": "/history/{symbol}", "paid": "0.02", "response": "json", "path_params": ["symbol"], "query": ["days"]},
@@ -390,9 +390,9 @@ class Operations:
         """City recounts. GET /crawler/recount"""
         return self._request("getCrawlerRecount", query={"code": code})
 
-    def get_crawler_source(self, sha256: str) -> Dict[str, Any]:
+    def get_crawler_source(self, sha256: str) -> bytes:
         """Publisher bytes behind a count. GET /crawler/source/{sha256}"""
-        return self._request("getCrawlerSource", path={"sha256": sha256})
+        return self._request("getCrawlerSource", path={"sha256": sha256}, binary=True)
 
     @overload
     def get_groceries(self, *, items: Optional[str] = None, format_: Optional[Literal["json"]] = None) -> Dict[str, Any]: ...

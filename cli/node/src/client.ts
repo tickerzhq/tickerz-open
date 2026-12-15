@@ -720,7 +720,7 @@ export const OPERATIONS = {
   getClose: { method: "GET", path: "/indices/close", paid: null, response: "json", pathParams: [], query: ["day"] },
   getCrawlerClose: { method: "GET", path: "/crawler/close", paid: null, response: "json", pathParams: [], query: ["day","series"] },
   getCrawlerRecount: { method: "GET", path: "/crawler/recount", paid: null, response: "json", pathParams: [], query: ["code"] },
-  getCrawlerSource: { method: "GET", path: "/crawler/source/{sha256}", paid: null, response: "json", pathParams: ["sha256"], query: [] },
+  getCrawlerSource: { method: "GET", path: "/crawler/source/{sha256}", paid: null, response: "binary", pathParams: ["sha256"], query: [] },
   getGroceries: { method: "GET", path: "/groceries", paid: null, response: "json", pathParams: [], query: ["items","format"], formatResponses: {"csv":"text"} },
   getGym: { method: "GET", path: "/gym", paid: "0.05", response: "json", pathParams: [], query: ["ticker","kind","since","limit","offset","format"] },
   getHistory: { method: "GET", path: "/history/{symbol}", paid: "0.02", response: "json", pathParams: ["symbol"], query: ["days"] },
@@ -904,8 +904,8 @@ export abstract class Operations {
   }
 
   /** Publisher bytes behind a count. GET /crawler/source/{sha256} */
-  getCrawlerSource(sha256: string): Promise<unknown> {
-    return this.transport.request("getCrawlerSource", { path: { sha256: sha256 } });
+  getCrawlerSource(sha256: string): Promise<Uint8Array> {
+    return this.transport.request("getCrawlerSource", { path: { sha256: sha256 }, binary: true });
   }
 
   /** Food prices and work time. GET /groceries */
