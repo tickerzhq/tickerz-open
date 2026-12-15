@@ -39,7 +39,7 @@
   "scripts": {
     "gen": "node ../codegen/gen.mjs",
     "build": "tsc -p .",
-    "test": "node ../codegen/gen.mjs --check && tsc -p . && node test/cli.test.mjs",
+    "test": "node ../codegen/gen.mjs --check && node ../codegen/specdiff.test.mjs && tsc -p . && node test/cli.test.mjs",
     "prepublishOnly": "npm test"
   },
   "devDependencies": {

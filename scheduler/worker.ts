@@ -23,6 +23,7 @@ export const EVERY_TICK = ["uptime.yml"];
 export const DAILY: Record<string, string[]> = {
   "mirror.yml": ["01:40", "13:40"],
   "source-snapshots.yml": ["03:23"],
+  "sdk-drift.yml": ["06:41"],
   "forecast.yml": ["14:10"],
   "indexnow.yml": ["16:25"],
   "cosign.yml": ["16:40"],

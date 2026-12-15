@@ -1,0 +1,58 @@
+name: sdk-drift
+
+# Once a day: cli/openapi.json, the spec copy both clients are generated from, must match tickerz.com/openapi.json.
+# One request to tickerz.com, nothing written. While it differs there is one open issue labelled "sdk-drift" with the
+# operations added, removed or changed (`node cli/codegen/gen.mjs --fetch && node cli/codegen/gen.mjs` brings the copy
+# and both clients up to date); the first run that matches closes it.
+
+on:
+  schedule:
+    - cron: "41 6 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sdk-drift
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    # Opens, comments on and closes the "sdk-drift" issue; reads the repository.
+    permissions:
+      contents: read
+      issues: write
+    timeout-minutes: 3
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Compare cli/openapi.json with tickerz.com/openapi.json
+        run: |
+          set +e
+          report=$(node cli/codegen/gen.mjs --drift 2>&1)
+          code=$?
+          set -e
+          echo "$report"
+          # 2: tickerz.com did not answer. The uptime workflow reports that; fail this run without an issue.
+          if [ "$code" -eq 2 ]; then exit 1; fi
+          now=$(date -u +%FT%TZ)
+          issue=$(gh issue list --label sdk-drift --state open --json number --jq '.[0].number // empty')
+          if [ "$code" -ne 0 ]; then
+            body=$(printf '**%s**\n\n%s\n\nTo bring the copy and both clients up to date: `cd cli && node codegen/gen.mjs --fetch && node codegen/gen.mjs`, then a CHANGELOG line under Unreleased. Run: %s' "$now" "$report" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID")
+            if [ -n "$issue" ]; then
+              gh issue comment "$issue" --body "$body"
+            else
+              gh label create sdk-drift --color FBCA04 --description "Opened and closed by the sdk-drift workflow" --force
+              gh issue create --title "The SDK spec copy is behind tickerz.com/openapi.json" --label sdk-drift --body "$body"
+            fi
+            exit 1
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "Matched $now: cli/openapi.json is the same as tickerz.com/openapi.json."
+          fi

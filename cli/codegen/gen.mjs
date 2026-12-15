@@ -7,16 +7,43 @@
  *   node codegen/gen.mjs           write node/src/client.ts and python/src/tickerz/client.py
  *   node codegen/gen.mjs --check   exit 1 if either file is stale
  *   node codegen/gen.mjs --fetch   refresh cli/openapi.json from tickerz.com first (one request)
+ *   node codegen/gen.mjs --drift   exit 1 if cli/openapi.json differs from tickerz.com, 2 if it did not answer
+ *                                  (one request, writes nothing)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { diffSpecs } from "./specdiff.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
 const specPath = join(root, "openapi.json");
 const tsPath = join(root, "node", "src", "client.ts");
 const pyPath = join(root, "python", "src", "tickerz", "client.py");
+
+/** tickerz.com/openapi.json, parsed; only compared, never written. */
+async function liveSpec() {
+  const r = await fetch("https://tickerz.com/openapi.json", { headers: { "User-Agent": "tickerz-agent/sdk-codegen" } });
+  if (!r.ok) throw new Error(`openapi.json answered ${r.status}`);
+  return await r.json();
+}
+
+if (process.argv.includes("--drift")) {
+  let live;
+  try { live = await liveSpec(); } catch (e) {
+    console.error(`could not read tickerz.com/openapi.json: ${e.message}`);
+    process.exit(2);
+  }
+  const committed = JSON.parse(readFileSync(specPath, "utf8"));
+  const lines = diffSpecs(committed, live);
+  if (lines.length) {
+    console.log(`cli/openapi.json ${committed.info?.version} is behind tickerz.com/openapi.json ${live.info?.version}:`);
+    for (const l of lines) console.log(`- ${l}`);
+    process.exit(1);
+  }
+  console.log(`cli/openapi.json matches tickerz.com/openapi.json ${live.info?.version}`);
+  process.exit(0);
+}
 
 if (process.argv.includes("--fetch")) {
   const r = await fetch("https://tickerz.com/openapi.json", { headers: { "User-Agent": "tickerz-agent/sdk-codegen" } });
