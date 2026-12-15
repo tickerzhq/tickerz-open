@@ -3,7 +3,8 @@
   "info": {
     "title": "Tickerz API",
     "version": "1.6.0",
-    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "termsOfService": "https://tickerz.com/terms",
+    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes for free, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index, reselling the data as a feed, or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read is free with no key except four, tagged Machine tier: getHistory $0.02, getBoardAt $0.01 and getReceiptsFull $0.05 a call, and getGym $0.05 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -81,6 +82,7 @@
   "paths": {
     "/indices": {
       "get": {
+        "x-mcp-tool": "list_indices",
         "tags": [
           "Index"
         ],
@@ -128,6 +130,7 @@
     },
     "/number": {
       "get": {
+        "x-mcp-tool": "number",
         "tags": [
           "Index"
         ],
@@ -292,6 +295,7 @@
     },
     "/indices/search": {
       "get": {
+        "x-mcp-tool": "find_index",
         "tags": [
           "Index"
         ],
@@ -495,6 +499,7 @@
     },
     "/indices/{ticker}": {
       "get": {
+        "x-mcp-tool": "get_index",
         "tags": [
           "Index"
         ],
@@ -640,6 +645,7 @@
     },
     "/indices/{ticker}/listing.json": {
       "get": {
+        "x-mcp-tool": "get_listing_kit",
         "tags": [
           "Index"
         ],
@@ -1013,6 +1019,7 @@
     },
     "/indices/{ticker}/rule": {
       "get": {
+        "x-mcp-tool": "get_rule",
         "tags": [
           "Index"
         ],
@@ -1064,8 +1071,79 @@
         "security": []
       }
     },
+    "/indices/{ticker}/appendix-c": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "The CFTC Appendix C answers for an index",
+        "operationId": "getIndexAppendixC",
+        "description": "The answers 17 CFR Part 38 Appendix C (f)(2) asks for, plus manipulation (Core Principle 3): the data and its source, computation, accuracy and reliability, manipulation, safeguards against early release, recount and finality, and known gaps. For an index that is settleable or announced to be. Generated from the rule files.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "md"
+              ]
+            },
+            "description": "md for Markdown; JSON when left out"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The Appendix C answers (JSON, or Markdown with format=md)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index with that ticker. no_packet: the index is neither settleable nor announced to be (the reason is in detail)",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/indices/{ticker}/report": {
       "get": {
+        "x-mcp-tool": "get_report",
         "tags": [
           "Index"
         ],
@@ -1139,6 +1217,7 @@
     },
     "/indices/{ticker}/receipt": {
       "get": {
+        "x-mcp-tool": "get_receipt",
         "tags": [
           "Index"
         ],
@@ -1222,6 +1301,7 @@
     },
     "/check": {
       "get": {
+        "x-mcp-tool": "check_number",
         "tags": [
           "Index"
         ],
@@ -1404,6 +1484,7 @@
     },
     "/indices/close": {
       "get": {
+        "x-mcp-tool": "verify_close",
         "tags": [
           "Index"
         ],
@@ -1463,6 +1544,7 @@
     },
     "/long-book": {
       "get": {
+        "x-mcp-tool": "get_long_term_forecasts",
         "tags": [
           "Indexes"
         ],
@@ -1661,6 +1743,7 @@
     },
     "/board": {
       "get": {
+        "x-mcp-tool": "board",
         "tags": [
           "Terminal"
         ],
@@ -1714,6 +1797,7 @@
     },
     "/asset/{symbol}": {
       "get": {
+        "x-mcp-tool": "asset",
         "tags": [
           "Assets"
         ],
@@ -1774,6 +1858,7 @@
     },
     "/base-rate/{symbol}": {
       "get": {
+        "x-mcp-tool": "base_rate",
         "tags": [
           "Assets"
         ],
@@ -1835,6 +1920,7 @@
     },
     "/receipts": {
       "get": {
+        "x-mcp-tool": "receipts",
         "tags": [
           "Receipts"
         ],
@@ -3137,6 +3223,7 @@
     },
     "/questions": {
       "get": {
+        "x-mcp-tool": "open_questions",
         "tags": [
           "Questions"
         ],
@@ -3216,6 +3303,7 @@
     },
     "/questions/{id}": {
       "get": {
+        "x-mcp-tool": "get_question",
         "tags": [
           "Questions"
         ],
@@ -3540,6 +3628,7 @@
     },
     "/arena": {
       "get": {
+        "x-mcp-tool": "get_forecast_questions",
         "tags": [
           "Arena"
         ],
@@ -3649,6 +3738,7 @@
     },
     "/arena/forecast": {
       "post": {
+        "x-mcp-tool": "submit_forecast",
         "tags": [
           "Arena"
         ],
@@ -3794,6 +3884,7 @@
     },
     "/indices/requests": {
       "post": {
+        "x-mcp-tool": "name_a_number",
         "tags": [
           "Index"
         ],
@@ -4085,6 +4176,7 @@
     },
     "/crawler/close": {
       "get": {
+        "x-mcp-tool": "factory_proof",
         "tags": [
           "Crawler"
         ],
@@ -4709,6 +4801,7 @@
     },
     "/oracle/feeds": {
       "get": {
+        "x-mcp-tool": "list_feeds",
         "tags": [
           "Oracle"
         ],
@@ -4842,6 +4935,7 @@
     },
     "/oracle/signed": {
       "get": {
+        "x-mcp-tool": "signed_numbers",
         "tags": [
           "Oracle"
         ],

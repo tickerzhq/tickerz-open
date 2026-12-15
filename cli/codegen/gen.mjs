@@ -33,6 +33,7 @@ const sharedResponses = spec.components?.responses ?? {};
 const METHODS = ["get", "post"];
 const FORMAT_RESPONSES = {
   csv: { kind: "text", media: ["text/csv"] },
+  md: { kind: "text", media: ["text/markdown"] },
   ots: { kind: "binary", media: ["application/octet-stream", "application/vnd.opentimestamps.ots"] },
 };
 const ops = [];
