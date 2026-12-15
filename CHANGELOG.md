@@ -8,7 +8,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### Scheduler
 
-- GitHub ran `uptime.yml` 27 times in the two weeks to Dec 15 2026, against 1,344 asked for. It started the daily jobs a median of 7 to 8 hours late. [`scheduler/`](scheduler) is a Cloudflare Worker that starts them with `workflow_dispatch` at their set times. `test/scheduler.test.ts` keeps its table equal to the workflows' cron lines.
+- GitHub ran `uptime.yml` 27 times in the two weeks to Dec 15 2026, against 1,344 asked for. It started the daily jobs a median of 7 to 8 hours late. `clock.yml` now starts them with `workflow_dispatch` at their set times, using only its own GITHUB_TOKEN: it ticks every 15 minutes and starts its own next run every 5 h 40 min. [`scheduler/`](scheduler) also holds a Cloudflare Worker that does the same from outside GitHub. `test/scheduler.test.ts` keeps the timetable equal to the workflows' cron lines.
 
 ### Lean proof of the seal
 
