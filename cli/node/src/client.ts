@@ -1264,6 +1264,12 @@ export abstract class Operations {
       last_day?: string | null;
       last_n?: number | null;
       days_seen?: number;
+      /** Whether the newest day is complete or may still be loading. complete is true only when the day was read 12 hours or more after it ended in UTC and holds at least half its usual weekday (the median of up to four same weekdays before it), false when either fails, null when it cannot be judged. reason says why; usual is that median, or null. */
+      newest_day?: {
+        complete: boolean | null;
+        reason: string;
+        usual: number | null;
+      };
       points: Array<Array<unknown>>;
       no_calls?: boolean;
       notice?: string | null;

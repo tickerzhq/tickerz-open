@@ -449,6 +449,7 @@
                           "last_day": { "type": ["string", "null"], "format": "date" },
                           "last_n": { "type": ["integer", "null"] },
                           "days_seen": { "type": "integer" },
+                          "newest_day": { "type": "object", "required": ["complete", "reason", "usual"], "description": "Whether the newest day is complete or may still be loading. complete is true only when the day was read 12 hours or more after it ended in UTC and holds at least half its usual weekday (the median of up to four same weekdays before it), false when either fails, null when it cannot be judged. reason says why; usual is that median, or null.", "properties": { "complete": { "type": ["boolean", "null"] }, "reason": { "type": "string" }, "usual": { "type": ["number", "null"] } } },
                           "points": {
                             "type": "array",
                             "items": {
