@@ -51,6 +51,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   GRID: {}, MWH: {}, QUEUE: {}, NAIRA: {}, REAIS: {},
   // The world batch (Dec 14 2026).
   TARIFF: {}, REFUNDS: {}, EUROCASH: {}, IRISHHOMES: {}, IRISHCARS: {}, IRISHMILK: {},
+  ARGCPI: {}, UKJOBLESS: {}, GBONLINE: {}, NORHYDRO: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
@@ -91,7 +92,7 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
  * is no date to give, so they are listed here, not in SETTLEABLE_PENDING.
  */
 export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
-  ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK"].map((t) => [t, "Joined Dec 14 2026. Offered for settlement only after a rule change announced 14 days ahead."]),
+  ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO"].map((t) => [t, "Joined Dec 14 2026. Offered for settlement only after a rule change announced 14 days ahead."]),
 );
 
 /**
@@ -146,7 +147,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   dam_hubs: "publisher", ercot_gis_queue: "publisher", h100_list: "publisher",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
   evm_fx_fix: "chain",
-  fiscal_month: "agency", ecb_month: "agency", cso_month: "agency",
+  fiscal_month: "agency", ecb_month: "agency", cso_month: "agency", ssb_month: "agency", ons_month: "agency", indec_cpi: "agency",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
