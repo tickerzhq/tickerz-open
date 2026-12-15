@@ -1,6 +1,7 @@
 /- Prints the axioms each theorem rests on. CI fails if any of them is sorryAx (an unfinished proof). -/
 import Recount
 import Mirror
+import Seal
 
 #print axioms Recount.countPaged_sound
 #print axioms Recount.countPaged_complete
@@ -11,3 +12,7 @@ import Mirror
 #print axioms Mirror.changed_first_print_fails
 #print axioms Mirror.missing_period_fails
 #print axioms Mirror.empty_download_fails
+#print axioms Seal.firstPrint_sound
+#print axioms Seal.firstPrint_earliest
+#print axioms Seal.later_seals_keep_first_print
+#print axioms Seal.verdict_binds

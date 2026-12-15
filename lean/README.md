@@ -1,9 +1,10 @@
-# The recount and the mirror, proved in Lean
+# The recount, the mirror and the seal, proved in Lean
 
-Two files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
+Three files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
 
 - `Recount.lean`: the $MINTS day count and the co-sign rule.
 - `Mirror.lean`: the mirror's rule that the record only grows.
+- `Seal.lean`: the first print a venue settles on, and what a passing seal check means.
 
 ## The $MINTS recount
 
@@ -50,6 +51,28 @@ The model does not cover two things. One is the $MINTS rule that new periods wai
 
 `scripts/lean-differential.ts` ties the model to the code. From a fixed seed, it builds a held file and a download that moves the window on. The download can bring first prints, revisions, changed first prints, missing or repeated periods, an empty download, or no file held yet. Each case goes to the real `planPrints` and to the model's executable, and both must skip, fail, or write the same rows. Turning off the first-print check in `check` makes the test fail on seed 32.
 
+## The seal
+
+`Seal.lean` models two functions in `src/seal.ts`.
+
+`firstPrintFromSeals` gives the first print of a ticker and period: the value from the earliest seal that holds it. A venue settles on that number. The code sorts the seals by day and keeps the first row it meets for each key. The model keeps, seal by seal, the one with the earliest day, and on a tie the one that came first. A stable sort picks the same seal.
+
+| Theorem | Says |
+|---|---|
+| `firstPrint_sound` | A first print comes from a seal in the list: its value, day and digest are that seal's. |
+| `firstPrint_earliest` | No seal that holds the key has a day before the first print's. |
+| `later_seals_keep_first_print` | Adding seals none of which is dated before the first print leaves the first print as it is. A later revision never replaces it. |
+| `verdict_binds` | When `checkSeal` passes, the digest the `.ots` proof commits to is the hash of the served text. The text is also the seal for that day, and exactly what its own rows rebuild to. |
+
+The model does not cover SHA-256, `JSON.parse`, `canonicalSealJson` or the `.ots` header reader. For the verdict, the test runs them and passes their results to the model, which checks how `checkSeal` combines them. The path from the digest to a Bitcoin block is what `ots verify` checks, outside this repo.
+
+`scripts/lean-differential.ts` ties the model to the code in two ways.
+
+- **First prints:** sets of up to five seals in any order, some sharing a day, some unreadable. Some rows are skipped: an empty ticker, a period that is not a day, or a null or non-numeric value. Each set goes to the real `firstPrintFromSeals` and to the model.
+- **Verdicts:** the two real seals in `test/fixtures` are changed in 14 ways a served seal can be wrong. A changed text is stamped again, so that only the check meant for it can catch it. Each case goes to the real `checkSeal` and to the model.
+
+Removing the sort by day, or letting a later seal overwrite a first print, makes the test fail. So does turning off any one of the five checks in `checkSeal`.
+
 ## Run it
 
 Lean 4.37.0 (`lean-toolchain`):
@@ -60,4 +83,4 @@ lake env lean Axioms.lean                            # every theorem rests only 
 cd .. && node --import tsx scripts/lean-differential.ts 1000
 ```
 
-`.github/workflows/lean.yml` runs all three on every pull request that changes these files or the code they model, `scripts/mirror.ts` included.
+`.github/workflows/lean.yml` runs all three on every pull request that changes these files or the code they model, `scripts/mirror.ts` and `src/seal.ts` included.

@@ -1,7 +1,7 @@
 name: lean
 
-# The Lean proofs of the $MINTS recount (lean/Recount.lean) and the mirror (lean/Mirror.lean), and the differential
-# test that ties them to the TypeScript (scripts/lean-differential.ts). Runs when the proofs, the test or the code they
+# The Lean proofs of the $MINTS recount (lean/Recount.lean), the mirror (lean/Mirror.lean) and the seal
+# (lean/Seal.lean), and the differential test that ties them to the TypeScript (scripts/lean-differential.ts). Runs when the proofs, the test or the code they
 # model change. Lean comes from its release file, checked against a pinned sha256 before it is unpacked.
 on:
   pull_request:
@@ -12,6 +12,7 @@ on:
       - "oracle/src/lib/oracle/cosign.ts"
       - "oracle/src/lib/indices/fetchers.ts"
       - "scripts/mirror.ts"
+      - "src/seal.ts"
       - ".github/workflows/lean.yml"
   push:
     branches: [main]
@@ -22,6 +23,7 @@ on:
       - "oracle/src/lib/oracle/cosign.ts"
       - "oracle/src/lib/indices/fetchers.ts"
       - "scripts/mirror.ts"
+      - "src/seal.ts"
   workflow_dispatch:
 
 permissions:
@@ -57,7 +59,7 @@ jobs:
         working-directory: lean
         run: |
           lake env lean Axioms.lean | tee axioms.txt
-          test "$(grep -c 'depends on axioms' axioms.txt)" -eq 9
+          test "$(grep -c 'depends on axioms' axioms.txt)" -eq 13
           if grep -q sorryAx axioms.txt; then echo "a theorem uses sorry"; exit 1; fi
       - name: The Lean models and the TypeScript agree
         run: node --import tsx scripts/lean-differential.ts 1000
