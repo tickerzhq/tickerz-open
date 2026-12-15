@@ -1,0 +1,9 @@
+# The Worker that starts this repo's scheduled workflows on time. See scheduler/README.md.
+name = "tickerz-open-scheduler"
+main = "worker.ts"
+compatibility_date = "2026-12-01"
+workers_dev = false
+
+[triggers]
+# Must match TICK in worker.ts and the cron in .github/workflows/uptime.yml. One of the 5 Cron Triggers a free account has.
+crons = ["7,22,37,52 * * * *"]

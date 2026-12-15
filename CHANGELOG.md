@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Scheduler
+
+- GitHub ran `uptime.yml` 27 times in the two weeks to Dec 15 2026, against 1,344 asked for. It started the daily jobs a median of 7 to 8 hours late. [`scheduler/`](scheduler) is a Cloudflare Worker that starts them with `workflow_dispatch` at their set times. `test/scheduler.test.ts` keeps its table equal to the workflows' cron lines.
+
 ### Lean proof of the seal
 
 - [`lean/Seal.lean`](lean/README.md#the-seal) proves two things. The first print is the value from the earliest seal that holds it, and a later seal never replaces it. A passing `checkSeal` binds the `.ots` digest to the hash of the served text. `scripts/lean-differential.ts` runs the Lean model, `firstPrintFromSeals` and `checkSeal` on 1,000 generated seal sets and 1,000 real seals, most of them changed, and they must agree.
