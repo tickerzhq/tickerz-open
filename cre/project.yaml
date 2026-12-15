@@ -1,0 +1,3 @@
+# CRE project settings. The workflow reads HTTPS only, so it needs no chain RPC to simulate.
+staging-settings:
+  rpcs: []

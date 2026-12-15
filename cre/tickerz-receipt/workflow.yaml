@@ -1,0 +1,8 @@
+# CRE workflow settings. Simulation only: nothing here deploys or writes onchain.
+staging-settings:
+  user-workflow:
+    workflow-name: "tickerz-receipt-staging"
+  workflow-artifacts:
+    workflow-path: "./main.ts"
+    config-path: "./config.staging.json"
+    secrets-path: ""
