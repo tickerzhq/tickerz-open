@@ -6,11 +6,14 @@
  *
  *   node codegen/gen.mjs           write node/src/client.ts and python/src/tickerz/client.py
  *   node codegen/gen.mjs --check   exit 1 if either file is stale
- *   node codegen/gen.mjs --fetch   refresh cli/openapi.json from tickerz.com first (one request)
+ *   node codegen/gen.mjs --fetch   refresh cli/openapi.json from tickerz.com first (one request), byte for byte
+ *   node codegen/gen.mjs --drift   exit 1 if cli/openapi.json differs from tickerz.com, 2 if it did not answer
+ *                                  (one request, writes nothing)
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { diffSpecs } from "./specdiff.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
@@ -18,10 +21,34 @@ const specPath = join(root, "openapi.json");
 const tsPath = join(root, "node", "src", "client.ts");
 const pyPath = join(root, "python", "src", "tickerz", "client.py");
 
-if (process.argv.includes("--fetch")) {
+async function liveSpec() {
   const r = await fetch("https://tickerz.com/openapi.json", { headers: { "User-Agent": "tickerz-agent/sdk-codegen" } });
   if (!r.ok) throw new Error(`openapi.json answered ${r.status}`);
-  writeFileSync(specPath, JSON.stringify(await r.json(), null, 2) + "\n");
+  const text = await r.text();
+  return { text, spec: JSON.parse(text) };
+}
+
+if (process.argv.includes("--drift")) {
+  let live;
+  try { ({ spec: live } = await liveSpec()); } catch (e) {
+    console.error(`could not read tickerz.com/openapi.json: ${e.message}`);
+    process.exit(2);
+  }
+  const committed = JSON.parse(readFileSync(specPath, "utf8"));
+  const lines = diffSpecs(committed, live);
+  if (lines.length) {
+    console.log(`cli/openapi.json ${committed.info?.version} is behind tickerz.com/openapi.json ${live.info?.version}:`);
+    for (const l of lines) console.log(`- ${l}`);
+    process.exit(1);
+  }
+  console.log(`cli/openapi.json matches tickerz.com/openapi.json ${live.info?.version}`);
+  process.exit(0);
+}
+
+if (process.argv.includes("--fetch")) {
+  // The published text as served, so the committed copy is the same bytes as tickerz.com/openapi.json.
+  const { text } = await liveSpec();
+  writeFileSync(specPath, text.endsWith("\n") ? text : text + "\n");
 }
 
 const spec = JSON.parse(readFileSync(specPath, "utf8"));

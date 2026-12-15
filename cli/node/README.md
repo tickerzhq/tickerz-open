@@ -48,6 +48,6 @@ tickerz api getIndexRule ticker=jobs
 
 The forecast is display only. The unusual trading score says how unusual trading is, not whether an asset is good.
 
-The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. The same client in Python is in [cli/python](https://github.com/tickerzhq/tickerz-open/tree/main/cli/python).
+The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. A daily check compares the spec copy with tickerz.com/openapi.json and opens an issue labelled `sdk-drift` while they differ. The same client in Python is in [cli/python](https://github.com/tickerzhq/tickerz-open/tree/main/cli/python).
 
 MIT licence.
