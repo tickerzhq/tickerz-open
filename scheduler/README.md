@@ -21,7 +21,7 @@ GitHub's docs say a `schedule` event "can be delayed during periods of high load
 `worker.ts` has one Cron Trigger, at minutes 7, 22, 37 and 52 of every hour. On each tick it calls `workflow_dispatch` on main for:
 
 - `uptime.yml`, every tick;
-- each daily job once a day, on the first tick at or after its cron time: `mirror.yml` (01:40, 13:40), `source-snapshots.yml` (03:23), `forecast.yml` (14:10), `indexnow.yml` (16:25) and `cosign.yml` (16:40).
+- each daily job once a day, on the first tick at or after its cron time: `mirror.yml` (01:40, 13:40), `source-snapshots.yml` (03:23), `sdk-drift.yml` (06:41), `forecast.yml` (14:10), `indexnow.yml` (16:25) and `cosign.yml` (16:40).
 
 The workflows keep their own `schedule` lines, so a job still runs if the Worker stops. A job can then run twice in a day, and each one is safe to:
 
