@@ -47,11 +47,11 @@ Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run the
 - `forecast.yml`, 14:10 UTC: runs `models/forecast.py` and commits `forecasts/`.
 - `cosign.yml`, 16:40 UTC: runs `oracle/scripts/cosign.ts` and commits `cosigns/` and `disputes/`.
 
-GitHub starts these `schedule` runs hours late, or drops them: in the two weeks to Dec 15 2026, uptime.yml ran 27 times of 1,344, and the daily jobs started a median of 7 to 8 hours late. `scheduler/` is a Cloudflare Worker that starts each one with `workflow_dispatch` on time. Each job is safe to run twice. `test/scheduler.test.ts` fails if a workflow's cron changes without `scheduler/worker.ts`.
+GitHub starts these `schedule` runs hours late, or drops them: in the two weeks to Dec 15 2026, uptime.yml ran 27 times of 1,344, and the daily jobs started a median of 7 to 8 hours late. `clock.yml` starts each one on time with `workflow_dispatch`, which its own GITHUB_TOKEN may send: `scheduler/clock.ts` ticks every 15 minutes for 5 h 40 min, then starts the next clock run. `scheduler/worker.ts` holds the timetable, and can also run as a Cloudflare Worker. Each job is safe to run twice. `test/scheduler.test.ts` fails if a workflow's cron changes without `scheduler/worker.ts`.
 
 So main moves several times a day. Fetch and rebase before pushing, and expect a PR branch to fall behind.
 
-Other schedules commit nothing: `uptime.yml` every 15 minutes (it opens one issue labelled `uptime` while tickerz.com fails a check and closes it on the first clean run), `indexnow.yml` daily, `codeql.yml` and `scorecard.yml` weekly. Dependabot opens grouped update PRs on Mondays.
+Other schedules commit nothing: `clock.yml` always running (above), `uptime.yml` every 15 minutes (it opens one issue labelled `uptime` while tickerz.com fails a check and closes it on the first clean run), `indexnow.yml` daily, `codeql.yml` and `scorecard.yml` weekly. Dependabot opens grouped update PRs on Mondays.
 
 There are no releases and nothing deploys from here; only main is supported. The tickerz.com site is not in this repo. The Claude Code plugin in `plugin/` (listed by `.claude-plugin/marketplace.json`) is installed straight from this repo, so a change there reaches users when it merges.
 

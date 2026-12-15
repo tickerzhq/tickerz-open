@@ -1,6 +1,9 @@
 # Scheduler
 
-A Cloudflare Worker that starts this repo's scheduled workflows on time.
+Starts this repo's scheduled workflows on time. It runs one of two ways, with the same timetable (`worker.ts`):
+
+- **`clock.yml`, running now.** A GitHub Actions job that needs no token beyond its own `GITHUB_TOKEN`. A `workflow_dispatch` sent with that token always starts a run. `clock.ts` wakes at minutes 7, 22, 37 and 52 and dispatches what is due. After 5 h 40 min it starts the next clock run and exits, inside GitHub's 6-hour job limit. The concurrency group `clock` keeps one clock running. Its own `schedule`, every 6 hours, only restarts the chain if it breaks. The repo is public, so the runner minutes are free. The job installs nothing, so the job that holds `actions: write` runs no installed code.
+- **A Cloudflare Worker, optional.** It does the same from outside GitHub, so it keeps working if GitHub Actions itself is down. It needs a GitHub token and a Cloudflare account: see "Set it up" below.
 
 ## Why
 
@@ -18,7 +21,7 @@ GitHub's docs say a `schedule` event "can be delayed during periods of high load
 
 ## What it does
 
-`worker.ts` has one Cron Trigger, at minutes 7, 22, 37 and 52 of every hour. On each tick it calls `workflow_dispatch` on main for:
+The timetable is the same for both. The Worker's `worker.ts` has one Cron Trigger, at minutes 7, 22, 37 and 52 of every hour. On each tick it calls `workflow_dispatch` on main for:
 
 - `uptime.yml`, every tick;
 - each daily job once a day, on the first tick at or after its cron time: `mirror.yml` (01:40, 13:40), `source-snapshots.yml` (03:23), `sdk-drift.yml` (06:41), `forecast.yml` (14:10), `indexnow.yml` (16:25) and `cosign.yml` (16:40).
@@ -33,7 +36,7 @@ The workflows keep their own `schedule` lines, so a job still runs if the Worker
 
 `test/scheduler.test.ts` checks the Worker's table against each workflow's cron lines, so the two cannot drift apart. It also checks that each daily slot starts once a day, within 15 minutes, and that the token appears only in the Authorization header.
 
-## Set it up
+## Set up the Worker (optional)
 
 It uses one of the 5 Cron Triggers a Workers Free account has.
 
@@ -49,3 +52,5 @@ It uses one of the 5 Cron Triggers a Workers Free account has.
 3. Check it. Within 15 minutes, a run of `uptime.yml` with the event `workflow_dispatch` appears in the Actions tab. The Worker's Cron Events in the Cloudflare dashboard show each tick, and a failed dispatch fails the tick there.
 
 `npx wrangler@4.169.1 deploy --dry-run` bundles the Worker without an account: 2.46 KiB.
+
+To start or restart the clock by hand: Actions, clock, Run workflow. Or `gh workflow run clock.yml -R tickerzhq/tickerz-open`.

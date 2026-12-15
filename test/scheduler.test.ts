@@ -7,6 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker, { DAILY, EVERY_TICK, REPO, TICK, TICK_MINUTES, due, run } from "../scheduler/worker";
+import { CLOCK, RUN_FOR_MS, nextTick, runClock } from "../scheduler/clock";
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -39,7 +40,7 @@ await check("the Worker's trigger is the uptime cron, in wrangler.toml and uptim
 });
 
 await check("every workflow the Worker starts accepts workflow_dispatch", () => {
-  for (const file of [...EVERY_TICK, ...Object.keys(DAILY)]) assert.match(workflow(file), /^\s+workflow_dispatch:/m, file);
+  for (const file of [...EVERY_TICK, ...Object.keys(DAILY), CLOCK]) assert.match(workflow(file), /^\s+workflow_dispatch:/m, file);
 });
 
 await check("over one day: uptime on all 96 ticks, each daily slot once, within 15 minutes after its cron time", () => {
@@ -106,6 +107,71 @@ await check("no token, or a trigger other than the tick, fails before any call",
   await assert.rejects(run(DAY, { GITHUB_TOKEN: "" }, f), /GITHUB_TOKEN is not set/);
   await assert.rejects(worker.scheduled({ cron: "* * * * *", scheduledTime: DAY }, { GITHUB_TOKEN: "test-token" }), /unexpected cron/);
   assert.equal(calls.length, 0);
+});
+
+await check("the clock's next tick is the next minute 7, 22, 37 or 52, never the current minute", () => {
+  const t = (iso: string) => Date.parse(iso);
+  assert.equal(nextTick(t("2026-12-15T02:00:00Z")), t("2026-12-15T02:07:00Z"));
+  assert.equal(nextTick(t("2026-12-15T02:07:00Z")), t("2026-12-15T02:22:00Z"));
+  assert.equal(nextTick(t("2026-12-15T02:06:59.999Z")), t("2026-12-15T02:07:00Z"));
+  assert.equal(nextTick(t("2026-12-15T23:53:00Z")), t("2026-12-16T00:07:00Z"));
+});
+
+/** A clock whose time only moves when it sleeps or a dispatch takes a second. */
+function fakeClock(start: number, fail: (file: string) => boolean = () => false) {
+  let now = start;
+  const sent: { at: number; file: string }[] = [];
+  const clock = {
+    now: () => now,
+    sleep: async (ms: number) => { now += ms; },
+    dispatch: async (file: string) => {
+      sent.push({ at: now, file });
+      now += 1_000;
+      if (fail(file)) throw new Error(`${file}: HTTP 500`);
+    },
+    log: () => {},
+  };
+  return { clock, sent };
+}
+
+await check("a clock run ticks every 15 minutes for 5 h 40 min, dispatches what is due, then starts the next run", async () => {
+  const start = Date.parse("2026-12-15T13:30:00Z");
+  const { clock, sent } = fakeClock(start);
+  const { ticks, failures } = await runClock(clock);
+  assert.equal(failures, 0);
+  assert.equal(ticks, 23); // 13:37 to 19:07: 23 ticks inside 5 h 40 min
+  const uptime = sent.filter((x) => x.file === "uptime.yml");
+  assert.equal(uptime.length, 23);
+  for (let i = 1; i < uptime.length; i++) assert.ok(uptime[i].at - uptime[i - 1].at <= TICK_MINUTES * 60_000 + 5_000);
+  // 13:40 mirror, 14:10 forecast, 16:25 indexnow, 16:40 cosign fall in this window; 01:40 and 03:23 do not.
+  for (const f of ["mirror.yml", "forecast.yml", "indexnow.yml", "cosign.yml"]) assert.equal(sent.filter((x) => x.file === f).length, 1, f);
+  assert.equal(sent.filter((x) => x.file === "source-snapshots.yml").length, 0);
+  assert.equal(sent.at(-1)?.file, CLOCK);
+  assert.ok(sent.at(-1)!.at - start <= RUN_FOR_MS + 60_000);
+});
+
+await check("clock runs back to back cover a day: each daily slot once, uptime every tick", async () => {
+  let now = Date.parse("2026-12-15T00:00:30Z");
+  const all: { at: number; file: string }[] = [];
+  for (let run = 0; run < 5; run++) {
+    const { clock, sent } = fakeClock(now);
+    await runClock(clock);
+    all.push(...sent);
+    now = clock.now() + 45_000; // the next run starts within a minute
+  }
+  const day = all.filter((x) => x.at < Date.parse("2026-12-16T00:00:00Z"));
+  assert.equal(day.filter((x) => x.file === "uptime.yml").length, 96);
+  for (const [file, times] of Object.entries(DAILY)) assert.equal(day.filter((x) => x.file === file).length, times.length, file);
+});
+
+await check("a failed dispatch is logged and the clock keeps ticking; a failed handover fails the run", async () => {
+  const start = Date.parse("2026-12-15T13:30:00Z");
+  const flaky = fakeClock(start, (f) => f === "mirror.yml");
+  const r = await runClock(flaky.clock);
+  assert.equal(r.failures, 1);
+  assert.equal(r.ticks, 23);
+  const broken = fakeClock(start, (f) => f === CLOCK);
+  await assert.rejects(runClock(broken.clock), /could not start the next clock run/);
 });
 
 console.log(`${passed} passed`);

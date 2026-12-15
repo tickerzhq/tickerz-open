@@ -1,0 +1,38 @@
+name: clock
+
+# Starts the scheduled workflows on time. GitHub runs `schedule` events hours late, but a workflow_dispatch sent with the
+# job's own GITHUB_TOKEN always starts a run. scheduler/clock.ts wakes at minutes 7, 22, 37 and 52, dispatches what is
+# due (uptime.yml every time, each daily job at its cron time), and after 5 h 40 min starts the next clock run.
+# The schedule below only restarts the chain if it ever breaks; with the chain running, that run waits its turn.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "11 */6 * * *"
+
+permissions:
+  contents: read
+
+# One clock at a time. A second start waits here and replaces any other waiting one, so two chains never run.
+concurrency:
+  group: clock
+  cancel-in-progress: false
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    # workflow_dispatch needs actions: write. Node 24 runs the TypeScript as is: nothing is installed.
+    permissions:
+      actions: write
+      contents: read
+    timeout-minutes: 355
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: Tick for 5 h 40 min, then start the next run
+        run: node scheduler/clock.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
