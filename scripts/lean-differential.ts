@@ -6,6 +6,9 @@
  * 1. lean/Recount.lean and countSolanaDay in oracle/src/lib/oracle/recount.ts (which pages with tallySigs), the
  *    $MINTS recount.
  * 2. lean/Mirror.lean and planPrints in scripts/mirror.ts, the mirror's rule that the record only grows.
+ * 3. lean/Seal.lean and src/seal.ts: firstPrintFromSeals, the first print a venue settles on, and the verdict of
+ *    checkSeal. For the verdict, SHA-256, JSON.parse, canonicalSealJson and otsDigestHex are run here and their
+ *    results passed to the model, which checks only how checkSeal combines them.
  *
  * Recount cases:
  * Each case is a chain answered newest first (the order getSignaturesForAddress returns), with successful and failed
@@ -21,7 +24,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { SIGS_PAGE } from "../oracle/src/lib/indices/fetchers";
 import { countSolanaDay } from "../oracle/src/lib/oracle/recount";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { planPrints } from "./mirror";
+import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
 declare global {
   interface RequestInit {
@@ -32,6 +38,7 @@ declare global {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODEL = path.join(root, "lean", ".lake", "build", "bin", "recount-model");
 const MIRROR_MODEL = path.join(root, "lean", ".lake", "build", "bin", "mirror-model");
+const SEAL_MODEL = path.join(root, "lean", ".lake", "build", "bin", "seal-model");
 const RPC = "http://rpc.invalid/";
 const DAY = "2026-11-17";
 const LO = Date.parse(`${DAY}T00:00:00Z`) / 1000;
@@ -186,6 +193,132 @@ function mirrorCases(cases: number): number {
   return inputs.length;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// The seal
+// ---------------------------------------------------------------------------------------------------------------
+
+type GenRow = { ticker: string; period: string; value: number | string | null };
+type GenSeal = { day: string; digest: string; rows: GenRow[] | "bad_json" | "no_rows" };
+
+/** Seals in any order, some sharing a day, some unreadable, with rows the code skips beside rows it keeps. */
+function sealSet(seed: number): { seals: GenSeal[]; ticker: string; period: string } {
+  const r = rng(seed);
+  const pick = <T>(xs: readonly T[]) => xs[Math.floor(r() * xs.length)];
+  const tickers = ["MINTS", "mints", "Gigs", "GIGS", ""];
+  const periods = ["2026-01-01", "2026-01-02", "2026-01-01T05:00:00Z", "2026-1-01", "x"];
+  const days = ["2026-02-01", "2026-02-02", "2026-02-03", "2026-02-04", "2026-02-05"];
+  const seals: GenSeal[] = Array.from({ length: Math.floor(r() * 6) }, (_, i) => {
+    const kind = r();
+    const rows: GenRow[] = Array.from({ length: Math.floor(r() * 4) }, () => ({
+      ticker: pick(tickers), period: pick(periods), value: pick([null, "x", 0, 7, -3, 42, 45107]),
+    }));
+    return { day: pick(days), digest: `d${i}`, rows: kind < 0.08 ? "bad_json" : kind < 0.14 ? "no_rows" : rows };
+  });
+  return { seals, ticker: pick(["MINTS", "mints", "GIGS"]), period: pick(["2026-01-01", "2026-01-02"]) };
+}
+
+const record = (s: GenSeal): SealRecord => ({
+  day: s.day, digest_sha256: s.digest, bitcoin_height: null,
+  canonical_json: s.rows === "bad_json" ? "{" : s.rows === "no_rows" ? '{"rows":5}' : JSON.stringify({ kind: "index_seal", rows: s.rows }),
+});
+const encSeal = (s: GenSeal) =>
+  `${s.day};${s.digest};` + (s.rows === "bad_json" || s.rows === "no_rows" ? "-"
+    : s.rows.map((x) => `${x.ticker},${x.period},${typeof x.value === "number" ? x.value : "_"}`).join("~"));
+
+const sha = (t: string) => createHash("sha256").update(t, "utf8").digest("hex");
+
+/** A copy of a .ots file that commits to `hex` instead: magic (31 bytes), version, hash op, then the 32-byte digest. */
+function restamp(ots: Uint8Array, hex: string): Uint8Array {
+  const out = ots.slice();
+  out.set(Buffer.from(hex, "hex"), 33);
+  return out;
+}
+
+/** A real seal changed the ways a served seal can be wrong: digest, day, text, rows, the .ots file or its copy. */
+function sealProofCase(seed: number, fixtures: SealProof[]): { proof: SealProof; ots: Uint8Array; day: string } {
+  const r = rng(seed);
+  const base = fixtures[seed % fixtures.length];
+  const proof: SealProof = { ...base };
+  let ots: Uint8Array = new Uint8Array(Buffer.from(base.ots_proof_base64!, "base64"));
+  let day = base.day;
+  const m = Math.floor(r() * 15);
+  if (m === 1) proof.digest_sha256 = sha("other");
+  if (m === 2) day = "2026-10-04";
+  if (m === 3) proof.day = "2026-10-04";
+  if (m === 4) proof.canonical_json = base.canonical_json.replace('"rows":[', '"rows": [');
+  if (m === 5) { proof.canonical_json = base.canonical_json.replace('"kind":"index_seal"', '"kind":"other"'); proof.digest_sha256 = sha(proof.canonical_json); }
+  // A different seal text with the published digest left as it was: only the digest check can catch it.
+  if (m === 14) proof.canonical_json = base.canonical_json.replace(/"revisions":0/, '"revisions":1');
+  if (m === 6) { ots = ots.slice(); ots[40] ^= 1; }
+  if (m === 7) delete proof.ots_proof_base64;
+  if (m === 8) proof.ots_proof_base64 = Buffer.from(ots.slice(0, -1)).toString("base64");
+  if (m === 9) { proof.canonical_json = "{"; proof.digest_sha256 = sha("{"); }
+  if (m === 10) (proof as unknown as { canonical_json: unknown }).canonical_json = 5;
+  // The .ots file commits to another digest, and the JSON has no copy of it, or the same wrong copy: only the ots check
+  // can catch these.
+  if (m === 12) { ots = ots.slice(); ots[40] ^= 1; delete proof.ots_proof_base64; }
+  if (m === 13) { ots = ots.slice(); ots[40] ^= 1; proof.ots_proof_base64 = Buffer.from(ots).toString("base64"); }
+  if (m === 11) {
+    // Rows out of order: the text hashes to its digest, but does not rebuild.
+    const j = JSON.parse(base.canonical_json) as { rows: SealRow[] };
+    const text = base.canonical_json.replace(JSON.stringify(j.rows), JSON.stringify([...j.rows].reverse()));
+    proof.canonical_json = text;
+    proof.digest_sha256 = sha(text);
+  }
+  // A text changed with its digest is stamped again, so the .ots checks pass and only the check meant for it fails.
+  if (m === 5 || m === 9 || m === 11) {
+    ots = restamp(ots, proof.digest_sha256);
+    if (proof.ots_proof_base64 != null) proof.ots_proof_base64 = Buffer.from(ots).toString("base64");
+  }
+  return { proof, ots, day };
+}
+
+/** What checkSeal reads, computed here and passed to the model as its Reading. */
+function reading(proof: SealProof, ots: Uint8Array): string {
+  const text = typeof proof.canonical_json === "string" ? proof.canonical_json : null;
+  let parsed: { kind?: unknown; day?: unknown; since?: unknown; rows?: unknown } | null = null;
+  try { parsed = JSON.parse(text ?? ""); } catch { parsed = null; }
+  let rebuilt: string | null = null;
+  if (parsed && Array.isArray(parsed.rows) && (parsed.since === null || typeof parsed.since === "string")) {
+    try { rebuilt = canonicalSealJson(String(parsed.day), parsed.since as string | null, parsed.rows as SealRow[]); } catch { rebuilt = null; }
+  }
+  const same = proof.ots_proof_base64 == null ? "_"
+    : typeof proof.ots_proof_base64 === "string" && Buffer.from(proof.ots_proof_base64, "base64").equals(Buffer.from(ots)) ? "1" : "0";
+  return [
+    text === null ? "_" : sha(text), proof.digest_sha256, parsed?.kind === "index_seal" ? "1" : "0",
+    typeof parsed?.day === "string" ? parsed.day : "_", proof.day,
+    text === null ? "_" : sha(text), rebuilt === null ? "_" : sha(rebuilt), otsDigestHex(ots) ?? "_", same,
+  ].join("|");
+}
+
+function sealCases(cases: number): number {
+  const sets = Array.from({ length: cases }, (_, i) => sealSet(i + 1));
+  const fixtures = ["seal-2026-10-03.json", "seal-2026-12-09.json"].map((f) => JSON.parse(readFileSync(path.join(root, "test", "fixtures", f), "utf8")) as SealProof);
+  const proofs = Array.from({ length: cases }, (_, i) => sealProofCase(i + 1, fixtures));
+  const lines = [
+    ...sets.map((c) => `F\t${c.ticker.toUpperCase()}:${c.period}\t${c.seals.map(encSeal).join("|")}`),
+    ...proofs.map((c) => `V\t${c.day}\t${reading(c.proof, c.ots)}`),
+  ];
+  const run = spawnSync(SEAL_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean seal model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
+  const lean = run.stdout.split("\n").slice(0, lines.length);
+  let found = 0, none = 0, pass = 0, fail = 0;
+  for (const [i, c] of sets.entries()) {
+    const fp = firstPrintFromSeals(c.seals.map(record), c.ticker, c.period);
+    const ts = fp ? `${fp.value},${fp.sealed_day},${fp.digest_sha256}` : "none";
+    assert.equal(ts, lean[i], `first print seed ${i + 1}: TypeScript ${ts}, Lean ${lean[i]}`);
+    if (fp) found++; else none++;
+  }
+  for (const [i, c] of proofs.entries()) {
+    const ts = checkSeal(c.proof, c.ots, c.day).every((x) => x.ok) ? "pass" : "fail";
+    assert.equal(ts, lean[sets.length + i], `verdict seed ${i + 1}: TypeScript ${ts}, Lean ${lean[sets.length + i]}`);
+    if (ts === "pass") pass++; else fail++;
+  }
+  assert.ok(found > 0 && none > 0 && pass > 0 && fail > 0, "the cases must cover a first print, none, a pass and a failure");
+  console.log(`ok ${found} first prints and ${none} with none, ${pass} passing and ${fail} failing seals agree between src/seal.ts and lean/Seal.lean`);
+  return lines.length;
+}
+
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + mirrorCases(cases);
+const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases);
 console.log(`${total} passed`);

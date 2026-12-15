@@ -202,6 +202,8 @@ It then prints the $MINTS, $GIGS and $WAGE rows the seal fixes and writes two fi
 
 A seal written on day D holds the readings that completed since the seal before, usually day D-1. The seal written on 2026-10-03 fixes the 2026-10-02 prints: $MINTS 47,746 (graduations 1,725), $GIGS 50,535, $WAGE $0.01. Its digest is `2d4f359fc8cf89e2e431d7e03517d9577125945df989f7ef91976b5e5334b3f4`.
 
+The rule for first prints and the meaning of a passing check are also proved in Lean, and a differential test ties the proof to `src/seal.ts`. When the check passes, the digest the `.ots` file commits to is the hash of the served text. A later seal never replaces a first print ([lean/README.md](lean/README.md#the-seal)).
+
 **Finish on Bitcoin** with the standard OpenTimestamps client:
 
 ```

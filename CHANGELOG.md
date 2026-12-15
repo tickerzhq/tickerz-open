@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Lean proof of the seal
+
+- [`lean/Seal.lean`](lean/README.md#the-seal) proves two things. The first print is the value from the earliest seal that holds it, and a later seal never replaces it. A passing `checkSeal` binds the `.ots` digest to the hash of the served text. `scripts/lean-differential.ts` runs the Lean model, `firstPrintFromSeals` and `checkSeal` on 1,000 generated seal sets and 1,000 real seals, most of them changed, and they must agree.
+
 ### Chainlink CRE
 
 - [A CRE workflow](cre) reads a Tickerz signed report and checks its hash and Ed25519 signatures against pinned keys before it returns the reading. Tested in the CRE test runtime against the $JOBS 2026-11-01 report. The guide covers a venue on Chainlink for Prediction Markets, and [OTHER-ORACLES.md](cre/OTHER-ORACLES.md) covers Pyth and UMA.
