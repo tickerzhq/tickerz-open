@@ -34,7 +34,7 @@ Both `.txt` files are written by pip-compile from the `.in` file beside them and
 - `codeql.yml`: CodeQL (security-extended) on the workflows, the TypeScript and the Python, on every PR to main.
 - `floor.yml`: `node --import tsx test/floor.test.ts`, only when `floor/` or that test changes.
 - `skills.yml`: `npx tsc --noEmit`, `test/skills.test.ts` and `test/cookbook.test.ts`, only when `skills/`, `cookbook/`, `plugin/` or those tests change.
-- `lean.yml`: `lake build` in `lean/` (every proof checked), the axiom check and `scripts/lean-differential.ts`, only when `lean/`, that script, `oracle/src/lib/oracle/recount.ts`, `cosign.ts` or `oracle/src/lib/indices/fetchers.ts` change. A change to the $MINTS count or the co-sign rule must keep the Lean model and its proofs in step.
+- `lean.yml`: `lake build` in `lean/` (every proof checked), the axiom check and `scripts/lean-differential.ts`, only when `lean/`, that script, `oracle/src/lib/oracle/recount.ts`, `cosign.ts`, `oracle/src/lib/indices/fetchers.ts` or `scripts/mirror.ts` change. A change to the $MINTS count, the co-sign rule or the mirror's check must keep the Lean models and their proofs in step.
 - `bandit.yml`: `python models/test_bandit.py` and a ranking of `models/bandit_sample.md`, only when `models/bandit*` changes. "bandit" is the decision model, not the Bandit linter.
 
 Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run them yourself before opening a PR; the PR template asks for them. No status check is required to merge.

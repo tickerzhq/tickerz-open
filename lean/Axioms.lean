@@ -1,8 +1,13 @@
 /- Prints the axioms each theorem rests on. CI fails if any of them is sorryAx (an unfinished proof). -/
 import Recount
+import Mirror
 
 #print axioms Recount.countPaged_sound
 #print axioms Recount.countPaged_complete
 #print axioms Recount.countPaged_correct
 #print axioms Recount.cosign_iff
 #print axioms Recount.cosigned_value_is_count
+#print axioms Mirror.record_grows
+#print axioms Mirror.changed_first_print_fails
+#print axioms Mirror.missing_period_fails
+#print axioms Mirror.empty_download_fails

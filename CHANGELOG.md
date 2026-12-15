@@ -10,6 +10,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - [A CRE workflow](cre) reads a Tickerz signed report and checks its hash and Ed25519 signatures against pinned keys before it returns the reading. Tested in the CRE test runtime against the $JOBS 2026-11-01 report. The guide covers a venue on Chainlink for Prediction Markets, and [OTHER-ORACLES.md](cre/OTHER-ORACLES.md) covers Pyth and UMA.
 
+### Lean proof of the mirror
+
+- [`lean/Mirror.lean`](lean/README.md#the-mirror) proves that the record only grows. When the mirror writes, every period held here stays, with its first print unchanged. A changed first print, a missing period or an empty download writes nothing. `scripts/lean-differential.ts` runs the Lean model and `planPrints` on 1,000 generated files, and they must agree.
+
 ### Lean proof of the $MINTS recount
 
 - [`lean/Recount.lean`](lean/README.md) proves two rules in Lean 4. The paged $MINTS day count equals the rule's count of the chain. The co-signer co-signs only when the recount equals the signed value. `scripts/lean-differential.ts` runs the Lean model and `countSolanaDay` on 1,000 generated chains, and they must agree. `lean.yml` runs both.
