@@ -1,0 +1,10 @@
+{
+  "report_hash": "49f6c9372a74069b297ea2f3a020aaa5544220438b52b400cb3f3fab5c63f922",
+  "ticker": "EVICTED",
+  "period": "2026-11-01",
+  "value": "1252",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5BpgnpCVnPCWTxjBNRVB6zxY42UYLRH1cKwLgAEsoHipRPSnzSUnNXd9TmhQPKniL1WABd5AHQTQ2vUBUKUn2ieC",
+  "how": "NYC Open Data, Evictions (Department of Investigation), residential only, read again (socrata_months)",
+  "at": "2026-12-15T16:53:14.928Z"
+}

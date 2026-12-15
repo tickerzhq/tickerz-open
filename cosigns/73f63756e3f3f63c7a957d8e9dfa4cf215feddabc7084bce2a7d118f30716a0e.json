@@ -1,0 +1,10 @@
+{
+  "report_hash": "73f63756e3f3f63c7a957d8e9dfa4cf215feddabc7084bce2a7d118f30716a0e",
+  "ticker": "ICE",
+  "period": "2026-12-13",
+  "value": "10975000",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "4BwPhhcgd5LbwUm1diHoaMK7mPz3XhqJN8eMGdb7Cpe4gd7m6KsJsoLobH6NTJKyZ3tEdnixL7uTJe8RnaDNSCJg",
+  "how": "National Snow and Ice Data Center, Sea Ice Index version 4 (G02135), Northern Hemisphere daily extent, read again (nsidc_extent)",
+  "at": "2026-12-15T16:52:58.580Z"
+}

@@ -1,0 +1,10 @@
+{
+  "report_hash": "7e6c066811a9e1ead529a0f705b8d5048924b781960c3077b75db67d3c0363b7",
+  "ticker": "IRISHCARS",
+  "period": "2026-11-01",
+  "value": "2222",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "52DWzKuPr9tjMSnC569Rg79mJWrp84StbWz2SfsrBuaZF3pj1fpJDAR5ZttXzzYEQ8Xtgq1wbsRjeYxSss7S9jzi",
+  "how": "Central Statistics Office, Ireland, table TEM20, New Private Cars Licensed for the First Time, All models, read again (cso_month)",
+  "at": "2026-12-15T16:53:10.872Z"
+}
