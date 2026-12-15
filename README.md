@@ -135,6 +135,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`displays/`](displays) | Desk displays for TRMNL e-paper and Tidbyt LED panels | |
 | [`floor/`](floor) | The Floor: the company of AI agents behind Tickerz, as a public file | On every change (`floor.yml`) |
 | [`.github/workflows/`](.github/workflows) | Uptime of tickerz.com every 15 minutes, CodeQL, OpenSSF Scorecard and the jobs above | |
+| [`scheduler/`](scheduler) | A Cloudflare Worker that starts the scheduled workflows on time, since GitHub runs them hours late | Every 15 minutes |
 
 ## Links
 
@@ -339,7 +340,7 @@ Tested on Node 22.23 (package.json asks for Node 20 or later).
 
 ```
 npm ci
-npm test            # 12 files, 118 checks, no network
+npm test            # 17 files, 169 checks, no network
 npx tsc --noEmit    # strict type check of src, scripts and tests
 ```
 
@@ -347,7 +348,7 @@ The tests run the $MINTS counter against a fake chain (UTC day edges, failed and
 
 ## Uptime
 
-`.github/workflows/uptime.yml` checks ten tickerz.com pages and endpoints every 15 minutes: each must answer 200 within 5 seconds, and the board must be fresh. While anything fails there is one open issue labelled `uptime` in this repo, and the first clean run closes it, so the record of when the site was down is public too.
+`.github/workflows/uptime.yml` checks ten tickerz.com pages and endpoints, every 15 minutes by its schedule: each must answer 200 within 5 seconds, and the board must be fresh. GitHub runs that schedule only a few times a day (27 runs in the two weeks to Dec 15 2026), so [`scheduler/`](scheduler) has a Cloudflare Worker that starts it every 15 minutes with `workflow_dispatch`, and the daily jobs at their set times. While anything fails there is one open issue labelled `uptime` in this repo, and the first clean run closes it, so the record of when the site was down is public too.
 
 ## Security
 

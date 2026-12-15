@@ -11,3 +11,4 @@ cre/tickerz-receipt/tickerz-receipt.wasm
 
 # Lean build output
 lean/.lake/
+.wrangler/
