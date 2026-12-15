@@ -34,7 +34,8 @@ await check("the daily table matches each workflow's own cron lines", () => {
 
 await check("the Worker's trigger is the uptime cron, in wrangler.toml and uptime.yml alike", () => {
   assert.deepEqual(crons("uptime.yml"), [TICK]);
-  assert.match(readFileSync(new URL("../scheduler/wrangler.toml", import.meta.url), "utf8"), new RegExp(`crons = \\["${TICK.replace(/\*/g, "\\*")}"\\]`));
+  const toml = readFileSync(new URL("../scheduler/wrangler.toml", import.meta.url), "utf8");
+  assert.ok(toml.includes(`crons = ["${TICK}"]`), "wrangler.toml crons must be exactly [TICK]");
 });
 
 await check("every workflow the Worker starts accepts workflow_dispatch", () => {
