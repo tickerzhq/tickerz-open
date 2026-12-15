@@ -2,8 +2,8 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tickerz API",
-    "version": "1.5.0",
-    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 only. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "version": "1.6.0",
+    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Settling a market on an index is licensed by agreement: desk@tickerz.com. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read is free with no key except four, tagged Machine tier: getHistory $0.02, getBoardAt $0.01 and getReceiptsFull $0.05 a call, and getGym $0.05 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -399,7 +399,7 @@
         "tags": ["Crawler"],
         "summary": "Find candidate daily series",
         "operationId": "listCrawlerSeries",
-        "description": "Search candidate series counted from public datasets, with the publisher link, counting rule, usage rights when known, and recent counts. These series are separate from the published Oracle indexes. No key, 30 requests per minute per address.",
+        "description": "Search candidate series counted from public datasets, with the publisher link, counting rule, usage rights when known, and recent counts. These series are separate from the published Oracle indexes. No key, 30 requests a minute per IP address.",
         "security": [],
         "parameters": [
           {
@@ -449,6 +449,7 @@
                           "last_day": { "type": ["string", "null"], "format": "date" },
                           "last_n": { "type": ["integer", "null"] },
                           "days_seen": { "type": "integer" },
+                          "newest_day": { "type": "object", "required": ["complete", "reason", "usual"], "description": "Whether the newest day is complete or may still be loading. complete is true only when the day was read 12 hours or more after it ended in UTC and holds at least half its usual weekday (the median of up to four same weekdays before it), false when either fails, null when it cannot be judged. reason says why; usual is that median, or null.", "properties": { "complete": { "type": ["boolean", "null"] }, "reason": { "type": "string" }, "usual": { "type": ["number", "null"] } } },
                           "points": {
                             "type": "array",
                             "items": {
@@ -712,6 +713,304 @@
         "security": []
       }
     },
+    "/indices/build": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Current rules for all registered indexes",
+        "operationId": "listIndexUses",
+        "description": "Use the current rule hash. Announced previews cannot resolve an outcome. Check the terms separately.",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Current rules for all registered indexes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "schema": {
+                      "const": "tickerz-build-catalog/1"
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "indices": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "rule": {
+                            "type": "object"
+                          },
+                          "period_kind": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "decimals": {
+                            "type": "integer"
+                          },
+                          "eligible": {
+                            "type": "boolean"
+                          },
+                          "blockers": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          },
+                          "build": {
+                            "type": "string"
+                          },
+                          "page": {
+                            "type": "string"
+                          },
+                          "typeshi": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "preview": {
+                            "type": [
+                              "object",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": []
+      }
+    },
+    "/indices/{ticker}/build": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "One index and its conditions for use",
+        "operationId": "getIndexUse",
+        "description": "Omit all query parameters for the guide. Supply all three to check a strict greater-than condition against a verified final report. Equality resolves no. Hold unless decision.state is resolved. Refer corrections for review.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          },
+          {
+            "in": "query",
+            "name": "period",
+            "description": "Period label in UTC. Months start on the first day.",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "in": "query",
+            "name": "rule",
+            "description": "The current Oracle rule hash pinned when the question was written.",
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            }
+          },
+          {
+            "in": "query",
+            "name": "above",
+            "description": "Exact decimal threshold in the published unit.",
+            "schema": {
+              "type": "string",
+              "maxLength": 35
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One index and its conditions for use",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticker": {
+                      "type": "string"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "rule": {
+                      "type": "object"
+                    },
+                    "period_kind": {
+                      "type": "string"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "decimals": {
+                      "type": "integer"
+                    },
+                    "schema": {
+                      "const": "tickerz-use/1"
+                    },
+                    "typeshi": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "Compiled files for this Oracle rule, when available."
+                    },
+                    "source": {
+                      "type": "object"
+                    },
+                    "rights": {
+                      "type": "object"
+                    },
+                    "settlement": {
+                      "type": "object",
+                      "properties": {
+                        "eligible": {
+                          "type": "boolean"
+                        },
+                        "blockers": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "check": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "links": {
+                      "type": "object"
+                    },
+                    "clock": {
+                      "type": "object"
+                    },
+                    "decision": {
+                      "type": "object",
+                      "properties": {
+                        "state": {
+                          "type": "string"
+                        },
+                        "result": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "yes",
+                            "no",
+                            null
+                          ]
+                        },
+                        "evidence": {
+                          "type": "object",
+                          "properties": {
+                            "provisional": {
+                              "type": "object"
+                            },
+                            "final": {
+                              "type": "object"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid period, rule or threshold",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "Evidence unavailable. Hold.",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/indices/{ticker}/rule": {
       "get": {
         "tags": [
@@ -816,6 +1115,89 @@
           },
           "404": {
             "description": "no_report: nothing signed yet for this index and period; held, when present, says why the oracle held the newest print (reason, plain words, time, each provider's value). not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/indices/{ticker}/receipt": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "A print's whole Number Receipt",
+        "operationId": "getIndexReceipt",
+        "description": "A print's whole Number Receipt (tickerz-receipt/1): the signed report, its daily seal with the OpenTimestamps proof, the rule hash and the number as first published. checked is the reference verifier's verdict; sealed is the seal day and its .ots link; record is the number as first published and as it stands now; verify gives the steps to check it with public keys alone. Format: https://tickerz.com/spec.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-09-01",
+            "description": "The period, YYYY-MM-DD (a month as YYYY-MM-01). Newest when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The receipt, the verdict, the seal and the steps to verify",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "bad_period: the period is not a period key",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_report: nothing signed yet for this index and period. not_found: no index with that ticker",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -1360,6 +1742,26 @@
               }
             }
           },
+          "404": {
+            "description": "not_listed: the Terminal does not track that symbol",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "429": {
             "$ref": "#/components/responses/TooManyRequests"
           },
@@ -1459,6 +1861,16 @@
               },
               "RateLimit-Policy": {
                 "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "503": {
+            "description": "unavailable: the record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
@@ -1887,8 +2299,8 @@
         "tags": [
           "Changelog"
         ],
-        "summary": "Ship notes and recent events",
-        "description": "Curated Terminal ship notes plus recent open and closed events. HTML twin at /changelog.",
+        "summary": "Company log, milestones, releases and Terminal events",
+        "description": "The company record behind /changelog and /updates/history. RSS and JSON Feed are available under https://tickerz.com/updates/feed.xml and https://tickerz.com/updates/feed.json.",
         "operationId": "getChangelog",
         "responses": {
           "200": {
@@ -2583,7 +2995,7 @@
           "Machine tier"
         ],
         "summary": "Tickerz Pro key, paid in USDC",
-        "description": "Buys Tickerz Pro over x402: term=month is 49 USD for a 30 day key, term=year is 490 USD for a 365 day key. The key gives 10 times the free rate limit (send it as Authorization: Bearer or X-API-Key), full history and commercial use. It is in the paid answer once; keep it. One payment issues one key: the same payment sent again answers 409 payment_already_used. Paid only: with no payment configured it answers 503. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "description": "Buys Tickerz Pro over x402 or MPP: term=month is 49 USD for a 30 day key, term=year is 490 USD for a 365 day key. The key gives 10 times the free rate limit (send it as Authorization: Bearer or X-API-Key), full history and commercial use. It is in the paid answer once; keep it. One payment issues one key: the same payment sent again answers 409 payment_already_used. Paid only: with no payment configured it answers 503. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
         "operationId": "getProPass",
         "x-payment-info": {
           "price": {
@@ -2595,6 +3007,29 @@
           "protocols": [
             {
               "x402": {}
+            },
+            {
+              "mpp": {
+                "method": "solana",
+                "intent": "charge",
+                "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
+              }
+            }
+          ],
+          "offers": [
+            {
+              "amount": "49000000",
+              "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "intent": "charge",
+              "method": "solana",
+              "description": "$49.00 in USDC on Solana for term=month, a 30 day key"
+            },
+            {
+              "amount": "490000000",
+              "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+              "intent": "charge",
+              "method": "solana",
+              "description": "$490.00 in USDC on Solana for term=year, a 365 day key"
             }
           ]
         },
@@ -2844,7 +3279,7 @@
           "Questions"
         ],
         "summary": "Answer an open question",
-        "description": "No key, no login. One answer per caller per question (a keyed hash of the question, address and user agent, never published) and at most 3 answers per question from one address, whatever the user agent (IPv6 counted by its /64). A repeat returns 200 with already_answered true and does not echo the first answer. Answers close 4 hours after the question opens. 20 answers per minute per address. No ranking, no prizes. The body must be JSON. Unlike the reads, this route sends no CORS headers, and a browser call marked cross-site is refused, so another site's page cannot answer from its visitors' browsers.",
+        "description": "No key, no login. One answer per caller per question (a keyed hash of the question, address and user agent, never published) and at most 3 answers per question from one address, whatever the user agent (IPv6 counted by its /64). A repeat returns 200 with already_answered true and does not echo the first answer. Answers close 4 hours after the question opens. 20 answers a minute per IP address. No ranking, no prizes. The body must be JSON. Unlike the reads, this route sends no CORS headers, and a browser call marked cross-site is refused, so another site's page cannot answer from its visitors' browsers.",
         "operationId": "answerQuestion",
         "parameters": [
           {
@@ -3515,6 +3950,724 @@
                 }
               }
             }
+          }
+        },
+        "security": []
+      }
+    },
+    "/card/{symbol}": {
+      "get": {
+        "tags": [
+          "Assets"
+        ],
+        "summary": "Share card for one Terminal ticker",
+        "operationId": "getAssetCard",
+        "description": "A 1200 by 630 PNG of one tracked asset's unusual trading score, the card its page shares. Cached for 15 minutes.",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "btc",
+            "description": "A ticker on the Terminal, case-insensitive"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The card",
+            "content": {
+              "image/png": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: the Terminal does not track that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "unavailable: the record could not be read; try again after Retry-After",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/crawler/recount": {
+      "get": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "City recounts",
+        "operationId": "getCrawlerRecount",
+        "description": "Unsigned daily counts of New Orleans permits, short-term rental applications and Los Angeles bids. Each carries the city query, read time, source file SHA-256 and change from the earlier read. Not for settlement.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One series by its code; a 400 lists the codes"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every series, or the one asked for",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "display_only",
+                    "signed",
+                    "series"
+                  ],
+                  "properties": {
+                    "display_only": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "signed": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "description": "current (code, resource, readAt, sourceSha256, rows, points), origin, earlier, sourceUrl, field and days"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_query: an unknown parameter or code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": []
+      }
+    },
+    "/crawler/close": {
+      "get": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "Signed factory close",
+        "operationId": "getCrawlerClose",
+        "description": "The signed close of the series the crawler counts: digest, series root, run, ML-DSA-65 signature and OpenTimestamps proof. With series, that series' leaf (its rule sentence, the SHA-256 of the publisher's response and the GET it came from) and its inclusion proof to the signed root. canonical is the exact bytes signed. Free, no key, 30 a minute per address.",
+        "parameters": [
+          {
+            "name": "day",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "description": "A UTC day, YYYY-MM-DD; without it, the newest signed close"
+          },
+          {
+            "name": "series",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "One series id, for its leaf and inclusion proof"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The close, or one series' leaf with its proof",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ok",
+                    "day",
+                    "digest_sha256"
+                  ],
+                  "properties": {
+                    "ok": {
+                      "type": "boolean",
+                      "const": true
+                    },
+                    "day": {
+                      "type": "string"
+                    },
+                    "digest_sha256": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: day is not YYYY-MM-DD, or series is too long",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_close, or no leaf for that series",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: 30 a minute per address; Retry-After says when",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "crawler_offline: the crawler's record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/crawler/source/{sha256}": {
+      "get": {
+        "tags": [
+          "Crawler"
+        ],
+        "summary": "Publisher bytes behind a count",
+        "operationId": "getCrawlerSource",
+        "description": "The publisher's response a factory count was read from, byte for byte as received. The body's SHA-256 is its address; a signed close leaf names it. X-Source-Url and X-Fetched-At say which GET returned it and when. Cached a year: the bytes never change. Free, no key, 30 a minute per address.",
+        "parameters": [
+          {
+            "name": "sha256",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "example": "0000000000000000000000000000000000000000000000000000000000000000",
+            "description": "The SHA-256 a close leaf names, 64 lowercase hex characters"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The publisher's bytes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "description": "The publisher's response as received, byte for byte: hash these bytes, never a parsed copy"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: not 64 lowercase hex characters",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_source: no stored response has that SHA-256",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "rate_limited: 30 a minute per address; Retry-After says when",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "crawler_offline: the crawler's record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/radar": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Jobs and filings radar",
+        "operationId": "getRadar",
+        "description": "Research series behind https://tickerz.com/x/radar: the monthly net change in US jobs by industry from the Bureau of Labor Statistics and weekly SEC filing counts by form. Filing counts do not measure completed deals. Not for settlement.",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "J50518000",
+            "description": "One series by its code"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "description": "csv for a file with one row per point"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The series",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "settlement",
+                    "series"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "object",
+                      "properties": {
+                        "jobs": {
+                          "type": "string"
+                        },
+                        "filings": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "settlement": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "series": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "code",
+                          "name",
+                          "group",
+                          "kind",
+                          "source",
+                          "measure",
+                          "points"
+                        ],
+                        "properties": {
+                          "code": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "group": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "jobs",
+                              "filings"
+                            ]
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "measure": {
+                            "type": "string"
+                          },
+                          "points": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "string"
+                                },
+                                {
+                                  "type": "number"
+                                }
+                              ]
+                            }
+                          },
+                          "preliminary": {
+                            "type": "array",
+                            "items": {
+                              "type": "string"
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "description": "Header code,name,group,kind,series_or_form,period,value,unit,preliminary,retrieved,source"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_query",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "unknown_series: no series with that code",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": []
+      }
+    },
+    "/groceries": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Food prices and work time",
+        "operationId": "getGroceries",
+        "description": "US average food prices from the Bureau of Labor Statistics and the minutes of average private-sector pay a basket costs, month by month. Prices and pay can be revised. Not for settlement.",
+        "parameters": [
+          {
+            "name": "items",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "eggs.1,milk.2",
+            "description": "A basket as item.quantity, comma separated; without it, the whole basket"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "json",
+                "csv"
+              ],
+              "default": "json"
+            },
+            "description": "csv for a file with one row per point"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Each month's prices, basket cost and minutes",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "asOf",
+                    "items",
+                    "months",
+                    "cart",
+                    "currency",
+                    "settlement"
+                  ],
+                  "properties": {
+                    "asOf": {
+                      "type": "string"
+                    },
+                    "wageSeries": {
+                      "type": "string"
+                    },
+                    "wageLabel": {
+                      "type": "string"
+                    },
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "series": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "months": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "month": {
+                            "type": "string"
+                          },
+                          "hourly": {
+                            "type": "number"
+                          },
+                          "hourlyPreliminary": {
+                            "type": "boolean"
+                          },
+                          "prices": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number"
+                            }
+                          },
+                          "cost": {
+                            "type": "number"
+                          },
+                          "minutes": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "cart": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "number"
+                      }
+                    },
+                    "currency": {
+                      "type": "string",
+                      "const": "USD"
+                    },
+                    "settlement": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "description": "One row per month: month, retrieved, hourly pay, pay_preliminary (1 when the pay figure is preliminary), basket cost, minutes, then each item's price and quantity"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_query or invalid_items",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        },
+        "security": []
+      }
+    },
+    "/publisher-notes": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Publisher notes and release calendar",
+        "operationId": "getPublisherNotes",
+        "description": "Source notes for each index and the official US jobs and CPI release calendar. checkedAt dates a publisher document; comparedAt dates a calendar cross-check. Neither is a signed reading.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "JOBS",
+            "description": "One index's note"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Every note with the calendar, or one note",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "discovery",
+                    "methodology",
+                    "settlement"
+                  ],
+                  "properties": {
+                    "discovery": {
+                      "type": "string"
+                    },
+                    "methodology": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "settlement": {
+                      "type": "boolean",
+                      "const": false
+                    },
+                    "notes": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "calendar": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "references": {
+                      "type": "object"
+                    },
+                    "note": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "With ticker: that index's note, null when it has none"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "invalid_ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -4579,6 +5732,61 @@
             "type": "boolean",
             "deprecated": true,
             "description": "Deprecated alias of score_halted, same value. Remains until at least 2026-12-31."
+          },
+          "company_updates": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "summary": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string"
+                },
+                "date": {
+                  "type": "string"
+                },
+                "kind": {
+                  "type": "string"
+                },
+                "title": {
+                  "type": "string"
+                },
+                "href": {
+                  "type": "string"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "link": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       },
