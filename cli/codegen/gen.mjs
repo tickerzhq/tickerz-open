@@ -21,15 +21,16 @@ const specPath = join(root, "openapi.json");
 const tsPath = join(root, "node", "src", "client.ts");
 const pyPath = join(root, "python", "src", "tickerz", "client.py");
 
+/** tickerz.com/openapi.json, parsed; only compared, never written. */
 async function liveSpec() {
   const r = await fetch("https://tickerz.com/openapi.json", { headers: { "User-Agent": "tickerz-agent/sdk-codegen" } });
   if (!r.ok) throw new Error(`openapi.json answered ${r.status}`);
-  return { spec: await r.json() };
+  return await r.json();
 }
 
 if (process.argv.includes("--drift")) {
   let live;
-  try { ({ spec: live } = await liveSpec()); } catch (e) {
+  try { live = await liveSpec(); } catch (e) {
     console.error(`could not read tickerz.com/openapi.json: ${e.message}`);
     process.exit(2);
   }
@@ -45,8 +46,9 @@ if (process.argv.includes("--drift")) {
 }
 
 if (process.argv.includes("--fetch")) {
-  const { spec: live } = await liveSpec();
-  writeFileSync(specPath, JSON.stringify(live, null, 2) + "\n");
+  const r = await fetch("https://tickerz.com/openapi.json", { headers: { "User-Agent": "tickerz-agent/sdk-codegen" } });
+  if (!r.ok) throw new Error(`openapi.json answered ${r.status}`);
+  writeFileSync(specPath, JSON.stringify(await r.json(), null, 2) + "\n");
 }
 
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
