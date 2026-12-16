@@ -283,6 +283,20 @@ async function cfpbSlot<T>(fn: () => Promise<T>): Promise<T> {
     else cfpbBusy--;
   }
 }
+/**
+ * The order a CFPB reader asks in: the periods it reads again (newest first) and the missing older ones, taken in turn,
+ * so a slow run that ends early still adds history. Asked one at a time, eight rereads first could fill the window on
+ * every run and no older period would ever be asked (Codex on #1949, at 3 s a request).
+ */
+export function cfpbTurns<T>(reread: readonly T[], missing: readonly T[]): T[] {
+  const out: T[] = [];
+  for (let i = 0; i < Math.max(reread.length, missing.length); i++) {
+    if (i < reread.length) out.push(reread[i]);
+    if (i < missing.length) out.push(missing[i]);
+  }
+  return out;
+}
+
 /** The most CFPB requests in flight at once since the process started, for the test. */
 export let cfpbPeak = 0;
 
@@ -359,7 +373,7 @@ export async function readCfpbWeekly(f: CfpbFilter, ctx: HumanCtx, trailing: num
   const since = dayOf(ctx.now - ctx.window * 864e5);
   const weeks: string[] = [];
   for (let w = addDays(sat, -7 * trailing); w >= since; w = addDays(w, -7)) weeks.push(w);
-  const want = [...weeks.slice(0, CFPB_REREAD_WEEKS), ...weeks.slice(CFPB_REREAD_WEEKS).filter((w) => !ctx.have.has(w)).slice(0, CFPB_WEEKS_PER_RUN)];
+  const want = cfpbTurns(weeks.slice(0, CFPB_REREAD_WEEKS), weeks.slice(CFPB_REREAD_WEEKS).filter((w) => !ctx.have.has(w)).slice(0, CFPB_WEEKS_PER_RUN));
   // A week whose request fails or times out is left for the next run; the weeks that answered still print. Only when
   // no week answers does the read fail, with the first error. A count the API marks stale or inexact still fails the
   // whole read (parseCfpbTotal throws, outside the catch).
@@ -404,7 +418,7 @@ export async function readCfpbMonthly(f: CfpbFilter & { from: string; lagDays: n
   for (let m = monthPlus(today.slice(0, 8) + "01", -1); m >= first; m = monthPlus(m, -1)) {
     if (addDays(monthPlus(m, 1), f.lagDays - 1) <= today) months.push(m);
   }
-  const want = [...months.slice(0, CFPB_REREAD_MONTHS), ...months.slice(CFPB_REREAD_MONTHS).filter((m) => !ctx.have.has(m)).slice(0, CFPB_MONTHS_PER_RUN)];
+  const want = cfpbTurns(months.slice(0, CFPB_REREAD_MONTHS), months.slice(CFPB_REREAD_MONTHS).filter((m) => !ctx.have.has(m)).slice(0, CFPB_MONTHS_PER_RUN));
   const started = Date.now();
   const errors: Error[] = [];
   const read = await pooled(want, 1, async (month): Promise<Observation | null> => {
