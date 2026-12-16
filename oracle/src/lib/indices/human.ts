@@ -277,15 +277,40 @@ export function parseCfpbTotal(body: unknown): number {
   return v;
 }
 
+/** What a CFPB count asks for: one product, several (each "Product" or "Product•Sub-product"), or a list of companies, and an issue with a product. */
+export type CfpbFilter = { product?: string; products?: readonly string[]; companies?: readonly string[]; issue?: string };
+
 /**
- * The search filter of a weekly count: one product, or a list of companies ($LATER), which the API reads as any of
- * them. Both at once is refused: the registry never names both.
+ * The search filter of a count: one product, several products ($SHARK: the API reads "Product•Sub-product" and any of
+ * the products asked), or a list of companies ($LATER), which the API reads as any of them; and with a product, one
+ * issue ($SCAMMED). Exactly one of product, products and companies: the registry never names two.
  */
-export function cfpbFilter(f: { product?: string; companies?: readonly string[] }): [string, string][] {
-  if (f.product && f.companies?.length) return fail("cfpb_product_and_companies");
-  if (f.product) return [["product", f.product]];
+export function cfpbFilter(f: CfpbFilter): [string, string][] {
+  const named = [f.product, f.products?.length, f.companies?.length].filter(Boolean).length;
+  if (named > 1) return fail("cfpb_product_and_companies");
+  if (f.issue && f.companies?.length) return fail("cfpb_issue_without_product");
+  const issue: [string, string][] = f.issue ? [["issue", f.issue]] : [];
+  if (f.product) return [["product", f.product], ...issue];
+  if (f.products?.length) return [...f.products.map((p): [string, string] => ["product", p]), ...issue];
   if (f.companies?.length) return f.companies.map((c): [string, string] => ["company", c]);
   return fail("cfpb_no_filter");
+}
+
+/** One count of complaints received from `min` to `max`, both inclusive. Null when the request fails (left for the next run). */
+async function cfpbCount(filter: [string, string][], min: string, max: string, ctx: HumanCtx, errors: Error[]): Promise<number | null> {
+  // Both ends are inclusive at the API (checked Nov 12 2026: min and max on one day return that day alone).
+  const params = new URLSearchParams([["size", "0"], ["no_aggs", "true"], ...filter, ["date_received_min", min], ["date_received_max", max]]);
+  let res: { status: number; text: string };
+  try {
+    res = await ctx.get(`${CFPB_API}?${params.toString()}`, {}, { timeoutMs: 12_000 });
+    if (res.status !== 200) fail(`cfpb_http_${res.status}`);
+  } catch (e) {
+    errors.push(e as Error);
+    return null;
+  }
+  let body: unknown;
+  try { body = JSON.parse(res.text); } catch { return fail("cfpb_bad_json"); }
+  return parseCfpbTotal(body);
 }
 
 /**
@@ -293,7 +318,7 @@ export function cfpbFilter(f: { product?: string; companies?: readonly string[] 
  * the weeks still filling in on every run, and weeks not on file, newest first. `trailing` newest complete weeks
  * are left out by the caller's rule (the registry's trailingPartial), applied here because the weeks are ours.
  */
-export async function readCfpbWeekly(f: { product?: string; companies?: readonly string[] }, ctx: HumanCtx, trailing: number): Promise<Observation[]> {
+export async function readCfpbWeekly(f: CfpbFilter, ctx: HumanCtx, trailing: number): Promise<Observation[]> {
   const filter = cfpbFilter(f);
   const today = dayOf(ctx.now);
   // The newest week that has ended: its Saturday is before today.
@@ -310,19 +335,47 @@ export async function readCfpbWeekly(f: { product?: string; companies?: readonly
   const errors: Error[] = [];
   const read = await pooled(want, 5, async (week): Promise<Observation | null> => {
     if (Date.now() - started > CFPB_RUN_MS) return null;
-    // Both ends are inclusive at the API (checked Nov 12 2026: min and max on one day return that day alone).
-    const params = new URLSearchParams([["size", "0"], ["no_aggs", "true"], ...filter, ["date_received_min", addDays(week, -6)], ["date_received_max", week]]);
-    let res: { status: number; text: string };
-    try {
-      res = await ctx.get(`${CFPB_API}?${params.toString()}`, {}, { timeoutMs: 12_000 });
-      if (res.status !== 200) fail(`cfpb_http_${res.status}`);
-    } catch (e) {
-      errors.push(e as Error);
-      return null;
-    }
-    let body: unknown;
-    try { body = JSON.parse(res.text); } catch { return fail("cfpb_bad_json"); }
-    return { period: week, value: parseCfpbTotal(body) };
+    const value = await cfpbCount(filter, addDays(week, -6), week, ctx, errors);
+    return value == null ? null : { period: week, value };
+  });
+  const obs = read.filter((o): o is Observation => o !== null);
+  if (!obs.length && errors.length) throw errors[0];
+  return obs.sort((a, b) => (a.period < b.period ? -1 : 1));
+}
+
+/** Months asked for again on every run: a complaint is published after the company answers, or after 15 days. */
+export const CFPB_REREAD_MONTHS = 3;
+export const CFPB_MONTHS_PER_RUN = 24;
+
+/** The first of the month `n` months from `month` (YYYY-MM-01). */
+const monthPlus = (month: string, n: number) => {
+  const [y, m] = month.split("-").map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
+};
+
+/**
+ * Complaints received in each calendar month from `from`, keyed by the first of the month ($SCAMMED). A month prints
+ * once `lagDays` have passed since it ended, as a week prints three weeks after it ends; it still rises a little as
+ * late complaints are published, so the newest months are read again every run. One request per month.
+ */
+export async function readCfpbMonthly(f: CfpbFilter & { from: string; lagDays: number }, ctx: HumanCtx): Promise<Observation[]> {
+  const filter = cfpbFilter(f);
+  const today = dayOf(ctx.now);
+  const since = dayOf(ctx.now - ctx.window * 864e5).slice(0, 8) + "01";
+  const first = f.from > since ? f.from : since;
+  const months: string[] = [];
+  // Newest first: a month whose last day is lagDays or more before today.
+  for (let m = monthPlus(today.slice(0, 8) + "01", -1); m >= first; m = monthPlus(m, -1)) {
+    if (addDays(monthPlus(m, 1), f.lagDays - 1) <= today) months.push(m);
+  }
+  const want = [...months.slice(0, CFPB_REREAD_MONTHS), ...months.slice(CFPB_REREAD_MONTHS).filter((m) => !ctx.have.has(m)).slice(0, CFPB_MONTHS_PER_RUN)];
+  const started = Date.now();
+  const errors: Error[] = [];
+  const read = await pooled(want, 5, async (month): Promise<Observation | null> => {
+    if (Date.now() - started > CFPB_RUN_MS) return null;
+    const value = await cfpbCount(filter, month, addDays(monthPlus(month, 1), -1), ctx, errors);
+    return value == null ? null : { period: month, value };
   });
   const obs = read.filter((o): o is Observation => o !== null);
   if (!obs.length && errors.length) throw errors[0];

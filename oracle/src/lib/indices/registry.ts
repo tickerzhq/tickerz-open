@@ -51,7 +51,10 @@ export type SourceKind =
    * crux_top: sites of one kind among Chrome's `top` most visited origins, from the monthly Chrome UX Report list.
    * ny_sports: New York mobile sports wagering handle by week, from the Gaming Commission's workbook.
    * cfpb_weekly: complaints on one product filed with the CFPB, by Sunday to Saturday week; with `companies`, the
-   * complaints against those companies whatever the product (Dec 7 2026, $LATER).
+   * complaints against those companies whatever the product (Dec 7 2026, $LATER); with `products`, any of several
+   * products, each "Product" or "Product•Sub-product" as the API reads them (Dec 16 2026, $SHARK).
+   * cfpb_monthly: complaints on one product and issue filed with the CFPB, by calendar month, a month `lagDays` after it
+   * ends (Dec 16 2026, $SCAMMED).
    * nics: FBI firearm background checks by month, from the FBI's PDF table.
    * tx_bars: Texas mixed beverage gross receipts by month. cdc_overdose: CDC provisional overdose deaths, 12 months
    * ending. cdc_mental_health: mental health emergency visits per 100,000 visits. nyc_shelter: New York City's
@@ -59,8 +62,10 @@ export type SourceKind =
    */
   | { kind: "crux_top"; list: "adult" | "companion" | "dotai"; scope: "global"; top: 1000 | 10000 }
   | { kind: "ny_sports" }
-  | { kind: "cfpb_weekly"; product: string; companies?: undefined }
-  | { kind: "cfpb_weekly"; product?: undefined; companies: readonly string[] }
+  | { kind: "cfpb_weekly"; product: string; companies?: undefined; products?: undefined }
+  | { kind: "cfpb_weekly"; product?: undefined; companies: readonly string[]; products?: undefined }
+  | { kind: "cfpb_weekly"; product?: undefined; companies?: undefined; products: readonly string[] }
+  | { kind: "cfpb_monthly"; product: string; issue: string; from: string; lagDays: number }
   | { kind: "nics" }
   | { kind: "tx_bars" }
   | { kind: "cdc_overdose" }
@@ -3059,6 +3064,124 @@ export const INDICES: IndexDef[] = [
       manipulation: "Cheap in small numbers. A complaint is a phone call or a web form.",
       fallback: "If 311 posts nothing for the month, it stays open. A month 311 never posts is void.",
       precision: "Whole complaints of type HEAT/HOT WATER or Heat/Hot Water, by created date, New York time as the city records it.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  // Dec 16 2026: three more about daily life from the same two files, the CFPB complaint database and New York's 311.
+  {
+    ticker: "SCAMMED",
+    slug: "scammed",
+    lead: true,
+    name: "Money transfer scam complaints",
+    counts: "Complaints to the Consumer Financial Protection Bureau about money transfers, payment apps and crypto that the filer marked fraud or scam, per month. Counted by Tickerz from the Bureau's public complaint database by the day each complaint was received, from May 2017, the first full month of that product. A complaint is published once the company answers or after 15 days.",
+    why: "Sent the money, then found out. This is the month people tell a federal regulator a transfer was a scam.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "Consumer Financial Protection Bureau, Consumer Complaint Database, money transfers marked fraud or scam",
+      url: "https://www.consumerfinance.gov/data-research/consumer-complaints/",
+      terms: "Public domain (CC0), as the database's own API states.",
+    },
+    fetch: { kind: "cfpb_monthly", product: "Money transfer, virtual currency, or money service", issue: "Fraud or scam", from: "2017-05-01", lagDays: 21 },
+    cadence: "Monthly, three weeks after the month ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 3600,
+    predict: MONTHLY_CALLS_OFF,
+    linked: ["PYPL", "XYZ", "COIN"],
+    settlement: {
+      grade: "display",
+      why: "Anyone can file a complaint, the complainant picks the issue, and a month rises after it prints. Shown, not settled on.",
+      manipulation: "Cheap in small numbers: a complaint is a web form. Moving a month by much means filing them by the hundred, under a name, with a federal agency.",
+      fallback: "If the database says its data is stale, the month stays open. A month that cannot be read is void.",
+      precision: "Whole complaints received in the calendar month with product Money transfer, virtual currency, or money service and issue Fraud or scam, as the database counts them on the day it is read.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "SHARK",
+    slug: "shark",
+    lead: true,
+    name: "Payday and title loan complaints",
+    counts: "Complaints that people file with the Consumer Financial Protection Bureau about payday loans, title loans, pawn loans and advances on pay or a tax refund, per week. Counted by Tickerz from the Bureau's public complaint database by the day each complaint was received. Installment loans and personal lines of credit, filed under the same product, are not counted. A complaint is published once the company answers or after 15 days.",
+    why: "The loans people take when the money runs out before the month does. This is the week they tell a federal regulator one went wrong.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "Consumer Financial Protection Bureau, Consumer Complaint Database, payday, title, pawn and advance loans",
+      url: "https://www.consumerfinance.gov/data-research/consumer-complaints/",
+      terms: "Public domain (CC0), as the database's own API states.",
+    },
+    fetch: {
+      kind: "cfpb_weekly",
+      // The product was renamed partway through Aug 2023 (the first name before, the second after). Each sub-product is asked under the name it was filed under.
+      products: [
+        "Payday loan, title loan, or personal loan•Payday loan", "Payday loan, title loan, or personal loan•Title loan", "Payday loan, title loan, or personal loan•Pawn loan",
+        "Payday loan, title loan, personal loan, or advance loan•Payday loan", "Payday loan, title loan, personal loan, or advance loan•Title loan", "Payday loan, title loan, personal loan, or advance loan•Pawn loan",
+        "Payday loan, title loan, personal loan, or advance loan•Other advances of future income", "Payday loan, title loan, personal loan, or advance loan•Earned wage access", "Payday loan, title loan, personal loan, or advance loan•Tax refund anticipation loan or check",
+      ],
+    },
+    // The Close carries the CFPB complaint file once, as $BROKE.
+    close: false,
+    cadence: "Weekly, three weeks late.",
+    step: 7,
+    baseline: "weekly",
+    trailingPartial: 3,
+    live: false,
+    everyHours: 24,
+    window: 700,
+    predict: { on: false, why: "Late complaints still change the week, so there is no clean number to call yet." },
+    linked: ["ENVA", "FCFS"],
+    settlement: {
+      grade: "display",
+      why: "Anyone can file a complaint, and a week rises after it prints. Shown, not settled on.",
+      manipulation: "Cheap in small numbers: a complaint is a web form. Moving a week by much means filing them by the hundred, under a name, with a federal agency.",
+      fallback: "If the database says its data is stale, the week stays open. A week that cannot be read is void.",
+      precision: "Whole complaints received Sunday to Saturday under the product Payday loan, title loan, personal loan, or advance loan (Payday loan, title loan, or personal loan before Sep 2023), sub-products Payday loan, Title loan, Pawn loan, Other advances of future income, Earned wage access and Tax refund anticipation loan or check, as the database counts them on the day it is read.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "PARTY",
+    slug: "party",
+    lead: true,
+    name: "Loud party complaints in New York",
+    counts: "Complaints made to New York City's 311 line in a month about loud music or a party (descriptor Loud Music/Party), from homes, bars, streets, parks and houses of worship, by the date each was made. Counted from January 2020, the first month of the city's current 311 file. A complaint is a call or a web form, not a party: one party can bring many.",
+    why: "How often the neighbors call the city about a party.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "NYC Open Data, 311 Service Requests from 2020 to present, descriptor Loud Music/Party",
+      url: "https://data.cityofnewyork.us/d/erm2-nwe9",
+      terms: "NYC Open Data. The city says there are no restrictions on the use of Open Data.",
+      termsUrl: "https://www.nyc.gov/opendata/get-started/FAQs",
+    },
+    fetch: {
+      kind: "socrata_months",
+      from: "2020-01-01",
+      lagDays: 4,
+      backfillMonths: 6,
+      sources: [{ domain: "data.cityofnewyork.us", dataset: "erm2-nwe9", dateField: "created_date", where: "descriptor='Loud Music/Party'" }],
+    },
+    cadence: "Monthly. 311 posts complaints a day or two late; a month prints four days after it ends.",
+    step: "month",
+    baseline: "monthly",
+    seasonal: true,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 2600,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Shown, not settled on.",
+      manipulation: "Cheap in small numbers: anyone can call 311.",
+      fallback: "If 311 posts nothing for the month, it stays open. A month 311 never posts is void.",
+      precision: "Whole complaints with descriptor Loud Music/Party, any complaint type, by created date, New York time as the city records it.",
       version: RULEBOOK_VERSION,
     },
   },
