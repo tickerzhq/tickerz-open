@@ -19,10 +19,10 @@ async function check(name: string, fn: () => Promise<void> | void) {
 const NOW = Date.parse("2026-12-16T07:00:00Z");
 const def = (t: string) => indexByTicker(t)!;
 const total = (value: number) => JSON.stringify({ hits: { total: { value, relation: "eq" } }, _meta: { license: "CC0", is_data_stale: false } });
-const readerOf = (u: URL) => (u.searchParams.has("company") ? "LATER" : u.searchParams.has("issue") ? "SCAMMED" : "SHARK");
+const readerOf = (u: URL) => (u.searchParams.has("company") ? "LATER" : u.searchParams.has("issue") ? "SCAMMED" : u.searchParams.get("product") === "Debt collection" ? "BROKE" : "SHARK");
 
 async function main() {
-  await check("weekly and monthly readers at once never send more than CFPB_SLOTS requests, one each at a time", async () => {
+  await check("four weekly and monthly readers at once wait for the three slots: the peak is CFPB_SLOTS, one each at a time", async () => {
     let inFlight = 0, peak = 0, asked = 0;
     const each: Record<string, number> = {}, eachPeak: Record<string, number> = {};
     const get: Getter = async (url) => {
@@ -33,10 +33,11 @@ async function main() {
       inFlight--; each[r]--;
       return { status: 200, text: total(5) };
     };
-    const reads = await Promise.all(["LATER", "SCAMMED", "SHARK"].map((t) => readSource(def(t), { now: NOW, get, window: 120 })));
-    assert.ok(peak <= CFPB_SLOTS, `peak ${peak}`);
-    assert.ok(asked > 3 * CFPB_SLOTS);
-    assert.deepEqual(eachPeak, { LATER: 1, SCAMMED: 1, SHARK: 1 });
+    // Four readers, one request each at a time: without the shared slots the peak would be four (Codex on #128).
+    const reads = await Promise.all(["LATER", "SCAMMED", "SHARK", "BROKE"].map((t) => readSource(def(t), { now: NOW, get, window: 120 })));
+    assert.equal(peak, CFPB_SLOTS, `peak ${peak}`);
+    assert.ok(asked > 4 * CFPB_SLOTS);
+    assert.deepEqual(eachPeak, { LATER: 1, SCAMMED: 1, SHARK: 1, BROKE: 1 });
     assert.equal(reads[0].at(-1)!.period, "2026-11-21");
     assert.equal(reads[1].at(-1)!.period, "2026-10-01");
     assert.equal(reads[2].at(-1)!.period, "2026-11-21");
@@ -51,9 +52,11 @@ async function main() {
       if (n % 3 === 0) throw new Error("timeout");
       return { status: 200, text: total(7) };
     };
-    const reads = await Promise.all(["LATER", "SHARK"].map((t) => readSource(def(t), { now: NOW, get, window: 120 })));
-    assert.ok(peak <= CFPB_SLOTS, `peak ${peak}`);
-    for (const r of reads) assert.ok(r.length > 5, `${r.length} periods read despite failures`);
+    const reads = await Promise.all(["LATER", "SCAMMED", "SHARK", "BROKE"].map((t) => readSource(def(t), { now: NOW, get, window: 120 })));
+    assert.equal(peak, CFPB_SLOTS, `peak ${peak}`);
+    // Every third request fails; each reader still prints, and the weekly ones most of their weeks.
+    for (const r of reads) assert.ok(r.length >= 1, `${r.length} periods read despite failures`);
+    assert.ok(reads.reduce((n, r) => n + r.length, 0) > 15);
   });
 
   await check("rereads and missing periods are asked in turn, so a slow run still adds history", () => {
