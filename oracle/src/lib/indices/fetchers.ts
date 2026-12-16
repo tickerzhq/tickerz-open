@@ -12,7 +12,7 @@ import { readCsoMonths, readEcbMonths, readFiscalMonths, readIndecCpi, readOnsMo
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
-import { fetchBytes, readCfpbWeekly, readCrux, readLonely, readMentalHealthVisits, readNics, readNySports, readOverdose, readShelter, readTexasReceipts, type BytesGetter, type HumanCtx } from "./human";
+import { fetchBytes, readCfpbMonthly, readCfpbWeekly, readCrux, readLonely, readMentalHealthVisits, readNics, readNySports, readOverdose, readShelter, readTexasReceipts, type BytesGetter, type HumanCtx } from "./human";
 import { readCloseApproaches, readCo2Monthly, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
 import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
 import { readGridWeekly } from "./energy";
@@ -347,6 +347,8 @@ export async function readSource(
       return readNySports(human);
     case "cfpb_weekly":
       return readCfpbWeekly(f, human, def.trailingPartial);
+    case "cfpb_monthly":
+      return readCfpbMonthly(f, human);
     case "nics":
       return readNics(human);
     case "tx_bars":
