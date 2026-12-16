@@ -266,6 +266,8 @@ export const CFPB_LAST_ANSWER_MS = 26_000;
  * Requests in flight to the CFPB API at once, across every CFPB index in the process. The API answers one request
  * after another (Dec 16 2026: 15 at once took 7 to 20 s each; the 04:40 run that first read $LATER, $SCAMMED and $SHARK
  * together, 5 each, timed out on every one), so the readers share these slots instead of each sending its own five.
+ * Each reader asks one period at a time, so three readers run side by side and none waits behind another's queue
+ * (Codex on #1949: with three each, the first reader took every slot and the third's window ran out unasked).
  */
 export const CFPB_SLOTS = 3;
 let cfpbBusy = 0;
@@ -363,13 +365,16 @@ export async function readCfpbWeekly(f: CfpbFilter, ctx: HumanCtx, trailing: num
   // whole read (parseCfpbTotal throws, outside the catch).
   const started = Date.now();
   const errors: Error[] = [];
-  const read = await pooled(want, CFPB_SLOTS, async (week): Promise<Observation | null> => {
+  const read = await pooled(want, 1, async (week): Promise<Observation | null> => {
     if (Date.now() - started > CFPB_RUN_MS) return null;
     const value = await cfpbCount(filter, addDays(week, -6), week, ctx, errors, started);
     return value == null ? null : { period: week, value };
   });
   const obs = read.filter((o): o is Observation => o !== null);
   if (!obs.length && errors.length) throw errors[0];
+  // No period answered and none failed: every turn came after the window. A failure the run reports and retries, never
+  // a clean read of nothing.
+  if (!obs.length && want.length) fail("cfpb_no_turn");
   return obs.sort((a, b) => (a.period < b.period ? -1 : 1));
 }
 
@@ -402,13 +407,16 @@ export async function readCfpbMonthly(f: CfpbFilter & { from: string; lagDays: n
   const want = [...months.slice(0, CFPB_REREAD_MONTHS), ...months.slice(CFPB_REREAD_MONTHS).filter((m) => !ctx.have.has(m)).slice(0, CFPB_MONTHS_PER_RUN)];
   const started = Date.now();
   const errors: Error[] = [];
-  const read = await pooled(want, CFPB_SLOTS, async (month): Promise<Observation | null> => {
+  const read = await pooled(want, 1, async (month): Promise<Observation | null> => {
     if (Date.now() - started > CFPB_RUN_MS) return null;
     const value = await cfpbCount(filter, month, addDays(monthPlus(month, 1), -1), ctx, errors, started);
     return value == null ? null : { period: month, value };
   });
   const obs = read.filter((o): o is Observation => o !== null);
   if (!obs.length && errors.length) throw errors[0];
+  // No period answered and none failed: every turn came after the window. A failure the run reports and retries, never
+  // a clean read of nothing.
+  if (!obs.length && want.length) fail("cfpb_no_turn");
   return obs.sort((a, b) => (a.period < b.period ? -1 : 1));
 }
 
