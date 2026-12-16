@@ -200,8 +200,11 @@ const PARSERS: Record<H100Seller["key"], (html: string) => number> = {
 /** One seller's reading on a run: its price per GPU hour, or why it has none. */
 export type H100Reading = { seller: H100Seller["key"]; price: number | null; error?: string };
 
-/** To the cent, half up, without the float error of x * 100 (4.585 is 4.59). */
-export const toCents = (x: number) => Math.round(Number((x * 100).toPrecision(12))) / 100;
+/**
+ * To the cent, half up, without the float error of x * 100 (4.585 is 4.59). 15 significant digits: one multiply errs
+ * near the 16th, and 12 would cut a cent off any amount of a billion or more.
+ */
+export const toCents = (x: number) => Math.round(Number((x * 100).toPrecision(15))) / 100;
 
 /**
  * The sellers a day is counted from and its print: every core seller read, and the reserve only to make

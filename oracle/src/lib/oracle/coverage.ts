@@ -52,6 +52,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   // The world batch (Dec 14 2026).
   TARIFF: {}, REFUNDS: {}, EUROCASH: {}, IRISHHOMES: {}, IRISHCARS: {}, IRISHMILK: {},
   ARGCPI: {}, UKJOBLESS: {}, GBONLINE: {}, NORHYDRO: {},
+  // The ninth batch, joined Dec 16 2026. A $LATER week is first captured when it prints, so the week default holds.
+  LATER: {}, NOHEAT: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
@@ -63,6 +65,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
 export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
   GOON: "Read from a copy of Google's table that states no licence of its own; needs the owner's word",
   AIGF: "Read from a copy of Google's table that states no licence of its own; needs the owner's word",
+  DOTAI: "Read from a copy of Google's table that states no licence of its own; needs the owner's word",
   TILT: "The New York Gaming Commission names no licence and reserves all rights; needs its word",
   SURRENDER: "Two of its three city files state no licence; needs their word",
   UNDERWATER: "Maryland's file names no licence and its portal has no terms; needs the state's word",

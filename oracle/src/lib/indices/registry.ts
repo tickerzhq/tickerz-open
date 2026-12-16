@@ -290,7 +290,10 @@ export type IndexDef = {
   why?: string;
   /** The weekday a weekly index's week ends on, 0 Sunday to 6 Saturday, when it is not Saturday. */
   weekEnds?: number;
-  /** Exclude a series with irregular source dates from the daily Close. */
+  /**
+   * Exclude from the daily Close: a series with irregular source dates, or a second count from a file the Close already
+   * carries a row for ($LATER, Dec 16 2026: $BROKE is the CFPB complaint file's row).
+   */
   close?: false;
   /** The URL segment: /x/{slug}. */
   slug: string;
@@ -1336,7 +1339,9 @@ export const INDICES: IndexDef[] = [
     baseline: "daily",
     trailingPartial: 0,
     live: false,
-    everyHours: 24,
+    // Twice a day, 06:40 and 18:40 UTC. NSIDC posts a day the next afternoon UTC (Dec 14 2026: 16:03), so a read
+    // once a day at 06:40 printed each day two days late, not the one day the cadence says.
+    everyHours: 12,
     window: 2200,
     predict: { on: false, why: "The newest days come from near real time processing that NSIDC can redo, so a call could settle on a number that later moves." },
     linked: [],
@@ -2944,6 +2949,119 @@ export const INDICES: IndexDef[] = [
       version: RULEBOOK_VERSION,
     },
   },
+  // The ninth batch (Dec 7 2026, built on claude/fun-indexes, joined Dec 16 2026): three numbers about daily life
+  // nobody keeps as a series. Readers in human.ts and fringe.ts.
+  {
+    ticker: "LATER",
+    slug: "later",
+    lead: true,
+    name: "Buy now, pay later complaints",
+    counts: "Complaints that people file with the Consumer Financial Protection Bureau against four buy now, pay later lenders, Affirm, Klarna, Sezzle and Zip, per week, about any product. Counted by Tickerz from the Bureau's public complaint database by the day each complaint was received. Afterpay has no entry of its own in the database and is not counted. The week runs Sunday to Saturday. A complaint is published once the company answers or after 15 days, so a week prints three weeks after it ends and can still rise.",
+    why: "Checkout splits a pair of shoes into four payments. This is the week people tell a federal regulator one of them went wrong.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "Consumer Financial Protection Bureau, Consumer Complaint Database, companies Affirm, Klarna, Sezzle and Zip",
+      url: "https://www.consumerfinance.gov/data-research/consumer-complaints/",
+      terms: "Public domain (CC0), as the database's own API states.",
+    },
+    fetch: { kind: "cfpb_weekly", companies: ["Affirm Holdings, Inc", "Klarna AB", "Sezzle Inc.", "Zip Co US Inc."] },
+    // The Close carries the CFPB complaint file once, as $BROKE.
+    close: false,
+    cadence: "Weekly, three weeks late.",
+    step: 7,
+    baseline: "weekly",
+    // The newest three weeks are still filling in: complaints are published after the company answers, or 15 days.
+    trailingPartial: 3,
+    live: false,
+    everyHours: 24,
+    window: 700,
+    predict: { on: false, why: "A week keeps filling in after it prints, so there is no clean number to call yet." },
+    linked: ["AFRM", "KLAR", "SEZL"],
+    settlement: {
+      grade: "display",
+      why: "Anyone can file a complaint, and a week rises after it prints. Shown, not settled on.",
+      manipulation: "Cheap in small numbers: a complaint is a web form. Moving a week by much means filing them by the hundred, under a name, with a federal agency.",
+      fallback: "If the database says its data is stale, the week stays open. A week that cannot be read is void.",
+      precision: "Whole complaints received Sunday to Saturday against the four company names the database uses (Affirm Holdings, Inc; Klarna AB; Sezzle Inc.; Zip Co US Inc.), as the database counts them on the day it is read.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "DOTAI",
+    slug: "dotai",
+    lead: true,
+    name: "Websites ending in .ai",
+    counts: "Websites whose address ends in .ai among the 10,000 most visited in Chrome, worldwide, per month. Counted by Tickerz from Google's Chrome UX Report list: a site counts when its address ends in .ai, each name once. .ai is Anguilla's country code, so the rule counts the address, not what the site does: most are AI products, some are not.",
+    why: "How much of the busiest web wears a .ai address.",
+    unit: ["site", "sites"],
+    format: "count",
+    source: {
+      name: "Google, Chrome UX Report, the 10,000 most visited origins worldwide",
+      ...CRUX_SOURCE,
+      // No list of sites here: the rule is the address alone, so CRUX_SOURCE's line about Tickerz's list does not apply.
+      terms: "Chrome UX Report data is licensed by Google under Creative Commons Attribution 4.0. Tickerz reads the public copy of Google's table at github.com/zakird/crux-top-lists and counts by a fixed rule: hosts ending in .ai.",
+    },
+    fetch: { kind: "crux_top", list: "dotai", scope: "global", top: 10000 },
+    cadence: "Monthly. Chrome publishes a month in the second week of the next.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 2200,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Counted by Tickerz from a public Google list by a rule anyone can rerun. The number is small and moves in steps, and the file is read from a public copy that states no licence of its own. Shown, not settled on.",
+      manipulation: "Hard. Moving the count means putting another .ai site among the 10,000 most visited in Chrome.",
+      fallback: "Until the file is up the month stays open. A month that never lands is void.",
+      precision: "Whole names ending in .ai with at least one origin in the top 10,000 bucket. A name is the host's last two labels, or the last three under com.ai, net.ai, org.ai and off.ai.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "NOHEAT",
+    slug: "noheat",
+    lead: true,
+    name: "No heat complaints in New York",
+    counts: "Complaints made to New York City's 311 line in a month that a home has no heat or no hot water (311's HEAT/HOT WATER type, either spelling), by the date each was made. Counted from January 2020, the first month of the city's current 311 file. A complaint is a call or a web form, not a cold apartment.",
+    why: "From October to May a New York landlord has to keep the heat on. This is how often tenants tell the city it is off.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "NYC Open Data, 311 Service Requests from 2020 to present, complaint type HEAT/HOT WATER or Heat/Hot Water",
+      url: "https://data.cityofnewyork.us/d/erm2-nwe9",
+      terms: "NYC Open Data. The city says there are no restrictions on the use of Open Data.",
+      termsUrl: "https://www.nyc.gov/opendata/get-started/FAQs",
+    },
+    fetch: {
+      kind: "socrata_months",
+      from: "2020-01-01",
+      lagDays: 4,
+      backfillMonths: 6,
+      sources: [{ domain: "data.cityofnewyork.us", dataset: "erm2-nwe9", dateField: "created_date", where: "complaint_type in ('HEAT/HOT WATER', 'Heat/Hot Water')" }],
+    },
+    cadence: "Monthly. 311 posts complaints a day or two late; a month prints four days after it ends.",
+    step: "month",
+    baseline: "monthly",
+    seasonal: true,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 2600,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Complaints, not cold homes: one building can bring many calls. Shown, not settled on.",
+      manipulation: "Cheap in small numbers. A complaint is a phone call or a web form.",
+      fallback: "If 311 posts nothing for the month, it stays open. A month 311 never posts is void.",
+      precision: "Whole complaints of type HEAT/HOT WATER or Heat/Hot Water, by created date, New York time as the city records it.",
+      version: RULEBOOK_VERSION,
+    },
+  },
   {
     // The stablecoin FX batch (fx.ts): stablecoin FX fixes counted from the chain by Tickerz.
     ticker: "NAIRA",
@@ -3364,123 +3482,14 @@ export const RETIRED_INDICES: readonly IndexDef[] = [
 ];
 
 /**
- * The ninth batch (Dec 7 2026, claude/fun-indexes): three numbers about daily life nobody keeps as a series, $LATER,
- * $DOTAI and $NOHEAT. Built, read live and tested, but not on the board yet: a live index needs its rule in
- * src/lib/oracle/rules.ts (RIGHTS, DECIMALS, JOINED and the method lines), and that file is held by other open work
- * on Dec 7. Joining is one change: those rule lines, these three moved into INDICES before $LAYOFFS, and the copy and
- * test lists that follow every new index (skill add-index). Their readers are the live ones (human.ts, fringe.ts).
+ * Indexes with a yearly cycle that the score does not adjust, so it is not set as `seasonal`: Arctic sea ice grows every
+ * winter and Mauna Loa CO2 peaks every May. Their usual (src/lib/usual.ts) reads the same time of year all the same.
  */
-export const STAGED_INDICES: readonly IndexDef[] = [
-  {
-    ticker: "LATER",
-    slug: "later",
-    lead: true,
-    name: "Buy now, pay later complaints",
-    counts: "Complaints that people file with the Consumer Financial Protection Bureau against four buy now, pay later lenders, Affirm, Klarna, Sezzle and Zip, per week, whatever the product named. Counted by Tickerz from the Bureau's public complaint database by the day each complaint was received, under the company names the database uses (Affirm Holdings, Inc; Klarna AB; Sezzle Inc.; Zip Co US Inc.). Afterpay has no entry of its own in the database and is not counted. The week runs Sunday to Saturday. A complaint is published once the company answers or after 15 days, so a week prints three weeks after it ends and can still rise.",
-    why: "Checkout splits a pair of shoes into four payments. This is the week people tell a federal regulator one of them went wrong.",
-    unit: ["complaint", "complaints"],
-    format: "count",
-    source: {
-      name: "Consumer Financial Protection Bureau, Consumer Complaint Database, companies Affirm, Klarna, Sezzle and Zip",
-      url: "https://www.consumerfinance.gov/data-research/consumer-complaints/",
-      terms: "Public domain (CC0), as the database's own API states.",
-    },
-    fetch: { kind: "cfpb_weekly", companies: ["Affirm Holdings, Inc", "Klarna AB", "Sezzle Inc.", "Zip Co US Inc."] },
-    cadence: "Weekly, three weeks late. The database updates daily.",
-    step: 7,
-    baseline: "weekly",
-    // The newest three weeks are still filling in: complaints are published after the company answers, or 15 days.
-    trailingPartial: 3,
-    live: false,
-    everyHours: 24,
-    window: 700,
-    predict: { on: false, why: "A week keeps filling in after it prints, so there is no clean number to call yet." },
-    linked: ["AFRM", "KLAR", "SEZL"],
-    settlement: {
-      grade: "display",
-      why: "Counted in full from a public domain database, but a week keeps rising as late complaints are published, and anyone can file a complaint. Shown, not settled on.",
-      manipulation: "Cheap in small numbers: a complaint is a web form. Moving a week by much means filing them by the hundred, under a name, with a federal agency.",
-      fallback: "A week prints three weeks after it ends. If the database says its data is stale, the week stays open. A week that cannot be read is void.",
-      precision: "Whole complaints received Sunday to Saturday against the four company names, as the database counts them on the day it is read.",
-      version: RULEBOOK_VERSION,
-    },
-  },
-  {
-    ticker: "DOTAI",
-    slug: "dotai",
-    lead: true,
-    name: "Websites ending in .ai",
-    counts: "Websites whose address ends in .ai among the 10,000 most visited in Chrome, worldwide, per month. Counted by Tickerz from Google's Chrome UX Report list by a fixed rule, with no list of sites: an origin counts when its host ends in .ai, and each name counts once (the last two labels of the host, or the last three under com.ai, net.ai, org.ai and off.ai). .ai is Anguilla's country code, so the rule counts the address, not what the site does: most are AI products, some are not.",
-    why: "How much of the busiest web now wears an AI address.",
-    unit: ["site", "sites"],
-    format: "count",
-    source: {
-      name: "Google, Chrome UX Report, the 10,000 most visited origins worldwide",
-      ...CRUX_SOURCE,
-      // No list of sites here: the rule is the address alone, so CRUX_SOURCE's line about Tickerz's list does not apply.
-      terms: "Chrome UX Report data is licensed by Google under Creative Commons Attribution 4.0. Tickerz reads the public copy of Google's table at github.com/zakird/crux-top-lists and counts by a fixed rule: hosts ending in .ai.",
-    },
-    fetch: { kind: "crux_top", list: "dotai", scope: "global", top: 10000 },
-    cadence: "Monthly. Chrome publishes a month in the second week of the next.",
-    step: "month",
-    baseline: "monthly",
-    trailingPartial: 0,
-    live: false,
-    everyHours: 24,
-    window: 2200,
-    predict: MONTHLY_CALLS_OFF,
-    linked: [],
-    settlement: {
-      grade: "display",
-      why: "Counted by Tickerz from a public Google list by a rule anyone can rerun. The number is small and moves in steps, and the file is read from a public copy that states no licence of its own. Shown, not settled on.",
-      manipulation: "Hard. Moving the count means putting another .ai site among the 10,000 most visited in Chrome.",
-      fallback: "Chrome publishes a month in the second week of the next. Until the file is up the month stays open. A month that never lands is void.",
-      precision: "Whole names ending in .ai with at least one origin in the top 10,000 bucket.",
-      version: RULEBOOK_VERSION,
-    },
-  },
-  {
-    ticker: "NOHEAT",
-    slug: "noheat",
-    lead: true,
-    name: "No heat complaints in New York",
-    counts: "Complaints made to New York City's 311 line in a month that a home has no heat or no hot water (complaint type HEAT/HOT WATER), by the date each was made. Counted from January 2020, the first month of the city's current 311 file. A complaint is a call or a web form, not a cold apartment: one building can bring many.",
-    why: "From October to May a New York landlord has to keep the heat on. This is how often tenants tell the city it is off.",
-    unit: ["complaint", "complaints"],
-    format: "count",
-    source: {
-      name: "NYC Open Data, 311 Service Requests from 2020 to present, complaint type HEAT/HOT WATER",
-      url: "https://data.cityofnewyork.us/d/erm2-nwe9",
-      terms: "NYC Open Data. The city says there are no restrictions on the use of Open Data.",
-      termsUrl: "https://www.nyc.gov/opendata/get-started/FAQs",
-    },
-    fetch: {
-      kind: "socrata_months",
-      from: "2020-01-01",
-      lagDays: 4,
-      backfillMonths: 6,
-      sources: [{ domain: "data.cityofnewyork.us", dataset: "erm2-nwe9", dateField: "created_date", where: "complaint_type='HEAT/HOT WATER'" }],
-    },
-    cadence: "Monthly. 311 posts complaints a day or two late; a month prints four days after it ends.",
-    step: "month",
-    baseline: "monthly",
-    seasonal: true,
-    trailingPartial: 0,
-    live: false,
-    everyHours: 24,
-    window: 2600,
-    predict: MONTHLY_CALLS_OFF,
-    linked: [],
-    settlement: {
-      grade: "display",
-      why: "Complaints, not cold homes: one building can bring many calls. Shown, not settled on.",
-      manipulation: "Cheap in small numbers. A complaint is a phone call or a web form.",
-      fallback: "A month prints four days after it ends. If 311 posts nothing for the month, it stays open. A month 311 never posts is void.",
-      precision: "Whole complaints of type HEAT/HOT WATER, by created date, New York time as the city records it.",
-      version: RULEBOOK_VERSION,
-    },
-  },
-];
+export const YEARLY_CYCLE: ReadonlySet<string> = new Set(["ICE", "PPM"]);
+/** Whether an index's usual reads the same time of year in earlier years (usualsBySeason) rather than the readings just before. */
+export function usualBySeason(def: Pick<IndexDef, "ticker" | "seasonal">): boolean {
+  return Boolean(def.seasonal) || YEARLY_CYCLE.has(def.ticker);
+}
 
 /** A retired index's last definition, for the kept reader code and for replaying history. Null for a live ticker. */
 export function retiredIndexByTicker(ticker: string): IndexDef | null {
