@@ -1,0 +1,10 @@
+{
+  "report_hash": "fe9000e74f8c6fd10372e0ee647676fb39cf890144cc8ea24ff3373d65bae19b",
+  "ticker": "PPM",
+  "period": "2026-11-01",
+  "value": "42918",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "84UJJDzjmJjKkGEbdrYZK1j6w1rnrXwnPyvAj39397vEcpS2WAZEYk3U9K6Uy77eBHLzpKCJ6Mj2uXxbynq2DvE",
+  "how": "NOAA Global Monitoring Laboratory, Mauna Loa CO2 monthly mean (co2_mm_mlo.csv), read again (noaa_co2_monthly)",
+  "at": "2026-12-17T16:53:43.612Z"
+}

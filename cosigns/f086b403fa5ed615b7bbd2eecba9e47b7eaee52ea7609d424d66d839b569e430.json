@@ -1,0 +1,10 @@
+{
+  "report_hash": "f086b403fa5ed615b7bbd2eecba9e47b7eaee52ea7609d424d66d839b569e430",
+  "ticker": "OD",
+  "period": "2026-07-01",
+  "value": "64229",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "4TfJXPHJKfHfWVFFpbNANiWbm7udkqH3eATAmbe7wTRKR8X5YuXE4pYh37JuUe9SmV7eAb7DrbdDMYScXUYgZerh",
+  "how": "CDC, National Center for Health Statistics, Provisional Drug Overdose Death Counts, read again (cdc_overdose)",
+  "at": "2026-12-17T16:54:01.851Z"
+}

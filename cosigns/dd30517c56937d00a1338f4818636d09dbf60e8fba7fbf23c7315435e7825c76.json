@@ -1,0 +1,10 @@
+{
+  "report_hash": "dd30517c56937d00a1338f4818636d09dbf60e8fba7fbf23c7315435e7825c76",
+  "ticker": "ARGCPI",
+  "period": "2026-11-01",
+  "value": "129806780",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2PiVFD4MmXqkpfQHXGoqJARBNE9Xw4Fs534snegzGCS9roLYVT6Vt8XQJ69m2dib5AcpsmS44jzdHAdBLd8M3zjC",
+  "how": "INDEC, Índice de precios al consumidor, nivel general, Nacional (serie_ipc_divisiones), read again (indec_cpi)",
+  "at": "2026-12-17T16:53:42.858Z"
+}
