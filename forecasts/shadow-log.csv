@@ -998,3 +998,6 @@ made_at,ticker,period,model,p10,p50,p90,version
 2026-12-18T14:23:42Z,MINTS,2026-12-18,chronos2,45248.4,51243,57863.6,forecast-shadow-v1
 2026-12-18T14:23:42Z,MINTS,2026-12-18,timesfm25,44509.7,50596.8,57785.6,forecast-shadow-v1
 2026-12-18T14:23:42Z,MINTS,2026-12-18,fm_average,44879.1,50919.9,57824.6,forecast-shadow-v1
+2026-12-18T18:50:19Z,ICE,2026-12-18,chronos2,1.13712e+07,1.15406e+07,1.16894e+07,forecast-shadow-v1
+2026-12-18T18:50:19Z,ICE,2026-12-18,timesfm25,1.14351e+07,1.15033e+07,1.17616e+07,forecast-shadow-v1
+2026-12-18T18:50:19Z,ICE,2026-12-18,fm_average,1.14031e+07,1.15219e+07,1.17255e+07,forecast-shadow-v1
