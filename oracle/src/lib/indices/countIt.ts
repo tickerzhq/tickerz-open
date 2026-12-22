@@ -53,6 +53,7 @@ export const COUNT_IT: Readonly<Record<string, string>> = {
 
 /** What the page hands the browser: the city's file, the rule and the month, and the number as we published it. */
 export type CountSpec = {
+  ticker: string;
   source: Pick<SocrataCount, "domain" | "dataset" | "dateField" | "where">;
   city: string;
   /** The month counted, by its first day. */
@@ -83,6 +84,7 @@ export function countSpec(
   const { domain, dataset, dateField, where, sum, rows } = def.fetch.sources[0];
   if (sum !== undefined || rows !== undefined) return null;
   return {
+    ticker: def.ticker,
     source: { domain, dataset, dateField, where },
     city,
     period: complete.period,
