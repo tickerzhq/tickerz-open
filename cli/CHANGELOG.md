@@ -4,6 +4,7 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
 
 ## Unreleased
 
+- Regenerated from openapi.json 1.6.1: the same 52 operations. New field: `first_period` on each oracle feed, the first period a market can settle on.
 - Regenerated from openapi.json as merged on tickerz main: 52 operations. New: `getIndexAppendixC` / `get_index_appendix_c`, the CFTC Appendix C answers for an index; `format=md` returns the Markdown as a string. The spec now names each operation's MCP tool in `x-mcp-tool`, which the clients ignore.
 - Regenerated from openapi.json 1.6.0: 51 operations. New: `getCrawlerClose` / `get_crawler_close` and `getCrawlerSource` / `get_crawler_source` (the signed factory close and the publisher bytes behind a count), `getRadar` / `get_radar`, `getGroceries` / `get_groceries`, `getPublisherNotes` / `get_publisher_notes`, `getCrawlerRecount` / `get_crawler_recount`, `getAssetCard` / `get_asset_card` (the PNG as bytes), `listIndexUses` / `list_index_uses` and `getIndexUse` / `get_index_use`.
 - Fixed: an operation that answers an image returns its bytes instead of failing on JSON, and `getCrawlerSource` / `get_crawler_source` returns the publisher's bytes unparsed, so their SHA-256 matches the address a signed close names.
