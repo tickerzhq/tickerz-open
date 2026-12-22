@@ -10,6 +10,7 @@
  */
 import { addDays, askPatiently, dayOf, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { nextMonth, socrataCountUrl } from "./countIt";
 
 class FringeSourceError extends Error {
   constructor(message: string) {
@@ -254,7 +255,7 @@ export const SOCRATA_BACKFILL_MONTHS = 24;
  * SOCRATA_BACKFILL_MONTHS (or the index's own backfillMonths) of history not yet on file, the newest first. A long history fills over a few daily runs.
  */
 export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: string; lagDays: number; backfillMonths?: number }, ctx: HumanCtx): Promise<Observation[]> {
-  const next = (m: string) => monthOf(addDays(m, 32));
+  const next = nextMonth;
   const newest = newestClosedMonth(ctx.now, f.lagDays);
   const windowStart = firstWholeMonth(dayOf(ctx.now - ctx.window * 864e5));
   const since = f.from && f.from > windowStart ? f.from : windowStart;
@@ -276,17 +277,10 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   const per = await Promise.all(f.sources.map(async (s) => {
     const months = new Map<string, number>();
     const parts = await Promise.all(ranges.map(([a, b]) => {
-      const q = new URLSearchParams({
-        $select: `date_trunc_ym(${s.dateField}) as m, ${s.sum ? `sum(${s.sum})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}`,
-        $where: `${s.where} AND ${s.dateField} >= '${a}T00:00:00' AND ${s.dateField} < '${b}T00:00:00'`,
-        $group: "m",
-        $order: "m",
-        $limit: "1000",
-      });
       // A busy answer (Chicago's 503 for $POTHOLE at 17:40 UTC Dec 7 2026, under a second) is asked once more while the
       // 25 s still leaves room; a slow one keeps its whole 25 s, since a month of codes can take 10 s or more.
       const patient: Getter = (url) => askPatiently(ctx.get, url, { tryMs: 25_000, budgetMs: 25_000 });
-      return json(patient, `https://${s.domain}/resource/${s.dataset}.json?${q.toString()}`, "socrata", 25_000).then((b) => parseSocrataMonths(b, !!s.sum, s.rows));
+      return json(patient, socrataCountUrl(s, "month", a, b), "socrata", 25_000).then((b) => parseSocrataMonths(b, !!s.sum, s.rows));
     }));
     for (const part of parts) for (const [m, n] of part) months.set(m, n);
     if (!months.has(newest)) fail(`socrata_behind_${s.dataset}`);
