@@ -92,29 +92,50 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
 
 /**
  * Recounted from the day they join, but not offered for settlement until a rule version that makes them settleable is
- * announced on /methodology NOTICE_DAYS ahead (as SETTLEABLE_PENDING was on Dec 8 2026). Until that announcement there
+ * announced on /methodology NOTICE_DAYS ahead (as the first of SETTLEMENT_CHANGES was on Dec 8 2026). Until that announcement there
  * is no date to give, so they are listed here, not in SETTLEABLE_PENDING.
  */
 export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
   ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO"].map((t) => [t, "Joined Dec 14 2026. Offered for settlement only after a rule change announced 14 days ahead."]),
 );
 
-/**
- * Recounted by the run from Dec 8 2026 and settleable from the day their rule version 2 applies. Until then no human index was recounted,
- * so version 1 of each says settleable false, however clean its source. Recounted now, with clean rights, a grade above
- * display and nothing about deaths or violence, each qualifies; a rule change is announced on /methodology at least 14
- * days before it applies (docs/Methodology.md, Rule changes), so version 2, which changes settleable and nothing else,
- * applies from the date here. On that date the line goes and rules.ts adds version 2.
- */
 /** Days between the announcement of a rule change on /methodology and the day it applies (docs/Methodology.md, Rule changes). */
 export const NOTICE_DAYS = 14;
-/** The day /methodology first shows the rule change: the day this change is pushed and merged. Move it if it merges later. */
-export const PENDING_ANNOUNCED = "2026-12-08";
-/** The day rule version 2 applies: PENDING_ANNOUNCED plus NOTICE_DAYS, never typed. */
-export const PENDING_APPLIES = new Date(Date.parse(`${PENDING_ANNOUNCED}T00:00:00Z`) + NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
-export const SETTLEABLE_PENDING: Readonly<Record<string, string>> = Object.fromEntries(
-  ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID", "MWH", "QUEUE"].map((t) => [t, PENDING_APPLIES]),
+/** The day a change announced on `day` applies: NOTICE_DAYS later, never typed. */
+export const appliesAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
+
+/**
+ * Rule changes that turned settlement on, with the day /methodology first showed each. Rule version 2 of these indexes
+ * changes settleable and nothing else, and holds for periods that start on or after the day it applies (rules.ts
+ * ruleForPeriod): a week or month already running keeps version 1. No human index was recounted before Dec 8 2026, so
+ * version 1 of each says settleable false, however clean its source.
+ */
+export const SETTLEMENT_CHANGES: readonly { announced: string; tickers: readonly string[] }[] = [
+  { announced: "2026-12-08", tickers: ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID", "MWH", "QUEUE"] },
+];
+/** The day rule version 2 applies from, for each index in SETTLEMENT_CHANGES. */
+export const SETTLEABLE_FROM: Readonly<Record<string, string>> = Object.fromEntries(
+  SETTLEMENT_CHANGES.flatMap((c) => c.tickers.map((t) => [t, appliesAfter(c.announced)])),
 );
+
+/** The day /methodology first shows the next change: the day it is pushed and merged. Move it if it merges later. */
+export const PENDING_ANNOUNCED = "2026-12-08";
+export const PENDING_APPLIES = appliesAfter(PENDING_ANNOUNCED);
+/**
+ * Announced and not yet applied. On its date an entry moves to SETTLEMENT_CHANGES; until then its index stays off
+ * settlement. A test fails on an entry whose date has passed (lateRuleChanges).
+ */
+export const SETTLEABLE_PENDING: Readonly<Record<string, string>> = {};
+/** The announced changes past their date at `now` (ms), one name per date. */
+export const lateRuleChanges = (now: number, pending: Readonly<Record<string, string>> = SETTLEABLE_PENDING): string[] =>
+  [...new Set(Object.values(pending))].filter((day) => Date.parse(`${day}T00:00:00Z`) <= now).sort().map((day) => `rule_change_due_${day}`);
+
+/**
+ * Settleable indexes whose Solana account is not opened yet: each locks about 0.0095 SOL of the publisher's rent, and
+ * the 25 of Dec 22 2026 together would take most of what the publisher holds. Their signed reports, recounts and
+ * finals do not need the account. Take a ticker out to open its account on its next print.
+ */
+export const FEED_NOT_OPENED: readonly string[] = SETTLEMENT_CHANGES[0].tickers;
 
 /** Every index the Oracle run reads again from its source before it signs, in registry order. */
 export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter((t) => BESPOKE.includes(t) || t in RECOUNT);
