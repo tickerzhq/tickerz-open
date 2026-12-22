@@ -24,7 +24,8 @@ export type SourceKind =
   | { kind: "socrata"; domain: string; dataset: string; dateField: string; where?: string }
   | { kind: "typeshi_rows"; rule: import("./typeshiRows").TypeshiRowRule; historyBefore: string }
   | { kind: "hf_trending"; limit: number }
-  | { kind: "defillama_fees"; slugs: string[] }
+  /** drop: slugs added up only on days before `from`, an announced rule change (oracle/rules.ts RULE_CHANGES). */
+  | { kind: "defillama_fees"; slugs: string[]; drop?: { from: string; slugs: string[] } }
   | { kind: "defillama_volume"; slugs: string[] }
   | { kind: "dol_claims" }
   /**
@@ -192,13 +193,24 @@ export type Settlement = {
 export const RULEBOOK_VERSION = "Rulebook v0.2, 2026-10-04";
 /** $WAGE's own dated rule change on top of the rulebook (issue #693). Keep the date equal to WAGE_RULE_V2_FROM in machines.ts. */
 /**
- * $YESNO's own dated rule change: from the Oct 6 2026 print a day waits until both venues have the day after it.
+ * $TRENCHES's own dated rule change (issue #677): from this day a launchpad whose fees another listed launchpad already
+ * contains is left out, read from DefiLlama's adapters. Bonk.fun's pools are Raydium LaunchLab pools, Graphite's fees are
+ * its share of Bonk.fun's, and Moonshot's and Jupiter Studio's curves are Meteora Dynamic Bonding Curve pools. Bags
+ * stays: its curve fees are Meteora's too, but its graduated pools and its Robinhood Chain fees are in no other.
+ */
+export const TRENCHES_RULE_V2_FROM = "2027-01-06";
+/**
+ * $YESNO's rule as worded from this day (issue #677): what the figure is, and the day each venue's volume is filed under.
+ * The rulebook text names a date and no number, so it cannot be read as another version: until then it said "rule v2 from
+ * 2026-10-06", which was the change below, made before signed rules had versions and signed as version 1.
+ *
+ * That change: from the Oct 6 2026 print a day waits until both venues have the day after it.
  * DefiLlama served Polymarket's newest day while it was still filling in, so the first prints for Oct 2 and Oct 3
  * came out 14 and 18 percent low and were revised up the next day (Oct 2: $551.6M first, $643.9M now; Oct 3: $564.1M
  * first, $686.7M now). One venue's day was still filling in when it was read.
  */
-export const YESNO_RULE_V2_FROM = "2026-10-06";
-export const YESNO_RULE_VERSION = `${RULEBOOK_VERSION}, $YESNO rule v2 from ${YESNO_RULE_V2_FROM}`;
+export const YESNO_RULE_VERSION = `${RULEBOOK_VERSION}, $YESNO rule as worded from ${TRENCHES_RULE_V2_FROM}`;
+export const TRENCHES_RULE_VERSION = `${RULEBOOK_VERSION}, $TRENCHES rule v2 from ${TRENCHES_RULE_V2_FROM}`;
 export const WAGE_RULE_VERSION = `${RULEBOOK_VERSION}, $WAGE rule v2 from 2026-10-05`;
 
 /**
@@ -3302,12 +3314,12 @@ export const INDICES: IndexDef[] = [
     ticker: "YESNO",
     slug: "yesno",
     name: "Prediction market volume",
-    counts: "Dollars traded per day on Kalshi and Polymarket, added together, as DefiLlama counts each venue's notional volume.",
+    counts: "Dollars traded per day on Kalshi and Polymarket, added together, as DefiLlama reports each venue: what the contracts traded for, not their $1 face value.",
     constituents: ["Kalshi", "Polymarket"],
     unit: ["dollar", "dollars"],
     format: "usd",
     source: {
-      name: "DefiLlama, daily notional volume of Kalshi and Polymarket",
+      name: "DefiLlama, daily volume of Kalshi and Polymarket",
       url: "https://defillama.com/protocols/prediction-market",
       terms: "DefiLlama open API. Volumes are computed and published by DefiLlama; Tickerz adds the two venues once an hour.",
       termsUrl: "https://api-docs.defillama.com/",
@@ -3318,7 +3330,7 @@ export const INDICES: IndexDef[] = [
     cadence: "Daily, two days late",
     step: 1,
     baseline: "daily",
-    // Rule v2: the newest day both venues have is still filling in at DefiLlama, so it is left out until the next one lands.
+    // From Oct 6 2026: the newest day both venues have is still filling in at DefiLlama, so it is left out until the next one lands.
     trailingPartial: 1,
     live: false,
     window: 130,
@@ -3329,7 +3341,7 @@ export const INDICES: IndexDef[] = [
       why: "Money traded on two venues, one regulated by the CFTC. Moving the number means trading, and paying the venues' fees, in public. Not for settlement yet: DefiLlama's terms bar commercial use without its written consent, and Kalshi's data terms bar building an index on its volume without Kalshi's. No source with clean terms has been found (checked Oct 5 2026).",
       manipulation: "Expensive. Adding a dollar of volume means trading a dollar of contracts on Kalshi or Polymarket.",
       fallback: "DefiLlama publishes a day about a day late and keeps filling it in for hours after. From Oct 6 2026 a day prints only once both venues also have the day after it, about two days late. Until then it stays open and nothing settles. A day that never lands is void.",
-      precision: "US dollars of notional volume, as DefiLlama reports each venue, summed and rounded to the cent.",
+      precision: "US dollars paid for contracts, not their face value, as DefiLlama reports each venue, summed and rounded to the cent. A day is the day DefiLlama files it under: midnight to midnight US Eastern for Kalshi, UTC for Polymarket.",
       version: YESNO_RULE_VERSION,
     },
   },
@@ -3337,7 +3349,7 @@ export const INDICES: IndexDef[] = [
     ticker: "TRENCHES",
     slug: "trenches",
     name: "Memecoin launchpad fees",
-    counts: "Fees paid on memecoin launchpads per day, in dollars, added across thirteen launchpads on Solana, BNB Chain, Base, Tron and other chains, as DefiLlama counts them.",
+    counts: "Fees paid on memecoin launchpads per day, in dollars, added across thirteen launchpads, nine from Jan 6 2027, on Solana, BNB Chain, Base, Tron and other chains, as DefiLlama counts them.",
     // Display names, one per slug below, in the same order.
     constituents: ["pump.fun", "Raydium LaunchLab", "Bonk.fun", "Flap", "Graphite Protocol", "Meteora Dynamic Bonding Curve", "Four.meme", "Clanker", "Moonshot", "Jupiter Studio", "Bags", "Zora Coins", "SunPump"],
     unit: ["dollar", "dollars"],
@@ -3367,6 +3379,7 @@ export const INDICES: IndexDef[] = [
         "zora-coins",
         "sunpump",
       ],
+      drop: { from: TRENCHES_RULE_V2_FROM, slugs: ["bonk.fun-launchpad", "graphite-protocol", "moonshot-create", "jupiter-studio"] },
     },
     cadence: "Daily, one day late",
     step: 1,
@@ -3378,11 +3391,11 @@ export const INDICES: IndexDef[] = [
     linked: ["HOOD", "COIN", "SOL", "BNB", "PUMP", "BONK"],
     settlement: {
       grade: "candidate",
-      why: "Fees are money paid on chain, so moving the number costs the fees themselves. Not for settlement yet: DefiLlama's terms bar commercial use without its written consent, and reading the thirteen launchpads' fees from their chains needs a node whose terms allow it (checked Oct 5 2026). The thirteen constituents are named on this page; a change to them is a new rulebook version.",
-      manipulation: "Expensive. Adding a dollar to the day means paying a dollar in launchpad fees, in public.",
+      why: "Fees are money paid on chain, so moving the number means paying them in public, though a launchpad's operator or a coin's creator can get part back. Not for settlement yet: DefiLlama's terms bar commercial use without its written consent, and reading the launchpads' fees from their chains needs a node whose terms allow it (checked Oct 5 2026). The thirteen constituents, nine from Jan 6 2027, are named on this page; a change to them is a new rulebook version.",
+      manipulation: "Moderate. Adding a dollar to the day means paying a dollar in launchpad fees, in public, but not every payer loses it: a launchpad's operator gets its own share back, and a coin's creator gets the creator fees and token taxes sent to them. For them the cost is only the part that goes to others.",
       fallback: "DefiLlama publishes a day about a day late. Until the day lands, it stays open and nothing settles. A day that never lands is void.",
-      precision: "US dollars, as DefiLlama reports each launchpad, summed across the thirteen and rounded to the cent.",
-      version: RULEBOOK_VERSION,
+      precision: "US dollars, as DefiLlama reports each launchpad, summed across the launchpads counted that day and rounded to the cent.",
+      version: TRENCHES_RULE_VERSION,
     },
   },
   {
@@ -3660,6 +3673,21 @@ export function indexBySlug(slug: string): IndexDef | null {
 export function isRetiredSlug(slug: string): boolean {
   const s = slug.toLowerCase().replace(/\./g, "-");
   return RETIRED_SLUGS.includes(s);
+}
+
+/** The named parts a composite adds up on `day`: `constituents`, less any an announced change has dropped by then. */
+export function constituentsOn(def: Pick<IndexDef, "constituents" | "fetch">, day: string): string[] {
+  const f = def.fetch;
+  const drop = f.kind === "defillama_fees" && f.drop && day >= f.drop.from ? f.drop.slugs : [];
+  return (def.constituents ?? []).filter((_, i) => f.kind !== "defillama_fees" || !drop.includes(f.slugs[i]));
+}
+
+/** The parts an announced change drops, with the first day they are not added up, or null. */
+export function constituentsDropped(def: Pick<IndexDef, "constituents" | "fetch">): { names: string[]; from: string } | null {
+  const drop = def.fetch.kind === "defillama_fees" ? def.fetch.drop : undefined;
+  if (!drop) return null;
+  const kept = constituentsOn(def, drop.from);
+  return { names: (def.constituents ?? []).filter((c) => !kept.includes(c)), from: drop.from };
 }
 
 export function indexByTicker(ticker: string): IndexDef | null {

@@ -318,10 +318,26 @@ export async function readSource(
     }
     case "defillama_fees": {
       // Every protocol or none: a total missing one protocol would read as a drop.
-      const series = await Promise.all(f.slugs.map(async (slug) =>
-        parseDefillamaFees(json(await ctx.get(`https://api.llama.fi/summary/fees/${encodeURIComponent(slug)}?dataType=dailyFees`), "defillama")),
-      ));
-      return completeDays(sumFees(series, today, since), today, def.trailingPartial);
+      const read = async (slug: string) =>
+        parseDefillamaFees(json(await ctx.get(`https://api.llama.fi/summary/fees/${encodeURIComponent(slug)}?dataType=dailyFees`), "defillama"));
+      const { drop } = f;
+      if (!drop) return completeDays(sumFees(await Promise.all(f.slugs.map(read)), today, since), today, def.trailingPartial);
+      // An announced change drops some protocols from a date: each day adds up the protocols its own rule names, however
+      // late it is read. A dropped one is not asked for once no day in the window needs it, and after the date its
+      // failure holds back only the days that need it.
+      const leaves = (slug: string) => drop.slugs.includes(slug);
+      const series = await Promise.all(f.slugs.filter((slug) => !leaves(slug) || since < drop.from).map(async (slug) => ({
+        slug,
+        days: await read(slug).catch((e: unknown) => {
+          if (!leaves(slug) || today <= drop.from) throw e;
+          console.error(`defillama_dropped_unread ${slug}: ${e instanceof Error ? e.message : "failed"}`);
+          return new Map<string, number>();
+        }),
+      })));
+      const before = sumFees(series.map((x) => x.days), today, since);
+      const after = sumFees(series.filter((x) => !leaves(x.slug)).map((x) => x.days), today, since);
+      const days = new Map([...[...before].filter(([day]) => day < drop.from), ...[...after].filter(([day]) => day >= drop.from)]);
+      return completeDays(days, today, def.trailingPartial);
     }
     case "defillama_volume": {
       // Both venues or neither: a total missing one would read as a drop.
