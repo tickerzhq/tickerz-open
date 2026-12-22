@@ -269,6 +269,15 @@ export function completeDays(series: Map<string, number>, today: string, trailin
 // ---------------------------------------------------------------------------------------------------------------
 
 
+/** Refuse a Socrata file in which a record appears more than once: rows loaded twice look like late filings. rows: how many the file held, so the count is of the same file. */
+async function refuseRepeats(file: string, id: string, rows: number, get: Getter): Promise<void> {
+  const url = new URL(file);
+  const params = new URLSearchParams({ $select: `count(*) as n, count(distinct ${id}) as d`, $where: url.searchParams.get("$where") ?? "true" });
+  const body = json(await get(`${url.origin}${url.pathname}?${params.toString()}`), "record ids");
+  const { n, d } = (Array.isArray(body) ? body[0] ?? {} : {}) as { n?: unknown; d?: unknown };
+  if (!(rows > 0) || Number(n) !== rows || Number(d) !== rows) throw new SourceError(`source_repeats_records: ${rows} rows read, ${n} counted, ${d} records`);
+}
+
 export async function readSource(
   def: IndexDef,
   ctx: { now: number; get: Getter; window?: number; /** For files that are not text. */ bytes?: BytesGetter; /** Periods already on file. */ have?: ReadonlySet<string>; /** For a source that answers only a POST ($DEFENSE). */ post?: Poster; /** JSON RPC over POST, for the chain readers (fx.ts); fetch when not given. */ rpc?: RpcPost; /** One period for the Oracle or backfill (FX day or EDGAR week ending Saturday). */ day?: string },
@@ -284,6 +293,7 @@ export async function readSource(
       const response = await ctx.get(rule.FILE, {}, { timeoutMs: 20_000 });
       const body = json(response, "typeshi rows");
       if (!Array.isArray(body) || body.length >= TYPESHI_ROW_LIMIT) throw new Error("typeshi rows: invalid or capped source response");
+      if (def.lateRows) await refuseRepeats(rule.FILE, def.lateRows.id, body.length, ctx.get);
       const counts = rule.count(response.text, { since, today });
       return completeDays(counts, today, def.trailingPartial).map((reading) => ({
         ...reading,

@@ -359,6 +359,13 @@ export type IndexDef = {
    */
   trailingPartial: number;
   /**
+   * A publisher that adds rows to past days for weeks. days: how long after a day its rises are written and reported
+   * instead of held (integrity.ts, guardIntegrity); a fall, a rise on an older day and a rise past the largest count
+   * on file are still held. id: the column that names each record once. A read where any repeats is refused, so rows
+   * loaded twice are never counted as late ones.
+   */
+  lateRows?: { days: number; id: string };
+  /**
    * Live sources are read every hour and keep one row per UTC day: the highest reading of the day. The current
    * day is shown as "so far today" and scored only once the day is over. A chain count (solana_sigs) is a running
    * count that only rises, so its highest reading is the count so far.
@@ -2542,6 +2549,9 @@ export const INDICES: IndexDef[] = [
     step: 1,
     baseline: "daily",
     trailingPartial: 2,
+    // Row creation times read Dec 22 2026: 25 of Nov 26's 28 rows were added 22 days later. Replaying every daily read
+    // from Aug 1 to Dec 21 with this rule, 45 days still held real rises and 120 held none.
+    lateRows: { days: 120, id: "numstring" },
     live: false,
     everyHours: 24,
     window: 370,
