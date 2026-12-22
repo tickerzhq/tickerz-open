@@ -2,9 +2,9 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Tickerz API",
-    "version": "1.6.0",
+    "version": "1.6.1",
     "termsOfService": "https://tickerz.com/terms",
-    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes for free, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index, reselling the data as a feed, or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "description": "Tickerz is measurement infrastructure for people, agents and markets: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below is free with no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.02, getBoardAt $0.01, getReceiptsFull $0.05 a call, getGym $0.05 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes for free, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index needs a Settlement License; reselling the data as a feed or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Buying Pro or a paid read means you accept the Data License: https://tickerz.com/terms/data-license. Settlement License and order form: https://tickerz.com/terms/settlement-license. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read is free with no key except four, tagged Machine tier: getHistory $0.02, getBoardAt $0.01 and getReceiptsFull $0.05 a call, and getGym $0.05 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -96,6 +96,60 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IndexListResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "generated_at": "2026-12-14T21:00:00Z",
+                      "note": "Values are as first published; a revision is a new row, never an edit.",
+                      "indices": [
+                        {
+                          "ticker": "MINTS",
+                          "name": "Memecoin launches",
+                          "family": "markets",
+                          "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+                          "unit": "coins",
+                          "cadence": "Hourly, from the chain",
+                          "period": "day",
+                          "source": {
+                            "name": "Solana mainnet, the pump.fun program",
+                            "url": "https://github.com/pump-fun/pump-public-docs",
+                            "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+                          },
+                          "latest": {
+                            "period": "2026-12-14",
+                            "value": 1234,
+                            "provisional": false,
+                            "change_pct": 2.5,
+                            "change_vs": "previous period",
+                            "score": 50,
+                            "z": 1.2
+                          },
+                          "latest_complete": {
+                            "period": "2026-12-14",
+                            "value": 1234,
+                            "score": 50,
+                            "z": 1.2,
+                            "band": "Elevated"
+                          },
+                          "settlement": {
+                            "grade": "candidate",
+                            "see_only": false,
+                            "version": "Rulebook v0.2, 2026-10-04"
+                          },
+                          "url": "https://tickerz.com/x/mints",
+                          "spark": [
+                            {
+                              "period": "2026-12-14",
+                              "value": 1234,
+                              "band": "Elevated"
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -157,6 +211,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NumberAnswer"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "q": "memecoin launches",
+                      "status": "answered",
+                      "ticker": "MINTS",
+                      "name": "Memecoin launches",
+                      "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+                      "value": 1234,
+                      "display": "1,234 coins",
+                      "unit": "coins",
+                      "value_is": "on_file",
+                      "period": "2026-12-14",
+                      "period_kind": "day",
+                      "as_of": "2026-12-14T21:00:00Z",
+                      "first_print": {
+                        "value": 1234,
+                        "sealed_day": "2026-12-14",
+                        "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "bitcoin_height": 12,
+                        "proof": "https://tickerz.com/api/v1/indices/proof?ticker=MINTS&period=2026-12-14"
+                      },
+                      "revised": {
+                        "value": 1234,
+                        "on": "2026-12-14"
+                      },
+                      "source": {
+                        "name": "Solana mainnet, the pump.fun program",
+                        "url": "https://github.com/pump-fun/pump-public-docs",
+                        "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+                      },
+                      "verification": {
+                        "period_complete": true,
+                        "report_final": true,
+                        "recount_status": "unknown",
+                        "disputed": false,
+                        "dispute_url": "https://tickerz.com/x/mints",
+                        "rule_settleable": false,
+                        "settlement_eligible": false
+                      },
+                      "receipt": {
+                        "report_hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "status": "ok",
+                        "url": "https://tickerz.com/x/mints"
+                      },
+                      "forecast": {
+                        "model": "trailing-window",
+                        "period": "2026-12-15",
+                        "p10": 1100,
+                        "p50": 1250,
+                        "p90": 1400,
+                        "scored": 50,
+                        "inside_80": 12,
+                        "display_only": true
+                      },
+                      "match": {
+                        "by": "jev",
+                        "score": 50
+                      },
+                      "also": [
+                        "https://tickerz.com/x/mints"
+                      ],
+                      "page": "https://tickerz.com/x/mints",
+                      "note": "Values are as first published; a revision is a new row, never an edit.",
+                      "start": {},
+                      "answer_by": "2026-12-15T00:00:00Z"
+                    }
+                  }
                 }
               }
             }
@@ -225,6 +349,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/NumberAnswer"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "q": "memecoin launches",
+                      "status": "answered",
+                      "ticker": "MINTS",
+                      "name": "Memecoin launches",
+                      "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+                      "value": 1234,
+                      "display": "1,234 coins",
+                      "unit": "coins",
+                      "value_is": "on_file",
+                      "period": "2026-12-14",
+                      "period_kind": "day",
+                      "as_of": "2026-12-14T21:00:00Z",
+                      "first_print": {
+                        "value": 1234,
+                        "sealed_day": "2026-12-14",
+                        "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "bitcoin_height": 12,
+                        "proof": "https://tickerz.com/api/v1/indices/proof?ticker=MINTS&period=2026-12-14"
+                      },
+                      "revised": {
+                        "value": 1234,
+                        "on": "2026-12-14"
+                      },
+                      "source": {
+                        "name": "Solana mainnet, the pump.fun program",
+                        "url": "https://github.com/pump-fun/pump-public-docs",
+                        "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+                      },
+                      "verification": {
+                        "period_complete": true,
+                        "report_final": true,
+                        "recount_status": "unknown",
+                        "disputed": false,
+                        "dispute_url": "https://tickerz.com/x/mints",
+                        "rule_settleable": false,
+                        "settlement_eligible": false
+                      },
+                      "receipt": {
+                        "report_hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "status": "ok",
+                        "url": "https://tickerz.com/x/mints"
+                      },
+                      "forecast": {
+                        "model": "trailing-window",
+                        "period": "2026-12-15",
+                        "p10": 1100,
+                        "p50": 1250,
+                        "p90": 1400,
+                        "scored": 50,
+                        "inside_80": 12,
+                        "display_only": true
+                      },
+                      "match": {
+                        "by": "jev",
+                        "score": 50
+                      },
+                      "also": [
+                        "https://tickerz.com/x/mints"
+                      ],
+                      "page": "https://tickerz.com/x/mints",
+                      "note": "Values are as first published; a revision is a new row, never an edit.",
+                      "start": {},
+                      "answer_by": "2026-12-15T00:00:00Z"
+                    }
+                  }
                 }
               }
             }
@@ -377,6 +571,26 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "query": "memecoin launches",
+                      "ranked_by": "jev",
+                      "indices": [
+                        {
+                          "ticker": "MINTS",
+                          "name": "Memecoin launches",
+                          "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+                          "family": "markets",
+                          "score": 50,
+                          "url": "https://tickerz.com/x/mints",
+                          "api": "https://tickerz.com/api/v1/indices/mints"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -472,6 +686,53 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ok": true,
+                      "q": "memecoin launches",
+                      "state": "live",
+                      "count": 50,
+                      "series": [
+                        {
+                          "id": "item_1",
+                          "domain": "data.cityofnewyork.us",
+                          "resource": "Restaurant inspection results",
+                          "name": "Daily series",
+                          "url": "https://tickerz.com/x/mints",
+                          "code": "recount_differs",
+                          "field_label": "Count",
+                          "state": "open",
+                          "why": "The period is still counting.",
+                          "rule": "One per successful create transaction.",
+                          "rights": "open",
+                          "rights_url": "https://tickerz.com/x/mints",
+                          "recount": "matches",
+                          "last_day": "2026-12-14",
+                          "last_n": 30,
+                          "days_seen": 30,
+                          "newest_day": {
+                            "complete": true,
+                            "reason": "The period is still counting.",
+                            "usual": 12.5
+                          },
+                          "points": [
+                            [
+                              "2026-12-14",
+                              12
+                            ]
+                          ],
+                          "no_calls": false,
+                          "notice": "Counts can lag the source by a day.",
+                          "checked_at": "2026-12-14T21:00:00Z",
+                          "found_at": "2026-12-14T21:00:00Z",
+                          "page": "https://tickerz.com/x/mints"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -525,6 +786,156 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IndexDetailResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ticker": "MINTS",
+                      "name": "Memecoin launches",
+                      "family": "markets",
+                      "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+                      "unit": "coins",
+                      "cadence": "Hourly, from the chain",
+                      "period": "day",
+                      "source": {
+                        "name": "Solana mainnet, the pump.fun program",
+                        "url": "https://github.com/pump-fun/pump-public-docs",
+                        "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+                      },
+                      "latest": {
+                        "period": "2026-12-14",
+                        "value": 1234,
+                        "provisional": false,
+                        "change_pct": 2.5,
+                        "change_vs": "previous period",
+                        "score": 50,
+                        "z": 1.2
+                      },
+                      "latest_complete": {
+                        "period": "2026-12-14",
+                        "value": 1234,
+                        "score": 50,
+                        "z": 1.2,
+                        "band": "Elevated"
+                      },
+                      "settlement": {
+                        "grade": "candidate",
+                        "see_only": false,
+                        "version": "Rulebook v0.2, 2026-10-04"
+                      },
+                      "url": "https://tickerz.com/x/mints",
+                      "spark": [
+                        {
+                          "period": "2026-12-14",
+                          "value": 1234,
+                          "band": "Elevated"
+                        }
+                      ],
+                      "first_print": {
+                        "period": "2026-12-14",
+                        "value": 1234,
+                        "sealed_day": "2026-12-14",
+                        "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "bitcoin_height": 12,
+                        "proof_url": "https://tickerz.com/x/mints"
+                      },
+                      "days": [
+                        {
+                          "period": "2026-12-14",
+                          "value": 1234,
+                          "provisional": false,
+                          "change_pct": 2.5,
+                          "band": "Elevated",
+                          "z": 1.2,
+                          "settlement_value": 1234,
+                          "revised": "2026-12-15",
+                          "note": "Values are as first published; a revision is a new row, never an edit."
+                        }
+                      ],
+                      "round": {},
+                      "seal": {
+                        "day": "2026-12-14",
+                        "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "stamped_at": "2026-12-14T21:00:00Z",
+                        "bitcoin_height": 12
+                      },
+                      "forecast": {
+                        "period": "2026-12-15",
+                        "p10": 1100,
+                        "p50": 1250,
+                        "p90": 1400,
+                        "model": "trailing-window",
+                        "generated_at": "2026-12-14T21:00:00Z",
+                        "backtest": {
+                          "periods": 12,
+                          "coverage_80": 12.5,
+                          "skill_vs_last_number": 12.5
+                        },
+                        "live": {
+                          "scored": 50,
+                          "inside_80": 12
+                        },
+                        "display_only": true,
+                        "record_url": "https://tickerz.com/x/mints"
+                      },
+                      "engine": {
+                        "version": "Rulebook v0.2, 2026-10-04",
+                        "made_at": "2026-12-14T21:00:00Z",
+                        "period_kind": "day",
+                        "next": {
+                          "period": "2026-12-15",
+                          "p10": 1100,
+                          "p50": 1250,
+                          "p90": 1400
+                        },
+                        "newest": {
+                          "period": "2026-12-14",
+                          "value": 1234,
+                          "expected": {
+                            "p10": 1100,
+                            "p50": 1250,
+                            "p90": 1400
+                          },
+                          "p": 0.62,
+                          "one_in": 2,
+                          "where": "inside",
+                          "forecast_made_at": "2026-12-14T21:00:00Z"
+                        },
+                        "record": {
+                          "scored": 50,
+                          "inside_80": 12
+                        },
+                        "display_only": true
+                      },
+                      "integrity": {
+                        "status": "held",
+                        "checked_at": "2026-12-14T21:00:00Z",
+                        "held": [
+                          {
+                            "kind": "update",
+                            "period": "2026-12-14",
+                            "source": "Solana mainnet, the pump.fun program",
+                            "code": "recount_differs",
+                            "read": 1240,
+                            "on_file": 1234,
+                            "detail": "The recount differs from the value on file."
+                          }
+                        ],
+                        "flags": [
+                          {
+                            "kind": "update",
+                            "period": "2026-12-14",
+                            "source": "Solana mainnet, the pump.fun program",
+                            "code": "recount_differs",
+                            "read": 1240,
+                            "on_file": 1234,
+                            "detail": "The recount differs from the value on file."
+                          }
+                        ]
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -671,6 +1082,51 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ListingKit"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ticker": "MINTS",
+                      "name": "Memecoin launches",
+                      "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+                      "unit": "coins",
+                      "period": "2026-12-14",
+                      "period_kind": "day",
+                      "question": "How many memecoins launched on pump.fun on Dec 14?",
+                      "strikes": [
+                        12.5
+                      ],
+                      "strikes_from": {
+                        "prints": 12,
+                        "through": "2026-12-14"
+                      },
+                      "settle_time_utc": "2026-12-14T21:00:00Z",
+                      "settle_rule": "Settles on the value first published for the period.",
+                      "tie_rule": "A print equal to the strike resolves No.",
+                      "fallback": "If the RPC is down the hour is retried on the next run and the day stays open, marked provisional, and nothing settles. A day is complete at 00:00 UTC; a day that cannot be read is void.",
+                      "precision": "Whole coins, one per successful create transaction, counted on the UTC day of its block time.",
+                      "grade": "candidate",
+                      "rulebook": "Rulebook v0.2, 2026-10-04",
+                      "source_url": "https://tickerz.com/x/mints",
+                      "settlement_file": "https://tickerz.com/x/mints",
+                      "mirror_file": "https://tickerz.com/x/mints",
+                      "proof": "https://tickerz.com/x/mints",
+                      "recount": {
+                        "repo": "https://tickerz.com/x/mints",
+                        "guide": "https://tickerz.com/x/mints",
+                        "setup": [
+                          "npx tickerz mints"
+                        ],
+                        "this_period": "2026-12-14",
+                        "newest_print": "2026-12-14"
+                      },
+                      "next_print_at": "2026-12-14T21:00:00Z",
+                      "paste": "MINTS",
+                      "license": "Free to show, licensed to settle: https://tickerz.com/pricing",
+                      "url": "https://tickerz.com/x/mints"
+                    }
+                  }
                 }
               }
             },
@@ -795,6 +1251,33 @@
                           }
                         }
                       }
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "schema": "tickerz-build-catalog/1",
+                      "as_of": "2026-12-14T21:00:00Z",
+                      "indices": [
+                        {
+                          "ticker": "MINTS",
+                          "name": "Memecoin launches",
+                          "rule": {},
+                          "period_kind": "day",
+                          "unit": "coins",
+                          "decimals": 0,
+                          "eligible": false,
+                          "blockers": [
+                            "Candidate grade: the rulebook has not cleared this index to settle."
+                          ],
+                          "build": "https://tickerz.com/api/v1/indices/mints/build",
+                          "page": "https://tickerz.com/x/mints",
+                          "typeshi": "https://typeshi.tickerz.com/mints",
+                          "preview": {}
+                        }
+                      ]
                     }
                   }
                 }
@@ -961,6 +1444,44 @@
                               "type": "object"
                             }
                           }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ticker": "MINTS",
+                      "name": "Memecoin launches",
+                      "rule": {},
+                      "period_kind": "day",
+                      "unit": "coins",
+                      "decimals": 0,
+                      "schema": "tickerz-use/1",
+                      "typeshi": {},
+                      "source": {
+                        "name": "Solana mainnet, the pump.fun program",
+                        "url": "https://github.com/pump-fun/pump-public-docs",
+                        "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+                      },
+                      "rights": {},
+                      "settlement": {
+                        "eligible": false,
+                        "blockers": [
+                          "Candidate grade: the rulebook has not cleared this index to settle."
+                        ],
+                        "check": "https://tickerz.com/api/v1/check?ticker=MINTS"
+                      },
+                      "links": {},
+                      "clock": {},
+                      "decision": {
+                        "state": "ineligible",
+                        "result": null,
+                        "evidence": {
+                          "provisional": {},
+                          "final": {}
                         }
                       }
                     }
@@ -1436,6 +1957,39 @@
                       "format": "uri"
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ticker": "MINTS",
+                      "period": "2026-12-14",
+                      "provisional": false,
+                      "verification": {
+                        "period_complete": true,
+                        "report_final": true,
+                        "recount_status": "unknown",
+                        "disputed": false,
+                        "dispute_url": "https://tickerz.com/x/mints",
+                        "rule_settleable": false,
+                        "settlement_eligible": false
+                      },
+                      "verdict": "match",
+                      "matches": "first_print",
+                      "recorded": {},
+                      "difference": 0,
+                      "difference_pct": 0,
+                      "rounding": {},
+                      "source": {
+                        "name": "Solana mainnet, the pump.fun program",
+                        "url": "https://github.com/pump-fun/pump-public-docs",
+                        "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+                      },
+                      "rule": {},
+                      "oracle": {},
+                      "page": "https://tickerz.com/x/mints"
+                    }
+                  }
                 }
               }
             },
@@ -1510,6 +2064,42 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CloseResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "day": "2026-09-29",
+                      "rows": [
+                        {
+                          "ticker": "MINTS",
+                          "period": "2026-12-14",
+                          "value": 1234,
+                          "score": 50,
+                          "change_pct": 2.5
+                        }
+                      ],
+                      "scored": 50,
+                      "unusual": 12,
+                      "seal": {
+                        "day": "2026-12-14",
+                        "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "bitcoin_height": 12
+                      },
+                      "eas": "https://tickerz.com/x/mints",
+                      "attestation": {
+                        "chain": "base",
+                        "uid": "0x0000000000000000000000000000000000000000000000000000000000000000",
+                        "tx": "0x9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "schema_uid": "0x0000000000000000000000000000000000000000000000000000000000000000",
+                        "easscan": "https://tickerz.com/x/mints",
+                        "basescan": "https://tickerz.com/x/mints"
+                      },
+                      "text": "Memecoin launches",
+                      "generated_at": "2026-12-14T21:00:00Z",
+                      "note": "Values are as first published; a revision is a new row, never an edit."
+                    }
+                  }
                 }
               }
             },
@@ -1647,6 +2237,28 @@
                       "additionalProperties": true
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "model": "trailing-window",
+                      "method": "Counts as first published, scored against their own trailing window.",
+                      "today": "2026-12-14",
+                      "stored": true,
+                      "read_at": "2026-12-14T21:00:00Z",
+                      "record": {
+                        "item": 12
+                      },
+                      "editions": [
+                        {}
+                      ],
+                      "entries": [
+                        {}
+                      ],
+                      "ladder": {}
+                    }
+                  }
                 }
               }
             }
@@ -1756,6 +2368,46 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/BoardResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "updated_at": "2026-12-14T21:00:00Z",
+                      "halted": false,
+                      "assets": [
+                        {
+                          "symbol": "BTC",
+                          "name": "Bitcoin",
+                          "class": "crypto",
+                          "mcap_rank": 12,
+                          "move_24h": 12.5,
+                          "score": 50,
+                          "score_1h": 50,
+                          "heat": 50,
+                          "heat_1h": 50,
+                          "z_vol": 12.5,
+                          "z_move": 12.5,
+                          "spark": [
+                            12.5
+                          ],
+                          "event_open": false,
+                          "ts": "2026-12-14T21:00:00Z",
+                          "driver_tag": "volume",
+                          "driver_confidence": 12.5,
+                          "vol_mult": 12.5,
+                          "stale": false,
+                          "sector": "Technology"
+                        }
+                      ],
+                      "breadth": {
+                        "unusual": 12,
+                        "scored": 50,
+                        "share": 0.24,
+                        "band": "mid"
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -1994,6 +2646,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/WebhookSubscribeResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ok": true,
+                      "confirmed": true,
+                      "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                      "secret": "whsec_...",
+                      "verify": "X-Tickerz-Signature: sha256=<hmac-sha256 of raw body with secret>"
+                    }
+                  }
                 }
               }
             },
@@ -2187,6 +2851,40 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReceiptsDatasetResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "rows": [
+                        {
+                          "event_id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                          "opened_at": "2026-12-14T21:00:00Z",
+                          "symbol": "BTC",
+                          "name": "Bitcoin",
+                          "class": "crypto",
+                          "display": false,
+                          "heat_at_open": 50,
+                          "reference_price": null,
+                          "ret_24h": 12.5,
+                          "resolved_24h": "2026-12-14T21:00:00Z",
+                          "ret_7d": 12.5,
+                          "resolved_7d": "2026-12-14T21:00:00Z",
+                          "ret_30d": 12.5,
+                          "resolved_30d": "2026-12-14T21:00:00Z",
+                          "score_at_open": 50,
+                          "peak_score": 50,
+                          "benchmark": "BTC",
+                          "benchmark_ret_24h": 12.5,
+                          "benchmark_ret_7d": 12.5,
+                          "benchmark_ret_30d": 12.5
+                        }
+                      ],
+                      "next_offset": 30,
+                      "halted": false,
+                      "since": "2026-12-14"
+                    }
+                  }
                 }
               },
               "text/csv": {
@@ -2278,6 +2976,24 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ReceiptProof"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "event_id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                      "horizon": "open",
+                      "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                      "canonical": {},
+                      "canonical_json": "{\"ticker\":\"MINTS\"}",
+                      "bitcoin_height": 12,
+                      "bitcoin_block_time": "2026-12-14T21:00:00Z",
+                      "stamped_at": "2026-12-14T21:00:00Z",
+                      "upgraded_at": "2026-12-14T21:00:00Z",
+                      "ots_url": "https://tickerz.com/api/v1/receipts/proof?event_id=3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b&horizon=open&format=ots",
+                      "verify": "https://opentimestamps.org"
+                    }
+                  }
                 }
               },
               "application/vnd.opentimestamps.ots": {
@@ -2341,6 +3057,67 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/StatusResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "state": "degraded",
+                      "jobs_state": "degraded",
+                      "jobs": {
+                        "checked_at": "2026-12-14T21:00:00Z",
+                        "watched": 12,
+                        "overdue": [
+                          "mints-hourly"
+                        ],
+                        "failing": [
+                          "mints-hourly"
+                        ],
+                        "why": [
+                          "The period is still counting."
+                        ]
+                      },
+                      "checked_at": "2026-12-14T21:00:00Z",
+                      "board": {
+                        "halted": false,
+                        "updated_at": "2026-12-14T21:00:00Z",
+                        "age_minutes": 12,
+                        "asset_count": 30,
+                        "scored_count": 50
+                      },
+                      "receipts": {
+                        "halted": false,
+                        "recent_count": 30,
+                        "resolved_7d": 12
+                      },
+                      "proofs": {
+                        "pending": 12,
+                        "stuck": 12,
+                        "oldest_hours": 12.5
+                      },
+                      "receipt_lag": {
+                        "overdue": 12,
+                        "oldest_overdue_min": 30,
+                        "late": 12,
+                        "resolved_checked": 12,
+                        "void": 12,
+                        "unpriced": [
+                          {
+                            "symbol": "BTC",
+                            "horizon": "24h",
+                            "last_reading": "2026-12-14T21:00:00Z"
+                          }
+                        ]
+                      },
+                      "checks": [
+                        {
+                          "id": "item_1",
+                          "ok": true,
+                          "detail": "The recount differs from the value on file."
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -2395,6 +3172,69 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ChangelogResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "generated_at": "2026-12-14T21:00:00Z",
+                      "ships": [
+                        {
+                          "date": "2026-12-14",
+                          "pr": 12,
+                          "title": "Daily series",
+                          "summary": "Adds the $MINTS graduation line."
+                        }
+                      ],
+                      "score_events": [
+                        {
+                          "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                          "kind": "open",
+                          "symbol": "BTC",
+                          "name": "Bitcoin",
+                          "opened_at": "2026-12-14T21:00:00Z",
+                          "peak_score": 50,
+                          "peak_heat": 50,
+                          "score_at_open": 50
+                        }
+                      ],
+                      "score_halted": false,
+                      "heat_events": [
+                        {
+                          "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                          "kind": "open",
+                          "symbol": "BTC",
+                          "name": "Bitcoin",
+                          "opened_at": "2026-12-14T21:00:00Z",
+                          "peak_score": 50,
+                          "peak_heat": 50,
+                          "score_at_open": 50
+                        }
+                      ],
+                      "heat_halted": false,
+                      "company_updates": [
+                        {
+                          "id": "item_1",
+                          "date": "2026-12-14",
+                          "kind": "update",
+                          "title": "Daily series",
+                          "href": "https://tickerz.com/x/mints",
+                          "summary": "Adds the $MINTS graduation line."
+                        }
+                      ],
+                      "history": [
+                        {
+                          "id": "item_1",
+                          "date": "2026-12-14",
+                          "kind": "update",
+                          "title": "Daily series",
+                          "href": "https://tickerz.com/x/mints",
+                          "text": "Memecoin launches",
+                          "link": "https://tickerz.com/x/mints"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -2441,6 +3281,13 @@
                 "intent": "charge",
                 "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
               }
+            },
+            {
+              "mpp": {
+                "method": "tempo",
+                "intent": "charge",
+                "currency": "0x20c000000000000000000000b9537d11c60e8b50"
+              }
             }
           ],
           "offers": [
@@ -2450,6 +3297,13 @@
               "intent": "charge",
               "method": "solana",
               "description": "$0.02 in USDC on Solana"
+            },
+            {
+              "amount": "20000",
+              "currency": "0x20c000000000000000000000b9537d11c60e8b50",
+              "intent": "charge",
+              "method": "tempo",
+              "description": "$0.02 in USDC.e on Tempo"
             }
           ]
         },
@@ -2529,12 +3383,33 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "asset": {
+                        "symbol": "BTC",
+                        "name": "Bitcoin",
+                        "class": "crypto"
+                      },
+                      "since": "2026-12-14T21:00:00Z",
+                      "points": [
+                        {
+                          "ts": "2026-12-14T21:00:00Z",
+                          "score": 50,
+                          "heat": 50,
+                          "move_24h": 12.5
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2564,7 +3439,7 @@
             }
           },
           "404": {
-            "description": "Symbol not listed",
+            "description": "`not_listed`: The symbol is not on the Terminal. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2574,7 +3449,7 @@
             }
           },
           "503": {
-            "description": "The machine tier is closed (error tier_closed)",
+            "description": "`tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2613,6 +3488,13 @@
                 "intent": "charge",
                 "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
               }
+            },
+            {
+              "mpp": {
+                "method": "tempo",
+                "intent": "charge",
+                "currency": "0x20c000000000000000000000b9537d11c60e8b50"
+              }
             }
           ],
           "offers": [
@@ -2622,6 +3504,13 @@
               "intent": "charge",
               "method": "solana",
               "description": "$0.01 in USDC on Solana"
+            },
+            {
+              "amount": "10000",
+              "currency": "0x20c000000000000000000000b9537d11c60e8b50",
+              "intent": "charge",
+              "method": "tempo",
+              "description": "$0.01 in USDC.e on Tempo"
             }
           ]
         },
@@ -2683,12 +3572,31 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "at": "2026-12-14T21:00:00Z",
+                      "assets": [
+                        {
+                          "symbol": "BTC",
+                          "name": "Bitcoin",
+                          "class": "crypto",
+                          "ts": "2026-12-14T21:00:00Z",
+                          "score": 50,
+                          "heat": 50,
+                          "move_24h": 12.5
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             }
           },
           "400": {
-            "description": "Bad ts",
+            "description": "`bad_ts`: ts is not an ISO 8601 moment. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2698,7 +3606,7 @@
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2728,7 +3636,7 @@
             }
           },
           "503": {
-            "description": "Database not connected, or the machine tier is closed (error tier_closed)",
+            "description": "`halted`: The record cannot be read right now; `tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2767,6 +3675,13 @@
                 "intent": "charge",
                 "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
               }
+            },
+            {
+              "mpp": {
+                "method": "tempo",
+                "intent": "charge",
+                "currency": "0x20c000000000000000000000b9537d11c60e8b50"
+              }
             }
           ],
           "offers": [
@@ -2776,6 +3691,13 @@
               "intent": "charge",
               "method": "solana",
               "description": "$0.05 in USDC on Solana"
+            },
+            {
+              "amount": "50000",
+              "currency": "0x20c000000000000000000000b9537d11c60e8b50",
+              "intent": "charge",
+              "method": "tempo",
+              "description": "$0.05 in USDC.e on Tempo"
             }
           ]
         },
@@ -2834,12 +3756,25 @@
                       "type": "string"
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "rows": [
+                        {}
+                      ],
+                      "next_offset": 30,
+                      "halted": false,
+                      "since": "2026-12-01T00:00:00Z"
+                    }
+                  }
                 }
               }
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -2869,7 +3804,7 @@
             }
           },
           "503": {
-            "description": "Database not connected, or the machine tier is closed (error tier_closed)",
+            "description": "`halted`: The record cannot be read right now; `tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -2908,6 +3843,13 @@
                 "intent": "charge",
                 "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
               }
+            },
+            {
+              "mpp": {
+                "method": "tempo",
+                "intent": "charge",
+                "currency": "0x20c000000000000000000000b9537d11c60e8b50"
+              }
             }
           ],
           "offers": [
@@ -2917,6 +3859,13 @@
               "intent": "charge",
               "method": "solana",
               "description": "$0.05 in USDC on Solana"
+            },
+            {
+              "amount": "50000",
+              "currency": "0x20c000000000000000000000b9537d11c60e8b50",
+              "intent": "charge",
+              "method": "tempo",
+              "description": "$0.05 in USDC.e on Tempo"
             }
           ]
         },
@@ -3010,6 +3959,20 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "schema": "tickerz-gym/1",
+                      "total": 30,
+                      "offset": 0,
+                      "next_offset": 1,
+                      "questions": [
+                        {}
+                      ]
+                    }
+                  }
                 }
               },
               "application/x-ndjson": {
@@ -3020,7 +3983,7 @@
             }
           },
           "400": {
-            "description": "A parameter could not be read",
+            "description": "`bad_request`: A parameter could not be read; detail says which. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3030,7 +3993,7 @@
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -3060,7 +4023,7 @@
             }
           },
           "503": {
-            "description": "The record cannot be read right now, or the machine tier is closed (error tier_closed)",
+            "description": "`halted`: The record cannot be read right now; `tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3100,6 +4063,13 @@
                 "intent": "charge",
                 "currency": "EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v"
               }
+            },
+            {
+              "mpp": {
+                "method": "tempo",
+                "intent": "charge",
+                "currency": "0x20c000000000000000000000b9537d11c60e8b50"
+              }
             }
           ],
           "offers": [
@@ -3116,6 +4086,20 @@
               "intent": "charge",
               "method": "solana",
               "description": "$490.00 in USDC on Solana for term=year, a 365 day key"
+            },
+            {
+              "amount": "49000000",
+              "currency": "0x20c000000000000000000000b9537d11c60e8b50",
+              "intent": "charge",
+              "method": "tempo",
+              "description": "$49.00 in USDC.e on Tempo for term=month, a 30 day key"
+            },
+            {
+              "amount": "490000000",
+              "currency": "0x20c000000000000000000000b9537d11c60e8b50",
+              "intent": "charge",
+              "method": "tempo",
+              "description": "$490.00 in USDC.e on Tempo for term=year, a 365 day key"
             }
           ]
         },
@@ -3159,6 +4143,19 @@
                     },
                     "use": {
                       "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "plan": "pro",
+                      "key": "tkz_live_...",
+                      "term": "30 days",
+                      "expires_at": "2026-12-14T21:00:00Z",
+                      "rate_limit": {},
+                      "use": "Send it as the x-api-key header."
                     }
                   }
                 }
@@ -3269,6 +4266,135 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionsResponse"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "generated_at": "2026-12-14T21:00:00Z",
+                      "state": "all",
+                      "symbol": "BTC",
+                      "questions": [
+                        {
+                          "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                          "event_id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                          "symbol": "BTC",
+                          "statement": "$BTC reads 40 or more at Dec 15, 21:00 UTC.",
+                          "threshold": 40,
+                          "template": "score_24h",
+                          "answers": {
+                            "at_or_above": "40 or more",
+                            "below": "below 40"
+                          },
+                          "state": "resolved",
+                          "accepting_answers": false,
+                          "event_opened_at": "2026-12-14T21:00:00Z",
+                          "opens_at": "2026-12-14T21:00:00Z",
+                          "closes_at": "2026-12-14T21:00:00Z",
+                          "resolves_at": "2026-12-14T21:00:00Z",
+                          "at_open": {
+                            "score": 50,
+                            "vol_mult": 12.5
+                          },
+                          "nulls": {
+                            "base_rate": {
+                              "answer": "below",
+                              "hits": 12,
+                              "n": 30,
+                              "share": 0.4
+                            },
+                            "persistence": {
+                              "answer": "at_or_above",
+                              "score": 50,
+                              "ts": "2026-12-14T21:00:00Z"
+                            },
+                            "always": {
+                              "answer": "below"
+                            }
+                          },
+                          "tickerz": {
+                            "answer": "below",
+                            "rule": "base_rate"
+                          },
+                          "answers_count": 30,
+                          "crowd": {
+                            "at_or_above": 18,
+                            "below": 12,
+                            "n": 30,
+                            "majority": "at_or_above",
+                            "mean_probability": 0.62,
+                            "n_probability": 12
+                          },
+                          "agents_count": 30,
+                          "agents": {
+                            "n": 30,
+                            "labeled": [
+                              {
+                                "label": "Graduations",
+                                "answer": "at_or_above",
+                                "probability": 0.62
+                              }
+                            ]
+                          },
+                          "outcome": {
+                            "answer": "at_or_above",
+                            "score": 50,
+                            "reading_ts": "2026-12-14T21:00:00Z",
+                            "resolved_at": "2026-12-14T21:00:00Z"
+                          },
+                          "grades": {
+                            "crowd": true,
+                            "tickerz": null,
+                            "base_rate": false,
+                            "persistence": true,
+                            "always": false
+                          },
+                          "seal": {
+                            "status": "pending",
+                            "sealed_before_close": false,
+                            "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                            "stamped_at": "2026-12-14T21:00:00Z",
+                            "bitcoin_height": 12,
+                            "bitcoin_block_time": "2026-12-14T21:00:00Z"
+                          },
+                          "answer_batches": [
+                            {
+                              "id": "q_2026_12_14_btc",
+                              "n_answers": 12,
+                              "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                              "stamped_at": "2026-12-14T21:00:00Z",
+                              "bitcoin_height": 12
+                            }
+                          ],
+                          "url": "https://tickerz.com/asset/btc"
+                        }
+                      ],
+                      "calibration": {
+                        "resolved": 12,
+                        "void": 12,
+                        "crowd": {
+                          "hits": 12,
+                          "n": 30
+                        },
+                        "tickerz": {
+                          "hits": 12,
+                          "n": 30
+                        },
+                        "base_rate": {
+                          "hits": 12,
+                          "n": 30
+                        },
+                        "persistence": {
+                          "hits": 12,
+                          "n": 30
+                        },
+                        "always": {
+                          "hits": 12,
+                          "n": 30
+                        }
+                      }
+                    }
+                  }
                 }
               }
             },
@@ -3329,6 +4455,117 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/QuestionDetail"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                      "event_id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                      "symbol": "BTC",
+                      "statement": "$BTC reads 40 or more at Dec 15, 21:00 UTC.",
+                      "threshold": 40,
+                      "template": "score_24h",
+                      "answers": {
+                        "at_or_above": "40 or more",
+                        "below": "below 40"
+                      },
+                      "state": "resolved",
+                      "accepting_answers": false,
+                      "event_opened_at": "2026-12-14T21:00:00Z",
+                      "opens_at": "2026-12-14T21:00:00Z",
+                      "closes_at": "2026-12-14T21:00:00Z",
+                      "resolves_at": "2026-12-14T21:00:00Z",
+                      "at_open": {
+                        "score": 50,
+                        "vol_mult": 12.5
+                      },
+                      "nulls": {
+                        "base_rate": {
+                          "answer": "below",
+                          "hits": 12,
+                          "n": 30,
+                          "share": 0.4
+                        },
+                        "persistence": {
+                          "answer": "at_or_above",
+                          "score": 50,
+                          "ts": "2026-12-14T21:00:00Z"
+                        },
+                        "always": {
+                          "answer": "below"
+                        }
+                      },
+                      "tickerz": {
+                        "answer": "below",
+                        "rule": "base_rate"
+                      },
+                      "answers_count": 30,
+                      "crowd": {
+                        "at_or_above": 18,
+                        "below": 12,
+                        "n": 30,
+                        "majority": "at_or_above",
+                        "mean_probability": 0.62,
+                        "n_probability": 12
+                      },
+                      "agents_count": 30,
+                      "agents": {
+                        "n": 30,
+                        "labeled": [
+                          {
+                            "label": "Graduations",
+                            "answer": "at_or_above",
+                            "probability": 0.62
+                          }
+                        ]
+                      },
+                      "outcome": {
+                        "answer": "at_or_above",
+                        "score": 50,
+                        "reading_ts": "2026-12-14T21:00:00Z",
+                        "resolved_at": "2026-12-14T21:00:00Z"
+                      },
+                      "grades": {
+                        "crowd": true,
+                        "tickerz": null,
+                        "base_rate": false,
+                        "persistence": true,
+                        "always": false
+                      },
+                      "seal": {
+                        "status": "pending",
+                        "sealed_before_close": false,
+                        "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "stamped_at": "2026-12-14T21:00:00Z",
+                        "bitcoin_height": 12,
+                        "bitcoin_block_time": "2026-12-14T21:00:00Z"
+                      },
+                      "answer_batches": [
+                        {
+                          "id": "q_2026_12_14_btc",
+                          "n_answers": 12,
+                          "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                          "stamped_at": "2026-12-14T21:00:00Z",
+                          "bitcoin_height": 12
+                        }
+                      ],
+                      "url": "https://tickerz.com/asset/btc",
+                      "proofs": [
+                        {
+                          "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                          "kind": "question",
+                          "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                          "canonical_json": "{\"ticker\":\"MINTS\"}",
+                          "n_answers": 12,
+                          "bitcoin_height": 12,
+                          "bitcoin_block_time": "2026-12-14T21:00:00Z",
+                          "stamped_at": "2026-12-14T21:00:00Z",
+                          "ots_base64": "AE9wZW5UaW1lc3RhbXBz"
+                        }
+                      ]
+                    }
+                  }
                 }
               }
             },
@@ -3398,6 +4635,18 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AnswerRepeat"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "question_id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
+                      "closes_at": "2026-12-14T21:00:00Z",
+                      "split_shown_at": "2026-12-14T21:00:00Z",
+                      "already_answered": true,
+                      "message": "Subscription confirmed."
+                    }
+                  }
                 }
               }
             },
@@ -3553,6 +4802,22 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/IndexProof"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "day": "2026-12-14",
+                      "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                      "canonical_json": "{\"ticker\":\"MINTS\"}",
+                      "stamped_at": "2026-12-14T21:00:00Z",
+                      "bitcoin_height": 12,
+                      "bitcoin_block_time": "2026-12-14T21:00:00Z",
+                      "ots_proof_base64": "AE9wZW5UaW1lc3RhbXBz",
+                      "ots_url": "https://tickerz.com/api/v1/indices/proof?ticker=MINTS&period=2026-12-14&format=ots",
+                      "verify": "Hash canonical_json with SHA-256, compare it to digest_sha256, then check the .ots file with OpenTimestamps (ots verify)."
+                    }
+                  }
                 }
               },
               "application/octet-stream": {
@@ -4018,6 +5283,15 @@
                       "type": "integer"
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "requests": 12,
+                      "tickers": 12
+                    }
+                  }
                 }
               }
             }
@@ -4153,6 +5427,18 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "display_only": true,
+                      "signed": false,
+                      "series": [
+                        {}
+                      ]
+                    }
+                  }
                 }
               }
             }
@@ -4226,6 +5512,16 @@
                     },
                     "digest_sha256": {
                       "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ok": true,
+                      "day": "2026-12-14",
+                      "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e"
                     }
                   }
                 }
@@ -4309,6 +5605,12 @@
                   "type": "string",
                   "format": "binary",
                   "description": "The publisher's response as received, byte for byte: hash these bytes, never a parsed copy"
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": "string"
+                  }
                 }
               }
             }
@@ -4486,6 +5788,38 @@
                       }
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "asOf": {
+                        "jobs": "ok",
+                        "filings": "8-K"
+                      },
+                      "settlement": false,
+                      "methodology": "https://tickerz.com/x/mints",
+                      "series": [
+                        {
+                          "code": "recount_differs",
+                          "name": "Daily series",
+                          "group": "markets",
+                          "kind": "jobs",
+                          "source": "NYC Open Data",
+                          "measure": "count",
+                          "points": [
+                            [
+                              "string",
+                              12.5
+                            ]
+                          ],
+                          "preliminary": [
+                            "2026-12-14"
+                          ]
+                        }
+                      ]
+                    }
+                  }
                 }
               },
               "text/csv": {
@@ -4650,6 +5984,42 @@
                       "format": "uri"
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "asOf": "2026-12-14T21:00:00Z",
+                      "wageSeries": "Average hourly earnings",
+                      "wageLabel": "Hourly wage",
+                      "items": [
+                        {
+                          "id": "eggs",
+                          "series": "series_1",
+                          "name": "Daily series",
+                          "unit": "each"
+                        }
+                      ],
+                      "months": [
+                        {
+                          "month": "2026-12",
+                          "hourly": 25,
+                          "hourlyPreliminary": false,
+                          "prices": {
+                            "eggs": 3.5
+                          },
+                          "cost": 7,
+                          "minutes": 16.8
+                        }
+                      ],
+                      "cart": {
+                        "eggs": 2
+                      },
+                      "currency": "USD",
+                      "settlement": false,
+                      "methodology": "https://tickerz.com/x/mints"
+                    }
+                  }
                 }
               },
               "text/csv": {
@@ -4744,6 +6114,24 @@
                       "description": "With ticker: that index's note, null when it has none"
                     }
                   }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "discovery": "registry",
+                      "methodology": "https://tickerz.com/x/mints",
+                      "settlement": false,
+                      "notes": [
+                        {}
+                      ],
+                      "calendar": [
+                        {}
+                      ],
+                      "references": {},
+                      "note": {}
+                    }
+                  }
                 }
               }
             }
@@ -4807,7 +6195,7 @@
         ],
         "summary": "Every oracle feed at once",
         "operationId": "listOracleFeeds",
-        "description": "Every Tickerz oracle feed, as https://oracle.tickerz.com and the MCP tool list_feeds show them: per index the newest signed value and its period, status, how often it is signed (cadence), whether a market may settle on it and why (settleable, settle_reason), the sources, the rule version and hash, and its feed account on Solana (feed; null for an index the feed program does not hold yet). live says whether the Solana program is written to yet. Read from a stored copy: read_at says when, halted says the copy could not be read.",
+        "description": "Every Tickerz oracle feed, as https://oracle.tickerz.com and the MCP tool list_feeds show them: per index the newest signed value and its period, status, how often it is signed (cadence), whether a market may settle on it and why (settleable, settle_reason, first_period), the sources, the rule version and hash, and its feed account on Solana (feed; null for an index the feed program does not hold yet). live says whether the Solana program is written to yet. Read from a stored copy: read_at says when, halted says the copy could not be read.",
         "responses": {
           "200": {
             "description": "Every feed",
@@ -4894,6 +6282,13 @@
                           "settle_reason": {
                             "type": "string"
                           },
+                          "first_period": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The first period a market can settle on. Earlier periods keep rule version 1. Null when there is no start date."
+                          },
                           "sources": {
                             "type": "string"
                           },
@@ -4920,6 +6315,42 @@
                           }
                         }
                       }
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "live": true,
+                      "cluster": "mainnet-beta",
+                      "program": "838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o",
+                      "read_at": "2026-12-14T21:00:00Z",
+                      "halted": false,
+                      "feeds": [
+                        {
+                          "ticker": "MINTS",
+                          "name": "Memecoin launches",
+                          "signed_by_oracle": false,
+                          "latest": {
+                            "value": "1234",
+                            "period": "2026-12-14",
+                            "publishedAt": "2026-12-14T21:00:00Z",
+                            "status": "ok"
+                          },
+                          "cadence": "Hourly, from the chain",
+                          "settleable": false,
+                          "settle_reason": "Candidate grade: the rulebook has not cleared this index to settle.",
+                          "first_period": null,
+                          "sources": "NYC Open Data",
+                          "rule": {
+                            "version": 30,
+                            "hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e"
+                          },
+                          "feed": "BDrFKqwvwPEWs5c4WoK59WSda9gJR1nm3iVPfWSkQTwL",
+                          "page": "https://tickerz.com/x/mints"
+                        }
+                      ]
                     }
                   }
                 }
@@ -5097,6 +6528,41 @@
                     "read_at": {
                       "type": "string",
                       "format": "date-time"
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "counts": {
+                        "item": 30
+                      },
+                      "total": 30,
+                      "numbers": [
+                        {
+                          "ticker": "MINTS",
+                          "name": "Memecoin launches",
+                          "period": "2026-12-14",
+                          "period_text": "Dec 14, 2026",
+                          "value": "1234",
+                          "recount_status": "signed",
+                          "stage": "candidate",
+                          "report_status": "final",
+                          "disputed": false,
+                          "published_at": "2026-12-14T21:00:00Z",
+                          "dispute_window_ends_at": "2026-12-14T21:00:00Z",
+                          "report_hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                          "report_url": "https://tickerz.com/x/mints",
+                          "rule_url": "https://tickerz.com/x/mints",
+                          "recount_url": "https://tickerz.com/x/mints",
+                          "dispute_url": "https://tickerz.com/x/mints",
+                          "solana_tx": "0x9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                          "page": "https://tickerz.com/x/mints"
+                        }
+                      ],
+                      "page": "https://tickerz.com/x/mints",
+                      "read_at": "2026-12-14T21:00:00Z"
                     }
                   }
                 }
@@ -5303,7 +6769,7 @@
           },
           "stale": {
             "type": "boolean",
-            "description": "True when the reading is not current: crypto more than 2 hours old; equities more than 2 hours behind the newest equity tick, or older than 4 days"
+            "description": "True when the reading is not current: crypto more than 2 hours old; equities more than 2 hours behind the newest equity tick, or older than 4 days. GET /board leaves such rows out, so it is false there."
           },
           "sector": {
             "type": [
