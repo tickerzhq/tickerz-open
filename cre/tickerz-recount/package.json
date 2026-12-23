@@ -1,0 +1,29 @@
+{
+  "name": "tickerz-cre-recount",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "main": "main.ts",
+  "scripts": {
+    "postinstall": "bun x cre-setup && cd ../tickerz-receipt && bun install --frozen-lockfile",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit",
+    "build": "cre-compile main.ts tickerz-recount.wasm",
+    "live": "bun live.ts"
+  },
+  "dependencies": {
+    "@chainlink/cre-sdk": "1.25.0",
+    "@noble/curves": "2.4.0",
+    "@noble/hashes": "2.4.0",
+    "viem": "2.58.15"
+  },
+  "devDependencies": {
+    "@bufbuild/protobuf": "2.6.3",
+    "@ethereumjs/util": "10.2.0",
+    "@ethereumjs/vm": "10.2.0",
+    "@types/bun": "1.3.4",
+    "solc": "0.8.30",
+    "typescript": "5.9.3"
+  },
+  "license": "MIT"
+}

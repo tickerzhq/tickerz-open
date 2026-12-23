@@ -8,6 +8,8 @@ proofs/
 __pycache__/
 cre/tickerz-receipt/tickerz-receipt.js
 cre/tickerz-receipt/tickerz-receipt.wasm
+cre/tickerz-recount/tickerz-recount.js
+cre/tickerz-recount/tickerz-recount.wasm
 
 # Lean build output
 lean/.lake/

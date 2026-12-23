@@ -1,0 +1,15 @@
+{
+  "schedule": "0 */10 * * * *",
+  "api": "https://tickerz.com/api/v1",
+  "ask": { "ticker": "JOBS", "period": "2026-11-01" },
+  "pins": [
+    { "ticker": "JOBS", "ruleHash": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3" },
+    { "ticker": "PERM", "ruleHash": "e51641f4e642259967aaaf021336e18c006d4930f1028cb5ccea26a6181ef80f" },
+    { "ticker": "BIGQUAKE", "ruleHash": "4fac07b8a40f328c2aada0855a2683c58ea2a8b913d1fe73117c98ad7172a4fb" }
+  ],
+  "keys": {
+    "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+    "cosigners": ["7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"]
+  },
+  "callers": []
+}
