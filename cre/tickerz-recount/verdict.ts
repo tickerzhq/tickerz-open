@@ -24,6 +24,7 @@ export const REASONS = {
   still_provisional: "the report is not final yet",
   not_settleable: "the rule is not cleared for settling",
   not_cosigned: "no pinned recount key signed the report",
+  cosign_unmatched: "the provisional report behind the co-signature could not be read, or it is not this report",
   rule_restated: "the counter here restates the rule in its own words, so its count is shown but not settled on",
   nodes_disagree: "too few nodes came back with the same answer",
 } as const;
@@ -67,6 +68,8 @@ export type Read = {
   /** null when the request failed, timed out or was not a 200. */
   reportText: string | null;
   sourceText: string | null;
+  /** The Tickerz answer that holds the provisional report. Needed only when `finalizes` below gives a hash. */
+  settlementText?: string | null;
   today: string;
 };
 
@@ -80,9 +83,30 @@ function parseEnvelope(text: string | null): Envelope | null {
   }
 }
 
-function hashHolds(env: Envelope): boolean {
+function reportHash(report: unknown): string {
   try {
-    return bytesToHex(sha256(utf8ToBytes(canonicalJson(env.report)))) === env.hash;
+    return bytesToHex(sha256(utf8ToBytes(canonicalJson(report))));
+  } catch {
+    return "";
+  }
+}
+const hashHolds = (env: Envelope) => reportHash(env.report) === env.hash;
+
+/** The provisional report a final one names, by hash. The recount key signed that hash, not the final report's. */
+export function finalizes(reportText: string | null): string | null {
+  const named = parseEnvelope(reportText)?.report.finalizes;
+  return typeof named === "string" ? named : null;
+}
+
+/**
+ * Whether the hash a final report names belongs to its own provisional report. A final report repeats the provisional
+ * one but for its status, the hash it names and the time, so putting those three in must give the final hash.
+ */
+function finalizesItself(final: Envelope, settlementText: string | null | undefined): boolean {
+  try {
+    const first = (JSON.parse(settlementText ?? "null")).decision.evidence.provisional.report as Envelope["report"];
+    const { finalizes: named, status, published_at } = final.report;
+    return first.status === "provisional" && reportHash(first) === named && reportHash({ ...first, status, finalizes: named, published_at }) === final.hash;
   } catch {
     return false;
   }
@@ -118,6 +142,7 @@ export function judge(series: Series, period: string, pin: Pin, keys: Keys, read
     const target = r.finalizes ?? env.hash;
     const cosigned = (env.cosignatures ?? []).some((c) => keys.cosigners.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
     if (!cosigned) found.add("not_cosigned");
+    if (r.finalizes !== null && !finalizesItself(env, read.settlementText)) found.add("cosign_unmatched");
   }
 
   // The publisher's own file, counted here.

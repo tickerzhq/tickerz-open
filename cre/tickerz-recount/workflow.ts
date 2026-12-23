@@ -15,7 +15,7 @@ import {
 import type { Address } from "viem";
 import { encodeVerdict } from "./onchain";
 import { periodValid, SERIES } from "./series";
-import { explain, judge, refusal, type Keys, type Pin, type Verdict } from "./verdict";
+import { explain, finalizes, judge, refusal, type Keys, type Pin, type Verdict } from "./verdict";
 
 export type Config = {
   schedule: string;
@@ -34,7 +34,12 @@ export function reportUrl(api: string, ticker: string, period: string): string {
   return `${api.replace(/\/$/, "")}/indices/${encodeURIComponent(ticker.toLowerCase())}/report?period=${encodeURIComponent(period)}`;
 }
 
-/** One GET. null for anything but a readable 200, so that a node with a bad line gives a named refusal, not a crash. */
+/** Where Tickerz keeps the provisional report beside the final one. The address needs a threshold; its answer to that is not read. */
+export function settlementUrl(api: string, ticker: string, period: string, ruleHash: string): string {
+  return `${api.replace(/\/$/, "")}/indices/${encodeURIComponent(ticker.toLowerCase())}/build?period=${encodeURIComponent(period)}&rule=${ruleHash}&above=0`;
+}
+
+/** One GET. null for anything but a readable success, so that a node with a bad line gives a named refusal, not a crash. */
 function get(node: NodeRuntime<Config>, url: string): string | null {
   try {
     const res = new HTTPClient()
@@ -47,15 +52,14 @@ function get(node: NodeRuntime<Config>, url: string): string | null {
   }
 }
 
-/** Runs on every node, on its own: two GETs and the whole decision. No cache setting, so each node reads for itself. */
+/** Runs on every node, on its own: two GETs, a third when the report is final, and the whole decision. No cache setting, so each node reads for itself. */
 export const readCountCompare = (node: NodeRuntime<Config>, ticker: string, period: string, today: string): Verdict => {
   const series = SERIES[ticker];
   const pin = node.config.pins.find((p) => p.ticker === ticker)!;
-  return judge(series, period, pin, node.config.keys, {
-    reportText: get(node, reportUrl(node.config.api, ticker, period)),
-    sourceText: get(node, series.url(period)),
-    today,
-  });
+  const reportText = get(node, reportUrl(node.config.api, ticker, period));
+  const sourceText = get(node, series.url(period));
+  const settlementText = finalizes(reportText) === null ? null : get(node, settlementUrl(node.config.api, ticker, period, pin.ruleHash));
+  return judge(series, period, pin, node.config.keys, { reportText, sourceText, settlementText, today });
 };
 
 export function ask(runtime: Runtime<Config>, rawTicker: unknown, rawPeriod: unknown): Answer {

@@ -20,7 +20,7 @@ export const F = 3;
 export const quorum = (n: number, f: number) => Math.floor((n + f) / 2) + 1;
 
 /** What one node meets. `null` is a request that failed or ran out of time. `silent` is a node that sends nothing. */
-export type Node = { report: string | null; source: string | null; lie?: (v: Verdict) => Verdict; silent?: boolean };
+export type Node = { report: string | null; source: string | null; settlement?: string | null; lie?: (v: Verdict) => Verdict; silent?: boolean };
 
 export type Outcome = { answer: Answer; answers: (Verdict | null)[]; agreed: number };
 
@@ -40,8 +40,8 @@ export function runDon(config: Config, nodes: Node[], now: Date): Outcome {
   // First, every node on its own. What it would send is caught at the door of consensus.
   const sent: (VALUES_PB.Value | null)[] = nodes.map((node) => {
     http.sendRequest = (req) => {
-      const body = req.url.startsWith(config.api) ? node.report : node.source;
-      if (body === null) throw new Error("request timed out");
+      const body = !req.url.startsWith(config.api) ? node.source : req.url.includes("/build?") ? node.settlement : node.report;
+      if (body == null) throw new Error("request timed out");
       return { statusCode: 200, body: Buffer.from(body, "utf8").toString("base64"), headers: {} };
     };
     let mine: VALUES_PB.Value | null = null;

@@ -46,7 +46,8 @@ export function periodOver(period: string, cadence: "day" | "month", today: stri
   return (cadence === "month" ? nextMonth(period) : nextDay(period)) <= today;
 }
 
-const scaled = (n: number | undefined, decimals: number): string | null => {
+/** A count as a whole number in text. The counters here cannot reach the limit today; a later one might. */
+export const scaled = (n: number | undefined, decimals: number): string | null => {
   if (n === undefined) return null;
   const whole = Math.round(n * 10 ** decimals);
   if (!Number.isSafeInteger(whole)) throw new Error("count is past what a double holds exactly");

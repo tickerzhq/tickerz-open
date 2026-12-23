@@ -1,12 +1,13 @@
 /*
  * The consumer contract, in an EVM inside this process (testing/evm.ts), fed the exact bytes the workflow hands to
- * writeReport. Never deployed, never run against Chainlink's forwarder, not audited.
+ * writeReport. Chainlink's forwarder is its public source, compiled here. Never deployed, not audited.
  */
 import { beforeAll, describe, expect, test as plain } from "bun:test";
 import { EvmMock, HttpActionsMock, newTestRuntime, REPORT_METADATA_HEADER_LENGTH, test } from "@chainlink/cre-sdk/test";
-import { bytesToHex, concatHex, pad, stringToHex, toFunctionSelector, type Abi, type Hex } from "viem";
+import { bytesToHex, concatHex, keccak256, numberToHex, pad, stringToHex, toFunctionSelector, type Hex } from "viem";
+import { privateKeyToAddress, sign as signHash } from "viem/accounts";
 import { decodeVerdict, encodeVerdict } from "./onchain";
-import { compile, deploy } from "./testing/evm";
+import { compile, compileForwarder, deploy, type Compiled } from "./testing/evm";
 import { read } from "./testing/reports";
 import { refusal, type Verdict } from "./verdict";
 import { onSchedule, type Config } from "./workflow";
@@ -24,11 +25,11 @@ const good: Verdict = {
 };
 const differs: Verdict = { ...good, safe: "no", value: "", recounted: "15000", reason: "source_differs_from_report" };
 
-let abi: Abi, bytecode: Hex, warnings: string[];
-beforeAll(async () => { ({ abi, bytecode, warnings } = await compile()); });
+let consumer: Compiled, keystone: Compiled;
+beforeAll(async () => { [consumer, keystone] = await Promise.all([compile(), compileForwarder()]); });
 
 async function ready(pin = true) {
-  const c = await deploy(abi, bytecode, [FORWARDER, OWNER, BigInt(SEPOLIA)], DEPLOYER);
+  const c = await deploy(consumer.abi, consumer.bytecode, [FORWARDER, OWNER, BigInt(SEPOLIA)], DEPLOYER);
   if (pin) expect((await c.call(DEPLOYER, "pinWorkflow", [ID])).ok).toBe(true);
   const send = (v: Verdict, asOf: bigint, o: { from?: Hex; metadata?: Hex; chain?: string; to?: Hex } = {}) =>
     c.call(o.from ?? FORWARDER, "onReport", [o.metadata ?? meta(), encodeVerdict(v, o.chain ?? SEPOLIA, o.to ?? c.address, asOf)]);
@@ -37,8 +38,8 @@ async function ready(pin = true) {
 
 describe("RecountConsumer", () => {
   plain("compiles without a warning and fits the 24,576 byte limit", () => {
-    expect(warnings).toEqual([]);
-    expect(bytecode.length / 2 - 1).toBeLessThan(24_576);
+    expect(consumer.warnings).toEqual([]);
+    expect(consumer.bytecode.length / 2 - 1).toBeLessThan(24_576);
   });
 
   plain("stores value, period, rule, report hash and recount", async () => {
@@ -104,11 +105,25 @@ describe("RecountConsumer", () => {
     expect((await c.send(good, 101n)).ok).toBe(true);
   });
 
-  plain("refuses a safe report whose two numbers differ, and a refusal without a name", async () => {
+  plain("refuses a safe report that contradicts itself, and a refusal without a name", async () => {
     const c = await ready();
     expect(await c.send({ ...good, recounted: "1" }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });
-    expect(await c.send({ ...good, recounted: "" }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });
+    // A missing number is sent as a zero with a flag. A zero beside it must not count as agreement.
+    for (const gap of [{ reported: "0", recounted: "" }, { reported: "", recounted: "0" }, { reported: "", recounted: "" }]) {
+      expect(await c.send({ ...good, ...gap }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });
+    }
+    expect(await c.send({ ...good, reason: "still_provisional" }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });
+    expect(await c.send({ ...good, reportHash: "" }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });
     expect(await c.send({ ...differs, reason: "" }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });
+  });
+
+  plain("cannot be made with a zero forwarder or owner, or pinned to a zero workflow id", async () => {
+    const ZERO = `0x${"00".repeat(20)}`;
+    const make = (forwarder: string, owner: string) => deploy(consumer.abi, consumer.bytecode, [forwarder, owner, BigInt(SEPOLIA)], DEPLOYER);
+    expect(make(ZERO, OWNER)).rejects.toThrow("ZeroAddress");
+    expect(make(FORWARDER, ZERO)).rejects.toThrow("ZeroAddress");
+    const c = await ready(false);
+    expect(await c.call(DEPLOYER, "pinWorkflow", [`0x${"00".repeat(32)}`])).toMatchObject({ ok: false, error: "OnlyDeployerOnce" });
   });
 
   plain("answers ERC-165 for the receiver interface", async () => {
@@ -120,18 +135,59 @@ describe("RecountConsumer", () => {
   });
 });
 
+describe("behind Chainlink's own forwarder, ten nodes with f = 3", () => {
+  const DON = 1, VERSION = 1, F = 3;
+  /** Test keys, one per node. They sign nothing outside this file. */
+  const nodes = Array.from({ length: 10 }, (_, i) => keccak256(stringToHex(`tickerz-recount test node ${i}`)));
+
+  async function behind() {
+    const forwarder = await deploy(keystone.abi, keystone.bytecode, [], DEPLOYER);
+    expect((await forwarder.call(DEPLOYER, "setConfig", [DON, VERSION, F, nodes.map((k) => privateKeyToAddress(k))])).ok).toBe(true);
+    const c = await deploy(consumer.abi, consumer.bytecode, [forwarder.address, OWNER, BigInt(SEPOLIA)], DEPLOYER, forwarder.vm);
+    expect((await c.call(DEPLOYER, "pinWorkflow", [ID])).ok).toBe(true);
+    /** What a node signs: a 109 byte header, the workflow's id and owner in it, then the payload. */
+    const deliver = async (v: Verdict, signers: Hex[]) => {
+      const header = concatHex(["0x01", `0x${"ee".repeat(32)}`, numberToHex(0, { size: 4 }), numberToHex(DON, { size: 4 }), numberToHex(VERSION, { size: 4 }), meta()]);
+      const raw = concatHex([header, encodeVerdict(v, SEPOLIA, c.address, 100n)]), context = `0x${"00".repeat(96)}` as Hex;
+      const hash = keccak256(concatHex([keccak256(raw), context]));
+      const signatures = await Promise.all(signers.map(async (privateKey) => {
+        const s = await signHash({ hash, privateKey });
+        return concatHex([s.r, s.s, numberToHex(s.yParity!, { size: 1 })]);
+      }));
+      return forwarder.call(STRANGER, "report", [c.address, raw, context, signatures]);
+    };
+    return { ...c, deliver };
+  }
+
+  plain("four signers deliver the workflow's value, three cannot", async () => {
+    const c = await behind();
+    expect(await c.deliver(good, nodes.slice(0, 3))).toMatchObject({ ok: false, error: "InvalidSignatureCount", args: [4n, 3n] });
+    expect((await c.deliver(good, nodes.slice(0, 4))).ok).toBe(true);
+    expect((await c.call(STRANGER, "valueOf", KEY)).result).toMatchObject({ value: -6000n, asOf: 100n });
+  });
+
+  // The limit the README states. Four nodes need no quorum, no recount and no signed report to do this.
+  plain("four signers acting together can store a number no node counted, and it stays", async () => {
+    const c = await behind();
+    const forged = { ...good, value: "60000", reported: "60000", recounted: "60000" };
+    expect((await c.deliver(forged, nodes.slice(0, 4))).ok).toBe(true);
+    expect((await c.call(STRANGER, "valueOf", KEY)).result).toMatchObject({ value: 60000n });
+  });
+});
+
 describe("from the workflow to the contract", () => {
   const files = Promise.all([
     read("config.staging.json"), read("../../test/fixtures/report-jobs-2026-11-01.json"), read("fixtures/bls-ces-read-2026-12-13.json"),
     read("fixtures/report-bigquake-2026-11-01.json"), read("fixtures/usgs-2026-11-read-2026-12-23.csv"),
+    read("fixtures/settlement-jobs-2026-11-01.json"),
   ]);
   type Reply = { txStatus: "TX_STATUS_SUCCESS" | "TX_STATUS_REVERTED"; receiverContractExecutionStatus?: "RECEIVER_CONTRACT_EXECUTION_STATUS_REVERTED"; txHash?: string };
 
-  async function run(consumer: Hex, ticker: string, reply: Reply) {
-    const [cfg, jobsReport, bls, quakeReport, usgs] = await files;
-    const config: Config = { ...JSON.parse(cfg), ask: { ticker, period: "2026-11-01" }, evm: { chainSelector: SEPOLIA, consumer, gasLimit: "900000" } };
+  async function run(contract: Hex, ticker: string, reply: Reply) {
+    const [cfg, jobsReport, bls, quakeReport, usgs, settlement] = await files;
+    const config: Config = { ...JSON.parse(cfg), ask: { ticker, period: "2026-11-01" }, evm: { chainSelector: SEPOLIA, consumer: contract, gasLimit: "900000" } };
     HttpActionsMock.testInstance().sendRequest = (req) => {
-      const body = req.url.startsWith(config.api) ? (ticker === "JOBS" ? jobsReport : quakeReport) : ticker === "JOBS" ? bls : usgs;
+      const body = req.url.includes("/build?") ? settlement : req.url.startsWith(config.api) ? (ticker === "JOBS" ? jobsReport : quakeReport) : ticker === "JOBS" ? bls : usgs;
       return { statusCode: 200, body: Buffer.from(body, "utf8").toString("base64"), headers: {} };
     };
     let sent: Hex = "0x", to: Hex = "0x";

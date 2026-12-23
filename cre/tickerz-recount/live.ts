@@ -3,11 +3,11 @@
  * by default, to the Survey and to the city; the signed reports are the saved ones. This is one computer, not a DON.
  *
  *   bun run live                          the saved $BIGQUAKE and $PERM reports against the files as they are now
- *   bun run live JOBS 2026-11-01          one number, with its signed report read from Tickerz too
+ *   bun run live JOBS 2026-11-01          one number, with its signed reports read from Tickerz too
  */
 import { periodValid, SERIES } from "./series";
-import { explain, judge } from "./verdict";
-import { reportUrl, type Config } from "./workflow";
+import { explain, finalizes, judge } from "./verdict";
+import { reportUrl, settlementUrl, type Config } from "./workflow";
 
 const config = (await Bun.file(new URL("./config.staging.json", import.meta.url)).json()) as Config;
 
@@ -35,6 +35,7 @@ for (const a of asks) {
   const now = new Date();
   const reportText = a.saved ? await Bun.file(new URL(a.saved, import.meta.url)).text() : await get(reportUrl(config.api, a.ticker, a.period));
   const sourceText = await get(series.url(a.period));
-  const verdict = judge(series, a.period, pin, config.keys, { reportText, sourceText, today: now.toISOString().slice(0, 10) });
+  const settlementText = finalizes(reportText) === null ? null : await get(settlementUrl(config.api, a.ticker, a.period, pin.ruleHash));
+  const verdict = judge(series, a.period, pin, config.keys, { reportText, sourceText, settlementText, today: now.toISOString().slice(0, 10) });
   console.log(`${now.toISOString()}  ${explain(verdict)}\n`);
 }

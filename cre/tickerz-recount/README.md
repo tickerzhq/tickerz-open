@@ -1,10 +1,10 @@
 # Is this number safe to settle on?
 
-A Chainlink CRE workflow that does not take Tickerz's word for a number. Every node reads the publisher's own file, counts it under the pinned rule, reads the Tickerz signed report, and compares the two. A value comes out only when the count, the signatures, the rule and the settlement state all hold on at least 7 of 10 nodes. Anything else comes out as a named refusal, with both numbers in it when there are two.
+A Chainlink CRE workflow that does not take Tickerz's word for a number. Every node reads the publisher's own file, counts it under the pinned rule, reads the Tickerz signed report, and compares the two. A value comes out of ten nodes only when the count, the signatures, the rule and the settlement state all hold on at least 7 of them. Anything else comes out as a named refusal, with both numbers in it when there are two.
 
 `cre/tickerz-receipt` next door checks the signature and believes the count. This one counts again.
 
-**Status, Dec 23 2026: tested, not deployed.** 95 tests pass on saved real files, and the workflow compiles to WASM. Nothing here has run on Chainlink nodes or in the CRE simulator, which needs a Chainlink account. No contract has been deployed. The contract is not audited.
+**Status, Dec 23 2026: tested, not deployed.** 119 tests pass, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. Nothing here has run on Chainlink nodes or in the CRE simulator, which needs a Chainlink account. No contract has been deployed. The contract is not audited.
 
 ## Run it
 
@@ -30,6 +30,7 @@ bun run live        # reads the Survey and the city now, on this computer, and c
         |
         |-- GET the Tickerz signed report ----> hash, signature, co-signature, period, rule, final, settleable
         |-- GET the publisher's own file -----> count it with the counter typeshi wrote from the rule
+        |-- GET the provisional report -------> when the report is final: is it what the recount key signed?
         |-- compare the two numbers ----------> value, or every reason to refuse
         |
         +---------------------+---------------------+
@@ -74,7 +75,7 @@ It does not pick 161, 156 or an average.
 | $PERM, Dec 17 2026 | City of New Orleans permits | refused, `wrong_rule` | 13 and 13 agree, but the signed report names rule `6713a342` and the public counter was written from `e51641f4`. The report is also provisional and not settleable |
 | $BIGQUAKE, November 2026 | US Geological Survey | refused, `source_differs_from_report` | 161 and 156 |
 
-`bun run live` read the last two again at 05:32 UTC on Dec 23 2026 and got the same answers. There was no live $JOBS read: the Bureau's public API had used up its daily quota for the address this was built from. The $JOBS file is the Bureau's answer of Dec 13 2026, copied from the public typeshi repository.
+`bun run live` read the last two again on Dec 23 2026. At 05:32 UTC both gave the same answers. At 06:19 UTC the Survey still gave 156, and the city's file had grown from 13 to 17 permits for Dec 17, so $PERM was refused for that too. The later file is saved as well. $JOBS had no live count: its two signed reports were read live, but the Bureau's public API had used up its daily quota for the address this was built from. The $JOBS file is the Bureau's answer of Dec 13 2026, copied from the public typeshi repository.
 
 **$JOBS will stop passing.** The Bureau revises the prior two months with each release, and the Tickerz report keeps the number as first published. After the next revision this workflow answers `source_differs_from_report`. That is correct for a check that reads the source now, so a market on a revised series has to run it soon after the release.
 
@@ -94,7 +95,8 @@ A node collects every reason. `reason` is the first in this order and `also` lis
 | `source_differs_from_report` | The two numbers differ. Both are given |
 | `still_provisional` | The report is not final |
 | `not_settleable` | The rule is not cleared for settling |
-| `not_cosigned` | No pinned recount key signed it |
+| `not_cosigned` | No pinned recount key signed the report, or the provisional one it names |
+| `cosign_unmatched` | The recount key signs the provisional report, and a final report names that one by hash. Here the provisional report could not be read, or it differs from the final one in more than its status, the hash it names and its time |
 | `rule_restated` | The counter restates the rule in its own words ($BIGQUAKE). Its count is shown and never settled on |
 | `nodes_disagree` | Fewer than 7 of 10 nodes gave the same answer. Both numbers are blank, because there is no agreed pair |
 
@@ -109,7 +111,9 @@ Chainlink's docs say identical aggregation needs a Byzantine quorum of nodes wit
 | Publisher too slow for them | -6000 | `nodes_disagree` | `source_unavailable` |
 | Never answer | -6000 | `nodes_disagree` | `nodes_disagree` |
 
-- 4 bad nodes can stop an answer. It takes 7 that lie together to make a false one. No recount fixes that; it is the trust left in the DON.
+- For the answer the nodes agree on, 4 bad nodes can stop it, and it takes 7 that lie together to make a false one.
+- **For a number written to the contract, 4 are enough.** Chainlink's forwarder accepts a report with f + 1 signatures from the DON's nodes, which is 4 here. Four nodes acting together can sign any bytes, with no recount and no quorum, and the contract would store that number and never write over it. The workflow's id and owner are inside the signed bytes, so pinning them does not stop this. `contract.test.ts` does it, on Chainlink's own forwarder source.
+- No recount fixes either limit. They are the trust left in the DON, whose rule is that at most f nodes, 3 of 10, are faulty.
 - When the signed report itself is wrong (60000, signed with test keys), all ten nodes refuse and give both numbers.
 - When Tickerz shows five nodes one signed number and five another, neither settles.
 
@@ -125,12 +129,12 @@ A deployed trigger returns only that the run was accepted, not its result. An ag
 
 `contracts/RecountConsumer.sol` stores the value, period, rule hash, report hash and recount.
 
-- It takes a report only from one forwarder, one workflow owner and one workflow id. The id is set once, by the deployer, after the workflow is built, because the workflow's config names the contract.
+- It takes a report only from one forwarder, one workflow owner and one workflow id. It trusts what that forwarder delivers, so its limit is the 4 signers above. The id is set once, by the deployer, after the workflow is built, because the workflow's config names the contract.
 - It never writes over a settled value. A later refusal is kept beside the value.
 - `valueOf` reverts with the refusal's name when nothing is settled, so no caller reads a zero by mistake. This is why it is not a Chainlink `AggregatorV3Interface` feed: `latestRoundData` always returns a number and has no place for a refusal.
 - The chain selector, the contract's address and the time are inside every report, so a report cannot be replayed elsewhere or later.
 
-`contract.test.ts` compiles it with solc 0.8.30 and runs it in an EVM inside the test process, fed the exact bytes the workflow hands to `writeReport`. That is not a chain, and the test plays the forwarder.
+`contract.test.ts` compiles it with solc 0.8.30 and runs it in an EVM inside the test process, fed the exact bytes the workflow hands to `writeReport`. That is not a chain. Most tests play the forwarder; two put the contract behind Chainlink's `KeystoneForwarder.sol`, compiled from their public source with ten test signers, and check that three signatures are refused and four are taken.
 
 To write to a contract, add this to the config. Do not use Chainlink's MockForwarder with it: that one sends no workflow metadata, so the contract refuses it.
 
@@ -143,9 +147,9 @@ To write to a contract, add this to the config. Do not use Chainlink's MockForwa
 - **The publisher.** If the Survey is wrong, ten nodes agree on the wrong number.
 - **The publisher's filter.** The city and the Survey filter by date on their servers. The Survey's magnitude and type are checked again row by row. A row the server left out cannot be seen.
 - **The counters.** They are the ones typeshi wrote from the rules, imported and not retyped, and each carries the hash of its rule. For $BIGQUAKE the published rule has no typeshi source, so `rules/bigquake-days.shi` restates it by day and `series.ts` adds up the month.
-- **Chainlink's nodes,** up to the limits above.
+- **Chainlink's nodes,** up to the two limits above: fewer than 7 lying together for the answer, fewer than 4 for the contract.
 
-$PERM asks for one day because the rule's whole file is 656 KB and CRE stops at 250 KB. On Dec 23 2026 the narrow and whole files gave the same count for the two days checked: 13 for Dec 17 and 46 for Nov 2.
+$PERM asks for one day because the rule's whole file is 656 KB and CRE stops at 250 KB. Read together earlier on Dec 23 2026, the narrow and whole files gave the same count for the two days checked: 13 for Dec 17 and 46 for Nov 2.
 
 ## Compared with
 
@@ -160,7 +164,7 @@ $PERM asks for one day because the rule's whole file is 656 KB and CRE stops at 
 
 The idea that each node reads and computes for itself is not new. Found on Dec 23 2026:
 
-- [Chainlink Market Engine](https://docs.chain.link/solutions/chainlink-market-engine/overview/trust-and-failure-handling) (page dated Dec 15 2026): every node fetches each provider, and the engine withholds the outcome when providers disagree.
+- [Chainlink Market Engine](https://docs.chain.link/solutions/chainlink-market-engine/overview/trust-and-failure-handling) (page dated Dec 22 2026): every node fetches each provider, and the engine withholds the outcome when providers disagree.
 - [Parametrix Finance](https://github.com/serpius-project/parametrix) (repository created Feb 7 2026): each node fetches daily weather and adds it up to months in the workflow, then takes the median. The closest we found to counting on the node.
 - [Instruxi disaster relief](https://github.com/instruxi-io/instruxi-disaster-relief) (created Feb 23 2026): a CRE workflow that reads the Survey's catalogue to confirm one earthquake.
 - [Witnet](https://docs.witnet.io/intro/about/architecture): chosen nodes fetch and reduce the sources themselves, commit, then reveal.
@@ -189,20 +193,21 @@ There is no simulated handler here. The SDK's public test entry (`@chainlink/cre
 | `workflow.ts`, `main.ts` | The two triggers, consensus and the optional write |
 | `onchain.ts`, `contracts/RecountConsumer.sol` | The bytes and the contract |
 | `rules/` | The earthquake rule and the counter typeshi wrote from it |
-| `fixtures/` | The publishers' answers as they came, with the date read in each name, and two signed reports |
-| `testing/` | The ten nodes, the test signatures and the EVM |
+| `fixtures/` | The publishers' answers as they came, with the date read in each name, two signed reports, and the Tickerz answer that holds the provisional $JOBS report |
+| `testing/` | The ten nodes, the test signatures, the EVM and Chainlink's forwarder source (MIT, see its `LICENSE`) |
 
 Sources and credit: US Geological Survey and US Bureau of Labor Statistics, both US government data. City of New Orleans, Permits, dataset `rcm3-fn58` on data.nola.gov.
 
 ## Docs checked, Dec 23 2026
 
-The date in brackets is the one the page or service gives.
+The date in brackets is when the page says it was last updated, not when it first came out.
 
-- CRE [service quotas](https://docs.chain.link/cre/service-quotas) (Dec 11 2026): 250 KB per HTTP answer, 15 HTTP calls per run, 10 second timeout, 25 KB per consensus observation, 50 KB per EVM report, one HTTP trigger call per 30 seconds. This workflow makes 2 HTTP calls per node.
-- CRE [HTTP client](https://docs.chain.link/cre/reference/sdk/http-client-ts), [consensus](https://docs.chain.link/cre/concepts/consensus-computing), [TypeScript runtime](https://docs.chain.link/cre/concepts/typescript-wasm-runtime) (QuickJS, no `node:crypto`) and building consumer contracts (all Nov 4 2025), and the HTTP trigger pages.
-- [Confidential Workflows](https://docs.chain.link/cre/concepts/confidential-workflows) (Jul 21 2026).
+- CRE [service quotas](https://docs.chain.link/cre/service-quotas) (Dec 11 2026): 250 KB per HTTP answer, 15 HTTP calls per run, 10 second timeout, 25 KB per consensus observation, 50 KB per EVM report, one HTTP trigger call per 30 seconds. This workflow makes at most 3 HTTP calls per node.
+- CRE [HTTP client](https://docs.chain.link/cre/reference/sdk/http-client-ts) (Jul 6 2026), [consensus](https://docs.chain.link/cre/concepts/consensus-computing) (Nov 4 2025), [TypeScript runtime](https://docs.chain.link/cre/concepts/typescript-wasm-runtime) (QuickJS, no `node:crypto`) (Nov 16 2026), [consumer contracts](https://docs.chain.link/cre/guides/workflow/using-evm-client/onchain-write/building-consumer-contracts) (May 8 2026) and the [HTTP trigger](https://docs.chain.link/cre/guides/workflow/using-triggers/http-trigger/overview-ts) (Jul 5 2026).
+- [Confidential Workflows](https://docs.chain.link/cre/concepts/confidential-workflows) (Jul 28 2026).
 - [Chainlink Market Engine](https://docs.chain.link/solutions/chainlink-market-engine) (Dec 22 2026), the core of Chainlink for Prediction Markets. It accepts a single official source only after a review.
 - [Chainlink for Agents](https://chain.link/agents) (no date). Its public catalog had no workflow like this one.
 - [Data Feeds API](https://docs.chain.link/data-feeds/api-reference) (Dec 22 2026).
 - [Changelog](https://docs.chain.link/changelog): CRE CLI 1.43.0 on Dec 11 2026.
+- The f + 1 signatures: `report()` in [KeystoneForwarder.sol](https://github.com/smartcontractkit/chainlink-evm/blob/b6427ea1f4847d640abdf24dbd6c6f01d7799d59/contracts/cre/src/v1/KeystoneForwarder.sol), the version the consumer contract page links to.
 - The quorum formula: `pkg/aggregation/quorum.go` in smartcontractkit/chainlink-common v0.12.2.
