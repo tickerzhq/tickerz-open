@@ -3,11 +3,15 @@
  * function that counts it. The counters are the ones typeshi wrote from the rules (oracle/src/data/typeshi and
  * rules/ here), imported and never retyped. They read text and return numbers: no network, no clock.
  *
- * `restated` is empty when the counter was written from the very rule the signed report names. When it is not
+ * `restated` is empty when the counter was written from the very rule the signed report names, or from the typeshi
+ * rule that one names inside by hash (wrappedBy). When it is not
  * empty, the counter is our own restatement of that rule, and the workflow will show its count but never settle on it.
  */
+import { sha256 } from "@noble/hashes/sha2.js";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils.js";
 import * as jobs from "../../oracle/src/data/typeshi/jobs.count";
 import * as perm from "../../oracle/src/data/typeshi/factory/perm.count";
+import { SIGNED_RULE_JSON as permSignedRule } from "./rules/perm-signed-rule";
 import * as quakes from "./rules/bigquake-days.count";
 
 export type Series = {
@@ -15,7 +19,7 @@ export type Series = {
   source: string;
   cadence: "day" | "month";
   decimals: number;
-  /** sha256 of the rule the counter was written from. */
+  /** The rule a signed report must name: the one the counter was written from, or a rule that names that one inside. */
   countRule: string;
   restated: string;
   /** The publisher's own address for one period. `period` has already been checked to be a real date. */
@@ -23,6 +27,18 @@ export type Series = {
   /** The count for one period as a scaled whole number, or null when the file does not hold that period. */
   count: (text: string, period: string, today: string) => string | null;
 };
+
+/**
+ * Some signed rules wrap a typeshi rule: they add the source's terms and grade, and name the counting rule and its
+ * counter by hash. This returns the outer rule's hash, and only when it names exactly this counter.
+ */
+export function wrappedBy(signedRuleJson: string, counter: { RULE_HASH: string; CODE_HASH: string }): string {
+  const query = JSON.parse(signedRuleJson).query;
+  if (query?.typeshi_rule_sha256 !== counter.RULE_HASH || query?.typeshi_counter_sha256 !== counter.CODE_HASH) {
+    throw new Error("the signed rule names another counter");
+  }
+  return bytesToHex(sha256(utf8ToBytes(signedRuleJson)));
+}
 
 /** 2026-12-01 for 2026-11-01. */
 export function nextMonth(period: string): string {
@@ -72,7 +88,7 @@ const PERM: Series = {
   source: "City of New Orleans, Permits, dataset rcm3-fn58",
   cadence: "day",
   decimals: 0,
-  countRule: perm.RULE_HASH,
+  countRule: wrappedBy(permSignedRule, perm),
   restated: "",
   url: (period) => {
     const at = (d: string) => `'${d}T00%3A00%3A00'`;

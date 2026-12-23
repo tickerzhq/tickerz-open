@@ -10,7 +10,8 @@ import { canonicalJson, type Envelope } from "../tickerz-receipt/receipt";
 import * as jobs from "../../oracle/src/data/typeshi/jobs.count";
 import * as perm from "../../oracle/src/data/typeshi/factory/perm.count";
 import * as quakes from "./rules/bigquake-days.count";
-import { nextDay, nextMonth, periodValid, scaled, SERIES, type Series } from "./series";
+import { nextDay, nextMonth, periodValid, scaled, SERIES, wrappedBy, type Series } from "./series";
+import { SIGNED_RULE_JSON } from "./rules/perm-signed-rule";
 import { publisher, read, recounter, sign, signHash } from "./testing/reports";
 import { explain, judge, type Verdict } from "./verdict";
 import { onQuestion, onSchedule, reportUrl, type Config } from "./workflow";
@@ -49,6 +50,20 @@ const askHttp = (q: unknown, cfg = config) => JSON.parse(onQuestion(runtime(cfg)
 describe("counting the publisher's own file", () => {
   test("each counter's code matches the rule hash it carries", () => {
     for (const c of [jobs, perm, quakes]) expect(sha(c.RULE_JSON)).toBe(c.RULE_HASH);
+  });
+  test("the signed permits rule hashes to the name in the real signed report, and names this counter inside", () => {
+    const named = JSON.parse(files.permReport).report.rule.hash;
+    expect(wrappedBy(SIGNED_RULE_JSON, perm)).toBe(named);
+    expect(SERIES.PERM.countRule).toBe(named);
+    expect(named).not.toBe(perm.RULE_HASH);
+  });
+  test("a signed rule that names another rule or another counter is not followed", () => {
+    const other = "00".repeat(32);
+    expect(() => wrappedBy(SIGNED_RULE_JSON, { ...perm, RULE_HASH: other })).toThrow("names another counter");
+    expect(() => wrappedBy(SIGNED_RULE_JSON, { ...perm, CODE_HASH: other })).toThrow("names another counter");
+    expect(() => wrappedBy(jobs.RULE_JSON, jobs)).toThrow("names another counter");
+    // One changed word gives another name, so a report under the real rule no longer matches.
+    expect(wrappedBy(SIGNED_RULE_JSON.replace("City of New Orleans", "City of New York"), perm)).not.toBe(SERIES.PERM.countRule);
   });
   test("payrolls: 159209 less 159215 thousand is minus 6,000 jobs", () => {
     expect(SERIES.JOBS.count(files.bls, "2026-11-01", TODAY)).toBe("-6000");
@@ -200,10 +215,10 @@ describe("the handlers", () => {
     expect(askHttp({ ticker: "JOBS", period: "2026-11-01" })).toMatchObject({ safe: "no", reason: "source_unavailable", also: "", recounted: "" });
   });
 
-  test("New Orleans: the numbers agree and it still says no, because the live report names another rule", () => {
+  test("New Orleans: the counter is the one the signed rule names inside, and the report is still not settled on", () => {
     serve(files.permReport, files.nola);
     expect(askHttp({ ticker: "PERM", period: "2026-12-17" })).toMatchObject({
-      safe: "no", reported: "13", recounted: "13", reason: "wrong_rule", also: "still_provisional,not_settleable,not_cosigned",
+      safe: "no", reported: "13", recounted: "13", reason: "still_provisional", also: "not_settleable,not_cosigned",
     });
   });
 
@@ -217,7 +232,7 @@ describe("the handlers", () => {
 
   test("a file over CRE's 250 KB limit is a refusal, which is why permits are read one day at a time", () => {
     serve(files.permReport, files.nola + " ".repeat(260_000));
-    expect(askHttp({ ticker: "PERM", period: "2026-12-17" }).also).toContain("source_unavailable");
+    expect(askHttp({ ticker: "PERM", period: "2026-12-17" })).toMatchObject({ safe: "no", reason: "source_unavailable", recounted: "" });
   });
 
   test("the fixtures fit the limit", () => {

@@ -72,7 +72,7 @@ It does not pick 161, 156 or an average.
 | | Source | Saved files give | Why |
 |---|---|---|---|
 | $JOBS, November 2026 | US Bureau of Labor Statistics | **-6000**, safe | 159,209 less 159,215 thousand, the same as the signed, co-signed, final report |
-| $PERM, Dec 17 2026 | City of New Orleans permits | refused, `wrong_rule` | 13 and 13 agree, but the signed report names rule `6713a342` and the public counter was written from `e51641f4`. The report is also provisional and not settleable |
+| $PERM, Dec 17 2026 | City of New Orleans permits | refused, `still_provisional` | 13 and 13 agree under the same rule: the signed report names rule `6713a342`, which names our counting rule `e51641f4` and its counter inside. The report is provisional, not settleable and not co-signed |
 | $BIGQUAKE, November 2026 | US Geological Survey | refused, `source_differs_from_report` | 161 and 156 |
 
 `bun run live` read the last two again on Dec 23 2026. At 05:32 UTC both gave the same answers. At 06:19 UTC the Survey still gave 156, and the city's file had grown from 13 to 17 permits for Dec 17, so $PERM was refused for that too. The later file is saved as well. $JOBS had no live count: its two signed reports were read live, but the Bureau's public API had used up its daily quota for the address this was built from. The $JOBS file is the Bureau's answer of Dec 13 2026, copied from the public typeshi repository.
@@ -89,7 +89,7 @@ A node collects every reason. `reason` is the first in this order and `also` lis
 | `report_unavailable` | Tickerz did not answer with a readable report |
 | `bad_signature` | The hash or signature fails under the pinned key. The number is not shown |
 | `wrong_period` | The report is for another ticker or period |
-| `wrong_rule` | The report names another rule than the one pinned or the one counted here |
+| `wrong_rule` | The report names another rule than the one pinned, or one that neither is nor names the rule counted here |
 | `source_unavailable` | The publisher did not answer in 10 seconds with a file the counter can read |
 | `period_not_in_source` | The file has no closed count for the period |
 | `source_differs_from_report` | The two numbers differ. Both are given |

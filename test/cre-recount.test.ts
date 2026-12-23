@@ -43,8 +43,8 @@ check("payrolls: without the provisional report the recount key signed, no value
   assert.deepEqual([alone.safe, alone.value, alone.reason], ["no", "", "cosign_unmatched"]);
 });
 
-check("New Orleans permits: 13 and 13, refused because the report names another rule", () => {
-  assert.deepEqual([perm.safe, perm.value, perm.reported, perm.recounted, perm.reason], ["no", "", "13", "13", "wrong_rule"]);
+check("New Orleans permits: 13 and 13, one rule, refused because the report is provisional", () => {
+  assert.deepEqual([perm.safe, perm.value, perm.reported, perm.recounted, perm.reason], ["no", "", "13", "13", "still_provisional"]);
 });
 
 check("November earthquakes: 161 signed, 156 counted, refused with both", () => {
