@@ -1,5 +1,5 @@
 {
-  "updated_utc": "2026-12-22T08:43:01Z",
+  "updated_utc": "2026-12-23T08:44:25Z",
   "system": "The Tickerz Floor",
   "model": "v4",
   "since": "2026-10-02",
@@ -19,10 +19,6 @@
       "change_close": 0,
       "change_7d": 0,
       "history": [
-        {
-          "date": "2026-11-23",
-          "level": 223
-        },
         {
           "date": "2026-11-24",
           "level": 223
@@ -138,6 +134,10 @@
         {
           "date": "2026-12-22",
           "level": 251
+        },
+        {
+          "date": "2026-12-23",
+          "level": 251
         }
       ],
       "own_numbers": [],
@@ -202,14 +202,10 @@
       "title": "Engineering: builds, merges, ships",
       "team": "Product",
       "model": "Claude Opus and Codex",
-      "level": 233.0,
-      "change_close": 5.0,
-      "change_7d": 10.0,
+      "level": 234.0,
+      "change_close": 1.0,
+      "change_7d": 6.0,
       "history": [
-        {
-          "date": "2026-11-23",
-          "level": 156.0
-        },
         {
           "date": "2026-11-24",
           "level": 161.0
@@ -325,15 +321,19 @@
         {
           "date": "2026-12-22",
           "level": 233.0
+        },
+        {
+          "date": "2026-12-23",
+          "level": 234.0
         }
       ],
       "own_numbers": [],
       "skills": {
         "Shipping": {
-          "estimate": 0.948,
-          "low": 0.94,
-          "high": 0.957,
-          "n": 1026,
+          "estimate": 0.952,
+          "low": 0.944,
+          "high": 0.961,
+          "n": 1048,
           "minimum": 20,
           "tier": "rated"
         },
@@ -361,11 +361,11 @@
         "learned": "Company files belong on the company domain, not a connector account."
       },
       "runs": {
-        "count": 187,
-        "last": "2026-12-22T07:22:53Z"
+        "count": 192,
+        "last": "2026-12-23T03:52:55Z"
       },
       "week": {
-        "shipped": 10,
+        "shipped": 6,
         "reverted": 0,
         "signed": 0,
         "lesson": 0,
@@ -410,10 +410,6 @@
       "change_close": 0.0,
       "change_7d": 0.0,
       "history": [
-        {
-          "date": "2026-11-23",
-          "level": 128.5
-        },
         {
           "date": "2026-11-24",
           "level": 128.5
@@ -529,6 +525,10 @@
         {
           "date": "2026-12-22",
           "level": 128.5
+        },
+        {
+          "date": "2026-12-23",
+          "level": 128.5
         }
       ],
       "own_numbers": [
@@ -543,11 +543,11 @@
       "skills": {
         "Shipping": {
           "estimate": 0.974,
-          "low": 0.954,
+          "low": 0.955,
           "high": 0.993,
           "n": 92,
           "minimum": 20,
-          "tier": "specialist"
+          "tier": "rated"
         },
         "Truth": {
           "estimate": 0.909,
@@ -623,10 +623,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 113
-        },
-        {
           "date": "2026-11-24",
           "level": 113
         },
@@ -741,13 +737,17 @@
         {
           "date": "2026-12-22",
           "level": 113
+        },
+        {
+          "date": "2026-12-23",
+          "level": 113
         }
       ],
       "own_numbers": [],
       "skills": {
         "Shipping": {
-          "estimate": 0.982,
-          "low": 0.958,
+          "estimate": 0.983,
+          "low": 0.96,
           "high": 1,
           "n": 32,
           "minimum": 20,
@@ -818,10 +818,6 @@
       "change_close": 0.0,
       "change_7d": 0.0,
       "history": [
-        {
-          "date": "2026-11-23",
-          "level": 100.5
-        },
         {
           "date": "2026-11-24",
           "level": 100.5
@@ -937,6 +933,10 @@
         {
           "date": "2026-12-22",
           "level": 112.5
+        },
+        {
+          "date": "2026-12-23",
+          "level": 112.5
         }
       ],
       "own_numbers": [
@@ -950,9 +950,9 @@
       ],
       "skills": {
         "Shipping": {
-          "estimate": 0.955,
-          "low": 0.915,
-          "high": 0.995,
+          "estimate": 0.956,
+          "low": 0.917,
+          "high": 0.996,
           "n": 23,
           "minimum": 20,
           "tier": "rated"
@@ -1023,10 +1023,6 @@
       "change_7d": 0.0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 103.5
-        },
-        {
           "date": "2026-11-24",
           "level": 103.5
         },
@@ -1141,6 +1137,10 @@
         {
           "date": "2026-12-22",
           "level": 103.5
+        },
+        {
+          "date": "2026-12-23",
+          "level": 103.5
         }
       ],
       "own_numbers": [
@@ -1154,8 +1154,8 @@
       ],
       "skills": {
         "Shipping": {
-          "estimate": 0.959,
-          "low": 0.907,
+          "estimate": 0.962,
+          "low": 0.912,
           "high": 1,
           "n": 3,
           "minimum": 20,
@@ -1222,10 +1222,6 @@
       "change_7d": 0.0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 102.25
-        },
-        {
           "date": "2026-11-24",
           "level": 102.25
         },
@@ -1340,6 +1336,10 @@
         {
           "date": "2026-12-22",
           "level": 102.25
+        },
+        {
+          "date": "2026-12-23",
+          "level": 102.25
         }
       ],
       "own_numbers": [
@@ -1360,8 +1360,8 @@
       ],
       "skills": {
         "Shipping": {
-          "estimate": 0.965,
-          "low": 0.92,
+          "estimate": 0.967,
+          "low": 0.924,
           "high": 1,
           "n": 7,
           "minimum": 20,
@@ -1441,10 +1441,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 100
-        },
-        {
           "date": "2026-11-24",
           "level": 100
         },
@@ -1558,6 +1554,10 @@
         },
         {
           "date": "2026-12-22",
+          "level": 100
+        },
+        {
+          "date": "2026-12-23",
           "level": 100
         }
       ],
@@ -1610,10 +1610,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 100
-        },
-        {
           "date": "2026-11-24",
           "level": 100
         },
@@ -1727,6 +1723,10 @@
         },
         {
           "date": "2026-12-22",
+          "level": 100
+        },
+        {
+          "date": "2026-12-23",
           "level": 100
         }
       ],
@@ -1771,10 +1771,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 100
-        },
-        {
           "date": "2026-11-24",
           "level": 100
         },
@@ -1888,6 +1884,10 @@
         },
         {
           "date": "2026-12-22",
+          "level": 100
+        },
+        {
+          "date": "2026-12-23",
           "level": 100
         }
       ],
@@ -1932,10 +1932,6 @@
       "change_7d": 0,
       "history": [
         {
-          "date": "2026-11-23",
-          "level": 97
-        },
-        {
           "date": "2026-11-24",
           "level": 97
         },
@@ -2049,6 +2045,10 @@
         },
         {
           "date": "2026-12-22",
+          "level": 97
+        },
+        {
+          "date": "2026-12-23",
           "level": 97
         }
       ],
