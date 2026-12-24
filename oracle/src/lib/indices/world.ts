@@ -103,7 +103,7 @@ export async function readFiscalMonths(f: FiscalMonth, ctx: HumanCtx): Promise<O
   if (meta?.["total-pages"] !== undefined && meta["total-pages"] > 1) fail("fiscal_more_than_one_page");
   const months = parseFiscalMonths(b, f);
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < f.from || m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < f.from || m < since || m >= thisMonth) months.delete(m);
   if (!months.size) fail("fiscal_empty");
   return sortByPeriod(months);
 }
@@ -165,7 +165,7 @@ export async function readEcbMonths(f: { flow: string; key: string; from: string
   const url = `${ECB_DATA_API}/${f.flow}/${f.key}?format=csvdata&startPeriod=${since.slice(0, 7)}`;
   const months = parseEcbMonths(await body(ctx.get, url, "ecb"), `${f.flow}.${f.key}`);
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < since || m >= thisMonth) months.delete(m);
   if (!months.size) fail("ecb_empty");
   return sortByPeriod(months);
 }
@@ -236,7 +236,7 @@ export async function readCsoMonths(f: { table: string; fixed: Record<string, st
   const url = `${CSO_PXSTAT_API}/${f.table}/JSON-stat/2.0/en`;
   const months = parseCsoMonths(parseJson(await body(ctx.get, url, "cso"), "cso"), f.table, f.fixed, f.decimals, f.scale ?? 1);
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < since || m >= thisMonth) months.delete(m);
   if (!months.size) fail("cso_empty");
   return sortByPeriod(months);
 }
@@ -254,7 +254,7 @@ export async function readSsbMonths(f: { table: string; fixed: Record<string, st
   const since = windowMonth(ctx, f.from);
   const months = parseJsonStatMonths(parseJson(await body(ctx.get, ssbUrl(f, since), "ssb"), "ssb"), f.table, f.fixed, SSB_MONTHS, f.decimals, f.scale ?? 1, "ssb");
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < since || m >= thisMonth) months.delete(m);
   if (!months.size) fail("ssb_empty");
   return sortByPeriod(months);
 }
@@ -291,7 +291,7 @@ export async function readOnsMonths(f: { path: string; cdid: string; decimals: n
   const since = windowMonth(ctx, f.from);
   const months = parseOnsMonths(parseJson(await body(ctx.get, `${ONS_SITE}/${f.path}/data`, "ons"), "ons"), f.cdid, f.decimals);
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < since || m >= thisMonth) months.delete(m);
   if (!months.size) fail("ons_empty");
   return sortByPeriod(months);
 }
@@ -331,7 +331,7 @@ export async function readIndecCpi(f: { code: string; region: string; decimals: 
   const since = windowMonth(ctx, f.from);
   const months = parseIndecCpi(await body(ctx.get, INDEC_CPI_URL, "indec"), f.code, f.region, f.decimals);
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < since || m >= thisMonth) months.delete(m);
   if (!months.size) fail("indec_empty");
   return sortByPeriod(months);
 }

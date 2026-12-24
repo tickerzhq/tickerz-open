@@ -178,11 +178,11 @@ export async function readGridWeekly(f: { from: string }, ctx: HumanCtx, key = p
   if (!keyed) days = await keyless();
   else {
     try { days = await ask(gridUrl(start, key), parseGrid); } catch (e) {
-      if (!/^eia_http_/.test((e as Error).message)) throw e;
+      if (!String((e as Error)?.message).startsWith("eia_http_")) throw e;
       days = await keyless();
     }
   }
-  for (const d of [...days.keys()]) if (d < GRID_FIRST_DAY || d >= easternToday) days.delete(d);
+  for (const d of days.keys()) if (d < GRID_FIRST_DAY || d >= easternToday) days.delete(d);
   const newest = [...days.keys()].sort().pop();
   if (!newest || newest < addDays(today, -GRID_STALE_DAYS)) fail("eia_behind");
   const saturdays: string[] = [];

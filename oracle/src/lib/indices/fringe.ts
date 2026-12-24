@@ -95,7 +95,7 @@ export async function readTorOnions(ctx: HumanCtx): Promise<Observation[]> {
   const res = await ctx.get(url, {}, { timeoutMs: 20_000 });
   if (res.status !== 200) fail(`tor_http_${res.status}`);
   const days = parseTorOnions(res.text);
-  for (const d of [...days.keys()]) if (d >= today) days.delete(d);
+  for (const d of days.keys()) if (d >= today) days.delete(d);
   if (!days.size) fail("tor_empty");
   return sortByPeriod(days);
 }
@@ -206,7 +206,7 @@ export async function readCoe(f: { category: string }, ctx: HumanCtx): Promise<O
   if (body?.success !== true || !Array.isArray(body.result?.records)) fail("coe_bad_shape");
   const since = monthOf(dayOf(ctx.now - ctx.window * 864e5));
   const months = parseCoe(body.result!.records as Record<string, unknown>[], f.category);
-  for (const m of [...months.keys()]) if (m < since) months.delete(m);
+  for (const m of months.keys()) if (m < since) months.delete(m);
   if (!months.size) fail("coe_empty");
   return sortByPeriod(months);
 }
@@ -332,7 +332,7 @@ export async function readStatcanVector(f: { vector: number; from: string }, ctx
   const end = monthOf(dayOf(ctx.now));
   const url = `${STATCAN_RANGE_URL}?vectorIds=%22${f.vector}%22&startRefPeriod=${start}&endReferencePeriod=${end}`;
   const months = parseStatcanVector(await json(ctx.get, url, "statcan"), f.vector);
-  for (const m of [...months.keys()]) if (m < f.from || m >= end) months.delete(m);
+  for (const m of months.keys()) if (m < f.from || m >= end) months.delete(m);
   if (!months.size) fail("statcan_empty");
   return sortByPeriod(months);
 }
@@ -370,7 +370,7 @@ export async function readSeaIce(ctx: HumanCtx): Promise<Observation[]> {
   const days = parseSeaIce(res.text);
   const today = dayOf(ctx.now);
   const since = dayOf(ctx.now - ctx.window * 864e5);
-  for (const d of [...days.keys()]) if (d >= today || d < since) days.delete(d);
+  for (const d of days.keys()) if (d >= today || d < since) days.delete(d);
   if (!days.size) fail("nsidc_empty");
   return sortByPeriod(days);
 }
@@ -413,7 +413,7 @@ export async function readNySnap(f: { from: string }, ctx: HumanCtx): Promise<Ob
   const months = parseNySnap(await json(ctx.get, `${NY_SNAP_API}?${q.toString()}`, "snap", 25_000));
   const windowStart = monthOf(dayOf(ctx.now - ctx.window * 864e5));
   const end = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < f.from || m < windowStart || m >= end) months.delete(m);
+  for (const m of months.keys()) if (m < f.from || m < windowStart || m >= end) months.delete(m);
   if (!months.size) fail("snap_empty");
   return sortByPeriod(months);
 }
@@ -456,7 +456,7 @@ export async function readSocrataWide(f: SocrataWide, ctx: HumanCtx): Promise<Ob
   });
   const months = parseSocrataWide(await json(ctx.get, `https://${f.domain}/resource/${f.dataset}.json?${q.toString()}`, "wide", 25_000), f.dateField);
   const end = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m >= end) months.delete(m);
+  for (const m of months.keys()) if (m >= end) months.delete(m);
   if (!months.size) fail("wide_empty");
   return sortByPeriod(months);
 }

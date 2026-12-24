@@ -203,7 +203,7 @@ export async function readCo2Monthly(f: { from: string }, ctx: HumanCtx): Promis
   const months = parseCo2Monthly(await text(ctx, NOAA_CO2_MLO, "noaa_co2"));
   const since = firstMonth(ctx, f.from);
   const thisMonth = monthOf(dayOf(ctx.now));
-  for (const m of [...months.keys()]) if (m < since || m >= thisMonth) months.delete(m);
+  for (const m of months.keys()) if (m < since || m >= thisMonth) months.delete(m);
   const newest = [...months.keys()].sort().pop();
   if (!newest || newest < newestClosedMonth(ctx.now, NOAA_CO2_STALE_DAYS)) fail("noaa_co2_behind");
   return sortByPeriod(months);

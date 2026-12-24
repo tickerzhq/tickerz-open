@@ -50,7 +50,7 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 
 /** Run `fn` over `items`, at most `n` at a time, in order. */
 async function pooled<T, R>(items: readonly T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
-  const out: R[] = new Array(items.length);
+  const out = Array.from<R>({ length: items.length });
   let next = 0;
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
     while (next < items.length) {
