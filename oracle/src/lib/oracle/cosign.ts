@@ -12,9 +12,11 @@ import { scaled } from "./canonical";
 import { blsValue, BLS_FLAT_FILE, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod, recountSolanaDay } from "./recount";
 import { RECOUNT } from "./coverage";
 import { decideRecount, lateRecount, recountIsLate, type LateRecount } from "./late";
+import { compareParts, partsOk, type Parts, type RowsCompared } from "./parts";
 import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
 
-export type RecountResult = { value: string | null; how: string; error?: string };
+/** `parts`: the rows the recount summed, when the index is a sum over a few named rows (parts.ts; $LAYOFFS). */
+export type RecountResult = { value: string | null; how: string; error?: string; parts?: Parts };
 
 /**
  * Count a report's period again from its public source: the Solana signature counts, the BLS series, the Labor
@@ -47,7 +49,8 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
     const since = new Date(Date.parse(`${r.period}T00:00:00Z`) - 70 * 864e5).toISOString().slice(0, 10);
     const dol = await readDolClaims({ fetchImpl: opts.fetchImpl, since });
     const v = dol.weeks.get(r.period);
-    return { value: v == null ? null : scaled(v, r.decimals), how: "Labor Department ar539.csv, initial claims summed over the states", error: v == null ? dol.error ?? "week_missing" : undefined };
+    const parts = v == null ? null : dol.parts(r.period);
+    return { value: v == null ? null : scaled(v, r.decimals), how: "Labor Department ar539.csv, initial claims summed over the states", error: v == null ? dol.error ?? "week_missing" : undefined, ...(parts ? { parts } : {}) };
   }
   if (r.ticker in RECOUNT) {
     const read = await readPeriod(def, r.period, { now: opts.now ?? Date.now(), fetchImpl: opts.fetchImpl });
@@ -58,13 +61,14 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
 
 export type CosignOutcome =
   | { status: "cosigned"; cosignature: Signed; how: string }
-  | { status: "dispute"; recounted: string | null; signed: string; how: string; error?: string }
-  | { status: "late"; file: LateRecount }
+  | { status: "dispute"; recounted: string | null; signed: string; how: string; error?: string; rows?: RowsCompared }
+  | { status: "late"; file: LateRecount & { rows?: RowsCompared } }
   | { status: "rejected"; reason: string };
 
 /**
  * Verify the envelope, recount, and co-sign only on an exact match. Another count is a dispute when the recount is in
- * time, and a late recount when it is not (late.ts decideRecount).
+ * time, and a late recount when it is not (late.ts decideRecount). Either one names the rows that differ when the
+ * recount read rows (rowsCompared).
  */
 export async function recountAndCosign(env: ReportEnvelope, secret: string, opts: Parameters<typeof recount>[1] & { publisher?: string } = {}): Promise<CosignOutcome> {
   const v = verifyEnvelope(env, { publisher: opts.publisher });
@@ -74,6 +78,18 @@ export async function recountAndCosign(env: ReportEnvelope, secret: string, opts
   const now = opts.now ?? Date.now();
   const decision = decideRecount(r.value, env.report.value, recountIsLate(env.report, now));
   if (decision === "cosigned") return { status: "cosigned", cosignature: cosign(env.hash, secret), how: r.how };
-  if (decision === "late") return { status: "late", file: lateRecount(env.hash, env.report, env.report.value, r.value as string, r.how, now) };
-  return { status: "dispute", recounted: r.value, signed: env.report.value, how: r.how, error: r.error };
+  const rows = rowsCompared(env.report, r);
+  if (decision === "late") return { status: "late", file: { ...lateRecount(env.hash, env.report, env.report.value, r.value as string, r.how, now), ...(rows ? { rows } : {}) } };
+  return { status: "dispute", recounted: r.value, signed: env.report.value, how: r.how, error: r.error, ...(rows ? { rows } : {}) };
+}
+
+/**
+ * The rows a different count is settled by: the recount's own rows, and the ones that differ from the rows the report
+ * signed. The signed rows are the read's that gave the signed value (checked again here, so a malformed report gives no
+ * comparison, never a wrong one). Undefined when the recount read no rows.
+ */
+export function rowsCompared(report: ReportEnvelope["report"], r: RecountResult): RowsCompared | undefined {
+  if (!r.parts || r.value == null || !partsOk(r.parts, r.value)) return undefined;
+  const signed = report.sources.map((s) => s.parts).find((p) => partsOk(p, report.value));
+  return compareParts(signed, r.parts);
 }

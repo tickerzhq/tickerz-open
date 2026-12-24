@@ -16,6 +16,7 @@ import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
 import { base58Decode, base58Encode, keypairFromSecret, signBytes } from "../solanaTx";
 import { canonicalJson, sha256Bytes } from "./canonical";
 import { b64decode, b64encode, pqKeysFromSeed, pqSign, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, PQ_SEED_ENV, type PqSigned } from "./pq";
+import { checkParts, type Parts } from "./parts";
 import type { Cadence, PrintStatus } from "./solanaFeed";
 
 export const REPORT_PREFIX = "tickerz-report-v1:";
@@ -30,6 +31,11 @@ export type SourceRead = {
   /** sha256 of the raw response bytes as stored in source_snapshots. */
   snapshot_sha256: string;
   fetched_at: string;
+  /**
+   * The rows this read's value was summed from, when it is a sum over a few named rows (parts.ts; since Dec 24 2026,
+   * $LAYOFFS: the 53 jurisdictions). Absent on every report signed before it and on a read that is not such a sum.
+   */
+  parts?: Parts;
 };
 
 export type Report = {
@@ -96,6 +102,8 @@ export function checkReport(r: Report): void {
   }
   if (r.sources.length === 0) throw new Error("no_sources");
   for (const s of r.sources) if (!/^[0-9a-f]{64}$/.test(s.snapshot_sha256)) throw new Error("bad_snapshot_hash");
+  // Rows a read carries must be the rows of its value: sorted, hashed, and adding up to it.
+  for (const s of r.sources) if ("parts" in s) checkParts(s.parts as Parts, s.value);
 }
 
 /** sha256 of a public key's bytes, hex: the fingerprint PQ_PUBLISHER_FINGERPRINTS pins. */

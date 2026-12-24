@@ -16,6 +16,7 @@ import type { BytesGetter } from "../indices/human";
 import type { RpcPost } from "../indices/fx";
 import type { IndexDef } from "../indices/registry";
 import { providerTurn } from "../chainRpc";
+import { partsOf, type Parts } from "./parts";
 
 export type RawRead = { value: number | null; bytes: Buffer; rows: number; error?: string };
 export type Fetcher = typeof fetch;
@@ -284,8 +285,9 @@ export function blsValue(levels: Record<string, number>, month: string, transfor
 export const DOL_CLAIMS_FILE = "https://oui.doleta.gov/unemploy/csv/ar539.csv";
 
 /** Count raw c3 values independently of the compiled reader. Reject incomplete or conflicting
- * weeks in isolation. An identical repeated row is one claim count for that jurisdiction. */
-function recountClaims(text: string, since: string, today: string): Map<string, number> {
+ * weeks in isolation. An identical repeated row is one claim count for that jurisdiction. Each week's
+ * rows (jurisdiction code to c3) are returned beside its sum, so a report can sign them (parts.ts). */
+function recountClaims(text: string, since: string, today: string): { weeks: Map<string, number>; rows: Map<string, Map<string, number>> } {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
   const header = csvFields(lines[0]).map(s => s.trim().toLowerCase());
   const [state, date, claims] = ["st", "rptdate", "c3"].map(name => {
@@ -311,24 +313,39 @@ function recountClaims(text: string, since: string, today: string): Map<string, 
     weeks.set(day, totals);
   }
   const out = new Map<string, number>();
+  const rows = new Map<string, Map<string, number>>();
   for (const day of [...weeks.keys()].sort()) {
     const counts = weeks.get(day)!;
     if (invalid.has(day) || !fullClaimsWeek(counts)) continue;
     const sum = [...counts.values()].reduce((a, b) => a + b, 0);
-    if (Number.isSafeInteger(sum)) out.set(day, sum);
+    if (!Number.isSafeInteger(sum)) continue;
+    out.set(day, sum);
+    rows.set(day, counts);
   }
-  return out;
+  return { weeks: out, rows };
 }
 
+/** The source columns a $LAYOFFS report's rows are keyed and valued by: the jurisdiction code and its initial claims. */
+export const DOL_PARTS = { by: "st", of: "c3" } as const;
+
+export type DolClaims = {
+  weeks: Map<string, number>; bytes: Buffer; error?: string;
+  /** One complete week's 53 rows as a report signs them (parts.ts), or null when the file does not give the week. */
+  parts(week: string): Parts | null;
+};
+
 /** $LAYOFFS from the Labor Department's own file, retaining the original bytes for verification. */
-export async function readDolClaims(opts: { fetchImpl?: Fetcher; since?: string } = {}): Promise<{ weeks: Map<string, number>; bytes: Buffer; error?: string }> {
+export async function readDolClaims(opts: { fetchImpl?: Fetcher; since?: string } = {}): Promise<DolClaims> {
+  const none = () => null;
   try {
     const r = await (opts.fetchImpl ?? fetch)(DOL_CLAIMS_FILE, { headers: { "user-agent": "tickerz-agent/oracle (desk@tickerz.com)" }, signal: AbortSignal.timeout(60_000) });
-    if (r.status !== 200) return { weeks: new Map(), bytes: Buffer.alloc(0), error: `http_${r.status}` };
+    if (r.status !== 200) return { weeks: new Map(), bytes: Buffer.alloc(0), error: `http_${r.status}`, parts: none };
     const bytes = Buffer.from(await r.arrayBuffer());
-    return { weeks: recountClaims(bytes.toString("utf8"), opts.since ?? "2000-01-01", new Date().toISOString().slice(0, 10)), bytes };
+    const { weeks, rows } = recountClaims(bytes.toString("utf8"), opts.since ?? "2000-01-01", new Date().toISOString().slice(0, 10));
+    // $LAYOFFS has no decimals, so a row's claims are already scaled like the report's value.
+    return { weeks, bytes, parts: (week) => (rows.has(week) ? partsOf(DOL_PARTS.by, DOL_PARTS.of, rows.get(week)!) : null) };
   } catch (e) {
-    return { weeks: new Map(), bytes: Buffer.alloc(0), error: String(e).slice(0, 80) };
+    return { weeks: new Map(), bytes: Buffer.alloc(0), error: String(e).slice(0, 80), parts: none };
   }
 }
 
