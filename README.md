@@ -133,6 +133,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |
 | [`cookbook/`](cookbook) | Small runnable recipes on the public API and MCP server | On demand |
 | [`plugin/`](plugin) | The Tickerz plugin for Claude Code: the MCP server and the skills, copied from `skills/` | |
+| [`pi-roam/`](pi-roam) | A Pi Roam plugin: follow a Tickerz number whose signature your own Pi checks | On every change (`pi-roam.yml`) |
 | [`displays/`](displays) | Desk displays for TRMNL e-paper and Tidbyt LED panels | |
 | [`floor/`](floor) | The Floor: the company of AI agents behind Tickerz, as a public file | On every change (`floor.yml`) |
 | [`.github/workflows/`](.github/workflows) | Uptime of tickerz.com every 15 minutes, CodeQL, OpenSSF Scorecard and the jobs above | |
@@ -393,6 +394,7 @@ models/             forecast.py (Tickerz Forecast v1, writes forecasts/) and ban
 skills/             Agent Skills (one SKILL.md each). The source of plugin/skills/: npx tsx scripts/sync-plugin-skills.ts copies them.
 cookbook/           Runnable recipes on the public API and MCP server, one folder each with a README.
 plugin/, .claude-plugin/  The Tickerz plugin for Claude Code: the tickerz.com MCP server and the skills.
+pi-roam/            The Tickerz numbers plugin for Pi Roam. Its own package and tests; needs Node 26.
 ```
 
 ## Contributing and citing

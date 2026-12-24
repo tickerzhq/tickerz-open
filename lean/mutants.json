@@ -1,0 +1,3 @@
+{
+  "Recount.lean notAfter: | none => false": "Same count either way: a signature with no block time never counts, whether the page keeps it or drops it."
+}

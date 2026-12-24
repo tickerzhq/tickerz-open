@@ -1,0 +1,36 @@
+name: pi-roam
+
+# The Pi Roam plugin (pi-roam/): types, format, Pi Roam's own plugin check, and its tests on a saved answer from
+# tickerz.com. Nothing reaches tickerz.com and no key is used. Public repo, so the minutes are free.
+on:
+  pull_request:
+    paths:
+      - "pi-roam/**"
+      - ".github/workflows/pi-roam.yml"
+  push:
+    branches: [main]
+    paths:
+      - "pi-roam/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: pi-roam
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26.15.1 # Pi Roam 1.11 needs this or later
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm test
+      - run: npm run test:page

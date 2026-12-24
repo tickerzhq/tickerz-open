@@ -6,6 +6,16 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Proofs that notice a wrong program
+
+- [`scripts/proof-mutants.mjs`](scripts/proof-mutants.mjs) makes one small mistake at a time in a Lean file's definitions and checks the file again with its theorems untouched. A mistake that every theorem still accepts is one the proofs cannot see. It works on any Lean file that uses only the core library.
+- On this repo's three proof files 14 of 60 wrong programs got through. One returned another ticker's value as a first print, one refused every file and one never gave a count. The code that runs did none of these, and `scripts/lean-differential.ts` compares it with the model. The theorems had not said so.
+- 12 new results in `Seal.lean`, `Mirror.lean` and `Recount.lean` close 13 of the 14. The last changes no count, and `lean/mutants.json` says why. CI fails on a new one.
+
+### A plugin for Pi Roam
+
+- [`pi-roam/`](pi-roam/README.md) follows a Tickerz number inside [Pi Roam](https://github.com/earendil-works/pi/tree/main/apps/roam). It rebuilds the report's hash and checks the Ed25519 signature before it shows the number, and refuses one that fails. Agents get three tools: make, follow and read.
+
 ### The rows behind a sum
 
 - A signed report can carry the rows its number was summed from, in `parts` on the source read, under the publisher's signature. $LAYOFFS reports signed from Dec 24 2026 carry 53 pairs of jurisdiction code and initial claims. A recount that gets another total now writes `rows` into its file in `disputes/` or `late/`: its own rows with their hash, and `differ`, each row whose value is not the signed one. `differ` is null for a report signed without rows. The rule that decides a co-signature, a dispute or a late recount is unchanged. `test/rows.test.ts` holds it; the code is [`oracle/src/lib/oracle/parts.ts`](oracle/src/lib/oracle/parts.ts).

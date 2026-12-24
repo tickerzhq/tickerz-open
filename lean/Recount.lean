@@ -375,6 +375,56 @@ theorem countWhole_sound (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) 
         exact ⟨s, List.mem_of_mem_take hsm, t, hts, hst⟩
     · simp [hst] at h
 
+/-- tallySigs reaches a signature older than the day whenever the page holds one. -/
+theorem tally_reaches (lo : Int) (l : List Sig) (s : Sig) (hs : s ∈ l) (t : Int) (ht : s.time = some t) (hlt : t < lo) :
+    (tally lo l).2 = true := by
+  induction l with
+  | nil => simp at hs
+  | cons x rest ih =>
+    unfold tally
+    rcases List.mem_cons.mp hs with rfl | hr
+    · simp [ht, hlt]
+    · have := ih hr
+      cases x.time with
+      | none => exact this
+      | some y => by_cases hy : y < lo <;> simp [hy, this]
+
+/-- The whole-day pages give a count when the chain holds a signature older than the day and the cap allows it. -/
+theorem wholePages_complete (k : Nat) (hk : 0 < k) (lo hi : Int) (hd : lo ≤ hi) (fuel : Nat) (sigs : List Sig)
+    (hf : sigs.length < fuel) (ho : ∃ s ∈ sigs, ∃ t, s.time = some t ∧ t < lo) :
+    ∃ n, wholePages k lo hi fuel sigs = .count n := by
+  induction fuel generalizing sigs with
+  | zero => omega
+  | succ fuel ih =>
+    unfold wholePages
+    dsimp only
+    by_cases hr : (tally lo ((sigs.take k).filter (notAfter hi))).2 = true
+    · exact ⟨_, by simp only [hr, ite_true]; rfl⟩
+    · obtain ⟨s, hs, t, ht, hlt⟩ := ho
+      have hnot : s ∉ sigs.take k := fun hm => hr (tally_reaches lo _ s
+        (List.mem_filter.mpr ⟨hm, by simp [notAfter, ht]; omega⟩) t ht hlt)
+      have hdrop : s ∈ sigs.drop k := by
+        have : s ∈ sigs.take k ++ sigs.drop k := by rw [List.take_append_drop]; exact hs
+        exact (List.mem_append.mp this).resolve_left hnot
+      have hlen : k < sigs.length := by
+        have := List.length_pos_of_mem hdrop
+        rw [List.length_drop] at this; omega
+      have hshort : ¬ (sigs.take k).length < k := by rw [List.length_take]; omega
+      obtain ⟨m, hm⟩ := ih (sigs.drop k) (by rw [List.length_drop]; omega) ⟨s, hdrop, t, ht, hlt⟩
+      exact ⟨_, by simp only [hr, hshort, hm, ite_false, Bool.false_eq_true]; rfl⟩
+
+/-- The whole-day read does answer: when it begins at or after the day's end and the chain goes back past the day's
+start, it gives the rule's count. A counter that always refuses passes `countWhole_sound` and fails this. -/
+theorem countWhole_complete (k : Nat) (hk : 0 < k) (lo hi : Int) (hd : lo ≤ hi) (fuel : Nat) (sigs : List Sig)
+    (hs : NewestFirst sigs) (hf : sigs.length < fuel) (hst : startsAfter hi (sigs.take k) = true)
+    (ho : ∃ s ∈ sigs, ∃ t, s.time = some t ∧ t < lo) : countWhole k lo hi fuel sigs = .count (spec lo hi sigs) := by
+  obtain ⟨n, hn⟩ := wholePages_complete k hk lo hi hd fuel sigs hf ho
+  have hc : countWhole k lo hi fuel sigs = .count n := by
+    cases fuel with
+    | zero => omega
+    | succ fuel => simp only [countWhole, hst, ite_true, hn]
+  rw [hc, (countWhole_sound k lo hi fuel sigs hs n hc).1]
+
 /-! ### The co-sign rule (recountAndCosign) -/
 
 inductive Outcome where
