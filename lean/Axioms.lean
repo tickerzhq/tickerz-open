@@ -6,8 +6,12 @@ import Seal
 #print axioms Recount.countPaged_sound
 #print axioms Recount.countPaged_complete
 #print axioms Recount.countPaged_correct
+#print axioms Recount.wholePages_refines
+#print axioms Recount.wholePages_passed_start
+#print axioms Recount.countWhole_sound
 #print axioms Recount.cosign_iff
 #print axioms Recount.cosigned_value_is_count
+#print axioms Recount.cosigned_whole_value_is_count
 #print axioms Mirror.record_grows
 #print axioms Mirror.changed_first_print_fails
 #print axioms Mirror.missing_period_fails

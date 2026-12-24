@@ -2,7 +2,8 @@
 The Solana day count behind $MINTS, and the rule that co-signs it, stated and proved in Lean 4 (core only, no Mathlib).
 
 The code this models:
-  oracle/src/lib/oracle/recount.ts      countSolanaDay: pages newest first, a page of `k` signatures at a time
+  oracle/src/lib/oracle/recount.ts      countSolanaDay: pages newest first, a page of `k` signatures at a time;
+                                        with `whole`, the public recount's read, which refuses part of a day
   oracle/src/lib/indices/fetchers.ts    tallySigs: counts err == null signatures, stops at the first one older than the day
   oracle/src/lib/oracle/cosign.ts       recountAndCosign: co-signs only when the recount equals the signed value
 
@@ -236,6 +237,144 @@ theorem countPaged_correct (k : Nat) (hk : 0 < k) (lo hi : Int) (fuel : Nat) (si
   | none => simp [h] at hsome
   | some n => rw [countPaged_sound k lo hi fuel sigs hs n h]
 
+/-! ### The whole-day read (countSolanaDay with `whole`, the public recount)
+
+The public recount takes a count only from rows that show the entire day was read: the first page opens at or after
+the day's end, and the read passes a signature older than the day's start. A read that begins inside the day
+(a node that is behind) or whose history ends inside it is no count. -/
+
+/-- What the whole-day read answers: a count, or one of the three ways it gives none. -/
+inductive Whole where
+  | count (n : Nat)
+  | cap
+  | startNotAfterDayEnd
+  | historyEndsInsideDay
+  deriving Repr, DecidableEq
+
+/-- The block time of the first timed signature. -/
+def firstTime : List Sig → Option Int
+  | [] => none
+  | s :: rest => match s.time with
+    | some t => some t
+    | none => firstTime rest
+
+/-- The first page opens at or after the day's end. A page with no timed signature does not. -/
+def startsAfter (hi : Int) (pg : List Sig) : Bool :=
+  match firstTime pg with
+  | some t => decide (hi ≤ t)
+  | none => false
+
+/-- The pages of a whole-day read: a short page that has not passed the day's start is no count. -/
+def wholePages (k : Nat) (lo hi : Int) : Nat → List Sig → Whole
+  | 0, _ => .cap
+  | fuel + 1, sigs =>
+    let pg := sigs.take k
+    let r := tally lo (pg.filter (notAfter hi))
+    if r.2 then .count r.1
+    else if pg.length < k then .historyEndsInsideDay
+    else match wholePages k lo hi fuel (sigs.drop k) with
+      | .count m => .count (m + r.1)
+      | e => e
+
+/-- countSolanaDay with `whole`: the check of the first page, then the pages. -/
+def countWhole (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) : Whole :=
+  match fuel with
+  | 0 => .cap
+  | _ + 1 => if startsAfter hi (sigs.take k) then wholePages k lo hi fuel sigs else .startNotAfterDayEnd
+
+/-- A count from the whole-day pages is the count the plain reader gives. -/
+theorem wholePages_refines (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (n : Nat)
+    (h : wholePages k lo hi fuel sigs = .count n) : countPaged k lo hi fuel sigs = some n := by
+  induction fuel generalizing sigs n with
+  | zero => simp [wholePages] at h
+  | succ fuel ih =>
+    unfold wholePages at h
+    unfold countPaged
+    dsimp only at h ⊢
+    by_cases hr : (tally lo ((sigs.take k).filter (notAfter hi))).2 = true
+    · simp only [hr, ↓reduceIte] at h
+      cases h
+      rw [hr]
+      simp only [Bool.true_or, ite_true]
+    · simp only [hr] at h
+      have hr' : (tally lo ((sigs.take k).filter (notAfter hi))).2 = false := by
+        cases hx : (tally lo ((sigs.take k).filter (notAfter hi))).2
+        · rfl
+        · exact absurd hx hr
+      by_cases hl : (sigs.take k).length < k
+      · simp only [hl, ↓reduceIte] at h; cases h
+      · simp only [hl, ↓reduceIte] at h
+        cases hw : wholePages k lo hi fuel (sigs.drop k) with
+        | count m =>
+          rw [hw] at h
+          cases h
+          rw [hr', ih (sigs.drop k) m hw]
+          simp only [Bool.false_or, decide_eq_true_eq, hl, ↓reduceIte, Option.map_some]
+        | cap => rw [hw] at h; cases h
+        | startNotAfterDayEnd => rw [hw] at h; cases h
+        | historyEndsInsideDay => rw [hw] at h; cases h
+
+/-- A count from the whole-day pages passed a signature older than the day's start: the history did not end inside it. -/
+theorem wholePages_passed_start (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (n : Nat)
+    (h : wholePages k lo hi fuel sigs = .count n) : ∃ s ∈ sigs, ∃ t, s.time = some t ∧ t < lo := by
+  induction fuel generalizing sigs n with
+  | zero => simp [wholePages] at h
+  | succ fuel ih =>
+    unfold wholePages at h
+    dsimp only at h
+    by_cases hr : (tally lo ((sigs.take k).filter (notAfter hi))).2 = true
+    · obtain ⟨s, hsm, t, ht, hlt⟩ := tally_reached lo _ hr
+      exact ⟨s, List.mem_of_mem_take (List.mem_filter.mp hsm).1, t, ht, hlt⟩
+    · simp only [hr] at h
+      by_cases hl : (sigs.take k).length < k
+      · simp only [hl, ↓reduceIte] at h; cases h
+      · simp only [hl, ↓reduceIte] at h
+        cases hw : wholePages k lo hi fuel (sigs.drop k) with
+        | count m =>
+          obtain ⟨s, hsm, t, ht, hlt⟩ := ih (sigs.drop k) m hw
+          exact ⟨s, List.mem_of_mem_drop hsm, t, ht, hlt⟩
+        | cap => rw [hw] at h; cases h
+        | startNotAfterDayEnd => rw [hw] at h; cases h
+        | historyEndsInsideDay => rw [hw] at h; cases h
+
+/-- The first timed signature of a list is in it. -/
+theorem firstTime_mem (l : List Sig) (t : Int) (h : firstTime l = some t) : ∃ s ∈ l, s.time = some t := by
+  induction l with
+  | nil => simp [firstTime] at h
+  | cons s rest ih =>
+    unfold firstTime at h
+    cases hs : s.time with
+    | some x =>
+      simp [hs] at h
+      exact ⟨s, List.mem_cons_self, by rw [hs, h]⟩
+    | none =>
+      simp [hs] at h
+      obtain ⟨x, hx, hxt⟩ := ih h
+      exact ⟨x, List.mem_cons_of_mem _ hx, hxt⟩
+
+/-- Soundness of the whole-day read: a count is the rule's count of the whole chain, the read began at a signature at
+or after the day's end, and it passed one older than the day's start. So a read that holds only part of the day is
+never a count. -/
+theorem countWhole_sound (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (hs : NewestFirst sigs) (n : Nat)
+    (h : countWhole k lo hi fuel sigs = .count n) :
+    n = spec lo hi sigs ∧ (∃ s ∈ sigs, ∃ t, s.time = some t ∧ hi ≤ t) ∧ (∃ s ∈ sigs, ∃ t, s.time = some t ∧ t < lo) := by
+  cases fuel with
+  | zero => simp [countWhole] at h
+  | succ fuel =>
+    unfold countWhole at h
+    by_cases hst : startsAfter hi (sigs.take k) = true
+    · simp only [hst, ite_true] at h
+      refine ⟨countPaged_sound k lo hi (fuel + 1) sigs hs n (wholePages_refines k lo hi (fuel + 1) sigs n h), ?_,
+        wholePages_passed_start k lo hi (fuel + 1) sigs n h⟩
+      unfold startsAfter at hst
+      cases hf : firstTime (sigs.take k) with
+      | none => simp [hf] at hst
+      | some t =>
+        simp [hf] at hst
+        obtain ⟨s, hsm, hts⟩ := firstTime_mem _ t hf
+        exact ⟨s, List.mem_of_mem_take hsm, t, hts, hst⟩
+    · simp [hst] at h
+
 /-! ### The co-sign rule (recountAndCosign) -/
 
 inductive Outcome where
@@ -267,5 +406,14 @@ theorem cosigned_value_is_count (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : Lis
   | some n =>
     simp [hc] at h
     rw [← h, countPaged_sound k lo hi fuel sigs hs n hc]; rfl
+
+/-- End to end for the public recount: a co-signed day's signed value is the rule's count of the chain. -/
+theorem cosigned_whole_value_is_count (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (hs : NewestFirst sigs)
+    (signed : String) (n : Nat) (hc : countWhole k lo hi fuel sigs = .count n)
+    (h : decideCosign (some (toString n)) signed = .cosigned) : signed = toString (spec lo hi sigs) := by
+  rw [cosign_iff] at h
+  simp at h
+  rw [← h, (countWhole_sound k lo hi fuel sigs hs n hc).1]
+  rfl
 
 end Recount
