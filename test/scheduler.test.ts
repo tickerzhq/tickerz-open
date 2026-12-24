@@ -197,6 +197,15 @@ await check("a clock started after a gap runs what the gap missed once, and a no
   assert.equal(sent[0].file, "cosign.yml");
 });
 
+await check("a tick that passes while the clock checks for missed jobs still runs", async () => {
+  // 16:51:59: the 16:40 co-sign belongs to the 16:52 tick, and the checks end at 16:52:02.
+  const start = Date.parse("2026-12-24T16:51:59Z");
+  const { clock, sent } = fakeClock(start, undefined, async () => { await clock.sleep(500); return start; });
+  await runClock(clock, 60 * 60_000);
+  assert.equal(sent.filter((x) => x.file === "cosign.yml").length, 1);
+  assert.ok(sent.find((x) => x.file === "cosign.yml")!.at < start + 60_000);
+});
+
 await check("a job that never ran is missed, and one that cannot be read is logged and left alone", async () => {
   const lines: string[] = [];
   const missed = await missedJobs(Date.parse("2026-12-24T17:13:00Z"), async (f) => {

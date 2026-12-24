@@ -94,10 +94,12 @@ export async function runClock(c: Clock, runForMs = RUN_FOR_MS): Promise<{ ticks
       return false;
     }
   };
-  const missed = await missedJobs(c.now(), c.lastRun, c.log);
+  // The first tick is fixed before the check: one passed while GitHub answers still runs, right after it.
+  const start = c.now();
+  const missed = await missedJobs(start, c.lastRun, c.log);
   for (const file of missed) await send(file);
   if (missed.length) c.log(`missed while no clock ran: ${missed.join(", ")}`);
-  for (let tick = nextTick(c.now()); tick <= deadline; tick = nextTick(c.now())) {
+  for (let tick = nextTick(start); tick <= deadline; tick = nextTick(c.now())) {
     await c.sleep(Math.max(0, tick - c.now()));
     const files = due(tick);
     const ok = await Promise.all(files.map(send));
