@@ -11,6 +11,7 @@
 import { readCsoMonths, readEcbMonths, readFiscalMonths, readIndecCpi, readOnsMonths, readSsbMonths } from "./world";
 import { readLengthOfDay, readLichessGames, readMorning, readPawnPledges, readSwpcSunspots } from "./strange";
 import { readBears, readDanishTech, readPledges, readZurichPasses } from "./traces";
+import { readGifts, readLfbAnimals, readNesoFrequency } from "./oddities";
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
@@ -475,6 +476,12 @@ export async function readSource(
       return readBears(f, human);
     case "zurich_passes":
       return readZurichPasses(f, human);
+    case "gift_months":
+      return readGifts(f, human);
+    case "lfb_animals":
+      return readLfbAnimals(f, human);
+    case "neso_frequency":
+      return readNesoFrequency(f, human, ctx.day);
   }
 }
 

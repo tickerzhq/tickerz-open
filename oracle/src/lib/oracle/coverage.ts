@@ -59,6 +59,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   PAWN: {}, CHESS: {}, LONGDAY: {}, MORNING: {}, SUNSPOT: {}, STUCK: {},
   // The second strange numbers batch, the same day.
   DKTECH: {}, PLEDGE: {}, BEARS: {}, STROLL: {},
+  // The third strange numbers batch, the same day.
+  GIFT: {}, RESCUE: {}, WOBBLE: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
@@ -204,6 +206,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   fiscal_month: "agency", ecb_month: "agency", cso_month: "agency", ssb_month: "agency", ons_month: "agency", indec_cpi: "agency",
   sg_pawn: "agency", lichess_games: "publisher", usno_lod: "science", elexon_morning: "publisher", swpc_sunspots: "science",
   energinet_tech: "publisher", my_pledges: "agency", jp_bears: "agency", zurich_passes: "portal",
+  gift_months: "agency", lfb_animals: "portal", neso_frequency: "publisher",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
