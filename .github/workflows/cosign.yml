@@ -39,6 +39,7 @@ jobs:
           path: |
             cosigns
             disputes
+            late
           retention-days: 3
   # The only job that can write. It runs nothing installed: it takes the recount's files and commits them to main.
   commit:
@@ -57,7 +58,7 @@ jobs:
         run: |
           git config user.name "tickerz-open cosign"
           git config user.email "desk@tickerz.com"
-          git add cosigns disputes
+          git add cosigns disputes late
           git diff --cached --quiet && exit 0
           git commit -m "cosign: $(date -u +%F)"
           # Other jobs (prints, forecasts) push to main too: replay this commit on top of theirs, then push.
