@@ -128,7 +128,9 @@ export function judge(series: Series, period: string, pin: Pin, keys: Keys, read
   ) found.add("bad_signature");
   else {
     const r = env.report;
-    v.reported = String(r.value);
+    // A signed value is a whole number written as text. Anything else is not a number to compare, so it is never shown.
+    if (typeof r.value === "string" && /^-?\d+$/.test(r.value)) v.reported = r.value;
+    else found.add("report_unavailable");
     v.decimals = String(r.decimals);
     v.unit = String(r.unit);
     v.reportHash = env.hash;
@@ -140,7 +142,9 @@ export function judge(series: Series, period: string, pin: Pin, keys: Keys, read
     if (r.status !== "final") found.add("still_provisional");
     if (r.settleable !== true) found.add("not_settleable");
     const target = r.finalizes ?? env.hash;
-    const cosigned = (env.cosignatures ?? []).some((c) => keys.cosigners.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
+    // The co-signatures sit outside the signed hash, so they can hold anything.
+    const cosignatures = Array.isArray(env.cosignatures) ? env.cosignatures : [];
+    const cosigned = cosignatures.some((c) => c && keys.cosigners.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
     if (!cosigned) found.add("not_cosigned");
     if (r.finalizes !== null && !finalizesItself(env, read.settlementText)) found.add("cosign_unmatched");
   }
@@ -163,7 +167,7 @@ export function judge(series: Series, period: string, pin: Pin, keys: Keys, read
   const list = (Object.keys(REASONS) as Reason[]).filter((r) => found.has(r));
   v.reason = list[0] ?? "";
   v.also = list.slice(1).join(",");
-  if (list.length === 0) {
+  if (list.length === 0 && v.reported !== "" && v.recounted === v.reported) {
     v.safe = "yes";
     v.value = v.recounted;
   }

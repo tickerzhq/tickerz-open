@@ -3,7 +3,8 @@ b6427ea1f4847d640abdf24dbd6c6f01d7799d59, the one Chainlink's consumer contract 
 @openzeppelin, unchanged, from OpenZeppelin/openzeppelin-contracts v4.8.3 and v5.0.2. Used only by the tests.
 
 Copyright (c) 2018 SmartContract ChainLink Limited SEZC
-Copyright (c) 2016-2023 zOS Global Limited and contributors
+Copyright (c) 2016-2022 zOS Global Limited and contributors (v4.8.3)
+Copyright (c) 2016-2023 zOS Global Limited and contributors (v5.0.2)
 
 The MIT License (MIT)
 

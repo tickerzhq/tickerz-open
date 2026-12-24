@@ -160,6 +160,10 @@ describe("the verdict", () => {
     ["bad_signature when only the signature is by another key, and valid", () => tampered((env) => { env.signature = signHash(recounter, "tickerz-report-v1:", env.hash); }), { reason: "bad_signature", reported: "" }],
     ["not_cosigned for bad bytes under the pinned recount key's name", () => tampered((env) => { env.cosignatures = [{ by: recounter.by, signature: env.signature.signature }]; }), { reason: "not_cosigned", also: "" }],
     ["not_cosigned for a valid co-signature by a key nobody pinned", () => tampered((env) => { env.cosignatures = [signHash(publisher, "tickerz-cosign-v1:", env.hash)]; }), { reason: "not_cosigned", also: "" }],
+    ...[{}, [null], "x", [{}]].map((odd): [string, () => Verdict, Partial<Verdict>] =>
+      [`not_cosigned, and no error, when the co-signatures are ${JSON.stringify(odd)}`, () => tampered((env) => { env.cosignatures = odd as never; }), { reason: "not_cosigned", also: "" }]),
+    ...["", " ", "-6000.0", [], ["-6000"], -6000, null].map((odd): [string, () => Verdict, Partial<Verdict>] =>
+      [`report_unavailable for a signed value that is ${JSON.stringify(odd)}, not a whole number as text`, () => pair({ value: odd as never }, { value: odd as never }), { reason: "report_unavailable", also: "", reported: "", recounted: "-6000" }]),
     ["cosign_unmatched when the co-signature is on another number's report", () => pair({ ticker: "LAYOFFS", period: "2026-01-01", value: "999" }), { reason: "cosign_unmatched", also: "" }],
     ["cosign_unmatched when only the value changed between the two reports", () => pair({ value: "-7000" }), { reason: "cosign_unmatched", also: "" }],
     ["cosign_unmatched when the first report was not provisional", () => pair({ status: "corrected" }), { reason: "cosign_unmatched", also: "" }],

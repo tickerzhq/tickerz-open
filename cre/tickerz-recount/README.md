@@ -4,11 +4,11 @@ A Chainlink CRE workflow that does not take Tickerz's word for a number. Every n
 
 `cre/tickerz-receipt` next door checks the signature and believes the count. This one counts again.
 
-**Status, Dec 23 2026: tested, not deployed.** 119 tests pass, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. Nothing here has run on Chainlink nodes or in the CRE simulator, which needs a Chainlink account. No contract has been deployed. The contract is not audited.
+**Status, Dec 24 2026: tested, not deployed.** 132 tests pass, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. This workflow has not run on Chainlink nodes or in the CRE simulator. `cre/tickerz-receipt` passed in the simulator on Dec 24 2026. No contract has been deployed. The contract is not audited.
 
 ## Run it
 
-You need [Bun](https://bun.sh). One command runs every test, with no network and no account:
+You need [Bun](https://bun.sh) 1.4. With Bun 1.5.0 the SDK's build step stops with an error (`cre/README.md` says which). One command runs every test, with no network and no account:
 
 ```
 cd cre/tickerz-recount && bun install && bun test
@@ -182,7 +182,7 @@ Some records can be counted but not shown: licensed files, or rows about people.
 - Trust moves. Inside the enclave the docs rest on hardware attestation, not on ten nodes counting apart. That is a weaker fit for this check when the source is public, so public sources should stay as they are.
 - A small count can still give a person away. The rule would need a floor below which it refuses.
 
-There is no simulated handler here. The SDK's public test entry (`@chainlink/cre-sdk/test`, 1.25.0) exports a test runtime for ordinary handlers and none for enclave ones, and the documented enclave simulation goes through the CRE simulator, which needs an account.
+There is no simulated handler here. The SDK's public test entry (`@chainlink/cre-sdk/test`, 1.25.0) exports a test runtime for ordinary handlers and none for enclave ones, and the documented enclave simulation goes through the CRE simulator, which this workflow has not run in.
 
 ## Files
 
