@@ -36,8 +36,9 @@ export function formatLevel(def: LevelFormat, v: number | null | undefined, opts
     if (opts.unit === false) return n;
     return `${n} ${Math.abs(v) === 1 ? def.unit[0] : def.unit[1]}`;
   }
+  // "|| 0": a count just under zero is "0", never "-0".
   // A count with set decimals (CO2 in parts per million to two places) keeps them; every other count is whole.
-  const n = def.decimals ? v.toLocaleString("en-US", { minimumFractionDigits: def.decimals, maximumFractionDigits: def.decimals }) : Math.round(v).toLocaleString("en-US");
+  const n = def.decimals ? v.toLocaleString("en-US", { minimumFractionDigits: def.decimals, maximumFractionDigits: def.decimals }) : (Math.round(v) || 0).toLocaleString("en-US");
   if (opts.unit === false) return n;
   return `${n} ${!def.decimals && Math.round(Math.abs(v)) === 1 ? def.unit[0] : def.unit[1]}`;
 }
