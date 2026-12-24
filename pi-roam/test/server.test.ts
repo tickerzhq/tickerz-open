@@ -15,9 +15,14 @@ const JOBS = readFileSync(new URL("./jobs-receipt.json", import.meta.url), "utf8
 
 let k: KindServer<typeof NumberKind>;
 let served = JOBS;
+let asked: string[] = [];
 beforeEach(async () => {
 	served = JOBS;
-	mock.method(globalThis, "fetch", async () => new Response(served));
+	asked = [];
+	mock.method(globalThis, "fetch", async (url: string | URL | Request) => {
+		asked.push(String(url));
+		return new Response(served);
+	});
 	k = await kindServer({ name: numbersPlugin.name, root: ROOT, server: numbersServer }, NumberKind, context);
 });
 afterEach(async () => {
@@ -37,6 +42,18 @@ it("follows a ticker, and keeps the number when a later read is refused", async 
 		await assert.rejects(ref.follow!({ ticker: "JOBS" }, ctx));
 		await assert.rejects(ref.follow!({ ticker: "../board" }, ctx));
 		assert.equal(ref.shown!.value.reading?.value, "-6000");
+	});
+});
+
+it("asks for a dotted ticker, and never for a path", async () => {
+	const ann = await k.person("Ann");
+	const number = await k.thingIn(k.pi);
+	await k.role(k.pi, number, { kind: "person", person: ann.person }, "participant");
+	await k.holding(ann, k.pi, number, async (ref, ctx) => {
+		// The answer is JOBS's receipt, so both reads are refused; only the first may reach the API.
+		await assert.rejects(ref.follow!({ ticker: "mints.grads" }, ctx));
+		await assert.rejects(ref.follow!({ ticker: ".." }, ctx));
+		assert.deepEqual(asked, ["https://tickerz.com/api/indices/mints.grads/receipt"]);
 	});
 });
 

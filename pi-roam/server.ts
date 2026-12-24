@@ -18,7 +18,8 @@ export default defineFacet((host) => {
 				shown: () => kept.value,
 				follow: async ({ ticker }, ctx) => {
 					const name = ticker.trim().replace(/^\$/, "").toUpperCase();
-					if (!/^[A-Z0-9]{1,20}$/.test(name)) {
+					// The alphabet a signed report allows. A dot joins two parts, so a name is never a path.
+					if (name.length > 20 || !/^[A-Z0-9]+(\.[A-Z0-9]+)*$/.test(name)) {
 						throw invalid("args", "tickerz: not a ticker", { message: messages.message("not_found") });
 					}
 					const read = await readNumber(name);
