@@ -7,7 +7,8 @@
  *     published. Every index whose source's terms allow republishing (rights "clean" in rules.ts), plus $MINTS,
  *     counted from the chain: RECOUNTED.
  *   - Recounted in public and made final: tickerz-open counts it again and co-signs; then it is marked final. The
- *     indexes the public cosigner covers: PUBLIC_COSIGNED, every index in RECOUNTED (below).
+ *     indexes the public cosigner covers: PUBLIC_COSIGNED, every index in RECOUNTED but those whose source refuses the
+ *     host the public recount runs on (PUBLIC_RECOUNT_UNREACHED, below).
  *   - Settleable: a market may settle on it. Only a recounted index, with clean rights, a grade above display, nothing
  *     about deaths or violence, no exclusion under OFF_SETTLEMENT or AWAITING_ANNOUNCEMENT, and no rule version still pending.
  *     rules.ts computes it.
@@ -151,19 +152,41 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
 /**
- * The indexes the public recount in tickerz-open (oracle/scripts/cosign.ts) counts again and co-signs: every index in
- * RECOUNTED, since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
- * reader-facing and agent-facing line reads this list, never a count typed into copy (oracleCoverage.test.ts pins it).
+ * Recounted indexes whose source refuses the host the public recount runs on (GitHub's runners), each with the cause
+ * as the end of a sentence. The run still reads each again before it signs, and tickerz-open's cosign.ts still asks on
+ * every run: a co-signature that does arrive is taken and the report made final as for any other (run.ts). Until then
+ * no file is written for it, so it is not called recounted in public, and recountDue.ts does not call it late.
+ *
+ * $STRAPPED (Dec 24 2026): www.fbi.gov answered 403 to every recount run from Dec 10 to Dec 24 2026 (job logs:
+ * nics_http_403), and 200 to the same request from elsewhere. Take the line out once a run there reads the file.
  */
-export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED;
+export const PUBLIC_RECOUNT_UNREACHED: Readonly<Record<string, string>> = {
+  STRAPPED: "the FBI's site refuses the host the public recount runs on",
+};
+
+/**
+ * The indexes the public recount in tickerz-open (oracle/scripts/cosign.ts) counts again and co-signs: every index in
+ * RECOUNTED whose source it can read, since the copy of this recount (scripts/oracle/open-sync.mts --write) merged
+ * there on Dec 8 2026. Every reader-facing and agent-facing line reads this list, never a count typed into copy
+ * (oracleCoverage.test.ts pins it).
+ */
+export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED.filter((t) => !(t in PUBLIC_RECOUNT_UNREACHED));
 
 export const isPublicRecounted = (ticker: string) => PUBLIC_COSIGNED.includes(ticker);
 
 /** Read again by the run and signed; their public recount starts once the tickerz-open cosigner covers them. */
-export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t));
+export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t) && !(t in PUBLIC_RECOUNT_UNREACHED));
 
 /** The line each waiting index carries where it is not yet recounted in public (list_feeds not_recounted_reason). */
 export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is signed; its public recount starts once the recount in tickerz-open covers it";
+
+/**
+ * Why a recounted index is not recounted in public, or null when it is: the one line for an index in
+ * PUBLIC_RECOUNT_UNREACHED, on every page, API and MCP field (oracleCoverage.test.ts pins it), else the waiting line.
+ */
+export const publicRecountGap = (ticker: string): string | null =>
+  ticker in PUBLIC_RECOUNT_UNREACHED ? `Read again from the source before it is signed. ${PUBLIC_RECOUNT_UNREACHED[ticker][0].toUpperCase()}${PUBLIC_RECOUNT_UNREACHED[ticker].slice(1)}`
+    : PUBLIC_RECOUNT_WAITING.includes(ticker) ? PUBLIC_RECOUNT_WAIT_LINE : null;
 
 /** Kept off settlement whatever its rights and grade. */
 export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT || def.ticker in AWAITING_ANNOUNCEMENT;
