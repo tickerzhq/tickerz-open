@@ -1,11 +1,11 @@
 name: clock-watch
 
 # The scheduler's net. clock.yml starts every scheduled job here on time, the daily recount at 16:40 UTC among them,
-# and its only restart was its own `schedule` line, which GitHub runs hours late. On Dec 24 2026 both clock runs were
-# cancelled by 13:58 UTC, nothing restarted the chain, and the 16:40 recount did not start. This job starts clock.yml
+# and its only restart was its own `schedule` line, which GitHub runs hours late. On Dec 24 2026 the running and the queued
+# clock run were cancelled by 13:58 UTC, nothing restarted the chain, and the 16:40 recount did not start on time. This job starts clock.yml
 # again when no run of it is running or queued. It has no schedule of its own: it runs after each uptime, codeql and
-# scorecard run, so after every uptime check (every 15 minutes while the clock ticks, and whenever GitHub's own
-# schedule fires it) and after every push to main. No checkout, no install: it reads the run list and sends one
+# scorecard run, so whenever one of those ends: an uptime check GitHub's own schedule started, or a push to main that
+# changes code. No checkout, no install: it reads the run list and sends one
 # workflow_dispatch with its own token. Two starts at once are safe: clock.yml's concurrency group keeps one clock
 # running and at most one waiting. tickerz.com's hourly watcher names a stopped scheduler from outside GitHub.
 
