@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### A plugin for Pi Roam
+
+- [`pi-roam/`](pi-roam/README.md) follows a Tickerz number inside [Pi Roam](https://github.com/earendil-works/pi/tree/main/apps/roam). It rebuilds the report's hash and checks the Ed25519 signature before it shows the number, and refuses one that fails. Agents get three tools: make, follow and read.
+
 ### The rows behind a sum
 
 - A signed report can carry the rows its number was summed from, in `parts` on the source read, under the publisher's signature. $LAYOFFS reports signed from Dec 24 2026 carry 53 pairs of jurisdiction code and initial claims. A recount that gets another total now writes `rows` into its file in `disputes/` or `late/`: its own rows with their hash, and `differ`, each row whose value is not the signed one. `differ` is null for a report signed without rows. The rule that decides a co-signature, a dispute or a late recount is unchanged. `test/rows.test.ts` holds it; the code is [`oracle/src/lib/oracle/parts.ts`](oracle/src/lib/oracle/parts.ts).

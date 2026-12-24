@@ -1,0 +1,8 @@
+{
+	"$schema": "https://pi.dev/schemas/pi-roam-plugin.schema.json",
+	"name": "tickerz.numbers",
+	"version": "0.1.0",
+	"title": "Tickerz numbers",
+	"description": "Follow a public number from Tickerz. The signature is checked in your Pi before the number is shown.",
+	"icon": "monitoring"
+}

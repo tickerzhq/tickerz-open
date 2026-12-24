@@ -1,0 +1,151 @@
+{
+	"receipt": {
+		"schema": "tickerz-receipt/2",
+		"kind": "print",
+		"subject": { "ticker": "JOBS", "period": "2026-11-01", "cadence": "month" },
+		"value": { "scaled": "-6000", "decimals": 0, "unit": "jobs" },
+		"rule": { "version": 1, "hash": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3" },
+		"vintage": {
+			"status": "final",
+			"first_recorded": {
+				"seal_day": "2026-12-05",
+				"seal_digest_sha256": "d38f26d1d92e633ba07f0792dd2d3488027b27572125359c1420c5898fd862be",
+				"value": -6000
+			},
+			"first_published": {
+				"seal_day": "2026-12-05",
+				"seal_digest_sha256": "d38f26d1d92e633ba07f0792dd2d3488027b27572125359c1420c5898fd862be",
+				"value": -6000
+			},
+			"revisions": 0,
+			"corrects": null,
+			"finalizes": "65a821d5cc3b70ca67a5deca1bd9a69b430930d09297f708bde72f5da05c265a"
+		},
+		"source": {
+			"reads": [
+				{
+					"value": "-6000",
+					"provider": "bls-api",
+					"fetched_at": "2026-12-04T15:10:12.246Z",
+					"snapshot_sha256": "a2735dcd557e613c1a2a3dc44560d8a40e0f27d4047935b6f214e54260939a90"
+				},
+				{
+					"value": "-6000",
+					"provider": "bls-flat-file",
+					"fetched_at": "2026-12-04T15:10:12.246Z",
+					"snapshot_sha256": "91885fef3e38a35d03e10431a19c977663700b943037820de114dc90826f47ec"
+				}
+			],
+			"run_root": null,
+			"recount": null
+		},
+		"proof": {
+			"envelope": {
+				"report": {
+					"kind": "index",
+					"rule": { "hash": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3", "version": 1 },
+					"unit": "jobs",
+					"value": "-6000",
+					"period": "2026-11-01",
+					"schema": "tickerz-report/1",
+					"status": "final",
+					"ticker": "JOBS",
+					"cadence": "month",
+					"sources": [
+						{
+							"value": "-6000",
+							"provider": "bls-api",
+							"fetched_at": "2026-12-04T15:10:12.246Z",
+							"snapshot_sha256": "a2735dcd557e613c1a2a3dc44560d8a40e0f27d4047935b6f214e54260939a90"
+						},
+						{
+							"value": "-6000",
+							"provider": "bls-flat-file",
+							"fetched_at": "2026-12-04T15:10:12.246Z",
+							"snapshot_sha256": "91885fef3e38a35d03e10431a19c977663700b943037820de114dc90826f47ec"
+						}
+					],
+					"corrects": null,
+					"decimals": 0,
+					"agreement": "official",
+					"finalizes": "65a821d5cc3b70ca67a5deca1bd9a69b430930d09297f708bde72f5da05c265a",
+					"publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+					"settleable": true,
+					"period_start": 1793491200,
+					"published_at": "2026-12-05T15:10:13.852Z"
+				},
+				"hash": "fb86980b13c1bb018c26ce6765eb8ad5579870aeb83b7712bb4517aa743d6535",
+				"signature": {
+					"by": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+					"signature": "3a4waaGcogzn5M3rrLMN59BqVq29bfEFprnpmrMYHWqDH8nmNXQRNUGENLbyZ2iCCXvFsPrJfjn2x9n2XCKPB11L"
+				},
+				"cosignatures": [
+					{
+						"by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+						"signature": "2Q1TfRf25PWiaygT4kuPz8HBTRkNTd8cPv9suhswPXbo6azxTkuUkviTqMKcxvyew1vWJqs9Nq3ekg2cfVuy1irg"
+					}
+				]
+			}
+		},
+		"anchors": {
+			"seal": {
+				"day": "2026-12-05",
+				"digest_sha256": "d38f26d1d92e633ba07f0792dd2d3488027b27572125359c1420c5898fd862be",
+				"canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-05\",\"since\":\"2026-12-04T12:40:38.616Z\",\"rows\":[{\"ticker\":\"BOOM\",\"period\":\"2026-11-01\",\"value\":456,\"revisions\":0},{\"ticker\":\"BOTS\",\"period\":\"2026-12-03\",\"value\":608397,\"revisions\":0},{\"ticker\":\"BROKE\",\"period\":\"2026-09-19\",\"value\":5094,\"revisions\":14},{\"ticker\":\"BROKE\",\"period\":\"2026-09-26\",\"value\":5189,\"revisions\":20},{\"ticker\":\"BROKE\",\"period\":\"2026-10-03\",\"value\":5545,\"revisions\":17},{\"ticker\":\"BROKE\",\"period\":\"2026-10-10\",\"value\":5212,\"revisions\":20},{\"ticker\":\"BROKE\",\"period\":\"2026-10-17\",\"value\":5491,\"revisions\":17},{\"ticker\":\"BROKE\",\"period\":\"2026-10-24\",\"value\":5692,\"revisions\":17},{\"ticker\":\"BROKE\",\"period\":\"2026-10-31\",\"value\":5165,\"revisions\":7},{\"ticker\":\"BROKE\",\"period\":\"2026-11-07\",\"value\":5471,\"revisions\":4},{\"ticker\":\"DARKWEB\",\"period\":\"2026-12-01\",\"value\":522389,\"revisions\":0},{\"ticker\":\"DARKWEB\",\"period\":\"2026-12-02\",\"value\":516553,\"revisions\":0},{\"ticker\":\"DARKWEB\",\"period\":\"2026-12-03\",\"value\":517340,\"revisions\":0},{\"ticker\":\"ICE\",\"period\":\"2026-12-03\",\"value\":10136000,\"revisions\":0},{\"ticker\":\"JOBS\",\"period\":\"2026-10-01\",\"value\":144000,\"revisions\":1},{\"ticker\":\"JOBS\",\"period\":\"2026-11-01\",\"value\":-6000,\"revisions\":0},{\"ticker\":\"JUNKER\",\"period\":\"2026-11-01\",\"value\":8645,\"revisions\":0},{\"ticker\":\"KENO\",\"period\":\"2026-11-01\",\"value\":26395272,\"revisions\":0},{\"ticker\":\"MINTS\",\"period\":\"2026-12-04\",\"value\":44120,\"revisions\":0},{\"ticker\":\"MINTS.GRADS\",\"period\":\"2026-12-04\",\"value\":1238,\"revisions\":0},{\"ticker\":\"ROBOCAR\",\"period\":\"2026-11-01\",\"value\":72,\"revisions\":0},{\"ticker\":\"ROCKS\",\"period\":\"2019-01-01\",\"value\":259,\"revisions\":2},{\"ticker\":\"ROCKS\",\"period\":\"2023-01-01\",\"value\":218,\"revisions\":1},{\"ticker\":\"SHELTER\",\"period\":\"2026-12-03\",\"value\":83073,\"revisions\":0},{\"ticker\":\"TAG\",\"period\":\"2026-11-01\",\"value\":4984,\"revisions\":0},{\"ticker\":\"TENTS\",\"period\":\"2026-11-01\",\"value\":10019,\"revisions\":0},{\"ticker\":\"TRENCHES\",\"period\":\"2026-12-04\",\"value\":1571059,\"revisions\":0},{\"ticker\":\"UNDERWATER\",\"period\":\"2026-11-01\",\"value\":8347,\"revisions\":0},{\"ticker\":\"UNEMP\",\"period\":\"2026-11-01\",\"value\":4,\"revisions\":0},{\"ticker\":\"YESNO\",\"period\":\"2026-12-02\",\"value\":832718034,\"revisions\":1},{\"ticker\":\"YESNO\",\"period\":\"2026-12-03\",\"value\":809446007,\"revisions\":0}]}",
+				"ots_proof_base64": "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",
+				"bitcoin_height": 978891
+			},
+			"factory_close": null
+		}
+	},
+	"checked": {
+		"ok": true,
+		"anchored": false,
+		"checks": [
+			{ "id": "shape", "status": "pass", "detail": "print" },
+			{ "id": "report_hash", "status": "pass", "detail": "the hash is the canonical report's SHA-256" },
+			{ "id": "signature", "status": "pass", "detail": "the publisher's Ed25519 signature checks" },
+			{ "id": "pq_signature", "status": "skip", "detail": "no post-quantum signature on this report" },
+			{ "id": "cosignatures", "status": "skip", "detail": "no known co-signer keys given, or none signed" },
+			{ "id": "fields_match", "status": "pass", "detail": "every field equals the signed report's" },
+			{ "id": "sources_match", "status": "pass", "detail": "the source reads are the signed ones" },
+			{ "id": "snapshots", "status": "skip", "detail": "no raw source responses held: only the hashes are shown" },
+			{ "id": "rule_hash", "status": "pass", "detail": "the rule hash is the expected one" },
+			{ "id": "seal_digest", "status": "pass", "detail": "the seal's exact JSON hashes to its digest" },
+			{ "id": "seal_entry", "status": "pass", "detail": "the sealed value equals the receipt's" },
+			{
+				"id": "first_recorded",
+				"status": "pass",
+				"detail": "first_recorded names this seal, its value, and a row never revised"
+			},
+			{ "id": "revisions", "status": "pass", "detail": "the revision count is the seal row's" },
+			{
+				"id": "bitcoin_stamp",
+				"status": "skip",
+				"detail": "the proof names Bitcoin block 978888 and 978891 and 978892; the block is not read offline, so it is not confirmed here"
+			},
+			{
+				"id": "first_published",
+				"status": "pass",
+				"detail": "the number first recorded, and by the earlier daily seals the period was recorded as it came out"
+			},
+			{ "id": "vintage", "status": "pass", "detail": "status final" }
+		],
+		"vintage": "first"
+	},
+	"sealed": { "day": "2026-12-05", "ots_url": "https://tickerz.com/api/indices/proof?day=2026-12-05&format=ots" },
+	"record": { "first_published": -6000, "now": -6000, "revised_on": null },
+	"verify": {
+		"spec": "https://tickerz.com/spec",
+		"keys": "https://tickerz.com/.well-known/tickerz-signer.json",
+		"steps": [
+			"Hash receipt.proof.envelope.report as canonical JSON (keys sorted, no spaces, integers only) with SHA-256. The result is receipt.proof.envelope.hash.",
+			"Check that receipt.proof.envelope.report.publisher and receipt.proof.envelope.signature.by are publisher.address in verify.keys. Then check the signature: Ed25519 over the text tickerz-report-v1: plus that hash's 32 bytes, against that base58 key.",
+			"Check that receipt.subject, receipt.value, receipt.rule, receipt.vintage.status, corrects, finalizes and receipt.source.reads equal the signed report's fields.",
+			"Hash receipt.anchors.seal.canonical_json with SHA-256. The result is receipt.anchors.seal.digest_sha256. Find the row for this period under the ticker (or the index's storage key).",
+			"Read that row. Its revisions count is receipt.vintage.revisions. When that count is 0, the row's value is the number Tickerz first recorded, and receipt.vintage.first_recorded names it with its day. When the row's value, rounded to receipt.value.decimals, differs from receipt.value, the receipt holds a later vintage.",
+			"receipt.vintage.first_published is that same number when the period was recorded as it came out, else null. To check it, read the index's rows in every earlier daily proof (https://tickerz.com/api/indices/proof?day=). There must be some, all for earlier periods. $JOBS, $UNEMP, $CPI, $CORECPI, $PERM and $STRPA leave loaded history out of their proofs, so any proof is enough.",
+			"Check receipt.anchors.seal.ots_proof_base64 against that digest at opentimestamps.org or with the ots client. It names the Bitcoin block that holds the digest."
+		]
+	}
+}
