@@ -2,7 +2,7 @@
 
 Starts this repo's scheduled workflows on time. It runs one of two ways, with the same timetable (`worker.ts`):
 
-- **`clock.yml`, running now.** A GitHub Actions job that needs no token beyond its own `GITHUB_TOKEN`. A `workflow_dispatch` sent with that token always starts a run. `clock.ts` wakes at minutes 7, 22, 37 and 52 and dispatches what is due. After 5 h 40 min it starts the next clock run and exits, inside GitHub's 6-hour job limit. The concurrency group `clock` keeps one clock running. Its own `schedule`, every 6 hours, only restarts the chain if it breaks. The repo is public, so the runner minutes are free. The job installs nothing, so the job that holds `actions: write` runs no installed code.
+- **`clock.yml`, running now.** A GitHub Actions job that needs no token beyond its own `GITHUB_TOKEN`. A `workflow_dispatch` sent with that token always starts a run. `clock.ts` wakes at minutes 7, 22, 37 and 52 and dispatches what is due. After 5 h 40 min it starts the next clock run and exits, inside GitHub's 6-hour job limit. The concurrency group `clock` keeps one clock running. Its own `schedule`, every hour, only restarts the chain if it breaks, and a clock that starts after a gap first runs the daily jobs the gap missed. To stop it on purpose, disable the workflow: a cancelled run comes back. The repo is public, so the runner minutes are free. The job installs nothing, so the job that holds `actions: write` runs no installed code.
 - **A Cloudflare Worker, optional.** It does the same from outside GitHub, so it keeps working if GitHub Actions itself is down. It needs a GitHub token and a Cloudflare account: see "Set it up" below.
 
 ## Why

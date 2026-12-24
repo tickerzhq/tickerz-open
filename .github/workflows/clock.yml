@@ -2,12 +2,15 @@ name: clock
 
 # Starts the scheduled workflows on time. GitHub runs `schedule` events hours late, but a workflow_dispatch sent with the
 # job's own GITHUB_TOKEN always starts a run. scheduler/clock.ts wakes at minutes 7, 22, 37 and 52, dispatches what is
-# due (uptime.yml every time, each daily job at its cron time), and after 5 h 40 min starts the next clock run.
-# The schedule below only restarts the chain if it ever breaks; with the chain running, that run waits its turn.
+# due (uptime.yml every time, each daily job at its cron time), and after 5 h 40 min starts the next clock run. A run that
+# starts after a gap first dispatches the daily jobs the gap missed.
+# The schedule below only restarts the chain if it ever breaks; with the chain running, that run waits its turn. Every
+# hour, because GitHub starts it late: on Dec 24 2026 the 12:11 one started at 13:42. To stop the clock on purpose,
+# disable this workflow: a cancelled run comes back.
 on:
   workflow_dispatch:
   schedule:
-    - cron: "11 */6 * * *"
+    - cron: "11 * * * *"
 
 permissions:
   contents: read
