@@ -151,16 +151,27 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
 /**
+ * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
+ * and no other official copy of the number exists. The reason each carries where it is shown as not recounted in public.
+ * $STRAPPED: fbi.gov answered 403 to all 12 recount runs on file from Dec 13 to 24 2026 (GitHub's runners; the job runs more than once a day), and 200 to the
+ * oracle run. The FBI publishes the month/year table as that PDF only. Nothing goes around a refusal; when the source
+ * answers the recount again, the line here goes and the index is co-signed like the rest.
+ */
+export const PUBLIC_RECOUNT_REFUSED: Readonly<Record<string, string>> = {
+  STRAPPED: "Read again before it is signed; the FBI's site refuses the public recount, so it is not made final",
+};
+
+/**
  * The indexes the public recount in tickerz-open (oracle/scripts/cosign.ts) counts again and co-signs: every index in
- * RECOUNTED, since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
+ * RECOUNTED whose source answers it (not in PUBLIC_RECOUNT_REFUSED), since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
  * reader-facing and agent-facing line reads this list, never a count typed into copy (oracleCoverage.test.ts pins it).
  */
-export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED;
+export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED.filter((t) => !(t in PUBLIC_RECOUNT_REFUSED));
 
 export const isPublicRecounted = (ticker: string) => PUBLIC_COSIGNED.includes(ticker);
 
 /** Read again by the run and signed; their public recount starts once the tickerz-open cosigner covers them. */
-export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t));
+export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t) && !(t in PUBLIC_RECOUNT_REFUSED));
 
 /** The line each waiting index carries where it is not yet recounted in public (list_feeds not_recounted_reason). */
 export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is signed; its public recount starts once the recount in tickerz-open covers it";
