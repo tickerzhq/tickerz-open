@@ -108,6 +108,11 @@ export function judge(code, output, lines) {
   return "noticed";
 }
 
+/** The exit code: with a known list, even an empty one, a survivor it does not explain or an entry that is stale fails. */
+export function exitCode(known, unexplained, stale) {
+  return known && (unexplained || stale) ? 1 : 0;
+}
+
 function lean(file, cwd, limit) {
   return new Promise((resolve, reject) => {
     const p = spawn("lean", [file], { cwd });
@@ -122,7 +127,7 @@ function lean(file, cwd, limit) {
 
 async function main(argv) {
   const files = [];
-  let known = {};
+  let known = null;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === "--known") known = JSON.parse(readFileSync(argv[++i], "utf8"));
     else files.push(argv[i]);
@@ -154,18 +159,18 @@ async function main(argv) {
       for (const m of all.filter((x) => x.verdict === "survives")) {
         const key = `${path.basename(file)} ${m.name}: ${m.now}`;
         used.add(key);
-        if (!known[key]) unexplained++;
-        console.log(`  SURVIVES line ${m.line}, ${m.name}\n    was ${m.was}\n    now ${m.now}${known[key] ? `\n    why ${known[key]}` : ""}`);
+        if (!known?.[key]) unexplained++;
+        console.log(`  SURVIVES line ${m.line}, ${m.name}\n    was ${m.was}\n    now ${m.now}${known?.[key] ? `\n    why ${known[key]}` : ""}`);
       }
     }
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
-  if (!Object.keys(known).length) return 0;
+  if (!known) return exitCode(known, unexplained, 0);
   const stale = Object.keys(known).filter((k) => !used.has(k) && files.some((f) => k.startsWith(path.basename(f) + " ")));
   for (const k of stale) console.log(`stale: ${k} no longer survives, take it out`);
   if (unexplained) console.log(`${unexplained} survivors are not explained`);
-  return unexplained || stale.length ? 1 : 0;
+  return exitCode(known, unexplained, stale.length);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) process.exitCode = await main(process.argv.slice(2));

@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 // @ts-expect-error plain JavaScript, no types
-import { blank, definitions, judge, mutants } from "../scripts/proof-mutants.mjs";
+import { blank, definitions, exitCode, judge, mutants } from "../scripts/proof-mutants.mjs";
 
 let passed = 0;
 const check = (name: string, f: () => void) => { f(); passed++; };
@@ -44,5 +44,11 @@ check("an error inside the changed definition is not valid Lean, one after it is
   assert.equal(judge(1, "m.lean:3:7: error: type mismatch", [2, 4]), "invalid");
   assert.equal(judge(1, "m.lean:9:2: error: unsolved goals", [2, 4]), "noticed");
   assert.equal(judge(124, "", [2, 4]), "noticed");
+});
+check("an empty known list still fails on a survivor; no list only reports", () => {
+  assert.equal(exitCode({}, 1, 0), 1);
+  assert.equal(exitCode({}, 0, 0), 0);
+  assert.equal(exitCode({ "a": "why" }, 0, 1), 1);
+  assert.equal(exitCode(null, 1, 0), 0);
 });
 console.log(`${passed} passed`);
