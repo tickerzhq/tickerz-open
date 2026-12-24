@@ -1,3 +1,6 @@
-# CRE project settings. The workflow reads HTTPS only, so it needs no chain RPC to simulate.
+# CRE project settings. The workflow reads HTTPS only and writes nothing onchain.
+# CRE CLI 1.43.0 still refuses to simulate a target with no RPC, so one public testnet RPC is listed.
 staging-settings:
-  rpcs: []
+  rpcs:
+    - chain-name: ethereum-testnet-sepolia
+      url: https://ethereum-sepolia-rpc.publicnode.com

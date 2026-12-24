@@ -29,7 +29,7 @@ The keys come from the config, not from tickerz.com at run time. A changed serve
 
 ## Run it
 
-You need Bun. From this folder:
+You need Bun 1.4. With Bun 1.5.0 the tests pass, but `cre-compile` in `@chainlink/cre-sdk` 1.25.0 stops with "Refusing to overwrite input file", so the build and the simulator fail. From this folder:
 
 ```
 cd cre/tickerz-receipt
@@ -47,7 +47,16 @@ cd cre
 cre workflow simulate tickerz-receipt --target staging-settings --non-interactive --trigger-index 0
 ```
 
-Status on Dec 14 2026: the tests pass and the WASM builds (`@chainlink/cre-sdk` 1.25.0, Javy 8.1.0). The simulator run is not done yet, because it needs a Chainlink account and Tickerz does not open one without the founder's word. The test output below is real.
+Status on Dec 24 2026: the simulator run passes (CRE CLI 1.43.0, Bun 1.4.5, `@chainlink/cre-sdk` 1.25.0). It made the real HTTPS call to tickerz.com and returned the same reading as the saved report. Nothing is deployed, and the account has no deploy access. Its output, run Dec 24 2026:
+
+```
+✓ Workflow compiled
+[SIMULATION] Running trigger trigger=cron-trigger@1.0.0
+[USER LOG] verified $JOBS 2026-11-01: -6000 (decimals 0) jobs, report fb86980b13c1bb018c26ce6765eb8ad5579870aeb83b7712bb4517aa743d6535
+✓ Workflow Simulation Result:
+```
+
+The test output below is from Dec 14 2026.
 
 ```
 bun test v1.4.4

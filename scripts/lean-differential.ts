@@ -99,23 +99,36 @@ async function recountCases(cases: number): Promise<number> {
     inputs.push({ seed, sigs, maxPages });
   }
 
-  const run = spawnSync(MODEL, [], { input: inputs.map((c) => line(c.sigs, c.maxPages)).join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 28 });
+  // Each case twice: the plain reader, and the whole-day read the public recount uses (`whole`).
+  const modes = [false, true];
+  const run = spawnSync(MODEL, [], { input: inputs.flatMap((c) => modes.map((whole) => (whole ? "whole " : "") + line(c.sigs, c.maxPages))).join("\n") + "\n", encoding: "utf8", maxBuffer: 1 << 28 });
   assert.equal(run.status, 0, `the Lean model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
   const lean = run.stdout.trim().split("\n");
-  assert.equal(lean.length, inputs.length, "the Lean model answered a different number of cases");
+  assert.equal(lean.length, inputs.length * modes.length, "the Lean model answered a different number of cases");
 
   let counted = 0;
   let capped = 0;
+  const whole = { counted: 0, capped: 0, start: 0, ends: 0 };
   for (const [i, c] of inputs.entries()) {
-    const ts = await countSolanaDay(RPC, "acct", DAY, { fetchImpl: fakeRpc(c.sigs), delayMs: 0, retryMs: 0, maxPages: c.maxPages });
-    const tsAnswer = ts.value == null ? (ts.error === "page_cap" ? "cap" : `error ${ts.error}`) : String(ts.value);
-    assert.equal(tsAnswer, lean[i], `seed ${c.seed}: TypeScript ${tsAnswer}, Lean ${lean[i]} (${c.sigs.length} signatures, ${c.maxPages} pages)`);
-    if (tsAnswer === "cap") capped++;
-    else counted++;
+    for (const [m, isWhole] of modes.entries()) {
+      const ts = await countSolanaDay(RPC, "acct", DAY, { fetchImpl: fakeRpc(c.sigs), delayMs: 0, retryMs: 0, maxPages: c.maxPages, whole: isWhole });
+      const tsAnswer = ts.value == null ? (ts.error === "page_cap" ? "cap" : `error ${ts.error}`) : String(ts.value);
+      const leanAnswer = lean[i * modes.length + m];
+      assert.equal(tsAnswer, leanAnswer, `seed ${c.seed}${isWhole ? ", whole" : ""}: TypeScript ${tsAnswer}, Lean ${leanAnswer} (${c.sigs.length} signatures, ${c.maxPages} pages)`);
+      if (!isWhole) {
+        if (tsAnswer === "cap") capped++;
+        else counted++;
+      } else if (tsAnswer === "cap") whole.capped++;
+      else if (tsAnswer === "error start_not_after_day_end") whole.start++;
+      else if (tsAnswer === "error history_ends_inside_day") whole.ends++;
+      else whole.counted++;
+    }
   }
   assert.ok(counted > 0 && capped > 0, "the cases must cover both a count and the page cap");
+  assert.ok(whole.counted > 0 && whole.capped > 0 && whole.start > 0 && whole.ends > 0, `the whole-day cases must cover a count and each refusal: ${JSON.stringify(whole)}`);
   console.log(`ok ${counted} counts and ${capped} page caps agree between countSolanaDay and lean/Recount.lean`);
-  return inputs.length;
+  console.log(`ok whole-day read: ${whole.counted} counts, ${whole.start} that start inside the day, ${whole.ends} that end inside it and ${whole.capped} page caps agree`);
+  return inputs.length * modes.length;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
