@@ -53,10 +53,13 @@ export function clockTime(minutes: number): string {
   return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 }
 
+/** "1 minute", "10 minutes". */
+export const minuteCount = (n: number): string => `${n} ${n === 1 ? "minute" : "minutes"}`;
+
 /** A gap between two clock times in whole minutes: "8 minutes later", "1 minute earlier", "no change". */
 export function minutesApart(d: number): string {
   const n = Math.round(Math.abs(d));
-  return n === 0 ? "no change" : `${n} ${n === 1 ? "minute" : "minutes"} ${d > 0 ? "later" : "earlier"}`;
+  return n === 0 ? "no change" : `${minuteCount(n)} ${d > 0 ? "later" : "earlier"}`;
 }
 
 /** A source's credit for one period. A licence that asks for the year of the data writes it [year]; it is the period's own year, or this year with no period. */

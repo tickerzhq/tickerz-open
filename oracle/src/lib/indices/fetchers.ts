@@ -10,6 +10,7 @@
  */
 import { readCsoMonths, readEcbMonths, readFiscalMonths, readIndecCpi, readOnsMonths, readSsbMonths } from "./world";
 import { readLengthOfDay, readLichessGames, readMorning, readPawnPledges, readSwpcSunspots } from "./strange";
+import { readBears, readDanishTech, readPledges, readZurichPasses } from "./traces";
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
@@ -466,6 +467,14 @@ export async function readSource(
       return readMorning(f, human);
     case "swpc_sunspots":
       return readSwpcSunspots(f, human);
+    case "energinet_tech":
+      return readDanishTech(f, human);
+    case "my_pledges":
+      return readPledges(f, human);
+    case "jp_bears":
+      return readBears(f, human);
+    case "zurich_passes":
+      return readZurichPasses(f, human);
   }
 }
 
