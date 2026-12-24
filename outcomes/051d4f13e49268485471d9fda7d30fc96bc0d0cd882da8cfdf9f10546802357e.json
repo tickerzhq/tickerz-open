@@ -1,0 +1,22 @@
+{
+  "report_hash": "051d4f13e49268485471d9fda7d30fc96bc0d0cd882da8cfdf9f10546802357e",
+  "ticker": "BIGQUAKE",
+  "period": "2026-11-01",
+  "signed": "161",
+  "recounted": "162",
+  "signed_at": "2026-12-09T15:35:48Z",
+  "recounted_at": "2026-12-10T06:25:19.113Z",
+  "outcome": "late",
+  "revision": "supported",
+  "decided_at": "2026-12-24",
+  "summary": "The recount read the catalogue 14 hours after signing, past the 6 hour limit. The US Geological Survey kept changing November: the daily proofs hold nine changes after the first count, eight of them after the recount.",
+  "evidence": [
+    "Signed 161 on Dec 9 at 15:35 UTC; the recount read 162 on Dec 10 at 06:25 UTC (the signed report and disputes/051d4f13e49268485471d9fda7d30fc96bc0d0cd882da8cfdf9f10546802357e.json).",
+    "tickerz-open daily-proofs/: 161 first in the Dec 8 proof, 162 in the Dec 10 proof, 161 again in the Dec 11 proof, then 160, 158, 157, 156, 155, 154 and 156 by the Dec 23 proof.",
+    "The same recount code read 156 on 2026-12-24 at 13:16 UTC (USGS ComCat, FDSN event count service)."
+  ],
+  "label": "Recounted late",
+  "revision_words": "The daily proofs hold a change after signing. The publisher's earlier file cannot be read back.",
+  "report_after": "The report stays provisional and no market settles on it.",
+  "dispute": "disputes/051d4f13e49268485471d9fda7d30fc96bc0d0cd882da8cfdf9f10546802357e.json"
+}

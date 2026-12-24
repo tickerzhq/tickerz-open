@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Dispute outcomes and the late recount
+
+- Every dispute in `disputes/` now has a written answer in [`outcomes/`](outcomes/README.md): the signed number, the recount's number, both times, the outcome and the evidence. All nine on file on Dec 24 2026 were read 14 to 115 hours after signing and are answered as recounted late.
+- The recount is in time for 6 hours after signing, 2 for an hourly print. Past that, a different count is written to [`late/`](late/README.md) with both numbers and both times, and is not a dispute: the source may have changed since the number was signed. The same count co-signs at any age, and a Solana count is never late. [`lean/Recount.lean`](lean/README.md) proves that a recount past its limit never files a dispute about a number it counted. `test/outcomes.test.ts` holds the rule and fails when a dispute more than 7 days old has no outcome.
+
 ### A recount on every node
 
 - [`cre/tickerz-recount`](cre/tickerz-recount/README.md) is a Chainlink CRE workflow in which each node counts the publisher's own file and compares it with the signed report. It gives a value only when everything agrees, otherwise a named refusal. On saved files it gives -6000 for $JOBS November 2026 and refuses $BIGQUAKE November 2026, signed as 161 and counted as 156 on Dec 23 2026. Tested with simulated nodes, not deployed.

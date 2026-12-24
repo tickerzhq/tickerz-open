@@ -5,7 +5,7 @@ The code this models:
   oracle/src/lib/oracle/recount.ts      countSolanaDay: pages newest first, a page of `k` signatures at a time;
                                         with `whole`, the public recount's read, which refuses part of a day
   oracle/src/lib/indices/fetchers.ts    tallySigs: counts err == null signatures, stops at the first one older than the day
-  oracle/src/lib/oracle/cosign.ts       recountAndCosign: co-signs only when the recount equals the signed value
+  oracle/src/lib/oracle/cosign.ts       recountAndCosign: co-signs only when the recount equals the signed value; another count is a dispute in time and a late recount past the limit (late.ts)
 
 lean/Differential.ts runs the TypeScript and this model on the same generated chains and checks they agree.
 -/
@@ -380,25 +380,44 @@ theorem countWhole_sound (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) 
 inductive Outcome where
   | cosigned
   | dispute
+  | late
   deriving Repr, DecidableEq
 
-/-- After the envelope verifies: co-sign when the recount is a value equal to the signed one, else a dispute. -/
-def decideCosign (recounted : Option String) (signed : String) : Outcome :=
+/-- After the envelope verifies (late.ts `decideRecount`): co-sign when the recount is a value equal to the signed
+one. Another value is a dispute when the recount ran in time, and a late recount when it ran past its limit on a
+source that moves (`late`). No count at all is a dispute here, and the job writes nothing for it. -/
+def decideCosign (recounted : Option String) (signed : String) (late : Bool) : Outcome :=
   match recounted with
-  | some v => if v = signed then .cosigned else .dispute
+  | some v => if v = signed then .cosigned else if late then .late else .dispute
   | none => .dispute
 
-/-- The recount co-signs a report if and only if it counted exactly the signed value. -/
-theorem cosign_iff (recounted : Option String) (signed : String) :
-    decideCosign recounted signed = .cosigned ↔ recounted = some signed := by
+/-- The recount co-signs a report if and only if it counted exactly the signed value, in time or late. -/
+theorem cosign_iff (recounted : Option String) (signed : String) (late : Bool) :
+    decideCosign recounted signed late = .cosigned ↔ recounted = some signed := by
   cases recounted with
   | none => simp [decideCosign]
-  | some v => by_cases h : v = signed <;> simp [decideCosign, h]
+  | some v => by_cases h : v = signed <;> cases late <;> simp [decideCosign, h]
+
+/-- A recount past its limit never files a dispute about a number it counted. -/
+theorem late_never_disputes (v signed : String) : decideCosign (some v) signed true ≠ .dispute := by
+  by_cases h : v = signed <;> simp [decideCosign, h]
+
+/-- In time, the rule is the one it always was: any other count is a dispute. -/
+theorem in_time_other_count_disputes (v signed : String) (h : v ≠ signed) :
+    decideCosign (some v) signed false = .dispute := by
+  simp [decideCosign, h]
+
+/-- A late recount is written only past the limit, and only for a count that differs from the signed value. -/
+theorem late_iff (recounted : Option String) (signed : String) (late : Bool) :
+    decideCosign recounted signed late = .late ↔ late = true ∧ ∃ v, recounted = some v ∧ v ≠ signed := by
+  cases recounted with
+  | none => simp [decideCosign]
+  | some v => by_cases h : v = signed <;> cases late <;> simp [decideCosign, h]
 
 /-- End to end for $MINTS: on a newest-first chain, a co-signed day's signed value is the rule's count of the chain. -/
 theorem cosigned_value_is_count (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (hs : NewestFirst sigs)
-    (signed : String)
-    (h : decideCosign ((countPaged k lo hi fuel sigs).map toString) signed = .cosigned) :
+    (signed : String) (late : Bool)
+    (h : decideCosign ((countPaged k lo hi fuel sigs).map toString) signed late = .cosigned) :
     signed = toString (spec lo hi sigs) := by
   rw [cosign_iff] at h
   cases hc : countPaged k lo hi fuel sigs with
@@ -410,7 +429,7 @@ theorem cosigned_value_is_count (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : Lis
 /-- End to end for the public recount: a co-signed day's signed value is the rule's count of the chain. -/
 theorem cosigned_whole_value_is_count (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (hs : NewestFirst sigs)
     (signed : String) (n : Nat) (hc : countWhole k lo hi fuel sigs = .count n)
-    (h : decideCosign (some (toString n)) signed = .cosigned) : signed = toString (spec lo hi sigs) := by
+    (late : Bool) (h : decideCosign (some (toString n)) signed late = .cosigned) : signed = toString (spec lo hi sigs) := by
   rw [cosign_iff] at h
   simp at h
   rw [← h, (countWhole_sound k lo hi fuel sigs hs n hc).1]

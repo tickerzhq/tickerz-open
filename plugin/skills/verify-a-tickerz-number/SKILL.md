@@ -31,7 +31,7 @@ Use MCP `number` with `question` for a reading. Use MCP `check_number` with `cla
 
 Use MCP `signed_numbers` with `ticker` and optional `limit`. It covers recent reports. Match the ticker, period and `report_hash` to the envelope's `hash`. If the row is missing, say the recount is unknown. Never borrow the latest status for an older report.
 
-- `report.status` can stay `provisional` while `recount_status` is `signed`, `recounted` or `disputed`. Report any dispute and link `dispute_url`. Keep the published and recounted values separate. A disputed report cannot settle.
+- `report.status` can stay `provisional` while `recount_status` is `signed`, `recounted`, `disputed` or `late`. Report any dispute and link `dispute_url`. `late` means the recount read the source more than 6 hours after signing and got another count: say so, give `dispute_outcome.summary` when it is there, and do not call it a dispute. Keep the published and recounted values separate. A disputed report or one recounted late cannot settle.
 - A co-signature or an elapsed dispute window alone cannot make a report final. Look for a signed `final` report or the standing `corrected` report. Check its co-signature and follow `finalizes` or `corrects` to the report it replaces. Settlement also requires `report.settleable` under the applicable rule.
 - Where public recounting applies, run `npm run recount -- TICKER YYYY-MM-DD` in tickerz-open. Report a failed source read separately from a different count. A report signed from the record alone (`agreement: "record"`) has no public recount.
 

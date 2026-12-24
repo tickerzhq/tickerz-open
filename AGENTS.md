@@ -45,7 +45,7 @@ Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run the
 - `source-snapshots.yml`, 03:23 UTC: reads three CC0 city datasets and commits unsigned counts under `snapshots/`. Run `node scripts/source-snapshots.ts verify` with Node 24 to check the archive offline. Never edit the dated files by hand.
 - `sdk-drift.yml`, 06:41 UTC: runs `node cli/codegen/gen.mjs --drift` (one read of tickerz.com/openapi.json) and keeps one issue labelled `sdk-drift` open while `cli/openapi.json` differs from it. It pushes nothing.
 - `forecast.yml`, 14:10 UTC: runs `models/forecast.py` and commits `forecasts/`.
-- `cosign.yml`, 16:40 UTC: runs `oracle/scripts/cosign.ts` and commits `cosigns/` and `disputes/`.
+- `cosign.yml`, 16:40 UTC: runs `oracle/scripts/cosign.ts` and commits `cosigns/`, `disputes/` and `late/`.
 
 GitHub starts these `schedule` runs hours late, or drops them: in the two weeks to Dec 15 2026, uptime.yml ran 27 times of 1,344, and the daily jobs started a median of 7 to 8 hours late. `clock.yml` starts each one on time with `workflow_dispatch`, which its own GITHUB_TOKEN may send: `scheduler/clock.ts` ticks every 15 minutes for 5 h 40 min, then starts the next clock run. `scheduler/worker.ts` holds the timetable, and can also run as a Cloudflare Worker. Each job is safe to run twice. `test/scheduler.test.ts` fails if a workflow's cron changes without `scheduler/worker.ts`.
 
@@ -57,7 +57,8 @@ There are no releases and nothing deploys from here; only main is supported. The
 
 ## Gotchas
 
-- Never edit by hand: `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
+- Never edit by hand: `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `late/*.json`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
+- `outcomes/*.json` are Tickerz's answers to the disputes. They are copied from production with `oracle/`, never written here. `test/outcomes.test.ts` fails when a dispute more than 7 days old has none.
 - `python3 models/forecast.py --dry` reads tickerz.com and rewrites `forecasts/latest.json` (and `shadow.json`). Discard that change before committing.
 - `skills/` is the source of the agent skills. `plugin/skills/` is a copy, because Claude Code refuses a plugin path or symlink that leads outside the plugin folder: after any change to `skills/`, run `npx tsx scripts/sync-plugin-skills.ts`. `test/skills.test.ts` fails while the two differ.
 - `cookbook/` recipes use only the public, keyless API and MCP server. A recipe that calls an LLM reads the reader's key from the environment and is only parsed in tests, never run. Sample output in a recipe README is real output, labelled with the day it was run.

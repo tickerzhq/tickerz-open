@@ -33,7 +33,7 @@ python3 models/test_bandit.py
 
 Please open an issue first for anything larger, and for anything in `oracle/`: that folder is copied from Tickerz's production code so that what co-signs is exactly what produced the number, so a change there has to land in both places.
 
-These are written by scheduled jobs and are not edited by hand: `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `forecasts/` and `floor/*.json`. A pull request that changes them will be closed.
+These are written by scheduled jobs and are not edited by hand: `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `late/`, `forecasts/` and `floor/*.json`. A pull request that changes them will be closed.
 
 ## How
 
