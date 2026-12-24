@@ -9,7 +9,7 @@
  * papers lowered long-term confidence in structured lattices) leaves the other standing.
  *
  * The library is @noble/post-quantum (pinned, pure TypeScript, no Node imports), so the browser check on /signed and
- * the server share this file. Its README (0.7.1) says it was self-audited at 0.6.1 in Apr 2026 and has no independent
+ * the server share this file. Its README (0.8.0) says it was self-audited at 0.6.1 in Apr 2026 and has no independent
  * audit yet; Ed25519 stays the signature a contract relies on until that changes.
  *
  * The secret is a 32 byte seed (FIPS 204 keygen input xi), base64, in ORACLE_MLDSA_SEED (Vercel production, sensitive;
