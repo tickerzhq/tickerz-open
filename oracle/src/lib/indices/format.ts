@@ -6,16 +6,25 @@
 /** What a formatter reads of an index definition: the same shape as Pick<IndexDef, "format" | "unit">. */
 export type LevelFormat = { format: "count" | "usd" | "percent"; unit: [string, string]; decimals?: number; scale?: Scale };
 
+const NUMBERS = new Map<string, Intl.NumberFormat>();
+/** v.toLocaleString("en-US", ...) with the formatter kept: making one takes most of the time, and a board makes thousands. */
+function grouped(v: number, min: number, max: number): string {
+  const key = `${min} ${max}`;
+  let f = NUMBERS.get(key);
+  if (!f) NUMBERS.set(key, (f = new Intl.NumberFormat("en-US", { minimumFractionDigits: min, maximumFractionDigits: max })));
+  return f.format(v);
+}
+
 /** A level in full, for settlement: "9,782 views", "$4,434,237.23". Never abbreviated. */
 export function formatExact(def: LevelFormat, v: number | null | undefined): string {
   if (v == null || !Number.isFinite(v)) return "no reading";
   // Cents, and down to the millionth USDC settles in when the level is under a dollar (the machine wage).
-  if (def.format === "usd") return `$${v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: Math.abs(v) > 0 && Math.abs(v) < 1 ? 6 : 2 })}`;
+  if (def.format === "usd") return `$${grouped(v, 2, Math.abs(v) > 0 && Math.abs(v) < 1 ? 6 : 2)}`;
   if (def.format === "percent") {
-    const n = v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const n = grouped(v, 1, 1);
     return `${n} ${Math.abs(v) === 1 ? def.unit[0] : def.unit[1]}`;
   }
-  const n = v.toLocaleString("en-US", { minimumFractionDigits: def.decimals ?? 0, maximumFractionDigits: def.decimals ?? 2 });
+  const n = grouped(v, def.decimals ?? 0, def.decimals ?? 2);
   return `${n} ${Math.abs(v) === 1 ? def.unit[0] : def.unit[1]}`;
 }
 
@@ -32,13 +41,13 @@ export function formatLevel(def: LevelFormat, v: number | null | undefined, opts
     return `$${s}`;
   }
   if (def.format === "percent") {
-    const n = v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const n = grouped(v, 1, 1);
     if (opts.unit === false) return n;
     return `${n} ${Math.abs(v) === 1 ? def.unit[0] : def.unit[1]}`;
   }
   // "|| 0": a count just under zero is "0", never "-0".
   // A count with set decimals (CO2 in parts per million to two places) keeps them; every other count is whole.
-  const n = def.decimals ? v.toLocaleString("en-US", { minimumFractionDigits: def.decimals, maximumFractionDigits: def.decimals }) : (Math.round(v) || 0).toLocaleString("en-US");
+  const n = def.decimals ? grouped(v, def.decimals, def.decimals) : grouped(Math.round(v) || 0, 0, 0);
   if (opts.unit === false) return n;
   return `${n} ${!def.decimals && Math.round(Math.abs(v)) === 1 ? def.unit[0] : def.unit[1]}`;
 }

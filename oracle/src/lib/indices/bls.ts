@@ -47,9 +47,10 @@ export function monthLabel(period: string): string {
 
 /** The first of the month `n` months from `period` (YYYY-MM-01). */
 export function addMonths(period: string, n: number): string {
-  const [y, m] = period.split("-").map(Number);
-  const dt = new Date(Date.UTC(y, m - 1 + n, 1));
-  return `${dt.getUTCFullYear()}-${String(dt.getUTCMonth() + 1).padStart(2, "0")}-01`;
+  // Counted in months, with no Date and no arrays: scoring asks this millions of times.
+  const at = Number(period.slice(0, 4)) * 12 + Number(period.slice(5, 7)) - 1 + n;
+  const m = (at % 12) + 1;
+  return `${Math.floor(at / 12)}-${m < 10 ? "0" : ""}${m}-01`;
 }
 
 /** The first of the UTC month containing `now`. */
