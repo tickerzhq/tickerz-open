@@ -163,6 +163,14 @@ export type SourceKind =
   | { kind: "jp_bears"; from: string }
   | { kind: "zurich_passes"; from: string; lagDays: number }
   /**
+   * The third strange numbers batch (oddities.ts, Dec 24 2026), one reader each. gift_months: gifts to reduce the US
+   * public debt. lfb_animals: animal call-outs of the London Fire
+   * Brigade, from a workbook. neso_frequency: seconds Britain's grid frequency was out of range.
+   */
+  | { kind: "gift_months"; from: string }
+  | { kind: "lfb_animals"; from: string }
+  | { kind: "neso_frequency"; from: string }
+  /**
    * The stablecoin FX batch (fx.ts): a stablecoin FX fix, local currency per US dollar for a UTC day, counted by Tickerz from
    * the Swap events of the listed public pools. `decimals` is the rounding of the printed number.
    */
@@ -427,6 +435,8 @@ export type IndexDef = {
   seasonal?: true;
   /** Read at most once in this many hours (a large file that changes weekly). */
   everyHours?: number;
+  /** Rows to have on file before `everyHours` applies: a source read one period a run is read hourly until then. */
+  fillTo?: number;
   /** Days of history read on each run. The first run is the backfill. */
   window: number;
   /**
@@ -3601,6 +3611,115 @@ export const INDICES: IndexDef[] = [
       manipulation: "Cheap in small numbers. Walking past is free, and one percent of a month is about ten thousand passes.",
       fallback: "A month prints once every hour of it is verified and every hour from 6 am to midnight is above zero. Until then it stays open. A month that never gets there is void.",
       precision: "Whole passes, the sum of the hourly counts at location 329, Zurich time.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  // The third strange numbers batch (Dec 24 2026). Readers in oddities.ts.
+  {
+    ticker: "GIFT",
+    slug: "gift",
+    lead: true,
+    name: "Gifts to pay down the US public debt",
+    counts: "Gifts the US Treasury received in a month to pay down the US public debt, in dollars and cents, as the Bureau of the Fiscal Service totals them. A gift can be money, government bonds or property sold for cash, and it can be left in a will. One large gift can make a month, and the Treasury does not say how many gifts there were. A month posted at zero or below does not print until it rises above zero. Counted from October 2016.",
+    why: "One large gift can make a month, so a jump need not mean more givers.",
+    unit: ["US dollar", "US dollars"],
+    format: "usd",
+    decimals: 2,
+    source: {
+      name: "U.S. Treasury, Bureau of the Fiscal Service, Gift Contributions to Reduce the Public Debt",
+      url: "https://fiscaldata.treasury.gov/datasets/gift-contributions-reduce-debt-held-by-public/",
+      terms: "Fiscal Data: free, without restriction, to copy, adapt and redistribute, commercially or not.",
+      termsUrl: "https://fiscaldata.treasury.gov/api-documentation/",
+      attribution: "Source: U.S. Department of the Treasury, Bureau of the Fiscal Service, Fiscal Data.",
+    },
+    fetch: { kind: "gift_months", from: "2016-10-01" },
+    cadence: "Monthly. The Treasury posts a month about five weeks after it ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 5000,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "One person with a checkbook can move a month. Shown, not settled on; a revision is kept beside the original number.",
+      manipulation: "Cheap. A gift of a few hundred dollars moves a small month one percent.",
+      fallback: "A month prints when the Treasury posts its total, dated the month's last day and above zero. Until then it stays open. A month that is never posted, or never rises above zero, is void.",
+      precision: "Dollars and cents, the field contribution_amt on the month's one row.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "RESCUE",
+    slug: "rescue",
+    lead: true,
+    name: "Animal call-outs of the London Fire Brigade",
+    counts: "Incidents involving animals that the London Fire Brigade attended in a month, by the date of the call. One incident counts once, however many animals or fire engines. Not all are rescues: the file also holds other help to animals. Counted from January 2022. The brigade's file starts in 2009 with far fewer a year, and the yearly number kept climbing after 2022. The file gives no reason.",
+    why: "Each one takes a fire crew, its engine and their time.",
+    unit: ["call-out", "call-outs"],
+    format: "count",
+    source: {
+      name: "London Fire Brigade, animal rescue incidents attended by LFB, on the London Datastore",
+      url: "https://data.london.gov.uk/dataset/animal-rescue-incidents-attended-by-lfb-2ogkn",
+      terms: "Open Government Licence v3.0: free to copy, adapt and use commercially, with the source acknowledged.",
+      termsUrl: "https://www.nationalarchives.gov.uk/doc/open-government-licence/version/3/",
+      attribution: "Source: London Fire Brigade, London Datastore. Contains public sector information licensed under the Open Government Licence v3.0. Counted by month by Tickerz.",
+    },
+    fetch: { kind: "lfb_animals", from: "2022-01-01" },
+    cadence: "Monthly. The brigade posts a month some weeks after it ends, on no fixed day.",
+    step: "month",
+    baseline: "monthly",
+    seasonal: true,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 3000,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Small numbers that anyone can add to with a phone call. Shown, not settled on; a revision is kept beside the original number.",
+      manipulation: "Cheap. One or two calls move a month one percent.",
+      fallback: "A month prints when the brigade says its file covers it and the file has a call from the month's last four days. Until then it stays open. A month that never gets there is void.",
+      precision: "Whole incidents: the file's rows, each with its own incident number, by the month of DateTimeOfCall.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "WOBBLE",
+    slug: "wobble",
+    lead: true,
+    name: "Seconds Britain's grid frequency was out of range",
+    counts: "Seconds in a month when the frequency of Great Britain's electricity grid was out of range: below 49.8 or above 50.2 hertz. The target is 50. The range is the one its operator, NESO, calls normal; the legal limits are wider, 49.5 to 50.5 hertz. A second at exactly 49.8 or 50.2 is inside. The seconds are added up over the month and need not follow one another. A month prints only when its file has one reading for every second, in order. Counted by Tickerz from January 2023.",
+    why: "Frequency falls when there is more demand for electricity than supply, and rises when there is less.",
+    unit: ["second", "seconds"],
+    format: "count",
+    source: {
+      name: "National Energy System Operator (NESO), System Frequency, one reading a second",
+      url: "https://www.neso.energy/data-portal/system-frequency-data",
+      terms: "NESO Open Data Licence: free to copy, adapt and use commercially, with the credit line it sets.",
+      termsUrl: "https://www.neso.energy/data-portal/neso-open-licence",
+      attribution: "Supported by National Energy SO Open Data. Counted by month by Tickerz.",
+    },
+    fetch: { kind: "neso_frequency", from: "2023-01-01" },
+    cadence: "Monthly. NESO posts a month's file up to about three weeks after it ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    fillTo: 44,
+    window: 3000,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "The operator replaces a month's file now and then. Shown, not settled on; a revision is kept beside the original number.",
+      manipulation: "Expensive. Moving a national grid's frequency takes large amounts of power, and NESO's control room works around the clock to hold it.",
+      fallback: "A month prints when NESO's file for it has one reading for each of the month's seconds, in order, from the first to the last. Until then it stays open. A month that never gets there is void.",
+      precision: "Whole seconds: the readings strictly below 49.8 or strictly above 50.2 hertz, in GMT months.",
       version: RULEBOOK_VERSION,
     },
   },
