@@ -137,6 +137,14 @@ export const lateRuleChanges = (now: number, pending: Readonly<Record<string, st
  */
 export const FEED_NOT_OPENED: readonly string[] = SETTLEMENT_CHANGES[0].tickers;
 
+/**
+ * How many days back the public recount goes for a Solana count ($MINTS). Older days stay provisional: they are not
+ * counted again, and recountDue.ts does not call them late. Nothing on chain is lost; this bounds the work.
+ */
+export const CHAIN_LOOKBACK_DAYS = 35;
+/** Whether a Solana period (its UTC day) is still inside the recount's reach. */
+export const chainInReach = (period: string, now: number) => now - Date.parse(`${period}T00:00:00Z`) <= CHAIN_LOOKBACK_DAYS * 864e5;
+
 /** Every index the Oracle run reads again from its source before it signs, in registry order. */
 export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter((t) => BESPOKE.includes(t) || t in RECOUNT);
 

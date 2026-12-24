@@ -49,7 +49,7 @@ export function base58Decode(text: string): Uint8Array {
     if (c !== "1") break;
     zeros++;
   }
-  return Uint8Array.from([...new Array(zeros).fill(0), ...body]);
+  return Uint8Array.from([...Array.from({ length: zeros }, () => 0), ...body]);
 }
 
 /** A Solana address (32 bytes, base58) as bytes, or null when it is not one. */

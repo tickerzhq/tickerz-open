@@ -17,6 +17,7 @@ import * as jobs from "../../data/typeshi/jobs.count";
 import * as unemployment from "../../data/typeshi/unemp.count";
 import * as cpi from "../../data/typeshi/cpi.count";
 import * as coreCpi from "../../data/typeshi/corecpi.count";
+import { NOT_FIRST } from "../firstPublished";
 import type { IndexDef } from "./registry";
 import type { Observation, Poster } from "./fetchers";
 
@@ -92,7 +93,7 @@ export type MonthCapture = {
 /** One row per stored month, newest first: the first print, the latest level, and the change between them. */
 export function monthCaptures(
   periods: readonly { period: string; value: number }[],
-  prints: ReadonlyMap<string, { value: number }> | null,
+  prints: ReadonlyMap<string, { value: number; first: boolean }> | null,
   backfill: ReadonlySet<string>,
   format: IndexDef["format"],
 ): MonthCapture[] {
@@ -102,13 +103,13 @@ export function monthCaptures(
     .map((p) => {
       const noted = backfill.has(p.period);
       const fp = noted ? null : prints?.get(p.period) ?? null;
-      const first = fp && Number.isFinite(fp.value) ? fp.value : null;
+      const first = fp?.first && Number.isFinite(fp.value) ? fp.value : null;
       return {
         period: p.period,
         latest: p.value,
         first,
         change: first == null ? null : revisionChange(p.value, first, format),
-        note: noted ? BLS_NOT_FIRST_PRINT : null,
+        note: noted ? BLS_NOT_FIRST_PRINT : fp && !fp.first ? NOT_FIRST : null,
       };
     });
 }

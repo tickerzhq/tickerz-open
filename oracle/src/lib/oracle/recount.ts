@@ -30,10 +30,15 @@ export const READ_ATTEMPTS = 5;
  * Successful transactions signed by a Solana account in one UTC day (the $MINTS rule: err null, finalized, counted on
  * the UTC day of block time). Pages newest first from `before` (or the chain's newest) until it passes the day's
  * start. The snapshot is every page's raw JSON, joined by newlines, in the order read.
+ *
+ * whole (the public recount): the rows themselves must show the entire day was read. The first page has to open at or
+ * after the day's end, with `before` or without, and the read has to pass the day's start; a node that is behind,
+ * starts inside the day or runs out of history gives an error, never a smaller count. The signing run does not ask for
+ * it and reads as before. stopAt (Unix ms): no request starts after it; an unfinished read is an error too.
  */
 export async function countSolanaDay(
   rpcUrl: string, account: string, day: string,
-  opts: { before?: string; fetchImpl?: Fetcher; delayMs?: number; retryMs?: number; maxPages?: number; userAgent?: string; headers?: Record<string, string> } = {},
+  opts: { before?: string; fetchImpl?: Fetcher; delayMs?: number; retryMs?: number; maxPages?: number; userAgent?: string; headers?: Record<string, string>; whole?: boolean; stopAt?: number } = {},
 ): Promise<RawRead> {
   const f = opts.fetchImpl ?? fetch;
   const dayStart = Date.parse(`${day}T00:00:00Z`) / 1000;
@@ -51,6 +56,7 @@ export async function countSolanaDay(
     let failure: string | null = null;
     for (let attempt = 0; attempt < READ_ATTEMPTS; attempt++) {
       if (attempt > 0) await sleep((opts.retryMs ?? 2_000) * attempt);
+      if (opts.stopAt != null && Date.now() >= opts.stopAt) return { value: null, bytes: Buffer.concat(raw), rows, error: `out_of_time, page ${page + 1}` };
       // Alchemy's compute units and Helius's calls a second (chainRpc.ts): unpaced, a page every 120 ms is 320 CU a
       // second on Alchemy, over its free plan's 300, and the Oct 7 15:10 read of $MINTS failed there.
       await providerTurn(rpcUrl, payload);
@@ -77,15 +83,104 @@ export async function countSolanaDay(
     if (!Array.isArray(j.result)) return { value: null, bytes: Buffer.concat(raw), rows, error: `rpc:${String(j.error?.message ?? "no_result").slice(0, 80)}` };
     const pg = j.result;
     rows += pg.length;
+    if (opts.whole && page === 0 && !((pg.find((s) => s.blockTime != null)?.blockTime ?? 0) >= dayEnd)) {
+      return { value: null, bytes: Buffer.concat(raw), rows, error: "start_not_after_day_end" };
+    }
     // Signatures newer than the day are passed over; tallySigs stops at the first one older than its start.
     const inOrBefore = pg.filter((s) => s.blockTime == null || s.blockTime < dayEnd);
     const { reachedFrom } = tallySigs(inOrBefore, dayStart, tally);
     if (pg.length) before = pg[pg.length - 1].signature;
+    if (opts.whole && !reachedFrom && pg.length < SIGS_PAGE) {
+      return { value: null, bytes: Buffer.concat(raw), rows, error: "history_ends_inside_day" };
+    }
     if (reachedFrom || pg.length < SIGS_PAGE) {
       return { value: tally.days.get(day) ?? 0, bytes: Buffer.concat(raw), rows };
     }
   }
   return { value: null, bytes: Buffer.concat(raw), rows, error: "page_cap" };
+}
+
+/** A start point is a block this long after the day's end, in seconds: near enough to skip the later days. */
+const START_AIM = 600;
+const START_MIN = 60;
+const START_MAX = 3_600;
+/** Small calls one search for a start point may make. It takes about 6 to 13 (measured on mainnet, Dec 24 2026). */
+export const START_CALLS = 40;
+/** A day that ended longer ago than this is read from a start point; a newer one from the chain's newest signature. */
+const START_AFTER_MS = 86_400_000;
+/**
+ * A day that ended longer ago than this is not paged from the chain's newest signature: $MINTS runs to about 57 pages a
+ * day (Dec 24 2026), so the 400 page cap ends about 7 days back, and the pages would be spent for no count.
+ */
+const PAGED_REACH_MS = 6 * 86_400_000;
+
+type SolanaReadOpts = Pick<NonNullable<Parameters<typeof countSolanaDay>[3]>, "fetchImpl" | "delayMs" | "retryMs" | "headers" | "stopAt">;
+
+/**
+ * A signature from a block START_MIN to START_MAX seconds after a moment (Unix seconds), to page an account back from.
+ * getSignaturesForAddress takes any transaction's signature as `before`, not only one of the account's. The slot is
+ * found from block times, each guess corrected by the pace between the last two. Null when none was found.
+ */
+export async function solanaSignatureAfter(rpcUrl: string, sec: number, opts: SolanaReadOpts = {}): Promise<string | null> {
+  const f = opts.fetchImpl ?? fetch;
+  let calls = 0;
+  const ask = async <T>(method: string, params: unknown[]): Promise<T | null> => {
+    for (let attempt = 0; attempt < READ_ATTEMPTS && calls < START_CALLS; attempt++) {
+      if (attempt > 0) await sleep((opts.retryMs ?? 2_000) * attempt);
+      if (opts.stopAt != null && Date.now() >= opts.stopAt) return null;
+      const payload = { jsonrpc: "2.0", id: 1, method, params };
+      calls++;
+      await providerTurn(rpcUrl, payload);
+      const r = await f(rpcUrl, {
+        method: "POST", headers: { "content-type": "application/json", "user-agent": "tickerz-agent/oracle", ...opts.headers },
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(30_000),
+      }).catch(() => null);
+      if (!r || r.status === 429 || r.status >= 500) continue;
+      const j = (await r.json().catch(() => null)) as { result?: T } | null;
+      return j?.result ?? null;
+    }
+    return null;
+  };
+  const head = await ask<number>("getSlot", [{ commitment: "finalized" }]);
+  const headTime = typeof head === "number" ? await ask<number>("getBlockTime", [head]) : null;
+  if (typeof head !== "number" || typeof headTime !== "number") return null;
+  const aim = sec + START_AIM;
+  let at = { slot: head, time: headTime };
+  let pace = 0.4; // seconds a slot, corrected by the first two block times
+  while (calls < START_CALLS) {
+    if (at.time >= sec + START_MIN && at.time <= sec + START_MAX) {
+      const block = await ask<{ blockTime?: number | null; signatures?: string[] }>("getBlock", [at.slot, { transactionDetails: "signatures", rewards: false, commitment: "finalized", maxSupportedTransactionVersion: 0 }]);
+      return (block?.blockTime ?? 0) >= sec + START_MIN ? block?.signatures?.[0] ?? null : null;
+    }
+    let slot = at.slot + (Math.round((aim - at.time) / pace) || 1);
+    let time: number | null = null;
+    // A slot with no block has no time: the next one is asked.
+    for (; slot > 0 && slot <= head && time == null && calls < START_CALLS; slot++) time = await ask<number>("getBlockTime", [slot]);
+    if (typeof time !== "number") return null;
+    const next = { slot: slot - 1, time };
+    const seen = (next.time - at.time) / (next.slot - at.slot);
+    if (Number.isFinite(seen) && seen > 0.05 && seen < 5) pace = seen;
+    at = next;
+  }
+  return null;
+}
+
+/**
+ * One Solana day counted again for the public recount. An older day is read from a start point just after its end, so
+ * it costs that day's pages and about 10 small calls whatever its age. With no start point, or when the node does not
+ * honour it, a day still within PAGED_REACH_MS is paged from the chain's newest signature; an older one is no count.
+ */
+export async function recountSolanaDay(rpcUrl: string, account: string, day: string, opts: SolanaReadOpts & { now?: number } = {}): Promise<RawRead> {
+  const { now = Date.now(), ...read } = opts;
+  const end = Date.parse(`${day}T00:00:00Z`) + 86_400_000;
+  if (now - end > START_AFTER_MS) {
+    const before = await solanaSignatureAfter(rpcUrl, end / 1000, read);
+    const r: RawRead = before
+      ? await countSolanaDay(rpcUrl, account, day, { ...read, before, whole: true })
+      : { value: null, bytes: Buffer.alloc(0), rows: 0, error: "no_start_point" };
+    if (r.value != null || now - end > PAGED_REACH_MS) return r;
+  }
+  return countSolanaDay(rpcUrl, account, day, { ...read, whole: true });
 }
 
 /** One BLS series, level by month, from the public API v1 (no key): { "2026-09": 159540, ... }. */

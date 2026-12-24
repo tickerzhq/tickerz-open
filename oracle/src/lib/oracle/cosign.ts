@@ -8,7 +8,7 @@
  */
 import { indexByTicker } from "../indices/registry";
 import { scaled } from "./canonical";
-import { blsValue, BLS_FLAT_FILE, countSolanaDay, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod } from "./recount";
+import { blsValue, BLS_FLAT_FILE, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod, recountSolanaDay } from "./recount";
 import { RECOUNT } from "./coverage";
 import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
 
@@ -18,13 +18,13 @@ export type RecountResult = { value: string | null; how: string; error?: string 
  * Count a report's period again from its public source: the Solana signature counts, the BLS series, the Labor
  * Department claims file, and every index of the generic path (coverage.ts RECOUNT) through readPeriod.
  */
-export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: string; solanaHeaders?: Record<string, string>; fetchImpl?: typeof fetch; now?: number } = {}): Promise<RecountResult> {
+export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: string; solanaHeaders?: Record<string, string>; solanaStopAt?: number; fetchImpl?: typeof fetch; now?: number } = {}): Promise<RecountResult> {
   const def = indexByTicker(r.ticker);
   if (!def) return { value: null, how: "unknown_ticker", error: "unknown_ticker" };
   const f = def.fetch;
   if (f.kind === "solana_sigs") {
     if (!opts.solanaRpc) return { value: null, how: "solana", error: "no_rpc" };
-    const read = await countSolanaDay(opts.solanaRpc, f.account, r.period, { fetchImpl: opts.fetchImpl, headers: opts.solanaHeaders });
+    const read = await recountSolanaDay(opts.solanaRpc, f.account, r.period, { fetchImpl: opts.fetchImpl, headers: opts.solanaHeaders, now: opts.now, stopAt: opts.solanaStopAt });
     return { value: read.value == null ? null : scaled(read.value, r.decimals), how: `getSignaturesForAddress ${f.account}, ${read.rows} rows`, error: read.error };
   }
   if (f.kind === "bls") {

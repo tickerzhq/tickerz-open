@@ -10,7 +10,7 @@ Three files state rules this repo relies on in Lean 4 and prove them. They use o
 
 `Recount.lean` models three pieces of code:
 
-- `countSolanaDay` in `oracle/src/lib/oracle/recount.ts`. It reads the chain newest first, 1,000 signatures a page, and stops after 400 pages.
+- `countSolanaDay` in `oracle/src/lib/oracle/recount.ts`. It reads the chain newest first, 1,000 signatures a page, and stops after 400 pages. With `whole`, the read the public recount uses, it gives a count only when the rows show the entire day was read.
 - `tallySigs` in `oracle/src/lib/indices/fetchers.ts`. It counts signatures with `err` null and stops at the first one older than the day.
 - `recountAndCosign` in `oracle/src/lib/oracle/cosign.ts`. It co-signs only when the recount equals the signed value.
 
@@ -23,14 +23,18 @@ The rule: a signature counts for a UTC day when `err` is null and its block time
 | `countPaged_sound` | For any page size and page cap, the paged count is either the page-cap error or exactly `spec`. |
 | `countPaged_complete` | With pages of at least one signature and more pages allowed than there are signatures, the count does not stop at the cap. |
 | `countPaged_correct` | Together: the paged count equals `spec`. |
+| `wholePages_refines` | A count from the whole-day read is the count the plain read gives. |
+| `wholePages_passed_start` | A count from the whole-day read passed a signature older than the day's start. |
+| `countWhole_sound` | A count from the whole-day read is exactly `spec`, from a read that began at or after the day's end and passed its start. A read that begins inside the day, or whose history ends inside it, gives no count. |
 | `cosign_iff` | The co-signer co-signs if and only if the recount equals the signed value. |
 | `cosigned_value_is_count` | A co-signed $MINTS value is the rule's count of the chain. |
+| `cosigned_whole_value_is_count` | The same for a value counted by the whole-day read. |
 
-All five assume the chain answers newest first: a signature with a block time is never older than one after it. That is the order `getSignaturesForAddress` returns. The proofs do not cover the RPC itself. They assume each page is the next `limit` signatures after the `before` cursor.
+All but `cosign_iff` and the two `wholePages` theorems assume the chain answers newest first: a signature with a block time is never older than one after it. That is the order `getSignaturesForAddress` returns. The proofs do not cover the RPC itself. They assume each page is the next `limit` signatures after the `before` cursor.
 
 ### How the proof is tied to the code
 
-The theorems are about the Lean model. `scripts/lean-differential.ts` checks that the model and the TypeScript give the same answer. It builds chains from a fixed seed: signatures that failed, have no block time, or fall on either side of the day. Chains run up to 3.5 pages long, and one case in five has a page cap of 1 to 3 pages. Each chain goes to the real `countSolanaDay` through a fake RPC, and to the model's executable. Both must give the same count, or both must stop at the cap.
+The theorems are about the Lean model. `scripts/lean-differential.ts` checks that the model and the TypeScript give the same answer. It builds chains from a fixed seed: signatures that failed, have no block time, or fall on either side of the day. Chains run up to 3.5 pages long, and one case in five has a page cap of 1 to 3 pages. Each chain goes to the real `countSolanaDay` through a fake RPC, and to the model's executable. Both must give the same count, or both must stop at the cap. Each chain runs a second time through the whole-day read, where both must also refuse the same way: `start_not_after_day_end` or `history_ends_inside_day`.
 
 Changing the TypeScript to stop at the day's first second (`<=` instead of `<`) makes the test fail on seed 260.
 
