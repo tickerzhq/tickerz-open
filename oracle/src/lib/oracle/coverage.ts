@@ -153,12 +153,12 @@ export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 /**
  * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
  * and no other official copy of the number exists. The reason each carries where it is shown as not recounted in public.
- * $STRAPPED: fbi.gov answered 403 to all 12 recount runs from Dec 13 to 24 2026 (GitHub's runners), and 200 to the
+ * $STRAPPED: fbi.gov answered 403 to all 12 recount runs on file from Dec 13 to 24 2026 (GitHub's runners; the job runs more than once a day), and 200 to the
  * oracle run. The FBI publishes the month/year table as that PDF only. Nothing goes around a refusal; when the source
  * answers the recount again, the line here goes and the index is co-signed like the rest.
  */
 export const PUBLIC_RECOUNT_REFUSED: Readonly<Record<string, string>> = {
-  STRAPPED: "Read again from the source before it is signed; the FBI's site refuses the public recount, so it is not co-signed or made final",
+  STRAPPED: "Read again before it is signed; the FBI's site refuses the public recount, so it is not made final",
 };
 
 /**
