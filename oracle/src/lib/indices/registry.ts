@@ -3764,7 +3764,7 @@ export const INDICES: IndexDef[] = [
     lead: true,
     name: "Food poisoning reports in New York",
     counts: "Food poisoning reports made to New York City's 311 line in a month, by the date each was made. Counted from January 2020, the first month of the city's current 311 file. A report is what someone told the city, not a confirmed case. One report can cover several people.",
-    why: "People who think a meal in New York made them sick can tell the city, and the city posts every report.",
+    why: "People who think a meal made them sick can tell the city.",
     unit: ["report", "reports"],
     format: "count",
     source: {
