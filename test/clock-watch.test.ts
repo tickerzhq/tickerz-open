@@ -63,7 +63,8 @@ check("the count it reads treats queued and in progress as alive and completed a
 });
 
 check("the clock still restarts itself on its own schedule, so this net is the second one", () => {
-  assert.match(read(CLOCK), /schedule:\n\s+- cron: "11 \*\/6 \* \* \*"/);
+  assert.match(read(CLOCK), /schedule:\n\s+- cron: "\d+ \S+ \* \* \*"/);
+  assert.match(read(CLOCK), /workflow_dispatch:/);
 });
 
 console.log(`${passed} passed`);

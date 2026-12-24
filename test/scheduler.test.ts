@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import worker, { DAILY, EVERY_TICK, REPO, TICK, TICK_MINUTES, due, run } from "../scheduler/worker";
-import { CLOCK, RUN_FOR_MS, nextTick, runClock } from "../scheduler/clock";
+import { CLOCK, RUN_FOR_MS, githubLastRun, lastSlot, missedJobs, nextTick, runClock, type LastRun } from "../scheduler/clock";
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -118,7 +118,7 @@ await check("the clock's next tick is the next minute 7, 22, 37 or 52, never the
 });
 
 /** A clock whose time only moves when it sleeps or a dispatch takes a second. */
-function fakeClock(start: number, fail: (file: string) => boolean = () => false) {
+function fakeClock(start: number, fail: (file: string) => boolean = () => false, lastRun?: LastRun) {
   let now = start;
   const sent: { at: number; file: string }[] = [];
   const clock = {
@@ -129,6 +129,7 @@ function fakeClock(start: number, fail: (file: string) => boolean = () => false)
       now += 1_000;
       if (fail(file)) throw new Error(`${file}: HTTP 500`);
     },
+    lastRun: lastRun ?? (async () => now),
     log: () => {},
   };
   return { clock, sent };
@@ -162,6 +163,72 @@ await check("clock runs back to back cover a day: each daily slot once, uptime e
   const day = all.filter((x) => x.at < Date.parse("2026-12-16T00:00:00Z"));
   assert.equal(day.filter((x) => x.file === "uptime.yml").length, 96);
   for (const [file, times] of Object.entries(DAILY)) assert.equal(day.filter((x) => x.file === file).length, times.length, file);
+});
+
+await check("a daily job's last slot is the newest one the next tick does not cover", () => {
+  const at = (iso: string) => Date.parse(iso);
+  assert.equal(lastSlot(["16:40"], at("2026-12-24T17:13:00Z")), at("2026-12-24T16:40:00Z"));
+  assert.equal(lastSlot(["16:40"], at("2026-12-24T16:45:00Z")), at("2026-12-23T16:40:00Z"), "the 16:52 tick starts today's");
+  assert.equal(lastSlot(["01:40", "13:40"], at("2026-12-24T13:00:00Z")), at("2026-12-24T01:40:00Z"));
+  assert.equal(lastSlot(["01:40", "13:40"], at("2026-12-24T00:30:00Z")), at("2026-12-23T13:40:00Z"));
+});
+
+await check("every slot of a day is either missed or left to a coming tick, never both and never neither", () => {
+  for (let m = 0; m < 1440; m++) {
+    const now = DAY + m * 60_000;
+    for (const [file, times] of Object.entries(DAILY)) {
+      const last = lastSlot(times, now);
+      const next = nextTick(now);
+      const slots = times.flatMap((t) => [-1, 0, 1].map((d) => DAY + d * 86_400_000 + (Number(t.slice(0, 2)) * 60 + Number(t.slice(3))) * 60_000));
+      const passed = slots.filter((x) => x > last && x <= now);
+      for (const x of passed) assert.ok(x > next - TICK_MINUTES * 60_000 && due(next).includes(file), `${file} at ${new Date(now).toISOString()}`);
+      if (due(next).includes(file)) assert.ok(last <= next - TICK_MINUTES * 60_000, `${file} twice`);
+    }
+  }
+});
+
+await check("a clock started after a gap runs what the gap missed once, and a normal handover runs nothing extra", async () => {
+  const start = Date.parse("2026-12-24T17:13:00Z");
+  const ran: Record<string, string> = { "cosign.yml": "2026-12-24T10:44:53Z", "mirror.yml": "2026-12-24T13:52:00Z" };
+  const lastRun: LastRun = async (f) => Date.parse(ran[f] ?? "2026-12-24T16:30:00Z");
+  const { clock, sent } = fakeClock(start, undefined, lastRun);
+  await runClock(clock, 60 * 60_000);
+  assert.deepEqual(sent.filter((x) => x.file !== "uptime.yml").map((x) => x.file), ["cosign.yml", CLOCK]);
+  assert.equal(sent[0].file, "cosign.yml");
+});
+
+await check("a tick that passes while the clock checks for missed jobs still runs", async () => {
+  // 16:51:59: the 16:40 co-sign belongs to the 16:52 tick, and the checks end at 16:52:02.
+  const start = Date.parse("2026-12-24T16:51:59Z");
+  const { clock, sent } = fakeClock(start, undefined, async () => { await clock.sleep(500); return start; });
+  await runClock(clock, 60 * 60_000);
+  assert.equal(sent.filter((x) => x.file === "cosign.yml").length, 1);
+  assert.ok(sent.find((x) => x.file === "cosign.yml")!.at < start + 60_000);
+});
+
+await check("a job that never ran is missed, and one that cannot be read is logged and left alone", async () => {
+  const lines: string[] = [];
+  const missed = await missedJobs(Date.parse("2026-12-24T17:13:00Z"), async (f) => {
+    if (f === "forecast.yml") throw new Error("forecast.yml runs: HTTP 502");
+    return f === "cosign.yml" ? null : Date.parse("2026-12-24T17:00:00Z");
+  }, (l) => lines.push(l));
+  assert.deepEqual(missed, ["cosign.yml"]);
+  assert.deepEqual(lines, ["::warning::forecast.yml runs: HTTP 502"]);
+});
+
+await check("a run's time comes from GitHub, past the ones that were cancelled or never started", async () => {
+  const answer = (runs: unknown, status = 200) => (async () => new Response(JSON.stringify(runs), { status })) as unknown as typeof fetch;
+  const runs = [
+    { created_at: "2026-12-24T16:52:00Z", conclusion: "cancelled" },
+    { created_at: "2026-12-24T16:40:00Z", conclusion: "startup_failure" },
+    { created_at: "2026-12-24T10:44:53Z", conclusion: "success" },
+    { created_at: "2026-12-23T21:29:57Z", conclusion: "failure" },
+  ];
+  assert.equal(await githubLastRun("cosign.yml", "t", answer({ workflow_runs: runs })), Date.parse("2026-12-24T10:44:53Z"));
+  assert.equal(await githubLastRun("cosign.yml", "t", answer({ workflow_runs: [{ created_at: "2026-12-24T17:13:29Z", conclusion: null }] })), Date.parse("2026-12-24T17:13:29Z"));
+  assert.equal(await githubLastRun("cosign.yml", "t", answer({ workflow_runs: [] })), null);
+  await assert.rejects(githubLastRun("cosign.yml", "test-token", answer({}, 403)), (e: Error) => /HTTP 403/.test(e.message) && !e.message.includes("test-token"));
+  await assert.rejects(githubLastRun("cosign.yml", "t", answer({})), /no list/);
 });
 
 await check("a failed dispatch is logged and the clock keeps ticking; a failed handover fails the run", async () => {

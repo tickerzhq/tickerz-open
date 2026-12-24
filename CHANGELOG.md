@@ -19,6 +19,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - GitHub ran `uptime.yml` 27 times in the two weeks to Dec 15 2026, against 1,344 asked for. It started the daily jobs a median of 7 to 8 hours late. `clock.yml` now starts them with `workflow_dispatch` at their set times, using only its own GITHUB_TOKEN: it ticks every 15 minutes and starts its own next run every 5 h 40 min. [`scheduler/`](scheduler) also holds a Cloudflare Worker that does the same from outside GitHub. `test/scheduler.test.ts` keeps the timetable equal to the workflows' cron lines.
 
+- `clock.yml` catches up after a gap. On Dec 24 2026 two clock runs were cancelled and the 16:40 co-sign waited for a run by hand. A clock that starts now first runs each daily job whose time passed with no run, and its fallback `schedule` is hourly instead of every 6 hours. Tests cover every minute of a day: a daily slot is either caught up or left to the next tick, never both.
+
 ### Lean proof of the seal
 
 - [`lean/Seal.lean`](lean/README.md#the-seal) proves two things. The first print is the value from the earliest seal that holds it, and a later seal never replaces it. A passing `checkSeal` binds the `.ots` digest to the hash of the served text. `scripts/lean-differential.ts` runs the Lean model, `firstPrintFromSeals` and `checkSeal` on 1,000 generated seal sets and 1,000 real seals, most of them changed, and they must agree.
