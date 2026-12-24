@@ -57,6 +57,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   SCAMMED: {}, SHARK: {}, PARTY: {},
   // The strange numbers batch (Dec 24 2026).
   PAWN: {}, CHESS: {}, LONGDAY: {}, MORNING: {}, SUNSPOT: {}, STUCK: {},
+  // The second strange numbers batch, the same day.
+  DKTECH: {}, PLEDGE: {}, BEARS: {}, STROLL: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
@@ -75,8 +77,8 @@ export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
   BITE: "Dallas's terms are a contract with the city and name no licence; needs the city's word",
   ROCKS: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
   FLYBY: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
-  YESNO: "DefiLlama and Kalshi bar commercial use without written consent",
-  TRENCHES: "DefiLlama bars commercial use without written consent",
+  YESNO: "DefiLlama, Kalshi and Polymarket terms require written consent for this index",
+  TRENCHES: "DefiLlama bars commercial use without written consent, and no launchpad was found to publish its own daily fees",
   H100: "Four sellers' pricing pages grant no licence to reuse their prices, and DigitalOcean's policy bars scraping; needs their word",
 };
 
@@ -155,6 +157,9 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
+/** Joined here before their readers were copied into tickerz-open. A line leaves once that copy is on its main. */
+const NOT_YET_IN_OPEN: readonly string[] = [];
+
 /**
  * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
  * and no other official copy of the number exists. The reason each carries where it is shown as not recounted in public.
@@ -171,7 +176,7 @@ export const PUBLIC_RECOUNT_REFUSED: Readonly<Record<string, string>> = {
  * RECOUNTED whose source answers it (not in PUBLIC_RECOUNT_REFUSED), since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
  * reader-facing and agent-facing line reads this list, never a count typed into copy (oracleCoverage.test.ts pins it).
  */
-export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED.filter((t) => !(t in PUBLIC_RECOUNT_REFUSED));
+export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED.filter((t) => !(t in PUBLIC_RECOUNT_REFUSED) && !NOT_YET_IN_OPEN.includes(t));
 
 export const isPublicRecounted = (ticker: string) => PUBLIC_COSIGNED.includes(ticker);
 
@@ -198,6 +203,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   evm_fx_fix: "chain",
   fiscal_month: "agency", ecb_month: "agency", cso_month: "agency", ssb_month: "agency", ons_month: "agency", indec_cpi: "agency",
   sg_pawn: "agency", lichess_games: "publisher", usno_lod: "science", elexon_morning: "publisher", swpc_sunspots: "science",
+  energinet_tech: "publisher", my_pledges: "agency", jp_bears: "agency", zurich_passes: "portal",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
