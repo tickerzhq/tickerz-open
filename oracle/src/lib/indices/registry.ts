@@ -20,6 +20,8 @@
  * market volume, took TILT's place (ODDS is a Pacer ETF, BETS a Nasdaq listing).
  */
 
+import type { Scale } from "./format";
+
 export type SourceKind =
   | { kind: "socrata"; domain: string; dataset: string; dateField: string; where?: string }
   | { kind: "typeshi_rows"; rule: import("./typeshiRows").TypeshiRowRule; historyBefore: string }
@@ -140,6 +142,17 @@ export type SourceKind =
   | { kind: "ssb_month"; table: string; fixed: Record<string, string>; scale?: number; decimals: number; from: string }
   | { kind: "ons_month"; path: string; cdid: string; decimals: number; from: string }
   | { kind: "indec_cpi"; code: string; region: string; decimals: number; from: string }
+  /**
+   * The strange numbers batch (strange.ts, Dec 24 2026), one reader each. sg_pawn: pledges received at Singapore's
+   * pawnshops. lichess_games: rated standard games in each Lichess export. usno_lod: the month's mean length of day past
+   * 24 hours. elexon_morning: the median weekday minute Britain's electricity demand is halfway up its morning climb, a
+   * month `lagDays` after it ends. swpc_sunspots: NOAA's own monthly mean sunspot number.
+   */
+  | { kind: "sg_pawn"; from: string }
+  | { kind: "lichess_games"; from: string; lagDays: number }
+  | { kind: "usno_lod"; from: string }
+  | { kind: "elexon_morning"; from: string; lagDays: number }
+  | { kind: "swpc_sunspots"; from: string; lagDays: number }
   /**
    * The stablecoin FX batch (fx.ts): a stablecoin FX fix, local currency per US dollar for a UTC day, counted by Tickerz from
    * the Swap events of the listed public pools. `decimals` is the rounding of the printed number.
@@ -392,6 +405,10 @@ export type IndexDef = {
    * index's own unit. The four Bureau of Labor Statistics indexes set it.
    */
   moves?: "difference";
+  /** What the level's zero means, where a percent of the level says nothing true (format.ts Scale): a clock time, or a level that goes below zero. */
+  scale?: Scale;
+  /** The largest revision printed without a check, in the index's own unit, where a share of the level is the wrong bar (integrity.ts, revisionFlag). */
+  reviseHold?: number;
   /**
    * A monthly index with a strong season (fireworks in July, potholes in March): its score compares a month with
    * what that calendar month usually is, from its own earlier history, so a normal July is not called unusual every
@@ -3207,6 +3224,233 @@ export const INDICES: IndexDef[] = [
       version: RULEBOOK_VERSION,
     },
   },
+  // The strange numbers batch (Dec 24 2026): five publishers the board had not read, and NOAA's sunspots. Readers in strange.ts.
+  {
+    ticker: "PAWN",
+    slug: "pawn",
+    lead: true,
+    name: "Pawnshop loans in Singapore",
+    counts: "Loans that Singapore's pawnshops made in a month against something left at the shop, which the Registry of Pawnbrokers counts as pledges received. It counts loans, not people. Counted here from January 2000.",
+    why: "The registry has counted pawnshop loans every month since 1975.",
+    unit: ["loan", "loans"],
+    format: "count",
+    source: {
+      name: "Registry of Pawnbrokers, Pledges At Pawnshops, Monthly, on data.gov.sg",
+      url: "https://data.gov.sg/datasets/d_9d2e91a2094615fdbcf4ba558751d506/view",
+      terms: "Singapore Open Data Licence 1.0: commercial use allowed with a notice naming the source and the licence.",
+      termsUrl: "https://data.gov.sg/open-data-licence",
+      attribution: "Contains information from Pledges At Pawnshops, Monthly from data.gov.sg, made available under the terms of the Singapore Open Data Licence version 1.0.",
+    },
+    fetch: { kind: "sg_pawn", from: "2000-01-01" },
+    cadence: "Monthly, often months late and on no fixed day.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 9900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "reference",
+      why: "The registry's own count, published by Singapore's Department of Statistics. A figure it revises is kept beside the original number.",
+      manipulation: "Expensive. Moving a month one percent takes thousands of extra pledges, each a real loan at a licensed shop.",
+      fallback: "A month prints when the registry's table carries it. Until then it stays open. A month it never publishes is void.",
+      precision: "Whole pledges received, as published.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "CHESS",
+    slug: "chess",
+    lead: true,
+    name: "Rated chess games on Lichess",
+    counts: "Rated standard games in Lichess's export for a month, as Lichess counts them. Casual games and variants are not included. Counted from January 2013, the first export.",
+    why: "Lichess gives its rated games away, free for anyone to use.",
+    unit: ["game", "games"],
+    format: "count",
+    source: {
+      name: "Lichess, open database, standard rated games",
+      url: "https://database.lichess.org/",
+      terms: "Lichess releases its database exports under Creative Commons CC0.",
+      termsUrl: "https://database.lichess.org/",
+      attribution: "Source: Lichess open database, released under CC0.",
+    },
+    fetch: { kind: "lichess_games", from: "2013-01-01", lagDays: 3 },
+    cadence: "Monthly. Lichess adds a month to its list after the month ends; Tickerz reads it three days after.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 9900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "One site's own count of its own games, which its users can add to at will. Shown, not settled on.",
+      manipulation: "Cheap per game: playing is free. Moving a month one percent still takes hundreds of thousands of finished games.",
+      fallback: "A month prints when Lichess lists its export. Until then it stays open. A month it never lists is void.",
+      precision: "Whole games, as Lichess lists them for the month's standard rated export.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "LONGDAY",
+    slug: "longday",
+    lead: true,
+    name: "How far the day runs past 24 hours",
+    counts: "How much longer than 24 hours the Earth's day was, on average over a month, in milliseconds. Below zero, the days ran short. Averaged by Tickerz from the length of day the US Naval Observatory publishes for each day in IERS Bulletin A. A month prints once every one of its days is measured; predicted days are never used. Counted here from January 2000.",
+    why: "Winds, tides and the Earth's core speed the planet up and slow it down.",
+    unit: ["millisecond", "milliseconds"],
+    format: "count",
+    decimals: 2,
+    source: {
+      name: "US Naval Observatory, IERS Bulletin A, finals2000A.data, length of day",
+      url: "https://maia.usno.navy.mil/products/daily.htm",
+      terms: "US government work. The Observatory's page: \"Approved for public release: distribution unlimited.\"",
+      termsUrl: "https://maia.usno.navy.mil/products/daily.htm",
+      attribution: "Source: US Naval Observatory, IERS Rapid Service/Prediction Center.",
+    },
+    fetch: { kind: "usno_lod", from: "2000-01-01" },
+    cadence: "Monthly, from a file the Observatory updates about once a week. A month prints within about two weeks of its end.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    moves: "difference",
+    scale: "signed",
+    reviseHold: 0.1,
+    everyHours: 24,
+    window: 9900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "The Observatory's recent days are rapid values it still refines. Shown, not settled on; a revision is kept beside the original number.",
+      manipulation: "Not practical. It means changing how fast the Earth turns, or the measurements of observatories around the world.",
+      fallback: "A month prints when the file carries a measured value for every day in it. Until then it stays open. A month that never fills is void.",
+      precision: "Milliseconds to two decimals: the mean of the daily values, half away from zero.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "MORNING",
+    slug: "morning",
+    lead: true,
+    name: "When Britain's morning electricity demand is halfway up",
+    counts: "The time, UK clock, when Britain's electricity demand is halfway from its overnight low to its morning high, on a month's median weekday. Worked out by Tickerz from Elexon's half hourly demand on the transmission system. The low is the lowest half hour before 6 am, the high the highest after it, to noon. Weather, industry and rooftop solar move it, so it is not when people wake up. Counted from January 2018.",
+    why: "Every weekday Britain's demand for power climbs from its overnight low. This is when the climb is half done.",
+    unit: ["minute after midnight", "minutes after midnight"],
+    format: "count",
+    source: {
+      name: "Elexon, BMRS, initial demand outturn by half hour",
+      url: "https://bmrs.elexon.co.uk/demand-outturn",
+      terms: "Elexon's BMRS data licence: a worldwide, royalty-free, perpetual licence to use the data, with its attribution statement.",
+      termsUrl: "https://www.elexon.co.uk/bsc/data/balancing-mechanism-reporting-agent/copyright-licence-bmrs-data/",
+      attribution: "Contains BMRS data © Elexon Limited copyright and database right [year].",
+    },
+    fetch: { kind: "elexon_morning", from: "2018-01-01", lagDays: 3 },
+    cadence: "Monthly. Elexon posts each half hour as it ends; a month prints three days after it ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    moves: "difference",
+    scale: "clock",
+    reviseHold: 10,
+    everyHours: 24,
+    window: 9900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Tickerz's own reading of public half hourly figures, true to a few minutes at best. Shown, not settled on.",
+      manipulation: "Not practical. It means moving when a whole country switches on, on most weekdays of a month.",
+      fallback: "A month prints with at least 15 weekdays complete in Elexon's data. Until then it stays open. A month that never reaches 15 is void.",
+      precision: "Whole minutes after midnight, the median over the month's weekdays, read on a straight line between half hours. Public holidays count as weekdays; a day with half hours missing does not count.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "SUNSPOT",
+    slug: "sunspot",
+    lead: true,
+    name: "Sunspot number, counted by NOAA",
+    counts: "The monthly mean of the sunspot number that NOAA's Space Weather Prediction Center counts. A sunspot number weighs groups as well as single spots, so it runs higher than the count of spots. It is not the international sunspot number from Brussels, which is a different count. Counted here from January 2000.",
+    why: "Spots come and go in a cycle of about eleven years. An active sun brings radio blackouts and northern lights.",
+    unit: ["on NOAA's scale", "on NOAA's scale"],
+    format: "count",
+    decimals: 2,
+    source: {
+      name: "NOAA Space Weather Prediction Center, observed solar cycle indices, SWPC sunspot number",
+      url: "https://www.swpc.noaa.gov/products/solar-cycle-progression",
+      terms: "US government work. The National Weather Service: information on its pages is in the public domain unless noted otherwise, free for any lawful purpose.",
+      termsUrl: "https://www.weather.gov/disclaimer",
+      attribution: "Source: NOAA Space Weather Prediction Center.",
+    },
+    fetch: { kind: "swpc_sunspots", from: "2000-01-01", lagDays: 5 },
+    cadence: "Monthly, read five days after the month ends. NOAA calls its newest six months preliminary.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    moves: "difference",
+    everyHours: 24,
+    window: 9900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "NOAA calls its newest six months preliminary. Shown, not settled on; a revision is kept beside the original number.",
+      manipulation: "Not practical. It means changing the face of the sun, or NOAA's daily count of it.",
+      fallback: "A month prints when NOAA's file carries it and five days have passed: NOAA divides by every day of the month, so an unfinished month reads low. Until then it stays open. A month NOAA never fills is void.",
+      precision: "NOAA's monthly mean to two decimals, as published.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "STUCK",
+    slug: "stuck",
+    lead: true,
+    name: "Entrapments in New York subway elevators",
+    counts: "Entrapments that took an elevator in the New York City subway out of service in a month, as the MTA counts them, added up by Tickerz over every elevator in its file. It counts incidents, not people: one can trap several. Escalators are left out. The subway keeps adding elevators, so a rise is not proof that each one got worse. Counted from January 2015. The MTA's counts step up in January 2017, and its notes do not say why. The MTA has a code for unfounded entrapments and does not say whether these counts include them.",
+    why: "For a rider who cannot take the stairs, the elevator is the only way in or out.",
+    unit: ["entrapment", "entrapments"],
+    format: "count",
+    source: {
+      name: "Metropolitan Transportation Authority, Subway Elevator and Escalator Availability, on data.ny.gov",
+      url: "https://data.ny.gov/d/rc78-7x78",
+      terms: "OPEN-NY Terms of Use: a non-exclusive, revocable licence, with no attribution or pre-approval required.",
+      termsUrl: "https://data.ny.gov/download/77gx-ii52/application%2Fpdf",
+      attribution: "Source: Metropolitan Transportation Authority.",
+    },
+    fetch: {
+      kind: "socrata_months",
+      from: "2015-01-01",
+      lagDays: 21,
+      // One small row a month, so the whole history comes in one query (about a second).
+      backfillMonths: 600,
+      sources: [{ domain: "data.ny.gov", dataset: "rc78-7x78", dateField: "month", where: "equipment_type='Elevator'", sum: "entrapments" }],
+    },
+    cadence: "Monthly. The MTA adds a month in the weeks after it ends; Tickerz reads it from the 21st day.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 4500,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Shown, not settled on. The MTA says some records for elevators run by third parties are less reliable, and it replaced the whole file once, in August 2023.",
+      manipulation: "The MTA keeps the record. An outsider would have to cause an entrapment for each one.",
+      fallback: "A month prints when the MTA's file carries it. Until then it stays open. A month it never posts is void.",
+      precision: "Whole entrapments, the sum of the entrapments column over rows of equipment type Elevator, one row per elevator per month.",
+      version: RULEBOOK_VERSION,
+    },
+  },
   {
     // The stablecoin FX batch (fx.ts): stablecoin FX fixes counted from the chain by Tickerz.
     ticker: "NAIRA",
@@ -3629,9 +3873,10 @@ export const RETIRED_INDICES: readonly IndexDef[] = [
 
 /**
  * Indexes with a yearly cycle that the score does not adjust, so it is not set as `seasonal`: Arctic sea ice grows every
- * winter and Mauna Loa CO2 peaks every May. Their usual (src/lib/usual.ts) reads the same time of year all the same.
+ * winter, Mauna Loa CO2 peaks every May, the Earth turns fastest around July and Britain's morning climb runs latest around
+ * December. Their usual (src/lib/usual.ts) reads the same time of year all the same.
  */
-export const YEARLY_CYCLE: ReadonlySet<string> = new Set(["ICE", "PPM"]);
+export const YEARLY_CYCLE: ReadonlySet<string> = new Set(["ICE", "PPM", "LONGDAY", "MORNING"]);
 /** Whether an index's usual reads the same time of year in earlier years (usualsBySeason) rather than the readings just before. */
 export function usualBySeason(def: Pick<IndexDef, "ticker" | "seasonal">): boolean {
   return Boolean(def.seasonal) || YEARLY_CYCLE.has(def.ticker);

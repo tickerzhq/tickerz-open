@@ -9,6 +9,7 @@
  * in (trailingPartial) and any date on or after today for a daily source.
  */
 import { readCsoMonths, readEcbMonths, readFiscalMonths, readIndecCpi, readOnsMonths, readSsbMonths } from "./world";
+import { readLengthOfDay, readLichessGames, readMorning, readPawnPledges, readSwpcSunspots } from "./strange";
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
@@ -455,6 +456,16 @@ export async function readSource(
       return readOnsMonths(f, human);
     case "indec_cpi":
       return readIndecCpi(f, human);
+    case "sg_pawn":
+      return readPawnPledges(f, human);
+    case "lichess_games":
+      return readLichessGames(f, human);
+    case "usno_lod":
+      return readLengthOfDay(f, human);
+    case "elexon_morning":
+      return readMorning(f, human);
+    case "swpc_sunspots":
+      return readSwpcSunspots(f, human);
   }
 }
 

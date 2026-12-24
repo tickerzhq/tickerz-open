@@ -55,6 +55,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   // The ninth batch, joined Dec 16 2026. A $LATER week is first captured when it prints, so the week default holds.
   LATER: {}, NOHEAT: {},
   SCAMMED: {}, SHARK: {}, PARTY: {},
+  // The strange numbers batch (Dec 24 2026).
+  PAWN: {}, CHESS: {}, LONGDAY: {}, MORNING: {}, SUNSPOT: {}, STUCK: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
 };
@@ -96,7 +98,10 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
  * is no date to give, so they are listed here, not in SETTLEABLE_PENDING.
  */
 export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
-  ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO"].map((t) => [t, "Joined Dec 14 2026. Offered for settlement only after a rule change announced 14 days ahead."]),
+  Object.entries({
+    "Dec 14 2026": ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO"],
+    "Dec 24 2026": ["PAWN"],
+  }).flatMap(([day, tickers]) => tickers.map((t) => [t, `Joined ${day}. Offered for settlement only after a rule change announced 14 days ahead.`])),
 );
 
 /** Days between the announcement of a rule change on /methodology and the day it applies (docs/Methodology.md, Rule changes). */
@@ -151,27 +156,16 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
 /**
- * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
- * and no other official copy of the number exists. The reason each carries where it is shown as not recounted in public.
- * $STRAPPED: fbi.gov answered 403 to all 12 recount runs on file from Dec 13 to 24 2026 (GitHub's runners; the job runs more than once a day), and 200 to the
- * oracle run. The FBI publishes the month/year table as that PDF only. Nothing goes around a refusal; when the source
- * answers the recount again, the line here goes and the index is co-signed like the rest.
- */
-export const PUBLIC_RECOUNT_REFUSED: Readonly<Record<string, string>> = {
-  STRAPPED: "Read again before it is signed; the FBI's site refuses the public recount, so it is not made final",
-};
-
-/**
  * The indexes the public recount in tickerz-open (oracle/scripts/cosign.ts) counts again and co-signs: every index in
- * RECOUNTED whose source answers it (not in PUBLIC_RECOUNT_REFUSED), since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
+ * RECOUNTED, since the copy of this recount (scripts/oracle/open-sync.mts --write) merged there on Dec 8 2026. Every
  * reader-facing and agent-facing line reads this list, never a count typed into copy (oracleCoverage.test.ts pins it).
  */
-export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED.filter((t) => !(t in PUBLIC_RECOUNT_REFUSED));
+export const PUBLIC_COSIGNED: readonly string[] = RECOUNTED;
 
 export const isPublicRecounted = (ticker: string) => PUBLIC_COSIGNED.includes(ticker);
 
 /** Read again by the run and signed; their public recount starts once the tickerz-open cosigner covers them. */
-export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t) && !(t in PUBLIC_RECOUNT_REFUSED));
+export const PUBLIC_RECOUNT_WAITING: readonly string[] = RECOUNTED.filter((t) => !PUBLIC_COSIGNED.includes(t));
 
 /** The line each waiting index carries where it is not yet recounted in public (list_feeds not_recounted_reason). */
 export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is signed; its public recount starts once the recount in tickerz-open covers it";
@@ -192,6 +186,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
   evm_fx_fix: "chain",
   fiscal_month: "agency", ecb_month: "agency", cso_month: "agency", ssb_month: "agency", ons_month: "agency", indec_cpi: "agency",
+  sg_pawn: "agency", lichess_games: "publisher", usno_lod: "science", elexon_morning: "publisher", swpc_sunspots: "science",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
