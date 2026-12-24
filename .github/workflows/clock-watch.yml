@@ -1,0 +1,48 @@
+name: clock-watch
+
+# The scheduler's net. clock.yml starts every scheduled job here on time, the daily recount at 16:40 UTC among them,
+# and its own restart is a `schedule` line, which GitHub runs late (hourly since Dec 24 2026; the 12:11 one started at 13:42). On Dec 24 2026 the running and the queued
+# clock run were cancelled by 13:58 UTC, nothing restarted the chain, and the 16:40 recount did not start on time. This job starts clock.yml
+# again when no run of it is running or queued. It has no schedule of its own: it runs after each uptime, codeql and
+# scorecard run, so whenever one of those ends: an uptime check GitHub's own schedule started, or a push to main that
+# changes code. No checkout, no install: it reads the run list and sends one
+# workflow_dispatch with its own token. Two starts at once are safe: clock.yml's concurrency group keeps one clock
+# running and at most one waiting. A clock started here first runs the daily jobs the gap missed (scheduler/clock.ts).
+# To stop the clock on purpose, disable clock.yml: this job cannot start a disabled workflow. tickerz.com's hourly watcher names a stopped scheduler from outside GitHub.
+
+on:
+  workflow_run:
+    workflows: [uptime, codeql, scorecard]
+    types: [completed]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: clock-watch
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    # Reads the clock's runs and starts clock.yml; nothing else.
+    permissions:
+      actions: write
+    timeout-minutes: 2
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Start the scheduler if no run of it is running or queued
+        run: |
+          live=$(gh api "repos/$GH_REPO/actions/workflows/clock.yml/runs?per_page=20" --jq '[.workflow_runs[] | select(.status != "completed")] | length')
+          echo "clock.yml runs running or queued: $live"
+          case "$live" in
+            0)
+              gh api -X POST "repos/$GH_REPO/actions/workflows/clock.yml/dispatches" -f ref=main
+              echo "::warning::No scheduler run was running or queued. Started clock.yml."
+              ;;
+            *[!0-9]*|"")
+              echo "::error::The run list could not be read."
+              exit 1
+              ;;
+          esac
