@@ -4034,6 +4034,10 @@ export const YEARLY_CYCLE: ReadonlySet<string> = new Set(["ICE", "PPM", "LONGDAY
 export function usualBySeason(def: Pick<IndexDef, "ticker" | "seasonal">): boolean {
   return Boolean(def.seasonal) || YEARLY_CYCLE.has(def.ticker);
 }
+/** How an index's usual is read (usual.ts), for its page and for the public API, which the iPhone app reads. */
+export function usualRuleOf(def: Pick<IndexDef, "ticker" | "seasonal" | "step" | "baseline">): { season: boolean; monthly: boolean; stride: number } {
+  return { season: usualBySeason(def), monthly: def.step === "month", stride: def.baseline === "weekday" ? 7 : 1 };
+}
 
 /** A retired index's last definition, for the kept reader code and for replaying history. Null for a live ticker. */
 export function retiredIndexByTicker(ticker: string): IndexDef | null {
