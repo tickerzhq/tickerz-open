@@ -4,7 +4,7 @@
  */
 
 /** What a formatter reads of an index definition: the same shape as Pick<IndexDef, "format" | "unit">. */
-export type LevelFormat = { format: "count" | "usd" | "percent"; unit: [string, string]; decimals?: number };
+export type LevelFormat = { format: "count" | "usd" | "percent"; unit: [string, string]; decimals?: number; scale?: Scale };
 
 /** A level in full, for settlement: "9,782 views", "$4,434,237.23". Never abbreviated. */
 export function formatExact(def: LevelFormat, v: number | null | undefined): string {
@@ -22,6 +22,8 @@ export function formatExact(def: LevelFormat, v: number | null | undefined): str
 /** "9,782 views", "$4.43M". */
 export function formatLevel(def: LevelFormat, v: number | null | undefined, opts: { unit?: boolean } = {}): string {
   if (v == null || !Number.isFinite(v)) return "--";
+  // A clock time is read as one, unit or not: 406 minutes after midnight is "6:46 am". formatExact keeps the minutes.
+  if (def.scale === "clock") return clockTime(v);
   if (def.format === "usd") {
     const a = Math.abs(v);
     // Under a dollar, four decimals: the machine wage is a fraction of a cent. Under a thousand, whole dollars unless the
@@ -60,6 +62,12 @@ export const minuteCount = (n: number): string => `${n} ${n === 1 ? "minute" : "
 export function minutesApart(d: number): string {
   const n = Math.round(Math.abs(d));
   return n === 0 ? "no change" : `${minuteCount(n)} ${d > 0 ? "later" : "earlier"}`;
+}
+
+/** A gap between two levels, in the index's own terms and never as a level: "+1,200", "-0.04", or "6 minutes later" for a clock. */
+export function formatGap(def: LevelFormat, d: number): string {
+  if (def.scale === "clock") return minutesApart(d);
+  return d === 0 ? "0" : `${d > 0 ? "+" : ""}${formatLevel(def, d, { unit: false })}`;
 }
 
 /** A source's credit for one period. A licence that asks for the year of the data writes it [year]; it is the period's own year, or this year with no period. */
