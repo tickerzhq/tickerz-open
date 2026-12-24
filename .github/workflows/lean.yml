@@ -59,7 +59,9 @@ jobs:
         working-directory: lean
         run: |
           lake env lean Axioms.lean | tee axioms.txt
-          test "$(grep -c 'depends on axioms' axioms.txt)" -eq 13
+          listed="$(grep -c '^#print axioms' Axioms.lean)"
+          test "$listed" -ge 17 # the proofs on Dec 24 2026; raise it when one is added
+          test "$(grep -c 'depends on axioms' axioms.txt)" -eq "$listed"
           if grep -q sorryAx axioms.txt; then echo "a theorem uses sorry"; exit 1; fi
       - name: The Lean models and the TypeScript agree
         run: node --import tsx scripts/lean-differential.ts 1000
