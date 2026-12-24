@@ -39,3 +39,27 @@ export function formatLevel(def: LevelFormat, v: number | null | undefined, opts
   if (opts.unit === false) return n;
   return `${n} ${!def.decimals && Math.round(Math.abs(v)) === 1 ? def.unit[0] : def.unit[1]}`;
 }
+
+/**
+ * What a level's zero means, where a share of the level says nothing true. clock: minutes after midnight, so a gap is
+ * minutes earlier or later, never a percent ($MORNING). signed: the level goes below zero ($LONGDAY), so words only.
+ */
+export type Scale = "clock" | "signed";
+
+/** Minutes after midnight as a clock time: 406 is "6:46 am". */
+export function clockTime(minutes: number): string {
+  const m = ((Math.round(minutes) % 1440) + 1440) % 1440;
+  const h = Math.floor(m / 60);
+  return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+}
+
+/** A gap between two clock times in whole minutes: "8 minutes later", "1 minute earlier", "no change". */
+export function minutesApart(d: number): string {
+  const n = Math.round(Math.abs(d));
+  return n === 0 ? "no change" : `${n} ${n === 1 ? "minute" : "minutes"} ${d > 0 ? "later" : "earlier"}`;
+}
+
+/** A source's credit for one period. A licence that asks for the year of the data writes it [year]; it is the period's own year, or this year with no period. */
+export function creditFor(attribution: string, period?: string | null, now: number = Date.now()): string {
+  return attribution.replace("[year]", period && /^\d{4}/.test(period) ? period.slice(0, 4) : String(new Date(now).getUTCFullYear()));
+}
