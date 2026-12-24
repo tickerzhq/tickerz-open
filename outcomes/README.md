@@ -4,7 +4,7 @@ Tickerz's written answer to each dispute in [`disputes/`](../disputes), one file
 
 | Outcome | Meaning |
 |---|---|
-| `late` | The recount ran past its limit, 6 hours after signing. Its number is the source's later state. |
+| `late` | The recount ran past its limit, 6 hours after signing. Its number may be the source's later state. |
 | `source_revised` | The recount ran in time and the publisher changed the period between the two reads. |
 | `recount_error` | The recount was wrong. |
 | `upheld` | The signed number was wrong. |

@@ -16,7 +16,7 @@
     "ar539.csv cannot be read back as it stood on Dec 19."
   ],
   "label": "Recounted late",
-  "revision_words": "The daily proofs support a change after signing. The publisher's earlier file cannot be read back.",
-  "report_after": "The report stays provisional. It is not made final and no market settles on it.",
+  "revision_words": "The daily proofs hold a change after signing. The publisher's earlier file cannot be read back.",
+  "report_after": "The report stays provisional and no market settles on it.",
   "dispute": "disputes/6285151e4e84899859a9757721da99e22e22ccd1679f1e26b196596e403d85f8.json"
 }

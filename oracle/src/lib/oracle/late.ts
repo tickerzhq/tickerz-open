@@ -5,7 +5,7 @@
  * A source that publishes records keeps adding and amending rows after Tickerz reads a period: New Orleans adds
  * permits to past filing days at its daily load, the CFPB publishes a complaint when the company answers or after 15
  * days, the Labor Department rewrites past weeks in ar539.csv. Tickerz keeps each number as first published, so a
- * recount that reads such a source days later and gets another number has measured the source's later state. It says
+ * recount that reads such a source days later and gets another number may have measured the source's later state. It says
  * nothing about whether the signed number was right when it was signed, and a dispute would claim that it does
  * (Dec 24 2026: seven such disputes after the recount stood still for six days, docs/log/2026-12-24-dispute-outcomes.md).
  *
@@ -21,9 +21,11 @@ import type { Cadence } from "./solanaFeed";
 /**
  * How long after signing a recount still reads the source the signer read. An hourly print has its 2 hour window. A
  * day, week or month has 6 hours: the Oracle signs at 15:10 UTC and the recount is due at 16:40 UTC, so 6 hours lets a
- * run start four and a half hours behind and still ends at 21:10 UTC. The earliest change seen in a signed period came
- * 14 hours 42 minutes after signing (New Orleans loads rows once a day near 05:52 UTC), and the two disputes filed
- * within a day of signing were read 14.8 and 17.0 hours after it (docs/oracle-late-recount.md has the measurements).
+ * run start four and a half hours behind and still ends at 21:10 UTC. The one change with a timestamp of its own came
+ * 14 hours 42 minutes after signing (New Orleans loads rows once a day near 05:52 UTC). The three disputes read within
+ * a day of signing were read 14.8, 17.0 and 19.6 hours after it, and none was ever read inside 6 hours
+ * (docs/oracle-late-recount.md has the measurements). A wrong signed number first recounted past the limit is written
+ * down as late too: the rule cannot tell it from a revision, which is why the report never becomes final.
  */
 export const RECOUNT_IN_TIME_MS: Record<Cadence, number> = { hour: 2 * 3600e3, day: 6 * 3600e3, week: 6 * 3600e3, month: 6 * 3600e3 };
 
