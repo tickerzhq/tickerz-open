@@ -1,0 +1,10 @@
+{
+  "report_hash": "7d3774863e4bdc9f4df189a2263657e669445398be16add762bf8732547edb82",
+  "ticker": "DARKWEB",
+  "period": "2026-12-20",
+  "value": "489681",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2FcBfhdV4iM8HcCLusxMfyJQJySpo7pLAcLQQeS4xnxvXjF5JQaRABRUW89Za1Z4JmiC7i1ioi7bQwYcz7J7MoQy",
+  "how": "Tor Project, Tor Metrics, unique .onion addresses (version 3 only), read again (tor_onions)",
+  "at": "2026-12-24T10:45:42.577Z"
+}

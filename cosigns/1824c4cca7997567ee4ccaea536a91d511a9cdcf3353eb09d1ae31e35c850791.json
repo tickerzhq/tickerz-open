@@ -1,0 +1,10 @@
+{
+  "report_hash": "1824c4cca7997567ee4ccaea536a91d511a9cdcf3353eb09d1ae31e35c850791",
+  "ticker": "MINTS",
+  "period": "2026-12-22",
+  "value": "49846",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3edPoffJR5dLXFGZEht5CRPtN2yEWqPjWV2ovHq92zxuoVEM14CiENJwTAuDV7vRQicZJbX3J8Aa87EmfxD8wETk",
+  "how": "getSignaturesForAddress TSLvdd1pWpHVjahSpsvCXUbgwsL3JAcvokwaKt1eokM, 53000 rows",
+  "at": "2026-12-24T10:49:34.045Z"
+}

@@ -1,0 +1,10 @@
+{
+  "report_hash": "6285151e4e84899859a9757721da99e22e22ccd1679f1e26b196596e403d85f8",
+  "ticker": "LAYOFFS",
+  "period": "2026-12-12",
+  "signed": "207570",
+  "recounted": "206391",
+  "how": "Labor Department ar539.csv, initial claims summed over the states",
+  "error": null,
+  "at": "2026-12-24T10:46:51.628Z"
+}
