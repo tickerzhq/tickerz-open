@@ -63,6 +63,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   GIFT: {}, RESCUE: {}, WOBBLE: {},
   // City files can skip days. Two later reported dates may take more than three calendar days to land.
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
+  JINGLE: {},
 };
 
 /**

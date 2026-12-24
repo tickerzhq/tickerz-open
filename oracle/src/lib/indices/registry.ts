@@ -88,7 +88,7 @@ export type SourceKind =
   | { kind: "usgs_quake_months"; from: string; lagDays: number; minMagnitude: number; backfillMonths?: number }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
-  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number }[]; from?: string; lagDays: number; backfillMonths?: number }
+  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[] }[]; from?: string; lagDays: number; backfillMonths?: number }
   /**
    * The eighth batch (federal.ts), two numbers Kalshi lists weekly markets on. tsa_checkpoint: TSA's daily
    * checkpoint numbers, averaged Monday to Sunday. fr_executive_orders: numbered executive orders by signing date,
@@ -3720,6 +3720,41 @@ export const INDICES: IndexDef[] = [
       manipulation: "Expensive. Moving a national grid's frequency takes large amounts of power, and NESO's control room works around the clock to hold it.",
       fallback: "A month prints when NESO's file for it has one reading for each of the month's seconds, in order, from the first to the last. Until then it stays open. A month that never gets there is void.",
       precision: "Whole seconds: the readings strictly below 49.8 or strictly above 50.2 hertz, in GMT months.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "JINGLE",
+    slug: "jingle",
+    lead: true,
+    name: "Ice cream truck noise complaints in New York",
+    counts: "Noise complaints about ice cream trucks made to New York City's 311 line in a month, by the date each was made. In July 2026 the city renamed Noise, Ice Cream Truck (NR4) to Ice Cream Truck. Both are counted. Counted from January 2020, the first month of the city's current 311 file. A complaint is not a truck: one truck can bring many.",
+    why: "Ice cream truck noise is something New Yorkers call the city about.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "NYC Open Data, 311 Service Requests from 2020 to present, descriptors for ice cream truck noise",
+      url: "https://data.cityofnewyork.us/d/erm2-nwe9",
+      terms: "NYC Open Data. The city says there are no restrictions on the use of Open Data.",
+      termsUrl: "https://www.nyc.gov/opendata/get-started/FAQs",
+    },
+    fetch: { kind: "socrata_months", from: "2020-01-01", lagDays: 4, backfillMonths: 6, sources: [{ domain: "data.cityofnewyork.us", dataset: "erm2-nwe9", dateField: "created_date", where: "descriptor in('Ice Cream Truck', 'Noise, Ice Cream Truck (NR4)')", zeroMonths: ["12", "01", "02"] }] },
+    cadence: "Monthly. 311 posts complaints a day or two late; a month prints four days after it ends.",
+    step: "month",
+    baseline: "monthly",
+    seasonal: true,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 3700,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Small numbers that anyone can add to with a phone call. Shown, not settled on.",
+      manipulation: "Cheap: in winter a few calls move the month.",
+      fallback: "If 311 posts nothing for the month, it stays open. A month 311 never posts is void.",
+      precision: "Whole complaints with descriptor Ice Cream Truck or Noise, Ice Cream Truck (NR4), by created date, New York time as the city records it.",
       version: RULEBOOK_VERSION,
     },
   },
