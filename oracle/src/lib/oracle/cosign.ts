@@ -2,7 +2,8 @@
  * The public recount, run by Tickerz with its own recount key. It runs outside Tickerz's servers (a GitHub Actions job in the public tickerz-open repo,
  * with its own key in that repo's secrets: TICKERZ_COSIGNER_KEY), fetches each new signed report, counts the period
  * again from the public source with the code in recount.ts, and co-signs the report hash only when it gets exactly the
- * signed value. A disagreement is written down as a dispute, which keeps the print provisional.
+ * signed value. A different count is written down as a dispute when the recount ran in time, and as a late recount
+ * when it ran past the limit on a source that moves (late.ts). Either keeps the print provisional.
  *
  * The co-signer's public address goes in ORACLE_COSIGNERS on the Tickerz side and in /.well-known/tickerz-signer.json.
  */
@@ -10,6 +11,7 @@ import { indexByTicker } from "../indices/registry";
 import { scaled } from "./canonical";
 import { blsValue, BLS_FLAT_FILE, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod, recountSolanaDay } from "./recount";
 import { RECOUNT } from "./coverage";
+import { decideRecount, lateRecount, recountIsLate, type LateRecount } from "./late";
 import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
 
 export type RecountResult = { value: string | null; how: string; error?: string };
@@ -54,13 +56,24 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
   return { value: null, how: f.kind, error: "recount_not_supported" };
 }
 
-export type CosignOutcome = { status: "cosigned"; cosignature: Signed; how: string } | { status: "dispute"; recounted: string | null; signed: string; how: string; error?: string } | { status: "rejected"; reason: string };
+export type CosignOutcome =
+  | { status: "cosigned"; cosignature: Signed; how: string }
+  | { status: "dispute"; recounted: string | null; signed: string; how: string; error?: string }
+  | { status: "late"; file: LateRecount }
+  | { status: "rejected"; reason: string };
 
-/** Verify the envelope, recount, and co-sign only on an exact match. */
+/**
+ * Verify the envelope, recount, and co-sign only on an exact match. Another count is a dispute when the recount is in
+ * time, and a late recount when it is not (late.ts decideRecount).
+ */
 export async function recountAndCosign(env: ReportEnvelope, secret: string, opts: Parameters<typeof recount>[1] & { publisher?: string } = {}): Promise<CosignOutcome> {
   const v = verifyEnvelope(env, { publisher: opts.publisher });
   if (!v.ok) return { status: "rejected", reason: v.reason ?? "invalid" };
   const r = await recount(env.report, opts);
-  if (r.value == null || r.value !== env.report.value) return { status: "dispute", recounted: r.value, signed: env.report.value, how: r.how, error: r.error };
-  return { status: "cosigned", cosignature: cosign(env.hash, secret), how: r.how };
+  // The time is read after the count: a Solana day can take minutes, and the file states when the source was read.
+  const now = opts.now ?? Date.now();
+  const decision = decideRecount(r.value, env.report.value, recountIsLate(env.report, now));
+  if (decision === "cosigned") return { status: "cosigned", cosignature: cosign(env.hash, secret), how: r.how };
+  if (decision === "late") return { status: "late", file: lateRecount(env.hash, env.report, env.report.value, r.value as string, r.how, now) };
+  return { status: "dispute", recounted: r.value, signed: env.report.value, how: r.how, error: r.error };
 }

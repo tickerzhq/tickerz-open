@@ -1,0 +1,22 @@
+{
+  "report_hash": "6285151e4e84899859a9757721da99e22e22ccd1679f1e26b196596e403d85f8",
+  "ticker": "LAYOFFS",
+  "period": "2026-12-12",
+  "signed": "207570",
+  "recounted": "206391",
+  "signed_at": "2026-12-19T15:10:12Z",
+  "recounted_at": "2026-12-24T10:46:51.628Z",
+  "outcome": "late",
+  "revision": "supported",
+  "decided_at": "2026-12-24",
+  "summary": "The recount read the Labor Department's file 115 hours after signing, past the 6 hour limit. The daily proofs hold the signed count on Dec 19 and the file's count now on Dec 23.",
+  "evidence": [
+    "tickerz-open daily-proofs/: 207570 in the Dec 19 proof, 206391 in the Dec 23 proof, stamped 12:40 UTC.",
+    "The department's weekly release lowered that week between its Dec 17 and Dec 23 issues (oui.doleta.gov/press/2026/121726.pdf and 122326.pdf). Its national figure is an advance estimate, so it shows the direction only.",
+    "ar539.csv cannot be read back as it stood on Dec 19."
+  ],
+  "label": "Recounted late",
+  "revision_words": "The daily proofs support a change after signing. The publisher's earlier file cannot be read back.",
+  "report_after": "The report stays provisional. It is not made final and no market settles on it.",
+  "dispute": "disputes/6285151e4e84899859a9757721da99e22e22ccd1679f1e26b196596e403d85f8.json"
+}

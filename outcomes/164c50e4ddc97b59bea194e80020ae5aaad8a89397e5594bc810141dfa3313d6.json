@@ -1,0 +1,21 @@
+{
+  "report_hash": "164c50e4ddc97b59bea194e80020ae5aaad8a89397e5594bc810141dfa3313d6",
+  "ticker": "SCAMMED",
+  "period": "2026-11-01",
+  "signed": "984",
+  "recounted": "986",
+  "signed_at": "2026-12-21T15:10:12Z",
+  "recounted_at": "2026-12-24T10:47:19.028Z",
+  "outcome": "late",
+  "revision": "supported",
+  "decided_at": "2026-12-24",
+  "summary": "The recount read the complaint database 67 hours after signing, past the 6 hour limit. One added complaint reached the company 44 minutes before the proof that holds the signed count, so it was not public then.",
+  "evidence": [
+    "Signed 984 on Dec 21 at 15:10 UTC; the recount read 986 on Dec 24 at 10:47 UTC (disputes/164c50e4ddc97b59bea194e80020ae5aaad8a89397e5594bc810141dfa3313d6.json).",
+    "tickerz-open daily-proofs/: the count steps up by one in the Dec 23 proof. One complaint was sent to the company on Dec 21 at 11:56 UTC; the other added complaint cannot be named."
+  ],
+  "label": "Recounted late",
+  "revision_words": "The daily proofs support a change after signing. The publisher's earlier file cannot be read back.",
+  "report_after": "The report stays provisional. It is not made final and no market settles on it.",
+  "dispute": "disputes/164c50e4ddc97b59bea194e80020ae5aaad8a89397e5594bc810141dfa3313d6.json"
+}

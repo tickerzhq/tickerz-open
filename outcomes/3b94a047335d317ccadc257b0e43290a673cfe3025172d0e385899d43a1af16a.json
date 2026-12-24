@@ -1,0 +1,22 @@
+{
+  "report_hash": "3b94a047335d317ccadc257b0e43290a673cfe3025172d0e385899d43a1af16a",
+  "ticker": "FORMD",
+  "period": "2026-12-05",
+  "signed": "902",
+  "recounted": "905",
+  "signed_at": "2026-12-10T15:10:12Z",
+  "recounted_at": "2026-12-11T08:12:20.695Z",
+  "outcome": "late",
+  "revision": "supported",
+  "decided_at": "2026-12-24",
+  "summary": "The recount read EDGAR 17 hours after signing, past the 6 hour limit. The daily proofs hold the signed count first and the recount's count one day later.",
+  "evidence": [
+    "Signed 902 on Dec 10 at 15:10 UTC; the recount read 905 on Dec 11 at 08:12 UTC (the signed report and disputes/3b94a047335d317ccadc257b0e43290a673cfe3025172d0e385899d43a1af16a.json).",
+    "tickerz-open daily-proofs/: 902 first in the Dec 8 proof and 905 in the Dec 11 proof, whose day ran from Dec 10 12:40 UTC to Dec 11 12:40 UTC. No change after it.",
+    "The same recount code read 905 on 2026-12-24 at 13:16 UTC (SEC EDGAR full index by form type)."
+  ],
+  "label": "Recounted late",
+  "revision_words": "The daily proofs support a change after signing. The publisher's earlier file cannot be read back.",
+  "report_after": "The report stays provisional. It is not made final and no market settles on it.",
+  "dispute": "disputes/3b94a047335d317ccadc257b0e43290a673cfe3025172d0e385899d43a1af16a.json"
+}

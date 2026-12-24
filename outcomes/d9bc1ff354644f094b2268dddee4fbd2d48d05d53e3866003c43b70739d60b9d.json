@@ -1,0 +1,21 @@
+{
+  "report_hash": "d9bc1ff354644f094b2268dddee4fbd2d48d05d53e3866003c43b70739d60b9d",
+  "ticker": "PERM",
+  "period": "2026-12-17",
+  "signed": "13",
+  "recounted": "25",
+  "signed_at": "2026-12-22T15:10:12Z",
+  "recounted_at": "2026-12-24T10:46:31.804Z",
+  "outcome": "late",
+  "revision": "shown",
+  "decided_at": "2026-12-24",
+  "summary": "The recount read the city's file 43 hours after signing, past the 6 hour limit. The city's own row dates show 13 permits on file at signing and 12 added after it.",
+  "evidence": [
+    "data.nola.gov dataset rcm3-fn58, rows by filingdate with each row's :created_at, read 2026-12-24 13:16 UTC: 13 rows for this filing day were created by Dec 22 (10 on Dec 18, 3 on Dec 22 at 05:52 UTC), then 4 and 8 more on Dec 23 and 24. 25 in all.",
+    "Signed 13 on Dec 22 at 15:10 UTC; the recount read 25 on Dec 24 at 10:46 UTC (disputes/d9bc1ff354644f094b2268dddee4fbd2d48d05d53e3866003c43b70739d60b9d.json)."
+  ],
+  "label": "Recounted late",
+  "revision_words": "The publisher's own record shows the change came after signing.",
+  "report_after": "The report stays provisional. It is not made final and no market settles on it.",
+  "dispute": "disputes/d9bc1ff354644f094b2268dddee4fbd2d48d05d53e3866003c43b70739d60b9d.json"
+}

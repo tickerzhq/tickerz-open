@@ -10,6 +10,9 @@ import Seal
 #print axioms Recount.wholePages_passed_start
 #print axioms Recount.countWhole_sound
 #print axioms Recount.cosign_iff
+#print axioms Recount.late_never_disputes
+#print axioms Recount.in_time_other_count_disputes
+#print axioms Recount.late_iff
 #print axioms Recount.cosigned_value_is_count
 #print axioms Recount.cosigned_whole_value_is_count
 #print axioms Mirror.record_grows

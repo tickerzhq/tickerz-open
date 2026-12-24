@@ -1,0 +1,21 @@
+{
+  "report_hash": "67be200239a8c6855ef7d87bde59c28912741232d91918096e46b32c826a71f8",
+  "ticker": "SHARK",
+  "period": "2026-11-28",
+  "signed": "91",
+  "recounted": "93",
+  "signed_at": "2026-12-20T15:10:12Z",
+  "recounted_at": "2026-12-24T10:47:11.088Z",
+  "outcome": "late",
+  "revision": "supported",
+  "decided_at": "2026-12-24",
+  "summary": "The recount read the complaint database 91 hours after signing, past the 6 hour limit. The daily proofs show the same query gaining a complaint on a later day.",
+  "evidence": [
+    "Signed 91 on Dec 20 at 15:10 UTC; the recount read 93 on Dec 24 at 10:47 UTC (disputes/67be200239a8c6855ef7d87bde59c28912741232d91918096e46b32c826a71f8.json).",
+    "tickerz-open daily-proofs/: the count steps up by one in the Dec 23 proof. The CFPB publishes a complaint when the company answers or after 15 days."
+  ],
+  "label": "Recounted late",
+  "revision_words": "The daily proofs support a change after signing. The publisher's earlier file cannot be read back.",
+  "report_after": "The report stays provisional. It is not made final and no market settles on it.",
+  "dispute": "disputes/67be200239a8c6855ef7d87bde59c28912741232d91918096e46b32c826a71f8.json"
+}

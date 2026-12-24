@@ -12,7 +12,7 @@ Three files state rules this repo relies on in Lean 4 and prove them. They use o
 
 - `countSolanaDay` in `oracle/src/lib/oracle/recount.ts`. It reads the chain newest first, 1,000 signatures a page, and stops after 400 pages. With `whole`, the read the public recount uses, it gives a count only when the rows show the entire day was read.
 - `tallySigs` in `oracle/src/lib/indices/fetchers.ts`. It counts signatures with `err` null and stops at the first one older than the day.
-- `recountAndCosign` in `oracle/src/lib/oracle/cosign.ts`. It co-signs only when the recount equals the signed value.
+- `recountAndCosign` in `oracle/src/lib/oracle/cosign.ts`. It co-signs only when the recount equals the signed value. Another count is a dispute in time and a late recount past the limit (`late.ts`).
 
 ### What is proved
 
@@ -26,11 +26,14 @@ The rule: a signature counts for a UTC day when `err` is null and its block time
 | `wholePages_refines` | A count from the whole-day read is the count the plain read gives. |
 | `wholePages_passed_start` | A count from the whole-day read passed a signature older than the day's start. |
 | `countWhole_sound` | A count from the whole-day read is exactly `spec`, from a read that began at or after the day's end and passed its start. A read that begins inside the day, or whose history ends inside it, gives no count. |
-| `cosign_iff` | The co-signer co-signs if and only if the recount equals the signed value. |
+| `cosign_iff` | The co-signer co-signs if and only if the recount equals the signed value, in time or late. |
+| `late_never_disputes` | A recount past its limit never files a dispute about a number it counted. |
+| `in_time_other_count_disputes` | In time, any other count is a dispute, as before. |
+| `late_iff` | A late recount is written only past the limit, and only for a count that differs from the signed value. |
 | `cosigned_value_is_count` | A co-signed $MINTS value is the rule's count of the chain. |
 | `cosigned_whole_value_is_count` | The same for a value counted by the whole-day read. |
 
-All but `cosign_iff` and the two `wholePages` theorems assume the chain answers newest first: a signature with a block time is never older than one after it. That is the order `getSignaturesForAddress` returns. The proofs do not cover the RPC itself. They assume each page is the next `limit` signatures after the `before` cursor.
+All but `cosign_iff`, the three late recount theorems and the two `wholePages` theorems assume the chain answers newest first: a signature with a block time is never older than one after it. That is the order `getSignaturesForAddress` returns. The proofs do not cover the RPC itself. They assume each page is the next `limit` signatures after the `before` cursor.
 
 ### How the proof is tied to the code
 

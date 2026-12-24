@@ -4,7 +4,9 @@
  * (/api/oracle/signed), and for each one still waiting for its recount, on an index the Oracle signs (coverage.ts), it
  * fetches the signed report, checks the publisher's signature, counts the period again from the public source, and
  * when the count is exactly the signed value writes a co-signature to cosigns/<report hash>.json. A different count is
- * written to disputes/<report hash>.json, which keeps the print provisional. Tickerz reads cosigns/ from the public repo
+ * written to disputes/<report hash>.json when the recount ran in time, and to late/<report hash>.json when it ran past
+ * the limit on a source that moves (src/lib/oracle/late.ts): a late read measures the source's later state, not the
+ * number at signing. Either keeps the print provisional. Tickerz reads cosigns/ from the public repo
  * (src/lib/oracle/run.ts).
  *
  *   TICKERZ_COSIGNER_KEY=<solana-keygen JSON or base58> [SOLANA_RPC_URL=<Helius or dRPC URL>] \
@@ -45,9 +47,12 @@ export type SignedNumber = { ticker: string; period: string; recount_status: str
 
 const isChain = (t: string) => indexByTicker(t)?.fetch.kind === "solana_sigs";
 
-/** "TICKER|period" of every number with a co-signature or a dispute on file. */
+/** The folders the job writes: a co-signature, a dispute, or a late recount, one file per report hash. */
+export const RECOUNT_DIRS = ["cosigns", "disputes", "late"] as const;
+
+/** "TICKER|period" of every number with a co-signature, a dispute or a late recount on file. */
 export function handled(out: string): Set<string> {
-  const files = ["cosigns", "disputes"].flatMap((d) => readdirSync(path.join(out, d)).filter((f) => f.endsWith(".json")).map((f) => path.join(out, d, f)));
+  const files = RECOUNT_DIRS.filter((d) => existsSync(path.join(out, d))).flatMap((d) => readdirSync(path.join(out, d)).filter((f) => f.endsWith(".json")).map((f) => path.join(out, d, f)));
   return new Set(files.map((f) => JSON.parse(readFileSync(f, "utf8")) as { ticker: string; period: string }).map((x) => `${x.ticker}|${x.period}`));
 }
 
@@ -92,7 +97,7 @@ async function main() {
   const secret = process.env.TICKERZ_COSIGNER_KEY;
   if (!secret) throw new Error("TICKERZ_COSIGNER_KEY is not set");
   const rpc = process.env.SOLANA_RPC_URL;
-  for (const d of ["cosigns", "disputes"]) mkdirSync(path.join(out, d), { recursive: true });
+  for (const d of RECOUNT_DIRS) mkdirSync(path.join(out, d), { recursive: true });
   const started = Date.now();
   const list = await waiting(started);
   console.log(`${list.length} reports to look at`);
@@ -106,13 +111,18 @@ async function main() {
     // A number signed from the record (the daily seal, not a read of the source) is never recounted or co-signed: it
     // stands as first published, and a later revision at the source is no dispute of it.
     if (env.report.agreement === "record") { console.log(`${t} ${env.report.period}: signed from the record, not recounted`); continue; }
-    const done = ["cosigns", "disputes"].some((d) => existsSync(path.join(out, d, `${env.hash}.json`)));
+    const done = RECOUNT_DIRS.some((d) => existsSync(path.join(out, d, `${env.hash}.json`)));
     if (done) { console.log(`${t} ${env.report.period}: already handled`); continue; }
     // One index's failure is that index's: the run goes on to the next.
     const res = await recountAndCosign(env, secret, { solanaRpc: rpc, solanaStopAt: started + CHAIN_STOP_MS }).catch((e) => ({ status: "dispute" as const, recounted: null, signed: env.report.value, how: "error", error: String(e).slice(0, 80) }));
     if (res.status === "cosigned") {
       writeFileSync(path.join(out, "cosigns", `${env.hash}.json`), JSON.stringify({ report_hash: env.hash, ticker: t, period: env.report.period, value: env.report.value, ...res.cosignature, how: res.how, at: new Date().toISOString() }, null, 2) + "\n");
       console.log(`${t} ${env.report.period}: co-signed ${env.report.value}`);
+    } else if (res.status === "late") {
+      // Read past the limit, and the source gives another number now. Both numbers and both times are written down; it
+      // is not a dispute, because it does not say what the source held when the number was signed.
+      writeFileSync(path.join(out, "late", `${env.hash}.json`), JSON.stringify(res.file, null, 2) + "\n");
+      console.log(`${t} ${env.report.period}: LATE signed ${res.file.signed}, source now ${res.file.recounted}, ${res.file.hours_after_signing}h after signing`);
     } else if (res.status === "dispute" && res.recounted == null) {
       // A read that could not finish (the page cap, a node whose history ends inside the day) is not
       // a different count. It writes nothing, so the report stays provisional and a later run can try again; a dispute
