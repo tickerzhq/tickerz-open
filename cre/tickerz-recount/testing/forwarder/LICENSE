@@ -1,0 +1,27 @@
+KeystoneForwarder.sol and the files under @chainlink, unchanged, from smartcontractkit/chainlink-evm at commit
+b6427ea1f4847d640abdf24dbd6c6f01d7799d59, the one Chainlink's consumer contract guide links to. The files under
+@openzeppelin, unchanged, from OpenZeppelin/openzeppelin-contracts v4.8.3 and v5.0.2. Used only by the tests.
+
+Copyright (c) 2018 SmartContract ChainLink Limited SEZC
+Copyright (c) 2016-2022 zOS Global Limited and contributors (v4.8.3)
+Copyright (c) 2016-2023 zOS Global Limited and contributors (v5.0.2)
+
+The MIT License (MIT)
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.

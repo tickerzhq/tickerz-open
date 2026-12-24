@@ -24,3 +24,10 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+----
+
+cre/tickerz-recount/testing/forwarder holds unchanged Solidity files, used only by tests: KeystoneForwarder.sol and
+the files under @chainlink from smartcontractkit/chainlink-evm, commit b6427ea1f4847d640abdf24dbd6c6f01d7799d59, and
+the files under @openzeppelin from OpenZeppelin/openzeppelin-contracts v4.8.3 and v5.0.2. All are under the MIT
+License. Its text and both copyright notices are in cre/tickerz-recount/testing/forwarder/LICENSE.

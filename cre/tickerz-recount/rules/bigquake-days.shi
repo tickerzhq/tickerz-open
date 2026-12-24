@@ -1,0 +1,35 @@
+no_cap QUAKEDAYS {
+    version 1 from "2026-12-23";
+    rulebook "Rulebook v0.2, 2026-10-04";
+    counts "Earthquakes of magnitude 5 or more anywhere in the world on the day, UTC, one per row of the US Geological Survey's event list (event type earthquake).";
+    unit "earthquake" "earthquakes";
+    decimals 0;
+    grade display;
+
+    source "US Geological Survey, ComCat earthquake catalogue, FDSN event query service" {
+        page "https://earthquake.usgs.gov/fdsnws/event/1/";
+        terms "US government work, public domain (USGS Information Policies).";
+    }
+
+    rights clean {
+        terms_page "https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits";
+        clause "USGS: information produced by the US Geological Survey is in the US public domain; credit the USGS (read November 13 2026).";
+        read_on "2026-11-13";
+    }
+
+    read csv "https://earthquake.usgs.gov/fdsnws/event/1/query?minmagnitude=5&eventtype=earthquake&format=csv" {
+        period day = time;
+    }
+
+    count rows;
+    not seasonally_adjusted;
+    no rounding;
+    still_filling 0;
+
+    close {
+        lands about 7 days after "the Survey's reviewed list";
+        open until the day is over;
+        never lands => void;
+        corrections append;
+    }
+}

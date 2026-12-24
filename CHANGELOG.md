@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### A recount on every node
+
+- [`cre/tickerz-recount`](cre/tickerz-recount/README.md) is a Chainlink CRE workflow in which each node counts the publisher's own file and compares it with the signed report. It gives a value only when everything agrees, otherwise a named refusal. On saved files it gives -6000 for $JOBS November 2026 and refuses $BIGQUAKE November 2026, signed as 161 and counted as 156 on Dec 23 2026. Tested with simulated nodes, not deployed.
+
 ### Scheduler
 
 - GitHub ran `uptime.yml` 27 times in the two weeks to Dec 15 2026, against 1,344 asked for. It started the daily jobs a median of 7 to 8 hours late. `clock.yml` now starts them with `workflow_dispatch` at their set times, using only its own GITHUB_TOKEN: it ticks every 15 minutes and starts its own next run every 5 h 40 min. [`scheduler/`](scheduler) also holds a Cloudflare Worker that does the same from outside GitHub. `test/scheduler.test.ts` keeps the timetable equal to the workflows' cron lines.

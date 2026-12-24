@@ -2,6 +2,8 @@
 
 A Chainlink Runtime Environment (CRE) workflow that reads one Tickerz signed report, checks its hash and Ed25519 signatures against keys the market pins, and returns the reading only when every check passes. Each node in the DON does the check on its own, and the nodes must return the same reading. It writes nothing onchain.
 
+These nodes check the signature and believe the count. [`tickerz-recount`](tickerz-recount/README.md) is a second workflow in which every node counts the publisher's own file itself, and refuses, with both numbers, when the count and the signed report differ.
+
 The example market: $JOBS (US nonfarm payrolls, first release) for the period 2026-11-01. It is one of 5 indexes the `rules` block of https://tickerz.com/.well-known/tickerz-signer.json marked `settleable` on Dec 14 2026. The others were $LAYOFFS, $UNEMP, $CPI and $CORECPI.
 
 ## Files
@@ -20,7 +22,7 @@ The example market: $JOBS (US nonfarm payrolls, first release) for the period 20
 
 1. A report whose `sha256(canonical JSON)` is not its `hash`. Canonical JSON: keys sorted at every depth, no whitespace, integers only.
 2. A signature that is not the pinned publisher key's Ed25519 signature over `tickerz-report-v1:` and the 32 hash bytes.
-3. With `requireCosign`, a report no pinned recount key co-signed. The co-signature covers `tickerz-cosign-v1:` and the provisional report's hash, which a final report names in `finalizes`.
+3. With `requireCosign`, a report no pinned recount key co-signed. The co-signature covers `tickerz-cosign-v1:` and the provisional report's hash, which a final report names in `finalizes`. This check does not read that provisional report, so it cannot tell whether the hash belongs to the same number; `tickerz-recount` reads it and does.
 4. Another ticker, another period, another rule hash, a status other than `final`, or `settleable` not true.
 
 The keys come from the config, not from tickerz.com at run time. A changed server cannot change the answer; it can only stop one. The `checked` block in the API response is Tickerz's own claim and the workflow ignores it.
