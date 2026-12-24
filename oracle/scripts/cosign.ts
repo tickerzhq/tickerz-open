@@ -56,6 +56,9 @@ export function handled(out: string): Set<string> {
   return new Set(files.map((f) => JSON.parse(readFileSync(f, "utf8")) as { ticker: string; period: string }).map((x) => `${x.ticker}|${x.period}`));
 }
 
+/** The rows that differ, for the job log: ", rows that differ: CA TX" or nothing when the report signed no rows. */
+export const rowsLine = (rows?: { differ: { key: string }[] | null }) => (rows?.differ?.length ? `, rows that differ: ${rows.differ.map((d) => d.key).join(" ")}` : "");
+
 /** A pause between reads of tickerz.com: one request at a time, never a burst. */
 const PAUSE_MS = 300;
 
@@ -122,15 +125,15 @@ async function main() {
       // Read past the limit, and the source gives another number now. Both numbers and both times are written down; it
       // is not a dispute, because it does not say what the source held when the number was signed.
       writeFileSync(path.join(out, "late", `${env.hash}.json`), JSON.stringify(res.file, null, 2) + "\n");
-      console.log(`${t} ${env.report.period}: LATE signed ${res.file.signed}, source now ${res.file.recounted}, ${res.file.hours_after_signing}h after signing`);
+      console.log(`${t} ${env.report.period}: LATE signed ${res.file.signed}, source now ${res.file.recounted}, ${res.file.hours_after_signing}h after signing${rowsLine(res.file.rows)}`);
     } else if (res.status === "dispute" && res.recounted == null) {
       // A read that could not finish (the page cap, a node whose history ends inside the day) is not
       // a different count. It writes nothing, so the report stays provisional and a later run can try again; a dispute
       // is only ever a recount that finished and got another number.
       console.log(`${t} ${env.report.period}: could not recount (${res.error ?? "no count"}), left for a later run`);
     } else if (res.status === "dispute") {
-      writeFileSync(path.join(out, "disputes", `${env.hash}.json`), JSON.stringify({ report_hash: env.hash, ticker: t, period: env.report.period, signed: res.signed, recounted: res.recounted, how: res.how, error: res.error ?? null, at: new Date().toISOString() }, null, 2) + "\n");
-      console.log(`${t} ${env.report.period}: DISPUTE signed ${res.signed}, recounted ${res.recounted}`);
+      writeFileSync(path.join(out, "disputes", `${env.hash}.json`), JSON.stringify({ report_hash: env.hash, ticker: t, period: env.report.period, signed: res.signed, recounted: res.recounted, how: res.how, error: res.error ?? null, at: new Date().toISOString(), ...(res.rows ? { rows: res.rows } : {}) }, null, 2) + "\n");
+      console.log(`${t} ${env.report.period}: DISPUTE signed ${res.signed}, recounted ${res.recounted}${rowsLine(res.rows)}`);
     } else {
       console.log(`${t} ${env.report.period}: rejected (${res.reason})`);
     }

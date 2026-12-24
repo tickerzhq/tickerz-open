@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The rows behind a sum
+
+- A signed report can carry the rows its number was summed from, in `parts` on the source read, under the publisher's signature. $LAYOFFS reports signed from Dec 24 2026 carry 53 pairs of jurisdiction code and initial claims. A recount that gets another total now writes `rows` into its file in `disputes/` or `late/`: its own rows with their hash, and `differ`, each row whose value is not the signed one. `differ` is null for a report signed without rows. The rule that decides a co-signature, a dispute or a late recount is unchanged. `test/rows.test.ts` holds it; the code is [`oracle/src/lib/oracle/parts.ts`](oracle/src/lib/oracle/parts.ts).
+
 ### Dispute outcomes and the late recount
 
 - Every dispute in `disputes/` now has a written answer in [`outcomes/`](outcomes/README.md): the signed number, the recount's number, both times, the outcome and the evidence. All nine on file on Dec 24 2026 were read 14 to 115 hours after signing and are answered as recounted late.
