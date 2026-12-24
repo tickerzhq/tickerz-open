@@ -105,6 +105,15 @@ describe("RecountConsumer", () => {
     expect((await c.send(good, 101n)).ok).toBe(true);
   });
 
+  plain("refuses a report delivered more than an hour after the nodes counted, and takes a fresh one", async () => {
+    const c = await ready();
+    c.clock.now = 100n + 3601n;
+    expect(await c.send(good, 100n)).toMatchObject({ ok: false, error: "StaleReport", args: [100n, 3701n] });
+    expect(await c.send(differs, 100n)).toMatchObject({ ok: false, error: "StaleReport" });
+    expect(await c.call(STRANGER, "valueOf", KEY)).toMatchObject({ ok: false, error: "NotSettled", args: [""] });
+    expect((await c.send(good, 101n)).ok).toBe(true);
+  });
+
   plain("refuses a safe report that contradicts itself, and a refusal without a name", async () => {
     const c = await ready();
     expect(await c.send({ ...good, recounted: "1" }, 100n)).toMatchObject({ ok: false, error: "Contradiction" });

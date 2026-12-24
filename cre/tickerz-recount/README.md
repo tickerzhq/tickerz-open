@@ -4,7 +4,7 @@ A Chainlink CRE workflow that does not take Tickerz's word for a number. Every n
 
 `cre/tickerz-receipt` next door checks the signature and believes the count. This one counts again.
 
-**Status, Dec 24 2026: tested, not deployed.** 132 tests pass, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. This workflow has not run on Chainlink nodes or in the CRE simulator. `cre/tickerz-receipt` passed in the simulator on Dec 24 2026. No contract has been deployed. The contract is not audited.
+**Status, Dec 24 2026: tested, not deployed.** 133 tests pass, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. This workflow has not run on Chainlink nodes or in the CRE simulator. `cre/tickerz-receipt` passed in the simulator on Dec 24 2026. No contract has been deployed. The contract is not audited.
 
 ## Run it
 
@@ -132,7 +132,7 @@ A deployed trigger returns only that the run was accepted, not its result. An ag
 - It takes a report only from one forwarder, one workflow owner and one workflow id. It trusts what that forwarder delivers, so its limit is the 4 signers above. The id is set once, by the deployer, after the workflow is built, because the workflow's config names the contract.
 - It never writes over a settled value. A later refusal is kept beside the value.
 - `valueOf` reverts with the refusal's name when nothing is settled, so no caller reads a zero by mistake. This is why it is not a Chainlink `AggregatorV3Interface` feed: `latestRoundData` always returns a number and has no place for a refusal.
-- The chain selector, the contract's address and the time are inside every report, so a report cannot be replayed elsewhere or later.
+- The chain selector, the contract's address and the time are inside every report, so a report cannot be replayed elsewhere. One delivered more than an hour after the nodes counted is refused, because the publisher may have revised the number by then.
 
 `contract.test.ts` compiles it with solc 0.8.30 and runs it in an EVM inside the test process, fed the exact bytes the workflow hands to `writeReport`. That is not a chain. Most tests play the forwarder; two put the contract behind Chainlink's `KeystoneForwarder.sol`, compiled from their public source with ten test signers, and check that three signatures are refused and four are taken.
 

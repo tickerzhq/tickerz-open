@@ -54,6 +54,10 @@ contract RecountConsumer is IReceiver {
         uint32 times;
     }
 
+    /// A report older than this is refused. A forwarder lets anyone deliver a signed report late or retry a failed one,
+    /// and by then the publisher may have revised the number the nodes counted.
+    uint64 public constant MAX_AGE = 1 hours;
+
     address public immutable forwarder;
     address public immutable workflowOwner;
     uint64 public immutable chainSelector;
@@ -75,6 +79,7 @@ contract RecountConsumer is IReceiver {
     error NotPinnedWorkflow(bytes32 id, address owner);
     error WrongDestination(uint64 chainSelector, address consumer);
     error OldReport(uint64 asOf, uint64 last);
+    error StaleReport(uint64 asOf, uint256 deliveredAt);
     error AlreadySettled(bytes32 key);
     error Contradiction();
     error NotSettled(string reason);
@@ -105,6 +110,7 @@ contract RecountConsumer is IReceiver {
 
         Report memory r = abi.decode(report, (Report));
         if (r.chainSelector != chainSelector || r.consumer != address(this)) revert WrongDestination(r.chainSelector, r.consumer);
+        if (block.timestamp > uint256(r.asOf) + MAX_AGE) revert StaleReport(r.asOf, block.timestamp);
         bytes32 key = keyOf(r.ticker, r.period, r.ruleHash);
         if (r.asOf <= lastAsOf[key]) revert OldReport(r.asOf, lastAsOf[key]);
         lastAsOf[key] = r.asOf;

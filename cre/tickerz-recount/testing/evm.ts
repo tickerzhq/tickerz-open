@@ -49,8 +49,12 @@ export async function deploy(abi: Abi, bytecode: Hex, args: unknown[], from: Hex
   }
   const to = made.createdAddress;
   const { evm } = vm;
+  /** The block's time, in seconds: the only thing in a block the contracts here read. */
+  const clock = { now: 0n };
   const call = async (caller: Hex, functionName: string, callArgs: unknown[] = []): Promise<Call> => {
+    const block = { header: { number: 0n, coinbase: createAddressFromString(`0x${"00".repeat(20)}`), timestamp: clock.now, difficulty: 0n, prevRandao: new Uint8Array(32), gasLimit: 30_000_000n, baseFeePerGas: undefined, slotNumber: undefined, getBlobGasPrice: () => undefined } };
     const r = await evm.runCall({
+      block,
       caller: createAddressFromString(caller), to, gasLimit: 5_000_000n,
       data: hexToBytes(encodeFunctionData({ abi, functionName, args: callArgs })),
     });
@@ -61,5 +65,5 @@ export async function deploy(abi: Abi, bytecode: Hex, args: unknown[], from: Hex
     }
     return { ok: true, error: "", args: [], result: decodeFunctionResult({ abi, functionName, data: back }), logs, gas };
   };
-  return { address: to.toString() as Hex, call, vm };
+  return { address: to.toString() as Hex, call, clock, vm };
 }
