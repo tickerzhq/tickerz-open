@@ -6,6 +6,12 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Proofs that notice a wrong program
+
+- [`scripts/proof-mutants.mjs`](scripts/proof-mutants.mjs) makes one small mistake at a time in a Lean file's definitions and checks the file again with its theorems untouched. A mistake that every theorem still accepts is one the proofs cannot see. It works on any Lean file that uses only the core library.
+- On this repo's three proof files 14 of 60 wrong programs got through. One returned another ticker's value as a first print, one refused every file and one never gave a count. The code that runs did none of these, and `scripts/lean-differential.ts` compares it with the model. The theorems had not said so.
+- 12 new results in `Seal.lean`, `Mirror.lean` and `Recount.lean` close 13 of the 14. The last changes no count, and `lean/mutants.json` says why. CI fails on a new one.
+
 ### A plugin for Pi Roam
 
 - [`pi-roam/`](pi-roam/README.md) follows a Tickerz number inside [Pi Roam](https://github.com/earendil-works/pi/tree/main/apps/roam). It rebuilds the report's hash and checks the Ed25519 signature before it shows the number, and refuses one that fails. Agents get three tools: make, follow and read.

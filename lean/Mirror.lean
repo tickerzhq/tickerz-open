@@ -207,4 +207,27 @@ theorem missing_period_fails (old newRows : List Row) (r : Row) (hr : r ∈ old)
 /-- Once a file is here, an empty download fails the run. -/
 theorem empty_download_fails (old : List Row) : plan (some old) [] = .fail := rfl
 
+/-! ### The run does write
+
+A mirror that refuses every file would pass every theorem above. These rule it out. -/
+
+/-- The duplicate check is exactly "no period twice". -/
+theorem noDup_iff (l : List String) : noDup l = true ↔ l.Nodup := by
+  induction l with
+  | nil => simp [noDup]
+  | cons x xs ih => simp [noDup, ih, List.nodup_cons]
+
+/-- A held period older than the new file's window is not a problem. -/
+theorem aged_out_is_ok (newRows : List Row) (r : Row) (h : agedOutOf newRows r = true) : rowOk newRows r = true := by
+  simp [rowOk, h]
+
+/-- The first file for an index is written as it came, when it has rows and no period twice. -/
+theorem first_file_is_written (newRows : List Row) (hn : newRows ≠ []) (hd : (newRows.map (·.period)).Nodup) :
+    plan none newRows = .write newRows := by
+  cases newRows with
+  | nil => exact absurd rfl hn
+  | cons a as =>
+    have := (noDup_iff _).mpr hd
+    simp only [plan, checkOk, Option.getD_none, this, List.all_nil, Bool.and_true, ite_true, List.filter_nil, List.nil_append]
+
 end Mirror

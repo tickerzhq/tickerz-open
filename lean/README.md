@@ -26,6 +26,7 @@ The rule: a signature counts for a UTC day when `err` is null and its block time
 | `wholePages_refines` | A count from the whole-day read is the count the plain read gives. |
 | `wholePages_passed_start` | A count from the whole-day read passed a signature older than the day's start. |
 | `countWhole_sound` | A count from the whole-day read is exactly `spec`, from a read that began at or after the day's end and passed its start. A read that begins inside the day, or whose history ends inside it, gives no count. |
+| `countWhole_complete` | The whole-day read answers: when it begins at or after the day's end and the chain goes back past the day's start, it gives `spec`. |
 | `cosign_iff` | The co-signer co-signs if and only if the recount equals the signed value, in time or late. |
 | `late_never_disputes` | A recount past its limit never files a dispute about a number it counted. |
 | `in_time_other_count_disputes` | In time, any other count is a dispute, as before. |
@@ -69,6 +70,9 @@ The model does not cover two things. One is the $MINTS rule that new periods wai
 | `firstPrint_sound` | A first print comes from a seal in the list: its value, day and digest are that seal's. |
 | `firstPrint_earliest` | No seal that holds the key has a day before the first print's. |
 | `later_seals_keep_first_print` | Adding seals none of which is dated before the first print leaves the first print as it is. A later revision never replaces it. |
+| `firstPrint_is_its_row` | The value is a row for that ticker and that period, in the seal the print names. |
+| `firstIn_some` | A seal with a row for the ticker and period gives a value: no print is passed over. |
+| `verdict_iff` | `checkSeal` passes exactly when all five checks do. |
 | `verdict_binds` | When `checkSeal` passes, the digest the `.ots` proof commits to is the hash of the served text. The text is also the seal for that day, and exactly what its own rows rebuild to. |
 
 The model does not cover SHA-256, `JSON.parse`, `canonicalSealJson` or the `.ots` header reader. For the verdict, the test runs them and passes their results to the model, which checks how `checkSeal` combines them. The path from the digest to a Bitcoin block is what `ots verify` checks, outside this repo.
@@ -91,3 +95,15 @@ cd .. && node --import tsx scripts/lean-differential.ts 1000
 ```
 
 `.github/workflows/lean.yml` runs all three on every pull request that changes these files or the code they model, `scripts/mirror.ts` and `src/seal.ts` included.
+
+## Do the proofs notice a wrong program?
+
+A checked proof says a theorem follows from its definitions. It does not say the theorem pins the program down. `scripts/proof-mutants.mjs` tests that: it makes one small mistake in a definition, such as `<` for `≤`, leaves every theorem as it is, and runs Lean.
+
+If Lean still accepts the file, the theorems hold for the wrong program too. That is certain. If a proof breaks, it is weaker evidence, because the proof may only be brittle.
+
+```
+node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean
+```
+
+On Dec 24 2026, 14 of 60 wrong programs got through. In `Seal.lean`, changing `k' = k` to `k' ≠ k` returned another ticker's value, and all four theorems still held. A mirror that refused every file and a recount that never answered also passed, because a program that never speaks is never wrong. The theorems added that day leave one, which changes no count (`mutants.json`).

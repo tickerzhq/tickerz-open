@@ -8,6 +8,7 @@ on:
     paths:
       - "lean/**"
       - "scripts/lean-differential.ts"
+      - "scripts/proof-mutants.mjs"
       - "oracle/src/lib/oracle/recount.ts"
       - "oracle/src/lib/oracle/cosign.ts"
       - "oracle/src/lib/indices/fetchers.ts"
@@ -19,6 +20,7 @@ on:
     paths:
       - "lean/**"
       - "scripts/lean-differential.ts"
+      - "scripts/proof-mutants.mjs"
       - "oracle/src/lib/oracle/recount.ts"
       - "oracle/src/lib/oracle/cosign.ts"
       - "oracle/src/lib/indices/fetchers.ts"
@@ -60,8 +62,10 @@ jobs:
         run: |
           lake env lean Axioms.lean | tee axioms.txt
           listed="$(grep -c '^#print axioms' Axioms.lean)"
-          test "$listed" -ge 17 # the proofs on Dec 24 2026; raise it when one is added
+          test "$listed" -ge 32 # the proofs on Dec 24 2026; raise it when one is added
           test "$(grep -c 'depends on axioms' axioms.txt)" -eq "$listed"
           if grep -q sorryAx axioms.txt; then echo "a theorem uses sorry"; exit 1; fi
+      - name: The proofs notice a wrong program
+        run: node scripts/proof-mutants.mjs --known lean/mutants.json lean/Seal.lean lean/Mirror.lean lean/Recount.lean
       - name: The Lean models and the TypeScript agree
         run: node --import tsx scripts/lean-differential.ts 1000

@@ -23,3 +23,15 @@ import Seal
 #print axioms Seal.firstPrint_earliest
 #print axioms Seal.later_seals_keep_first_print
 #print axioms Seal.verdict_binds
+#print axioms Recount.wholePages_complete
+#print axioms Recount.countWhole_complete
+#print axioms Mirror.noDup_iff
+#print axioms Mirror.aged_out_is_ok
+#print axioms Mirror.first_file_is_written
+#print axioms Seal.keyOf_iff
+#print axioms Seal.firstIn_row
+#print axioms Seal.firstIn_some
+#print axioms Seal.firstPrint_is_its_row
+#print axioms Seal.isDigit_iff
+#print axioms Seal.isDay_iff
+#print axioms Seal.verdict_iff

@@ -199,6 +199,82 @@ theorem later_seals_keep_first_print (seals later : List Seal) (k : String) (fp 
     rw [this]
     exact ih (fun x hx => hl x (List.mem_cons_of_mem _ hx))
 
+/-! ### Which row a first print is
+
+The theorems above say which seal a print comes from. These say which row: `scripts/proof-mutants.mjs` showed that
+without them a program that returns another ticker's value passes every proof. -/
+
+/-- A row counts under a key exactly when it has a value, a ticker and a day, and the key is the two joined. -/
+theorem keyOf_iff (r : Row) (k : String) (v : Int) :
+    keyOf r = some (k, v) ↔ r.value = some v ∧ r.ticker.toUpper ≠ "" ∧
+      isDay (String.ofList (r.period.toList.take 10)) = true ∧
+      k = r.ticker.toUpper ++ ":" ++ String.ofList (r.period.toList.take 10) := by
+  unfold keyOf
+  cases hv : r.value with
+  | none => simp
+  | some x =>
+    by_cases h1 : r.ticker.toUpper = "" <;>
+      by_cases h2 : isDay (String.ofList (r.period.toList.take 10)) = true <;>
+      simp [h1, h2, eq_comm, and_comm]
+
+/-- The value read from a seal for key `k` is the value of a row of that seal under `k`. -/
+theorem firstIn_row (s : Seal) (k : String) (v : Int) (h : firstIn s k = some v) :
+    ∃ rs, s.rows = some rs ∧ ∃ r ∈ rs, keyOf r = some (k, v) := by
+  unfold firstIn at h
+  cases hr : s.rows with
+  | none => simp [hr] at h
+  | some rs =>
+    simp only [hr] at h
+    obtain ⟨r, hm, hf⟩ := List.exists_of_findSome?_eq_some h
+    refine ⟨rs, rfl, r, hm, ?_⟩
+    cases hk : keyOf r with
+    | none => simp [hk] at hf
+    | some p =>
+      obtain ⟨k', v'⟩ := p
+      simp only [hk] at hf
+      split at hf
+      · rename_i he; simp at hf; rw [he, hf]
+      · simp at hf
+
+/-- A seal with a row under `k` gives a value for `k`: no print is passed over. -/
+theorem firstIn_some (s : Seal) (rs : List Row) (hs : s.rows = some rs) (r : Row) (hr : r ∈ rs) (k : String) (v : Int)
+    (hk : keyOf r = some (k, v)) : (firstIn s k).isSome := by
+  unfold firstIn
+  rw [hs]
+  simp only [List.findSome?_isSome_iff]
+  exact ⟨r, hr, by simp [hk]⟩
+
+/-- The number a venue settles on is a row for that ticker and that period, in the seal the print names. -/
+theorem firstPrint_is_its_row (seals : List Seal) (k : String) (fp : FirstPrint) (h : firstPrint seals k = some fp) :
+    ∃ s ∈ seals, s.day = fp.day ∧ s.digest = fp.digest ∧ ∃ rs, s.rows = some rs ∧ ∃ r ∈ rs,
+      r.value = some fp.value ∧ k = r.ticker.toUpper ++ ":" ++ String.ofList (r.period.toList.take 10) := by
+  obtain ⟨s, hs, h1, h2, h3⟩ := firstPrint_sound seals k fp h
+  obtain ⟨rs, hrs, r, hr, hk⟩ := firstIn_row s k fp.value h3
+  have := (keyOf_iff r k fp.value).mp hk
+  exact ⟨s, hs, h1, h2, rs, hrs, r, hr, this.1, this.2.2.2⟩
+
+/-- A digit is one of the ten. -/
+theorem isDigit_iff (c : Char) : isDigit c = true ↔ '0' ≤ c ∧ c ≤ '9' := by simp [isDigit]
+
+/-- A day is ten characters, digits but for a dash in the fifth and eighth places. -/
+theorem isDay_iff (p : String) : isDay p = true ↔ ∃ a b c d e f g h,
+    p.toList = [a, b, c, d, '-', e, f, '-', g, h] ∧ ∀ x ∈ [a, b, c, d, e, f, g, h], isDigit x = true := by
+  unfold isDay
+  split
+  · rename_i a b c d e f g h heq
+    rw [List.all_eq_true]
+    constructor
+    · intro hx; exact ⟨a, b, c, d, e, f, g, h, heq, hx⟩
+    · rintro ⟨a', b', c', d', e', f', g', h', h1, h2⟩
+      rw [heq] at h1
+      simp only [List.cons.injEq, true_and, and_true] at h1
+      obtain ⟨rfl, rfl, rfl, rfl, rfl, rfl, rfl, rfl⟩ := h1
+      exact h2
+  · rename_i hno
+    constructor
+    · intro h; exact absurd h (by simp)
+    · rintro ⟨a, b, c, d, e, f, g, h, h1, _⟩; exact absurd h1 (hno a b c d e f g h)
+
 /-! ### The verdict of checkSeal -/
 
 /-- What checkSeal reads from one seal, as the code computes it. `textDigest` is sha256 of canonical_json (none when it
@@ -233,5 +309,15 @@ theorem verdict_binds (r : Reading) (day : String) (h : verdict r day = true) :
   obtain ⟨⟨⟨⟨⟨_, hd⟩, ⟨⟨_, hp⟩, hpd⟩⟩, ⟨hrs, hr⟩⟩, ho⟩, _⟩ := h
   refine ⟨ho.trans hd.symm, hp, hpd, hr, ?_⟩
   rw [← hr]; exact hrs
+
+/-- The verdict in full: it passes exactly when all five checks do. A seal with no copy of its proof in the JSON passes the
+fifth. -/
+theorem verdict_iff (r : Reading) (day : String) : verdict r day = true ↔
+    (r.textDigest = some r.published) ∧ (r.kindOk = true ∧ r.parsedDay = some day ∧ r.proofDay = day) ∧
+    (r.rebuilt.isSome ∧ r.rebuilt = r.text) ∧ r.otsDigest = some r.published ∧ r.otsSame ≠ some false := by
+  unfold verdict
+  cases h : r.otsSame with
+  | none => simp [and_assoc]; intro h1; simp [h1]
+  | some b => cases b <;> simp [and_assoc]; intro h1; simp [h1]
 
 end Seal
