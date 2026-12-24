@@ -93,9 +93,10 @@ export function parseGifts(body: unknown): Map<string, number> {
  */
 export const giftMonth = (cents: number, printed: boolean): number | null => (cents > 0 || printed ? cents : null);
 
-export async function readGifts(f: { from: string }, ctx: HumanCtx): Promise<Observation[]> {
+/** named: the month a recount asks for. It has printed, whatever is on file here, so a fall to zero reads as a changed number. */
+export async function readGifts(f: { from: string }, ctx: HumanCtx, named?: string): Promise<Observation[]> {
   const cents = parseGifts(parseJson(await text(ctx, giftUrl(firstMonth(f.from, ctx)), "gift"), "gift"));
-  const read = [...cents].map(([m, c]) => [m, giftMonth(c, ctx.have.has(m))] as const);
+  const read = [...cents].map(([m, c]) => [m, giftMonth(c, ctx.have.has(m) || m === named)] as const);
   return finished(new Map(read.flatMap(([m, c]) => (c === null ? [] : [[m, c / 100] as const]))), f.from, ctx, "gift");
 }
 

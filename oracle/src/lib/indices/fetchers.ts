@@ -477,7 +477,7 @@ export async function readSource(
     case "zurich_passes":
       return readZurichPasses(f, human);
     case "gift_months":
-      return readGifts(f, human);
+      return readGifts(f, human, ctx.day);
     case "lfb_animals":
       return readLfbAnimals(f, human);
     case "neso_frequency":
