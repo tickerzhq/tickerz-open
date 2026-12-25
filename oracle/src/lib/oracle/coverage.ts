@@ -74,6 +74,11 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   SHAFT: {},
   YAP: {},
   TIMBER: {},
+  HYDRANT: {},
+  BIKELANE: {},
+  DRIVEWAY: {},
+  MOLD: {},
+  SPLINT: {},
 };
 
 /**
