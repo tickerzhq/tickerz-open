@@ -59,7 +59,8 @@ const INAH_HEADER = ["anio", "estado", "clave_siinah", "recinto", ...MESES.flatM
 
 /**
  * Visitors by month at the site with this key: the national and foreign columns added. A month with one of the two
- * blank, a year twice, or a missing year fails the read. A month with both blank is not posted yet. 0 is a closed month.
+ * blank, a year twice, or a missing year fails the read. A month with both blank is not posted yet. A
+ * month with a 0 in either figure is left out: the site was closed (April to August 2020) or one figure is not in yet.
  * A month whose two figures are both those of an earlier month is a copy, not a count, and is left out: the file has two
  * (May 2010 repeats December 2009, and January 2011 repeats January 2010).
  */
@@ -76,10 +77,9 @@ export function parseInahZone(csv: string, key: string): Map<string, number> {
       const pair = [r[4 + 2 * m], r[5 + 2 * m]];
       if (pair.every((v) => v === "")) return;
       if (!pair.every((v) => /^\d+$/.test(v))) return fail("inah_bad_value");
-      const total = Number(pair[0]) + Number(pair[1]);
-      if (total > 0 && seen.has(pair.join("|"))) return;
+      if (pair.some((v) => Number(v) === 0) || seen.has(pair.join("|"))) return;
       seen.add(pair.join("|"));
-      out.set(`${r[0]}-${pad(m + 1)}-01`, total);
+      out.set(`${r[0]}-${pad(m + 1)}-01`, Number(pair[0]) + Number(pair[1]));
     });
   });
   return out;

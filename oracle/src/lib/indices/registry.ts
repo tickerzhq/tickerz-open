@@ -4181,7 +4181,7 @@ export const INDICES: IndexDef[] = [
     slug: "pyramid",
     lead: true,
     name: "Visitors to Chichén Itzá",
-    counts: "Visits to the ruins of Chichén Itzá in Mexico in a month, national and foreign added together, from the country's archaeology institute. A person who comes twice is in the total twice. Counted from January 2012: the institute's file repeats whole months in 2010 and 2011. The site was closed from April to August 2020, so those months are 0.",
+    counts: "Visits to the ruins of Chichén Itzá in Mexico in a month, national and foreign added together, from the country's archaeology institute. A person who comes twice is in the total twice. Counted from January 2012: the institute's file repeats whole months in 2010 and 2011. April to August 2020, when the site was closed, are left out.",
     why: "The most visited ruin in Mexico's own count in 2024 and 2025.",
     unit: ["visitor", "visitors"],
     format: "count",
