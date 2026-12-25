@@ -88,6 +88,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   AITRIALS: {},
   GLP1: {},
   DELVE: {},
+  AIAGENTS: {},
+  HUMANOID: {},
 };
 
 /**
