@@ -1,0 +1,10 @@
+{
+  "report_hash": "0a46b128aa9fe98ac1a56a536cee492190401cae0dca49bdf16fec02f7d7cb6a",
+  "ticker": "HYDRANT",
+  "period": "2026-11-01",
+  "value": "15875",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "58RooCJRoVpMpzAek2YHLJ5R1WnFt3gEFZB3QoSyXt7MT7vkDuCKG3vAjuKNiqdh29oaxWhVKCoLACqvWuHCkErr",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, descriptor Blocked Hydrant, read again (socrata_months)",
+  "at": "2026-12-25T16:52:43.438Z"
+}

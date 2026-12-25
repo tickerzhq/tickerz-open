@@ -1,0 +1,10 @@
+{
+  "report_hash": "1a7c0345b638794703c081a2322ec34b4b2e3fde44f6810a56e94bb285b9ec2a",
+  "ticker": "PLATES",
+  "period": "2026-11-01",
+  "value": "1157",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "56ZxueA2F9apyBE1aMgKenjaeAng3e3HqQbmVwyQS4M7vyJAHcRY2KmXd9QuDQAaW6Zex1FpEgED8CN7oQALCRQf",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, descriptor License Plate Obscured, read again (socrata_months)",
+  "at": "2026-12-25T16:52:48.566Z"
+}

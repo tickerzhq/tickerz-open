@@ -1,0 +1,10 @@
+{
+  "report_hash": "75f0d7d75be901eec113214bf652ccfc5ef0e9306a340bd9fce710f29c9c8091",
+  "ticker": "BARKING",
+  "period": "2026-11-01",
+  "value": "779",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3Jq2a7pd4tmEpQ3bD1XXXkuCjW8K7u6DCn94cM2gb3hmPDpxNQnf3tw8nb2fxKPus5FbzjfGwSF4cMAz3t77WKTu",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, noise complaints with descriptor Dog or Noise, Barking Dog (NR5), read again (socrata_months)",
+  "at": "2026-12-25T16:53:05.154Z"
+}

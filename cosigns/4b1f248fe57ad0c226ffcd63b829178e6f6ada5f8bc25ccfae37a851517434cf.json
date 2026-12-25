@@ -1,0 +1,10 @@
+{
+  "report_hash": "4b1f248fe57ad0c226ffcd63b829178e6f6ada5f8bc25ccfae37a851517434cf",
+  "ticker": "CHESS",
+  "period": "2026-11-01",
+  "value": "95146393",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "47o3zyM9zE2Em3AdJGnhxaEYtVtdmuqzfEhUkum38EvxBm3so6fLc1cx3vFpSgCmisrtYUzMsHR5fYss7ac561Dn",
+  "how": "Lichess, open database, standard rated games, read again (lichess_games)",
+  "at": "2026-12-25T16:53:20.074Z"
+}

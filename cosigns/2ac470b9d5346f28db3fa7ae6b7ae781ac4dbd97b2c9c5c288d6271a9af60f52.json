@@ -1,0 +1,10 @@
+{
+  "report_hash": "2ac470b9d5346f28db3fa7ae6b7ae781ac4dbd97b2c9c5c288d6271a9af60f52",
+  "ticker": "WOBBLE",
+  "period": "2026-11-01",
+  "value": "1136",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2Z2HjhCDfu68TPCguC4kkHzE9i3yc2u7bEFzFDuNsLJ74hvuCo9fM9ZkKKnvmWE1SVeaRnZQhotfNyJZqqV8oVc5",
+  "how": "National Energy System Operator (NESO), System Frequency, one reading a second, read again (neso_frequency)",
+  "at": "2026-12-25T16:53:12.014Z"
+}

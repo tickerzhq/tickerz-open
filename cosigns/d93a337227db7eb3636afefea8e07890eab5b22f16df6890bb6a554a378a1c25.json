@@ -1,0 +1,10 @@
+{
+  "report_hash": "d93a337227db7eb3636afefea8e07890eab5b22f16df6890bb6a554a378a1c25",
+  "ticker": "RESCUE",
+  "period": "2026-10-01",
+  "value": "121",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3dcGxCPaUFqJgZVcryNtK741t7xGenv9M298eEgn3Tn53yVXiVwdED98qRRgrEmng9Q92MQByBG8XrfJPESMwxSB",
+  "how": "London Fire Brigade, animal rescue incidents attended by LFB, on the London Datastore, read again (lfb_animals)",
+  "at": "2026-12-25T16:53:21.723Z"
+}

@@ -1,0 +1,10 @@
+{
+  "report_hash": "069a24f62190dc33bad0c4551141e2e93731a5339ffa07682d589677761a5e76",
+  "ticker": "LONGDAY",
+  "period": "2026-11-01",
+  "value": "120",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2XfCZV3m4ULgu2SPdCBPTcWsBVm49VajJjBVXJQzXCNKNxd9LNb4ejhYkrhiVGU5pQkuvuRAdj5kvJ36doekcWUM",
+  "how": "US Naval Observatory, IERS Bulletin A, finals2000A.data, length of day, read again (usno_lod)",
+  "at": "2026-12-25T16:53:19.076Z"
+}

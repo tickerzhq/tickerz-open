@@ -1,0 +1,10 @@
+{
+  "report_hash": "1d985dfe78e8b1fac582bb6e2cfaf574b1079211f7b38f8a25f2a2ad079c460a",
+  "ticker": "MORNING",
+  "period": "2026-11-01",
+  "value": "406",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "CN8Bkg8ivqjq17yKYtcqU92LGmwK8hyeJifP6k4FjRQHpXKCZtcxc6XKrkDcLpxwdcZA8xgEcyRegktsM8pQxsD",
+  "how": "Elexon, BMRS, initial demand outturn by half hour, read again (elexon_morning)",
+  "at": "2026-12-25T16:53:17.494Z"
+}

@@ -1,0 +1,10 @@
+{
+  "report_hash": "04d7c93d139edf5c41e3a45cd2cea37b7e533dd5c834ec13aa6b66e9ba57a8da",
+  "ticker": "LOST",
+  "period": "2026-11-01",
+  "value": "563",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2LNZ3G1jnKZ8tPY84Kf9Ckd5oFeNpSwPRT3LBWoCa7Wmew2LUW6Vgy5GaPh5e4GUEwQZ2iDCSTivmYHAjj8ffN4p",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, complaint type Lost Property, read again (socrata_months)",
+  "at": "2026-12-25T16:52:49.338Z"
+}

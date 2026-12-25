@@ -1,0 +1,10 @@
+{
+  "report_hash": "88838d18161fb6b08eee9afedc24c68f845597bfbbb8f4fd10f201333cb1d32c",
+  "ticker": "BARF",
+  "period": "2026-11-01",
+  "value": "284",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "1VyRrzhAVPKMF81ehccw9xWkJMEYXHpyUV4TrZookQZL5ErFtjmR5tmv3DYwVUyTtcb999Fkfby1XgS6Vb1gx33",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, complaint type Food Poisoning, read again (socrata_months)",
+  "at": "2026-12-25T16:53:16.315Z"
+}

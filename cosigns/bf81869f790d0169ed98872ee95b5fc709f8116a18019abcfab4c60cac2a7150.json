@@ -1,0 +1,10 @@
+{
+  "report_hash": "bf81869f790d0169ed98872ee95b5fc709f8116a18019abcfab4c60cac2a7150",
+  "ticker": "SUNSPOT",
+  "period": "2026-11-01",
+  "value": "7313",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3ChaWYPdJLwMJtU4tstHGfSfgADQWdd9Jz7MxXmsvcrF7yXwnwhNrzXeZzLp8ypjScPBCCtSqRizrBbHPJMrNCLU",
+  "how": "NOAA Space Weather Prediction Center, observed solar cycle indices, SWPC sunspot number, read again (swpc_sunspots)",
+  "at": "2026-12-25T16:52:50.260Z"
+}

@@ -1,0 +1,10 @@
+{
+  "report_hash": "37fa4829b3f9280083f16992bd38cb4aacbc371df4cd9ce9e21712150bccab84",
+  "ticker": "SCOOTER",
+  "period": "2026-11-01",
+  "value": "575",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5AWGPmoRmGnFHdeC5PdyB6p48Eo3TNMP2wG75rUcurdgcQzrguhXbEhyqStfo7p9vCKsbWRrzXhxUkx8Y1kCYoRr",
+  "how": "City of Chicago, 311 Service Requests, service code ESPC, read again (socrata_months)",
+  "at": "2026-12-25T16:53:15.541Z"
+}
