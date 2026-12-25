@@ -64,7 +64,7 @@ check("every skill file follows the copy rules", () => {
 });
 
 check("every MCP tool a skill names is a tool the Tickerz server lists", () => {
-  const tools = new Set(["board", "asset", "base_rate", "receipts", "open_questions", "get_question", "get_forecast_questions", "submit_forecast", "number", "find_index", "list_indices", "get_index", "get_listing_kit", "name_a_number", "get_rule", "get_report", "check_number", "list_feeds", "compare", "verify_close", "signed_numbers", "get_long_term_forecasts", "research", "connections", "search_community_tickers", "methodology"]);
+  const tools = new Set(["board", "asset", "base_rate", "receipts", "open_questions", "get_question", "get_forecast_questions", "submit_forecast", "number", "find_index", "list_indices", "get_index", "get_listing_kit", "name_a_number", "get_rule", "get_report", "check_number", "list_feeds", "compare", "verify_close", "signed_numbers", "get_long_term_forecasts", "research", "connections", "search_community_tickers", "methodology", "check_draft", "factory_proof", "get_receipt", "number_at", "revised_numbers", "sheet"]);
   for (const f of folders) {
     const text = readFileSync(path.join(skillsDir, f, "SKILL.md"), "utf8");
     for (const m of text.matchAll(/MCP `([a-z_]+)`/g)) assert.ok(tools.has(m[1]), `${f}: MCP tool ${m[1]}`);
