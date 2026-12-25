@@ -136,9 +136,41 @@ check("Arena examples use the advertised read tool and send entries to the site"
 
 check("forecast receipts are conditional and display only", () => {
   const text = skill("forecast-the-next-print");
-  for (const field of ["receipt_url", "made_at", "issued_at", "display_only", "model_version", "https://tickerz.com/data/engine.json"]) assert.ok(text.includes(field), field);
-  assert.match(text, /same run/);
+  for (const field of ["receipt_url", "display_only"]) assert.ok(text.includes(field), field);
+  assert.match(text, /you have not checked the receipt/);
   assert.doesNotMatch(text, /never a printed, signed or settled number|every index's range/i);
+});
+
+const shipped = readdirSync(path.join(root, "plugin"), { recursive: true }).map(String)
+  .filter((p) => statSync(path.join(root, "plugin", p)).isFile()).sort();
+
+/** What the Claude directory refused in 0.6.4: running packages, installing plugins, calls outside the plugin's server. */
+const OUTSIDE = /\b(?:npx|npm|pnpm|yarn|bunx|uvx|pipx?|git clone|curl|wget|brew)\b|\/plugin (?:install|marketplace)|\bclaude (?:mcp|plugin)\b|\bots verify\b|\b(?:GET|POST|PUT) (?:https?:|\/)|tickerz\.com\/(?:api|data)\//;
+
+check("the plugin ships only its manifest, server, icon, licence, README and skills", () => {
+  assert.deepEqual(shipped, [
+    ".claude-plugin/icon.png", ".claude-plugin/plugin.json", ".mcp.json", "LICENSE", "README.md",
+    ...folders.map((f) => `skills/${f}/SKILL.md`),
+  ].sort());
+});
+
+check("no shipped file has Claude run a package, install a plugin or call an address outside the plugin's server", () => {
+  for (const bad of ["npx skills add x", "`npm run recount`", "/plugin install tickerz", "claude mcp add x", "ots verify", "POST https://tickerz.com/x", "https://tickerz.com/data/engine.json"]) assert.match(bad, OUTSIDE);
+  const pages = new Set(["https://github.com/tickerzhq/tickerz-open"]);
+  for (const file of shipped.filter((p) => !p.endsWith(".png") && p !== "LICENSE")) {
+    const text = readFileSync(path.join(root, "plugin", file), "utf8");
+    // The one install line Anthropic's own validator asks a README for: this plugin.
+    const rest = file === "README.md" ? text.replace("\n/plugin install tickerz --marketplace tickerzhq/tickerz-open\n", "\n") : text;
+    assert.doesNotMatch(rest, OUTSIDE, file);
+    for (const u of text.match(/https?:\/\/[^\s)`">,]+/g) ?? []) {
+      assert.ok(new URL(u).origin === "https://tickerz.com" || pages.has(u.replace(/\.$/, "")), `${file}: ${u}`);
+    }
+  }
+  assert.deepEqual(JSON.parse(readFileSync(path.join(root, "plugin", ".mcp.json"), "utf8")), { mcpServers: { tickerz: { type: "http", url: "https://tickerz.com/mcp" } } });
+});
+
+check("a draft is sent only when someone asks to check it", () => {
+  assert.match(skill("tickerz-index"), /Never send text they did not ask to check/);
 });
 
 check("plugin/skills is an exact copy of skills (npx tsx scripts/sync-plugin-skills.ts)", () => {

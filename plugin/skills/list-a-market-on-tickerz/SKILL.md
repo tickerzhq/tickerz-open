@@ -10,25 +10,25 @@ Tickerz publishes the number and never runs the market: it takes no bets and hol
 ## 1. May a market be built on it?
 
 - Use MCP `list_feeds` for the current list. Read `settleable`, `settle_reason` and `recounted_in_public` for the ticker. A signature or a Solana feed alone grants no settlement rights.
-- Check MCP `get_rule` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}/rule`. Read `current.settleable`, the source terms, grade, precision and revision policy. If settlement is disallowed or the rule cannot be checked, stop.
+- Check MCP `get_rule` with `ticker`. Read `current.settleable`, the source terms, grade, precision and revision policy. If settlement is disallowed or the rule cannot be checked, stop.
 - Record `current.version`, `hash` and the dates in `versions`. Check the rule in force for the contracted period. A new version can change rights. Follow the venue's terms and any licensing requirements.
 
 ## 2. The market
 
-- MCP `get_listing_kit`, or `GET https://tickerz.com/api/v1/indices/{ticker}/listing.json`: `question` (with `{strike}` to fill), `period`, `strikes`, `settle_time_utc` or `settle_rule`, `tie_rule`, `fallback` (what happens when the source is late), `precision`, `grade`, `settlement_file`, `mirror_file`, `proof`, `recount`, and `paste` (the whole market as text). Indexes without a kit answer `no_kit` with the reason.
+- MCP `get_listing_kit` with `ticker` gives `question` (with `{strike}` to fill), `period`, `strikes`, `settle_time_utc` or `settle_rule`, `tie_rule`, `fallback` (what happens when the source is late), `precision`, `grade`, `settlement_file`, `mirror_file`, `proof`, `recount`, and `paste` (the whole market as text). Indexes without a kit answer `no_kit` with the reason.
 - The fallback, precision and grade for any index are also in its rulebook on `https://tickerz.com/x/{slug}` (Resolution section).
 
 ## 3. The number it settles on
 
-1. Read `settlement_value` for the contracted period in MCP `get_index` (`days[]`) or `history.csv`. Keep revisions separate. Stop if the period is still counting or the value is missing, including history loaded without an original reading.
-2. Use MCP `get_report` with `ticker` and the exact `period` (`YYYY-MM-DD`, a month as `YYYY-MM-01`). Verify the signatures with `verify-a-tickerz-number`. Check the ticker, period, scaled value, rule version and hash against the contract. Require `report.settleable` to be true.
-3. Read recent recounts with MCP `signed_numbers` filtered by `ticker`. Match the period and `report_hash` to the report's `hash`. Stop on a disputed or provisional report, a mismatch or missing evidence. An elapsed window or co-signature alone never establishes finality. Require a signed `final` report or a verified `corrected` replacement under the contract.
+1. Read `settlement_value` for the contracted period in MCP `get_index` (`days[]`). Keep revisions separate. Stop if the period is still counting or the value is missing, including history loaded without an original reading.
+2. Use MCP `get_report` with `ticker` and the exact `period` (`YYYY-MM-DD`, a month as `YYYY-MM-01`). Use `verify-a-tickerz-number` to report which signatures are present. Check the ticker, period, scaled value, rule version and hash against the contract. Require `report.settleable` to be true.
+3. Read recent recounts with MCP `signed_numbers` filtered by `ticker`. Match the period and `report_hash` to the report's `hash`. Stop on a disputed or provisional report, a mismatch or missing evidence. An elapsed window or co-signature alone never establishes finality. Require a signed `final` report or a signed `corrected` replacement under the contract.
 4. If MCP `check_number` includes `verification`, require `settlement_eligible` to be true. A matching claim or a successful forecast carries no settlement rights. When evidence conflicts, report the conflict and follow the contract's fallback.
 
 On Solana, MCP `list_feeds` gives the program's `live` flag and each feed's account when present. Neither proves the requested report is final.
 
 ## Rules
 
-- Never type a settlement value from memory; read it from the API at settle time.
+- Never type a settlement value from memory; read it with MCP `get_report` at settle time.
 - Do not list a market on an index that counts deaths or violence ($OD is published and takes no calls).
 - Never say Tickerz runs, backs or clears the market.
