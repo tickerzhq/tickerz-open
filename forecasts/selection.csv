@@ -2198,3 +2198,5 @@ day,ticker,model,recent_pinball_scaled,runner_up,runner_up_score,version
 2026-12-25,UNEMP,naive,0.2487,drift8,0.2663,forecast-v1
 2026-12-25,CPI,ensemble,0.3443,median7,0.3446,forecast-v1
 2026-12-25,CORECPI,ensemble,0.2915,mean7,0.2769,forecast-v1
+2026-12-25,WOBBLE,naive,0.3508,drift8,0.4434,forecast-v1
+2026-12-25,FLAWS,drift8,0.2403,naive,0.317,forecast-v1
