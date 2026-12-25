@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.3 says what Tickerz is first
+
+- The plugin's description and README now open with the company line, verifiable reality for markets and AI, then say what a person gets back: the value, the period, the source, the rule and the signed report where one exists.
+
 ### Claude plugin 0.6.2 keeps its icon where the directory reads it
 
 - The icon moved to `plugin/.claude-plugin/icon.png`, the place the Claude directory asks for. The picture is the same.

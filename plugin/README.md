@@ -1,6 +1,6 @@
 # Tickerz for Claude
 
-Look up public index readings in Claude with their period, source and counting rule. Ask for New York City shelter occupancy or the latest US jobs figure as originally published. Check the signed report and proof where available. Paste a draft to check its World Bank and US jobs numbers.
+Verifiable reality for markets and AI, inside Claude. Ask for a number and Claude answers from the record: the value, the period, the source, the rule that counted it, and the signed report where one exists. Ask for New York City shelter occupancy or the US jobs figure as originally published. Paste a draft to check its World Bank and US jobs numbers, and see what was revised after it was published.
 
 - **MCP server:** `https://tickerz.com/mcp` (Streamable HTTP, no Tickerz key or account). See the [current tool list](https://tickerz.com/connect).
 - **Skills:** six, written once in [`skills/`](https://github.com/tickerzhq/tickerz-open/tree/main/skills) at the repo root and copied here by `npx tsx scripts/sync-plugin-skills.ts`:
