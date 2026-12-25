@@ -205,8 +205,15 @@ class Space:
         return float(np.exp(v)) if self.log else float(v)
 
 
+def middle(mid: float, hist, space: Space) -> float:
+    """A model's middle forecast, or the last number when the middle is at or below zero on an always-positive series,
+    where it is impossible. Until Dec 25 2026 such a middle was floored at 1e-12, an error of about 28 on the log scale,
+    and a few of those could lift the 90th percentile into the trillions."""
+    return float(hist[-1]) if space.log and mid <= 0 else mid
+
+
 def quantiles(mid: float, resid: list[float], hist, space: Space) -> dict:
-    m = float(space.fwd(max(mid, 1e-12)) if space.log else mid)
+    m = float(space.fwd(middle(mid, hist, space)))
     if len(resid) >= MIN_RESID:
         lo, hi = np.quantile(resid, 0.1), np.quantile(resid, 0.9)
     else:
@@ -238,7 +245,7 @@ def walk_forward(y: np.ndarray, fn) -> list[dict]:
             raise ModelFailed("not a finite number")
         q = quantiles(mid, resid, hist, space)
         out.append({"t": t, "y": float(y[t]), "q": q})
-        resid.append(float(space.fwd(y[t]) - space.fwd(max(mid, 1e-12) if space.log else mid)))
+        resid.append(float(space.fwd(y[t]) - space.fwd(middle(mid, hist, space))))
     return out
 
 
@@ -306,7 +313,7 @@ def run_series(ticker: str, period: str, df: pl.DataFrame) -> dict | None:
     proc_score, base_score = summarize(proc, scale), summarize(base, scale)
     # Forecast the next period with the chosen model, its range from its own past errors.
     space = Space(y)
-    resid = [float(space.fwd(r["y"]) - space.fwd(max(r["q"][0.5], 1e-12) if space.log else r["q"][0.5])) for r in bt[chosen]["rows"]]
+    resid = [float(space.fwd(r["y"]) - space.fwd(r["q"][0.5])) for r in bt[chosen]["rows"]]
     try:
         mid = models[chosen](y)
     except Exception:

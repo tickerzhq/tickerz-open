@@ -31,6 +31,22 @@ def test_pinball_and_range():
     assert r[0.1] <= r[0.5] <= r[0.9]
 
 
+def test_middle_below_zero_on_a_positive_series():
+    """A straight-line model can put its middle below zero on a series that is always positive. The last number stands
+    in for it: floored near zero instead, a few such errors lifted the top of the range into the trillions."""
+    y = np.array([100.0 if i % 9 else 2.0 for i in range(80)])  # every ninth period falls to 2, so drift8 dips under 0
+    assert min(f.m_drift(y[:t]) for t in range(f.MIN_TRAIN, len(y))) < 0
+    rows = f.walk_forward(y, f.m_drift)
+    for r in rows:
+        assert 0 < r["q"][0.1] <= r["q"][0.5] <= r["q"][0.9]
+        if f.m_drift(y[:r["t"]]) <= 0:
+            assert abs(r["q"][0.5] - y[r["t"] - 1]) < 1e-9
+    assert max(r["q"][0.9] for r in rows) < 1e5
+    # The range for the next period is built from the same errors as the backtest's.
+    q = f.quantiles(-5.0, [0.0] * 8, y, f.Space(y))
+    assert abs(q[0.5] - y[-1]) < 1e-9
+
+
 def test_negative_series_and_periods():
     y = np.array([33000, 134000, -10000, 162000, 29000, 50000, -23000, 80000, 90000, 10000, 120000, 70000, 40000.0])
     import polars as pl
