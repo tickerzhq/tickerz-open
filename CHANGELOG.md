@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Counts from a camera in orbit, the ground and the street
+
+- [`senses/`](senses/README.md) counts lightning flashes from NOAA's GOES-19 satellite, how hard the ground shakes at one Los Angeles station, and the vehicles in view on London's traffic cameras. Each adds one line a day, and `senses/count.py` makes the same line again for the first two.
+
 ### Proofs that notice a wrong program
 
 - [`scripts/proof-mutants.mjs`](scripts/proof-mutants.mjs) makes one small mistake at a time in a Lean file's definitions and checks the file again with its theorems untouched. A mistake that every theorem still accepts is one the proofs cannot see. It works on any Lean file that uses only the core library.

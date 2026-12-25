@@ -25,7 +25,7 @@ GitHub's docs say a `schedule` event "can be delayed during periods of high load
 The timetable is the same for both. The Worker's `worker.ts` has one Cron Trigger, at minutes 7, 22, 37 and 52 of every hour. On each tick it calls `workflow_dispatch` on main for:
 
 - `uptime.yml`, every tick;
-- each daily job once a day, on the first tick at or after its cron time: `mirror.yml` (01:40, 13:40), `source-snapshots.yml` (03:23), `sdk-drift.yml` (06:41), `forecast.yml` (14:10), `indexnow.yml` (16:25) and `cosign.yml` (16:40).
+- each daily job once a day, on the first tick at or after its cron time: `mirror.yml` (01:40, 13:40), `source-snapshots.yml` (03:23), `sdk-drift.yml` (06:41), `forecast.yml` (14:10), `indexnow.yml` (16:25), `cosign.yml` (16:40) and `senses.yml` (02:20, 10:20 and each hour from 11:00 to 15:00).
 
 The workflows keep their own `schedule` lines, so a job still runs if the Worker stops. A job can then run twice in a day, and each one is safe to:
 
@@ -33,6 +33,7 @@ The workflows keep their own `schedule` lines, so a job still runs if the Worker
 - the snapshots save once a day and say "Already saved today";
 - the co-signer skips a report it already co-signed or disputed;
 - the forecast keeps only the first forecast for a period and one model choice a day;
+- the senses add a day or a look once;
 - IndexNow pings again.
 
 `test/scheduler.test.ts` checks the Worker's table against each workflow's cron lines, so the two cannot drift apart. It also checks that each daily slot starts once a day, within 15 minutes, and that the token appears only in the Authorization header.

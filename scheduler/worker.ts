@@ -27,6 +27,7 @@ export const DAILY: Record<string, string[]> = {
   "forecast.yml": ["14:10"],
   "indexnow.yml": ["16:25"],
   "cosign.yml": ["16:40"],
+  "senses.yml": ["02:20", "10:20", "11:00", "12:00", "13:00", "14:00", "15:00"],
 };
 
 const minuteOfDay = (hhmm: string) => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
