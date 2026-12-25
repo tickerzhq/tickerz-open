@@ -124,6 +124,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 |---|---|---|
 | [`oracle/`](oracle) | The public recount: checks each signed report, counts the period again from its source, co-signs on an exact match | Daily (`cosign.yml`) |
 | [`cosigns/`](cosigns), [`disputes/`](disputes), [`late/`](late) | Its output: one file per co-signed report, one per disagreement read in time, one per different count read past the limit | Daily |
+| [`notary/`](notary), [`tls-proofs/`](tls-proofs) | The independent Notary: a TLSNotary proof that the $TARIFF input came, unaltered, from api.fiscaldata.treasury.gov, attested to this workflow by Sigstore. One file per month | Daily (`tls-notary.yml`), proves only a new month |
 | [`outcomes/`](outcomes) | Tickerz's written answer to each dispute, with the evidence | When a dispute is answered |
 | [`src/`](src), [`scripts/`](scripts) | The $MINTS counter, the daily seal check, the mirror, and the retired $GIGS and $WAGE math kept as history | `npm run verify`, `mints`, `gigs` |
 | [`prints/`](prints), [`daily-proofs/`](daily-proofs) | The settlement files and daily proofs, mirrored from tickerz.com | Twice a day (`mirror.yml`) |
@@ -358,7 +359,7 @@ The tests run the $MINTS counter against a fake chain (UTC day edges, failed and
 Report a security problem to desk@tickerz.com, not in an issue: [SECURITY.md](SECURITY.md) has the scope, what happens next and how to verify a signed report. In this repo:
 
 - Every action in `.github/workflows` is pinned to a full commit SHA, with its version in a comment. npm installs with `npm ci` from the lock file; the forecast installs its Python packages with `pip install --require-hashes` from files that pin every package and the sha256 of each file (`models/requirements*.txt`, written by pip-compile from the `.in` files).
-- Each workflow's token has the least it needs. The cosign, forecast, mirror and city snapshot jobs can push their updates. Each runs one at a time. Uptime can open and close its own issue.
+- Each workflow's token has the least it needs. The TLS Notary job can request a Sigstore certificate and write an attestation, and only its separate commit job can push. The cosign, forecast, mirror and city snapshot jobs can push their updates. Each runs one at a time. Uptime can open and close its own issue.
 - CodeQL scans the TypeScript, the Python and the workflows on every pull request, on code pushed to main and weekly. OpenSSF Scorecard grades the setup weekly and publishes the badge above.
 - Dependabot proposes updates to the npm and pip packages and the actions every week, grouped, once a release is 7 days old.
 
