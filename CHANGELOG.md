@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.0 checks drafts, past days and revisions
+
+- `tickerz-index` now says when to use `check_draft`, `number_at`, `revised_numbers` and `sheet`. `verify-a-tickerz-number` now covers `get_receipt`.
+- A draft's US jobs figure for one month is also checked with `check_number`. A yearly total or a payroll level is not, because $JOBS holds only the monthly change.
+
 ### Forecast v1 no longer floors a middle forecast near zero
 
 - On a series that is always positive, a model that follows a line can put its middle forecast at or below zero. `models/forecast.py` floored that at 1e-12, a huge error on the log scale, and a few of them pushed the top of that model's range into the trillions. The last number now stands in for it. `test_middle_below_zero_on_a_positive_series` fails before and passes after.

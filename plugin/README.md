@@ -1,10 +1,10 @@
 # Tickerz for Claude
 
-Look up public index readings in Claude with their period, source and counting rule. Ask for New York City shelter occupancy or the latest US jobs figure as originally published. Check the signed report and proof where available.
+Look up public index readings in Claude with their period, source and counting rule. Ask for New York City shelter occupancy or the latest US jobs figure as originally published. Check the signed report and proof where available. Paste a draft to check its World Bank and US jobs numbers.
 
 - **MCP server:** `https://tickerz.com/mcp` (Streamable HTTP, no Tickerz key or account). See the [current tool list](https://tickerz.com/connect).
 - **Skills:** six, written once in [`skills/`](https://github.com/tickerzhq/tickerz-open/tree/main/skills) at the repo root and copied here by `npx tsx scripts/sync-plugin-skills.ts`:
-  - `tickerz-index`: which tool answers which question, and how to state a number.
+  - `tickerz-index`: which tool answers which question, how to check a draft, a past day or a revision, and how to state a number.
   - `verify-a-tickerz-number`: the signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base.
   - `list-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
   - `unusual-trading-terminal`: the unusual trading score, base rates and receipts. Not advice.
@@ -29,7 +29,7 @@ The Terminal's unusual trading scores compare current activity with each asset's
 
 ## What it connects to and sends
 
-The plugin adds the remote Tickerz MCP server and six text skills. When Claude calls a Tickerz tool, it sends the tool's arguments over HTTPS. `name_a_number` sends a request for a new index. `submit_forecast` sends your Arena forecast under the handle you choose.
+The plugin adds the remote Tickerz MCP server and six text skills. When Claude calls a Tickerz tool, it sends the tool's arguments over HTTPS. `check_draft` sends the draft's text, which Tickerz does not store or log. `name_a_number` sends a request for a new index. `submit_forecast` sends your Arena forecast under the handle you choose.
 
 ## Privacy
 

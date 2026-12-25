@@ -26,6 +26,7 @@ Use MCP `number` with `question` for a reading. Use MCP `check_number` with `cla
   3. A co-signature by a key in `cosigners.addresses` covers `tickerz-cosign-v1:` followed by the 32 bytes of `report.finalizes` if present, otherwise `hash`.
   4. If `signature_pq` is present, also check its ML-DSA-65 signature. The public `verifyEnvelope` in `oracle/src/lib/oracle/report.ts` checks both publisher signatures and lists verified co-signers.
 - The Ed25519 example in https://github.com/tickerzhq/tickerz-open runs with `npx tsx cookbook/check-a-signed-report/check-report.ts TICKER YYYY-MM-DD`.
+- MCP `get_receipt` with `ticker` and optional `period` gives the signed report, the rule hash, and the daily seal and first recorded number when they exist. `checked` is Tickerz's own verdict. Run the `verify` steps before calling the number verified.
 
 ## 2. Check the recount
 
