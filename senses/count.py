@@ -265,6 +265,15 @@ def close_london(now: dt.datetime) -> None:
                 save("london", [row])
 
 
+def london_stopped(now: dt.datetime) -> int:
+    """1 when London, first counted on December 25 2026, has gone more than STOPPED_DAYS finished days without a line."""
+    newest = max((r["day"] for r in rows("london")), default="2026-12-25")
+    if newest < (now.date() - DAY - STOPPED_DAYS * DAY).isoformat():
+        print(f"::error::london has no line since {newest}")
+        return 1
+    return 0
+
+
 def update(name: str, now: dt.datetime) -> int:
     """Adds the finished days of the last ten that are not on file. Returns how many could not be read."""
     count = {"bolt": bolt, "hum": hum}[name]
@@ -312,7 +321,7 @@ def main(argv) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     if argv[:1] == ["update"]:
         close_london(now)
-        return 1 if sum(update(n, now) for n in argv[1:]) else 0
+        return 1 if london_stopped(now) + sum(update(n, now) for n in argv[1:]) else 0
     if argv[:1] == ["check"]:
         return 1 if sum(check(n, now) for n in argv[1:]) else 0
     if argv[:1] == ["look"]:

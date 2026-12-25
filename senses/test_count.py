@@ -74,6 +74,9 @@ check("a day with a look still to come is not closed", c.rows("london") == [])
 c.close_london(dt.datetime(2026, 12, 27, 3, tzinfo=dt.timezone.utc))
 check("a last look that never came does not lose the day", [r["looks"] for r in c.rows("london")] == ["4"])
 
+check("London is not late four days after its last line", c.london_stopped(dt.datetime(2026, 12, 30, 3, tzinfo=dt.timezone.utc)) == 0)
+check("London with no line for longer fails the run", c.london_stopped(dt.datetime(2027, 1, 2, 3, tzinfo=dt.timezone.utc)) == 1)
+
 for name in ("bolt", "hum", "london", "london-looks"):
     c.HERE = os.path.dirname(os.path.abspath(c.__file__))
     got = c.rows(name)
