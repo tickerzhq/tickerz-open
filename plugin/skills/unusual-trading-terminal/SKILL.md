@@ -9,10 +9,10 @@ The unusual trading score runs 0 to 100 against each asset's own 30 day normal: 
 
 ## Which tool
 
-- What is unusual now: MCP `board` (optional `class`: `crypto` or `equity`), or `GET https://tickerz.com/api/v1/board`. Rows are sorted by `score`; `vol_mult` is 24h volume over the 30 day mean; `breadth` counts crypto only.
-- One asset: MCP `asset` with `symbol`, or `GET https://tickerz.com/api/v1/asset/{symbol}`: `latest.score`, 30 days of readings, the open event with its `driver` and source, past events with receipts, and `venues`.
-- What followed moves like today's: MCP `base_rate` with `symbol`, or `GET https://tickerz.com/api/v1/base-rate/{symbol}`. A base rate, not a forecast; `null` with a reason on quiet days or thin groups.
-- How past events turned out: MCP `receipts` (`limit`, `symbol`, paging with `before` and `before_id`), or `GET https://tickerz.com/api/v1/receipts?limit=30`. Each event has 24h, 7d and 30d forward returns beside BTC (crypto) or SPY (stocks), losses included, and an OpenTimestamps proof (`GET https://tickerz.com/api/v1/receipts/proof?event_id=...&horizon=open`).
+- What is unusual now: MCP `board` (optional `class`: `crypto` or `equity`). Rows are sorted by `score`; `vol_mult` is 24h volume over the 30 day mean; `breadth` counts crypto only.
+- One asset: MCP `asset` with `symbol`: `latest.score`, 30 days of readings, the open event with its `driver` and source, past events with receipts, and `venues`.
+- What followed moves like today's: MCP `base_rate` with `symbol`. A base rate, not a forecast; `null` with a reason on quiet days or thin groups.
+- How past events turned out: MCP `receipts` (`limit`, `symbol`, paging with `before` and `before_id`). Each event has 24h, 7d and 30d forward returns beside BTC (crypto) or SPY (stocks), losses included.
 - Attention questions: MCP `open_questions` and `get_question`.
 
 ## How to answer

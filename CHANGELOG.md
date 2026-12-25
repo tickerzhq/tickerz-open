@@ -6,6 +6,12 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.5 uses only the Tickerz server
+
+- The skills no longer tell Claude to run packages or scripts, call the API outside the plugin's server, or fetch files from other addresses. Recounts and signature checks you can run yourself are in `cookbook/` and the README.
+- `check_draft` is only for a draft someone asks to check.
+- The plugin README keeps only this plugin's own install line, and says what the plugin sends.
+
 ### Claude plugin 0.6.4 publishes nothing
 
 - The Tickerz server no longer has `submit_forecast`, and `name_a_number` sends only a private request. Forecasts are entered at https://tickerz.com/arena.

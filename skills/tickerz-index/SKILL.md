@@ -17,7 +17,7 @@ Use MCP `list_indices` for the current index list and https://tickerz.com/x for 
 
 ## Check a draft, a past day or a revision
 
-- For a draft, use MCP `check_draft` with `text`, up to 20,000 characters. It reads World Bank measures by country, US jobs, foods per 100 g and clock changes. Show the reading beside each verdict. `unchecked` means unknown. `none` means no edition kept here says it, not that it is false. `older` and `first` mean only an earlier figure said it.
+- When someone asks to check a draft, use MCP `check_draft` with that draft as `text`, up to 20,000 characters. Never send text they did not ask to check. It reads World Bank measures by country, US jobs, foods per 100 g and clock changes. Show the reading beside each verdict. `unchecked` means unknown. `none` means no edition kept here says it, not that it is false. `older` and `first` mean only an earlier figure said it.
 - When the draft gives US jobs added in one named month, also use MCP `check_number` with ticker JOBS, the draft's figure as `claim` and the month as `period`. If its number now differs from `current` in `check_draft`, report the number and verdict from `check_number`. If it has no number, keep the draft result. Do not do this for a yearly total or a total payroll level: JOBS holds only the monthly change.
 - For what a number said on a past day, use MCP `number_at` with `ticker` and `as_of` (`YYYY-MM-DD`), and `period` when one is named. It gives the number at that day's proof, usually 12:40 UTC. Label anything in `since` as learned later. When `known` is false, say why and give no estimate.
 - For numbers that changed after they were published, use MCP `revised_numbers`. Give `first`, `now` and `change`. Without `ticker` it gives only each index's latest change. When `compared` is 0, revisions are unknown.
@@ -37,8 +37,6 @@ Use MCP `get_report` with `ticker` and the exact `period` (a month starts on `YY
 
 ## Other tools
 
-Get explicit consent before sending a request for a new number.
-
 - A market question ready to paste for an index's next print: `get_listing_kit` with `ticker`. Say when it returns `no_kit`.
 - Open Arena questions and standings: `get_forecast_questions`. Forecasts are entered at https://tickerz.com/arena. Points only, no money.
 - Use `name_a_number` only with permission to send the proposed request. The published response target is 48 hours. Check the actual outcome before reporting it.
@@ -55,7 +53,7 @@ Get explicit consent before sending a request for a new number.
 
 ## Related skills
 
-- `verify-a-tickerz-number`: check a signed report, the day's Bitcoin proof and the EAS attestation, or recount a print.
+- `verify-a-tickerz-number`: read a signed report, its recount and the day's Bitcoin proof.
 - `list-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
 - `unusual-trading-terminal`: the Terminal's score, base rates and receipts.
 - `forecast-the-next-print`: the engine's range and the Arena.

@@ -7,18 +7,19 @@ description: Ask Tickerz to publish a number it does not count yet. Use when no 
 
 ## First, check it does not exist
 
-Use MCP `number` with `question` in plain words. If an index or a live factory series answers it, cite the answer and its page. For `no_ticker`, check related indexes with MCP `find_index` using `question`, or `GET https://tickerz.com/api/v1/indices/search?q=...`. A withheld reading, a missing period or a failed read does not mean a new ticker is needed.
+Use MCP `number` with `question` in plain words. If an index or a live factory series answers it, cite the answer and its page. For `no_ticker`, check related indexes with MCP `find_index` using `question`. A withheld reading, a missing period or a failed read does not mean a new ticker is needed.
 
 ## Then name it
 
-This tool sends a private request to Tickerz. Get explicit consent before sending the proposed count, ticker and source URL. Send only the fields the person approved.
+`name_a_number` sends a private request to Tickerz. Get explicit consent before sending the proposed count, ticker and source URL. Send only the fields the person approved.
 
-- MCP `name_a_number` with:
-  - `counts` (required): what should be counted, one line, 3 to 160 characters, e.g. "new Farcaster accounts per day".
-  - `source_url` (optional): where the number can be read, http or https.
-  - `ticker` (optional): 2 to 12 letters or digits.
-- Or `POST https://tickerz.com/api/v1/indices/requests` with JSON `{"counts": "...", "source_url": "..."}`.
-- At most 3 a day from one address. Free. What is sent is never shown publicly.
+Then use MCP `name_a_number`. Its fields:
+
+- `counts` (required): what should be counted, one line, 3 to 160 characters, e.g. "new Farcaster accounts per day".
+- `source_url` (optional): where the number can be read, http or https.
+- `ticker` (optional): 2 to 12 letters or digits.
+
+At most 3 a day from one address. Free. What is sent is never shown publicly.
 
 ## What happens next
 
