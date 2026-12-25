@@ -9,7 +9,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 ### Forecast v1 no longer floors a middle forecast near zero
 
 - On a series that is always positive, a model that follows a line can put its middle forecast at or below zero. `models/forecast.py` floored that at 1e-12, a huge error on the log scale, and a few of them pushed the top of that model's range into the trillions. The last number now stands in for it. `test_middle_below_zero_on_a_positive_series` fails before and passes after.
-- Rerun on 85 indexes with the same model outputs: the backtest loss of the whole procedure goes from 0.3212 to 0.3191. It changes by -0.0022, with a 95% interval of -0.0058 to +0.0003 over indexes. 11 indexes have a model whose loss changes. The procedure improves on five and gets worse on two, most on $ZERODAY (0.3353 to 0.3599). The share inside the range stays 75.4%. No row in `forecasts/log.csv` changes.
+- Rerun on 89 of the 95 indexes with a forecast, on the same model outputs: the backtest loss of the whole procedure goes from 0.3222 to 0.3202. It changes by -0.0021, with a 95% interval of -0.0055 to +0.0003 over indexes. 12 indexes have a model whose loss changes. The procedure improves on five and gets worse on three, most on $ZERODAY (0.3353 to 0.3599). The share inside the range goes from 75.0% to 75.1%. Not rerun: $CHESS, $DKTECH, $LONGDAY, $PAWN, $STUCK and $SUNSPOT. None of them has a runaway loss in `forecasts/latest.json`. No row in `forecasts/log.csv` changes.
 
 ### Counts from a camera in orbit, the ground and the street
 

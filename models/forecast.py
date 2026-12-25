@@ -207,8 +207,8 @@ class Space:
 
 def middle(mid: float, hist, space: Space) -> float:
     """A model's middle forecast, or the last number when the middle is at or below zero on an always-positive series,
-    where it is impossible. Until Dec 25 2026 such a middle was floored at 1e-12, an error of about 28 on the log scale,
-    and a few of those could lift the 90th percentile into the trillions."""
+    where it is impossible. Until Dec 25 2026 such a middle was floored at 1e-12, an error of 28 or more on the log
+    scale at any count above one, and a few of those could lift the 90th percentile into the trillions."""
     return float(hist[-1]) if space.log and mid <= 0 else mid
 
 
