@@ -151,6 +151,8 @@ async function askTotal(get: Getter, url: string, f: CountMonths, timeoutMs: () 
       res = await inTurn(new URL(url).host, f.gapMs, () => get(url, {}, { timeoutMs: timeoutMs() }));
     } catch (e) {
       if ((e as { name?: unknown } | null)?.name !== "TimeoutError" || attempt > 0) throw e;
+      // Out of time is out of time: no gap is waited for a request that cannot be sent.
+      timeoutMs();
       continue;
     }
     if (res.status === 200) return parseTotal(res.text, f);
@@ -170,17 +172,19 @@ export const COUNT_AHEAD = { from: 2, days: 28 };
  * The months a run asks for, in order. History comes in newest first. A month that can never be read must not hold up
  * the months before it, so one run in four starts one to three months further back, and the months it passed are asked
  * for once the rest is in. Then the newest two on file, since records can be added or withdrawn late, and any month
- * still missing. Read hourly or daily, the next run starts at the next of these, so a slow source gets to each.
+ * still missing: the next run starts at the next of these, so a slow source gets to each. One run in eight starts with
+ * them, or an oldest month that can never be read would keep them out for good. A turn moves by one, hourly or daily.
  */
 export function countOrder(months: readonly string[], have: ReadonlySet<string>, now: number): string[] {
   const newest = months.at(-1)!;
   const turn = <T>(list: T[], by: number): T[] => (list.length ? [...list.slice(by % list.length), ...list.slice(0, by % list.length)] : list);
   const oldest = months.find((m) => have.has(m)) ?? newest;
   const missing = months.filter((m) => m !== newest && !have.has(m)).reverse();
-  const hour = Math.floor(now / 36e5);
-  const back = turn(missing.filter((m) => m < oldest), hour % 4 === 3 ? 1 + (Math.floor(hour / 4) % 3) : 0);
-  const rest = [...months.slice(-2).filter((m) => have.has(m)).reverse(), ...missing.filter((m) => m > oldest)];
-  return [...(have.has(newest) ? [] : [newest]), ...back, ...turn(rest, hour + Math.floor(hour / 24))];
+  const run = Math.floor(now / 36e5) + Math.floor(now / 864e5);
+  const back = turn(missing.filter((m) => m < oldest), run % 4 === 3 ? 1 + (Math.floor(run / 4) % 3) : 0);
+  const again = [...months.slice(-2).filter((m) => have.has(m)).reverse(), ...missing.filter((m) => m > oldest)];
+  const rest = turn(again, back.length ? Math.floor(run / 8) : run);
+  return [...(have.has(newest) ? [] : [newest]), ...(run % 8 === 5 ? [...rest, ...back] : [...back, ...rest])];
 }
 
 /**
