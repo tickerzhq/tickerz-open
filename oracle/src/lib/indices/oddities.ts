@@ -19,7 +19,7 @@ class OdditySourceError extends Error {
     this.name = "SourceError";
   }
 }
-const fail = (code: string): never => { throw new OdditySourceError(code); };
+export const fail = (code: string): never => { throw new OdditySourceError(code); };
 
 const monthOf = (day: string) => `${day.slice(0, 7)}-01`;
 const nextMonth = (m: string) => monthOf(addDays(m, 32));
@@ -32,7 +32,7 @@ function firstMonth(from: string, ctx: HumanCtx): string {
 }
 
 /** The months of `all` from the first one wanted to the newest over for at least `lagDays`, oldest first. */
-function finished(all: Map<string, number>, from: string, ctx: HumanCtx, code: string, lagDays = 0): Observation[] {
+export function finished(all: Map<string, number>, from: string, ctx: HumanCtx, code: string, lagDays = 0): Observation[] {
   const since = firstMonth(from, ctx);
   const newest = newestClosedMonth(ctx.now, lagDays);
   const out = [...all].filter(([m]) => m >= since && m <= newest).sort((a, b) => (a[0] < b[0] ? -1 : 1));
@@ -40,7 +40,7 @@ function finished(all: Map<string, number>, from: string, ctx: HumanCtx, code: s
   return out.map(([period, value]) => ({ period, value }));
 }
 
-async function text(ctx: HumanCtx, url: string, code: string): Promise<string> {
+export async function text(ctx: HumanCtx, url: string, code: string): Promise<string> {
   const res = await ctx.get(url, {}, { timeoutMs: 25_000 });
   if (res.status !== 200) fail(`${code}_http_${res.status}`);
   return res.text;
