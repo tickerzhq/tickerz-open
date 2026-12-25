@@ -27,7 +27,7 @@ import { countSolanaDay } from "../oracle/src/lib/oracle/recount";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { planPrints } from "./mirror";
-import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealProof, type SealRecord, type SealRow } from "../src/seal";
+import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealedFile, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
 declare global {
   interface RequestInit {
@@ -289,11 +289,11 @@ function sealProofCase(seed: number, fixtures: SealProof[]): { proof: SealProof;
 /** What checkSeal reads, computed here and passed to the model as its Reading. */
 function reading(proof: SealProof, ots: Uint8Array): string {
   const text = typeof proof.canonical_json === "string" ? proof.canonical_json : null;
-  let parsed: { kind?: unknown; day?: unknown; since?: unknown; rows?: unknown } | null = null;
+  let parsed: { kind?: unknown; day?: unknown; since?: unknown; rows?: unknown; files?: unknown } | null = null;
   try { parsed = JSON.parse(text ?? ""); } catch { parsed = null; }
   let rebuilt: string | null = null;
-  if (parsed && Array.isArray(parsed.rows) && (parsed.since === null || typeof parsed.since === "string")) {
-    try { rebuilt = canonicalSealJson(String(parsed.day), parsed.since as string | null, parsed.rows as SealRow[]); } catch { rebuilt = null; }
+  if (parsed && Array.isArray(parsed.rows) && (parsed.since === null || typeof parsed.since === "string") && (parsed.files === undefined || Array.isArray(parsed.files))) {
+    try { rebuilt = canonicalSealJson(String(parsed.day), parsed.since as string | null, parsed.rows as SealRow[], (parsed.files ?? []) as SealedFile[]); } catch { rebuilt = null; }
   }
   const same = proof.ots_proof_base64 == null ? "_"
     : typeof proof.ots_proof_base64 === "string" && Buffer.from(proof.ots_proof_base64, "base64").equals(Buffer.from(ots)) ? "1" : "0";

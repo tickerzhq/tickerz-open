@@ -35,11 +35,19 @@ export type SealHashRow = { ticker: string; period: string; value_sha256: string
 export type SealRow = SealValueRow | SealHashRow;
 
 /**
- * Key order: kind, day, since, rows[] (ticker, period, value, revisions), sorted by ticker then period. A withheld
- * source's row carries value_sha256 in the value's place (ticker, period, value_sha256, revisions). Every other row
- * serializes exactly as it always has, so the text of every seal already written reproduces.
+ * A file the seal stamps beside its rows: Tickerz's public history file (tickerz.com/explore, every index's history
+ * as one Parquet file) as it stood when the seal was made, by name, SHA-256 and size. Seals from Dec 2026 on may
+ * carry it; a seal with none has no files key, as every seal before.
  */
-export function canonicalSealJson(day: string, since: string | null, rows: SealRow[]): string {
+export type SealedFile = { name: string; sha256: string; bytes: number };
+
+/**
+ * Key order: kind, day, since, rows[] (ticker, period, value, revisions), sorted by ticker then period, then files[]
+ * (name, sha256, bytes) sorted by name, only when there is one. A withheld source's row carries value_sha256 in the
+ * value's place (ticker, period, value_sha256, revisions). Every other row serializes exactly as it always has, so the
+ * text of every seal already written reproduces.
+ */
+export function canonicalSealJson(day: string, since: string | null, rows: SealRow[], files: readonly SealedFile[] = []): string {
   const sorted = [...rows]
     .map((r) =>
       "value_sha256" in r
@@ -47,7 +55,11 @@ export function canonicalSealJson(day: string, since: string | null, rows: SealR
         : { ticker: r.ticker.toUpperCase(), period: r.period, value: Number(r.value), revisions: Number(r.revisions) || 0 },
     )
     .sort((a, b) => (a.ticker !== b.ticker ? (a.ticker < b.ticker ? -1 : 1) : a.period < b.period ? -1 : a.period > b.period ? 1 : 0));
-  return JSON.stringify({ kind: "index_seal", day, since, rows: sorted });
+  const stamped = files
+    .filter((f) => /^[0-9a-f]{64}$/.test(f.sha256) && Number.isInteger(f.bytes))
+    .map((f) => ({ name: String(f.name), sha256: f.sha256, bytes: f.bytes }))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
+  return JSON.stringify(stamped.length ? { kind: "index_seal", day, since, rows: sorted, files: stamped } : { kind: "index_seal", day, since, rows: sorted });
 }
 
 /** A seal as served by the proof endpoint, as much of it as the first print reads. */
@@ -164,8 +176,8 @@ const asText = (v: unknown) => {
  * Every check that needs no Bitcoin node, in order. All must pass:
  *  1. sha256(canonical_json) equals digest_sha256.
  *  2. canonical_json is a seal for the day asked: kind index_seal, the same day.
- *  3. Rebuilt with canonicalSealJson from its own parsed rows, canonical_json comes out byte for byte the same, so the
- *     text follows the published key order and sort and nothing rides along outside the rows.
+ *  3. Rebuilt with canonicalSealJson from its own parsed rows and files, canonical_json comes out byte for byte the
+ *     same, so the text follows the published key order and sort and nothing rides along outside them.
  *  4. The .ots file is an OpenTimestamps proof that commits to the same digest.
  *  5. When the JSON carries the proof too (ots_proof_base64), it is the same file.
  */
@@ -176,7 +188,7 @@ export function checkSeal(proof: SealProof, ots: Uint8Array, day: string = proof
   const text = typeof proof.canonical_json === "string" ? proof.canonical_json : null;
   const digest = text == null ? null : sha256Hex(text);
   out.push({ name: "digest", ok: digest != null && digest === proof.digest_sha256, detail: digest ? `sha256(canonical_json) = ${digest}` : "canonical_json is not text" });
-  type Parsed = { kind?: unknown; day?: unknown; since?: unknown; rows?: unknown };
+  type Parsed = { kind?: unknown; day?: unknown; since?: unknown; rows?: unknown; files?: unknown };
   let parsed: Parsed | null;
   try {
     parsed = JSON.parse(text ?? "") as Parsed;
@@ -189,9 +201,9 @@ export function checkSeal(proof: SealProof, ots: Uint8Array, day: string = proof
     detail: `kind ${asText(parsed?.kind)}, day ${asText(parsed?.day)}`,
   });
   let rebuilt: string | null = null;
-  if (parsed && Array.isArray(parsed.rows) && (parsed.since === null || typeof parsed.since === "string")) {
+  if (parsed && Array.isArray(parsed.rows) && (parsed.since === null || typeof parsed.since === "string") && (parsed.files === undefined || Array.isArray(parsed.files))) {
     try {
-      rebuilt = canonicalSealJson(String(parsed.day), parsed.since as string | null, parsed.rows as SealRow[]);
+      rebuilt = canonicalSealJson(String(parsed.day), parsed.since as string | null, parsed.rows as SealRow[], (parsed.files ?? []) as SealedFile[]);
     } catch {
       rebuilt = null;
     }
