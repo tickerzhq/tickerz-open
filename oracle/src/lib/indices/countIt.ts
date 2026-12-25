@@ -32,7 +32,7 @@ export function socrataCountUrl(s: SocrataCount, by: "month" | "day", from: stri
   const [trunc, key] = by === "month" ? ["date_trunc_ym", "m"] : ["date_trunc_ymd", "d"];
   const q = new URLSearchParams({
     $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}`,
-    $where: `${s.where} AND ${s.dateField} >= '${from}T00:00:00' AND ${s.dateField} < '${before}T00:00:00'`,
+    $where: `${s.where}${s.except ? ` AND NOT (${s.except.where} AND ${s.dateField} < '${s.except.before}T00:00:00')` : ""} AND ${s.dateField} >= '${from}T00:00:00' AND ${s.dateField} < '${before}T00:00:00'`,
     $group: key,
     $order: key,
     $limit: "1000",
@@ -80,7 +80,7 @@ export function countSpec(
   original: Original | null | undefined,
 ): CountSpec | null {
   const city = COUNT_IT[def.ticker];
-  if (!city || !complete || def.fetch.kind !== "socrata_months" || def.fetch.sources.length !== 1) return null;
+  if (!city || !complete || def.fetch.kind !== "socrata_months" || def.fetch.sources.length !== 1 || def.fetch.sources[0].except) return null;
   const { domain, dataset, dateField, where, sum, rows } = def.fetch.sources[0];
   if (sum !== undefined || rows !== undefined) return null;
   return {
