@@ -4,8 +4,8 @@
 # the run's Sigstore attestation is what ties its public key to this workflow, this commit and this run.
 #
 # Usage: notary/prove.sh <bin> <out dir> [record date YYYY-MM-DD]
-# Writes <out>/presentation.tlsn and <out>/statement.json, and prints period=YYYY-MM-01 (or skip=true when
-# tls-proofs/TARIFF/<period>.json is already committed and FORCE is not 1).
+# Writes <out>/presentation.tlsn, <out>/statement.json and <out>/outputs: period=YYYY-MM-01 and skip=true when
+# tls-proofs/TARIFF/<period>.json is already committed and FORCE is not 1, else skip=false.
 set -euo pipefail
 BIN=$1
 OUT=$2
@@ -23,8 +23,7 @@ fi
 [[ "$RECORD" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad record date: $RECORD" >&2; exit 1; }
 PERIOD="${RECORD:0:7}-01"
 if [ -f "tls-proofs/TARIFF/$PERIOD.json" ] && [ "${FORCE:-0}" != 1 ]; then
-  echo "skip=true"
-  echo "period=$PERIOD"
+  printf 'skip=true\nperiod=%s\n' "$PERIOD" > "$OUT/outputs"
   exit 0
 fi
 
@@ -76,5 +75,4 @@ jq -n \
     run: {repository: $repo, workflow_ref: $wf, sha: $sha, run_id: $run, run_attempt: $attempt}
   }' > "$OUT/statement.json"
 
-echo "skip=false"
-echo "period=$PERIOD"
+printf 'skip=false\nperiod=%s\n' "$PERIOD" > "$OUT/outputs"
