@@ -11,7 +11,7 @@ To check one yourself:
 
 ```bash
 jq -r .presentation_base64 tls-proofs/TARIFF/2026-11-01.json | base64 -d > p.tlsn
-gh attestation verify p.tlsn --repo tickerzhq/tickerz-open --signer-workflow tickerzhq/tickerz-open/.github/workflows/tls-notary.yml
+gh attestation verify p.tlsn --repo tickerzhq/tickerz-open --cert-identity https://github.com/tickerzhq/tickerz-open/.github/workflows/tls-notary.yml@refs/heads/main
 cargo run --release --manifest-path notary/Cargo.toml -- verify p.tlsn "$(jq -r .statement.notary_key tls-proofs/TARIFF/2026-11-01.json)" api.fiscaldata.treasury.gov
 ```
 
