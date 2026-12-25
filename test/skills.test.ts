@@ -128,7 +128,8 @@ check("Arena examples use the advertised read tool and send entries to the site"
   for (const name of ["tickerz-index", "forecast-the-next-print"]) {
     const text = skill(name);
     assert.ok(text.includes("`get_forecast_questions`"));
-    assert.ok(text.includes("https://tickerz.com/arena"));
+    const links = text.match(/https:\/\/[^\s)`]+/g)?.map((u) => u.replace(/\.$/, "")) ?? [];
+    assert.ok(links.some((u) => u === "https://tickerz.com/arena"), `${name} links the Arena`);
     assert.ok(!text.includes("`arena`"));
   }
 });
