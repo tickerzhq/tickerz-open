@@ -37,6 +37,14 @@ jobs:
           key: wasm-verifier-${{ runner.os }}-${{ hashFiles('verifier/Cargo.lock', 'verifier/rust-toolchain.toml') }}
       - run: command -v wasm-bindgen || cargo install wasm-bindgen-cli --version 0.2.131 --locked
       - run: bash verifier/build.sh out
+      - run: rustc --version --verbose && wasm-bindgen --version && cargo --version
+        working-directory: verifier
+      # The build itself, kept for a week whether or not it matches, so anyone can download and compare it.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-verifier
+          path: out
+          retention-days: 7
       - name: The bytes are the published ones
         run: |
           (cd out && sha256sum zktls_bg.wasm zktls.js zktls.d.ts) | tee built.txt

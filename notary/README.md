@@ -19,7 +19,7 @@ What it does not prove: that the Treasury's number is right, or that a later rev
 
 ## The verifier tickerz.com runs
 
-[`verifier/`](../verifier) is the source of the wasm that checks these proofs on tickerz.com, in its API, its MCP server and in a reader's browser. `verifier/build.sh` builds it with a pinned compiler, locked crates and fixed paths, so the same source gives the same bytes anywhere. `wasm-verifier.yml` rebuilds it on GitHub's machines on every change, fails if the bytes differ from [`verifier/SHA256SUMS`](../verifier/SHA256SUMS), and attests them. To check the file tickerz serves:
+[`verifier/`](../verifier) is the source of the wasm that checks these proofs on tickerz.com, in its API, its MCP server and in a reader's browser. `verifier/build.sh` builds it with a pinned compiler, locked crates and fixed paths. `wasm-verifier.yml` rebuilds it on GitHub's machines when `verifier/` changes, fails if the bytes differ from [`verifier/SHA256SUMS`](../verifier/SHA256SUMS), and attests them. To check the file tickerz serves:
 
 ```bash
 gh attestation verify zktls_bg.wasm --repo tickerzhq/tickerz-open --cert-identity https://github.com/tickerzhq/tickerz-open/.github/workflows/wasm-verifier.yml@refs/heads/main
