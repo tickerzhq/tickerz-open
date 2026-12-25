@@ -27,6 +27,7 @@ export const DAILY: Record<string, string[]> = {
   "forecast.yml": ["14:10"],
   "indexnow.yml": ["16:25"],
   "cosign.yml": ["16:40"],
+  "tls-notary.yml": ["21:21"],
   "senses.yml": ["02:20", "10:20", "11:00", "12:00", "13:00", "14:00", "15:00"],
 };
 

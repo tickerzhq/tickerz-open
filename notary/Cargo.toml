@@ -1,0 +1,28 @@
+[package]
+name = "tickerz-notary"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "A TLSNotary proof of one Tickerz source fetch, made in public"
+
+# Not part of any other Cargo workspace in this repo.
+[workspace]
+
+[dependencies]
+tlsn = { git = "https://github.com/tlsnotary/tlsn", tag = "v0.1.0-beta.1", features = ["mozilla-certs"] }
+tlsn-formats = { git = "https://github.com/tlsnotary/tlsn", tag = "v0.1.0-beta.1" }
+anyhow = "1"
+bincode = "1.3"
+futures = "0.3"
+hex = "0.4"
+http-body-util = "0.1"
+hyper = { version = "1.1", features = ["client", "http1"] }
+hyper-util = { version = "0.1", features = ["full"] }
+k256 = { version = "0.13", features = ["ecdsa"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1.38", features = ["rt", "rt-multi-thread", "macros", "net", "io-util", "fs", "time"] }
+tokio-util = { version = "0.7", features = ["compat"] }
+
+[profile.release]
+opt-level = 3
