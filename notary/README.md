@@ -15,4 +15,4 @@ gh attestation verify p.tlsn --repo tickerzhq/tickerz-open --signer-workflow tic
 cargo run --release --manifest-path notary/Cargo.toml -- verify p.tlsn "$(jq -r .statement.notary_key tls-proofs/TARIFF/2026-11-01.json)" api.fiscaldata.treasury.gov
 ```
 
-What it does not prove: that the Treasury's number is right, or that a later revision matches. What you still trust: GitHub to run this public code as committed, and Sigstore's certificate authority and log. A maintainer could change the workflow; the certificate names the commit, so a reader can read the code that made each proof.
+What it does not prove: that the Treasury's number is right, or that a later revision matches. What you still trust: GitHub to run this public code as committed, and Sigstore's certificate authority and log. A maintainer could change the workflow, so read the commit the certificate names.
