@@ -18,6 +18,7 @@ import {
   revisedFrom,
   sealRowsOf,
   type SealProof,
+  type SealRow,
 } from "../src/seal";
 
 let passed = 0;
@@ -128,6 +129,19 @@ check("the Oct 3 seal holds the Oct 2 prints of MINTS, its graduations line, GIG
   assert.deepEqual(sealRowsOf(proof.canonical_json, "WAGE"), [{ ticker: "WAGE", period: "2026-10-02", value: 0.01, revisions: 0 }]);
   const firsts = firstPrintsFromSeals([{ day: proof.day, digest_sha256: proof.digest_sha256, bitcoin_height: proof.bitcoin_height ?? null, canonical_json: proof.canonical_json }]);
   assert.equal(firsts.get("MINTS:2026-10-02")!.bitcoin_height, 969734);
+});
+
+check("a seal that stamps a file rebuilds with it; a files entry the format never writes fails the rebuild", () => {
+  const rows: SealRow[] = [{ ticker: "AGI", period: "2026-09-22", value: 7520054, revisions: 0 }];
+  const file = { name: "tickerz-index-history.parquet", sha256: "c".repeat(64), bytes: 77288 };
+  const old = canonicalSealJson("2026-09-24", null, rows);
+  assert.equal(canonicalSealJson("2026-09-24", null, rows, []), old, "no file: the old text");
+  const text = canonicalSealJson("2026-09-24", null, rows, [file]);
+  assert.equal(text, old.slice(0, -1) + `,"files":[{"name":"tickerz-index-history.parquet","sha256":"${"c".repeat(64)}","bytes":77288}]}`);
+  const canonical = (t: string) => checkSeal({ day: "2026-09-24", canonical_json: t, digest_sha256: createHash("sha256").update(t, "utf8").digest("hex"), bitcoin_height: null }, new Uint8Array(), "2026-09-24").find((c) => c.name === "canonical")!.ok;
+  assert.equal(canonical(text), true);
+  assert.equal(canonical(text.replace('"bytes":77288', '"bytes":"77288"')), false);
+  assert.equal(canonical(text.replace(`"files":[`, `"files":{"x":`).replace("77288}]}", "77288}}}")), false);
 });
 
 console.log(`\n${passed} passed`);

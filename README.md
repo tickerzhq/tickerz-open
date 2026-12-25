@@ -200,7 +200,7 @@ This fetches the seal Tickerz wrote on that UTC day from `https://tickerz.com/ap
 
 1. `sha256(canonical_json)` equals the published `digest_sha256`.
 2. The text is the seal for that day.
-3. Rebuilt from its own rows with the published key order (`canonicalSealJson`), the text comes out byte for byte the same, so nothing rides along outside the rows.
+3. Rebuilt from its own rows with the published key order (`canonicalSealJson`), the text comes out byte for byte the same, so nothing rides along outside the rows. A seal can also carry `files`: each file it stamps by name, SHA-256 and size (the public history file at tickerz.com/explore), rebuilt the same way.
 4. The `.ots` file commits to that same digest (the 32 bytes after its header), and matches the copy inside the JSON.
 
 It then prints the $MINTS, $GIGS and $WAGE rows the seal fixes and writes two files side by side: `proofs/tickerz-seal-2026-10-03.json` (the exact bytes that were hashed) and `proofs/tickerz-seal-2026-10-03.json.ots`. The seal holds every index's rows, so the `.json` it writes is where to read any other index for that day. A seal written after Nov 12 2026 has no $GIGS or $WAGE row: they were retired.
