@@ -6,8 +6,9 @@
 #
 # Usage: verifier/build.sh [out dir]   (default verifier/pkg)
 set -euo pipefail
+# The out dir is read from where the caller stands, before moving into the crate.
+OUT=$(realpath -m "${1:-$(dirname "$0")/pkg}")
 cd "$(dirname "$0")"
-OUT=$(realpath -m "${1:-pkg}")
 [ "$(wasm-bindgen --version)" = "wasm-bindgen 0.2.131" ] || { echo "needs wasm-bindgen-cli 0.2.131" >&2; exit 1; }
 cargo test --release --locked
 CARGO_HOME=${CARGO_HOME:-$HOME/.cargo}
