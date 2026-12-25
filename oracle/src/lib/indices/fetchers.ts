@@ -12,7 +12,7 @@ import { readCsoMonths, readEcbMonths, readFiscalMonths, readIndecCpi, readOnsMo
 import { readLengthOfDay, readLichessGames, readMorning, readPawnPledges, readSwpcSunspots } from "./strange";
 import { readBears, readDanishTech, readPledges, readZurichPasses } from "./traces";
 import { readGifts, readLfbAnimals, readNesoFrequency } from "./oddities";
-import { readInahZone, readQldPokies } from "./ledgers";
+import { readBlood, readInahZone, readQldPokies } from "./ledgers";
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
@@ -486,7 +486,9 @@ export async function readSource(
     case "qld_pokies":
       return readQldPokies(f, human);
     case "inah_zone":
-      return readInahZone(f, human);
+      return readInahZone(f, human, ctx.day);
+    case "my_blood":
+      return readBlood(f, human);
   }
 }
 

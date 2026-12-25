@@ -1,0 +1,7 @@
+# The libraries senses/count.py uses. Edit the versions here, then run from senses/:
+#   uv pip compile --generate-hashes --python-version 3.12 -o requirements.txt requirements.in
+numpy==2.5.5
+obspy
+h5py
+onnxruntime
+pillow

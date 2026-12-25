@@ -1,10 +1,10 @@
 /**
- * Two ledgers Exa's agent found (Dec 25 2026): what players lose on slot machines in Queensland's clubs and hotels
- * ($POKIES) and the people who visit Chichén Itzá ($PYRAMID).
+ * Three ledgers (Dec 25 2026): what players lose on slot machines in Queensland's clubs and hotels ($POKIES), visits to
+ * Chichén Itzá ($PYRAMID) and blood donations in Malaysia ($BLOOD). Exa's agent found the first two.
  *
  * Same shape as oddities.ts: a pure parser, exported for the tests, and a reader that returns one number per month,
  * keyed YYYY-MM-01. A file that does not look like the one the rule describes throws, and the month stays open.
- * docs/Source Contracts Strange Numbers 4 2026-12-25.md has each source's terms and limits.
+ * docs/Source Contracts Strange Numbers 4 2026-12-25.md and 5 ($BLOOD) have each source's terms and limits.
  */
 import { csvFields, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
@@ -62,9 +62,10 @@ const INAH_HEADER = ["anio", "estado", "clave_siinah", "recinto", ...MESES.flatM
  * blank, a year twice, or a missing year fails the read. A month with both blank is not posted yet. A
  * month with a 0 in either figure is left out: the site was closed (April to August 2020) or one figure is not in yet.
  * A month whose two figures are both those of an earlier month is a copy, not a count, and is left out: the file has two
- * (May 2010 repeats December 2009, and January 2011 repeats January 2010).
+ * (May 2010 repeats December 2009, and January 2011 repeats January 2010). A month that has printed is read at whatever
+ * the file now has, as $GIFT is, so a withdrawn figure is a revision (integrity.ts) and is never lost by leaving it out.
  */
-export function parseInahZone(csv: string, key: string): Map<string, number> {
+export function parseInahZone(csv: string, key: string, printed: (month: string) => boolean = () => false): Map<string, number> {
   const [head, ...rows] = lines(csv).map((l) => csvFields(l).map((c) => c.trim()));
   if (head?.join("|") !== INAH_HEADER.join("|")) return fail("inah_bad_header");
   const mine = rows.filter((r) => r[2] === key).sort((a, b) => Number(a[0]) - Number(b[0]));
@@ -77,14 +78,48 @@ export function parseInahZone(csv: string, key: string): Map<string, number> {
       const pair = [r[4 + 2 * m], r[5 + 2 * m]];
       if (pair.every((v) => v === "")) return;
       if (!pair.every((v) => /^\d+$/.test(v))) return fail("inah_bad_value");
-      if (pair.some((v) => Number(v) === 0) || seen.has(pair.join("|"))) return;
+      const month = `${r[0]}-${pad(m + 1)}-01`;
+      if (!printed(month) && (pair.some((v) => Number(v) === 0) || seen.has(pair.join("|")))) return;
       seen.add(pair.join("|"));
-      out.set(`${r[0]}-${pad(m + 1)}-01`, Number(pair[0]) + Number(pair[1]));
+      out.set(month, Number(pair[0]) + Number(pair[1]));
     });
   });
   return out;
 }
 
-export async function readInahZone(f: { key: string; from: string }, ctx: HumanCtx): Promise<Observation[]> {
-  return finished(parseInahZone(await text(ctx, INAH_ZONES_CSV, "inah"), f.key), f.from, ctx, "inah");
+/** named: the month a recount asks for. It has printed, whatever is on file here. */
+export async function readInahZone(f: { key: string; from: string }, ctx: HumanCtx, named?: string): Promise<Observation[]> {
+  return finished(parseInahZone(await text(ctx, INAH_ZONES_CSV, "inah"), f.key, (m) => ctx.have.has(m) || m === named), f.from, ctx, "inah");
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// $BLOOD: blood donations at Malaysia's 22 main donation sites, from the Ministry of Health
+// ---------------------------------------------------------------------------------------------------------------
+
+export const MY_BLOOD_CSV = "https://storage.data.gov.my/healthcare/blood_donations.csv";
+
+/**
+ * Donations by month, from the rows for all blood types, for months with every day in the file. A day of 0 is a holiday
+ * (Hari Raya) and counts. Another header, a row that is not one, or a day twice fails the read.
+ */
+export function parseBlood(csv: string): Map<string, number> {
+  const [head, ...rows] = lines(csv);
+  if (head !== "date,blood_type,donations") return fail("my_blood_bad_header");
+  const months = new Map<string, { days: Set<string>; sum: number }>();
+  for (const row of rows) {
+    const p = /^(\d{4}-\d{2})-(\d{2}),(all|a|b|ab|o),(\d+)$/.exec(row);
+    if (!p) return fail("my_blood_bad_row");
+    if (p[3] !== "all") continue;
+    const m = months.get(p[1]) ?? { days: new Set<string>(), sum: 0 };
+    if (m.days.has(p[2])) return fail("my_blood_two_rows_in_a_day");
+    m.days.add(p[2]);
+    m.sum += Number(p[4]);
+    months.set(p[1], m);
+  }
+  const daysIn = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
+  return new Map([...months].filter(([m, v]) => v.days.size === daysIn(m)).map(([m, v]) => [`${m}-01`, v.sum]));
+}
+
+export async function readBlood(f: { from: string; lagDays: number }, ctx: HumanCtx): Promise<Observation[]> {
+  return finished(parseBlood(await text(ctx, MY_BLOOD_CSV, "my_blood")), f.from, ctx, "my_blood", f.lagDays);
 }
