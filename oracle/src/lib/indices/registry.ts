@@ -24,7 +24,7 @@ import type { Scale } from "./format";
 
 export type SourceKind =
   | { kind: "socrata"; domain: string; dataset: string; dateField: string; where?: string }
-  | { kind: "typeshi_rows"; rule: import("./typeshiRows").TypeshiRowRule; historyBefore: string }
+  | { kind: "typeshi_rows"; rule: import("./tockRows").TockRowRule; historyBefore: string }
   | { kind: "hf_trending"; limit: number }
   /** drop: slugs added up only on days before `from`, an announced rule change (oracle/rules.ts RULE_CHANGES). */
   | { kind: "defillama_fees"; slugs: string[]; drop?: { from: string; slugs: string[] } }
@@ -2610,7 +2610,7 @@ export const INDICES: IndexDef[] = [
       why: "The city's records can change after filing. Display only.",
       manipulation: "One additional record changes its filing day's count by one.",
       fallback: "The two most recent reported days stay open. A date the source never reports is void.",
-      precision: "Whole source rows by the city's filing date, counted with the typeshi rule.",
+      precision: "Whole source rows by the city's filing date, counted with the typeshi rule.", // tock's old name: these words are in the rule hash
       version: RULEBOOK_VERSION,
     },
   },
@@ -2645,7 +2645,7 @@ export const INDICES: IndexDef[] = [
       why: "The city's application records can change after filing. Display only.",
       manipulation: "One additional record changes its application day's count by one.",
       fallback: "The two most recent reported days stay open. A date the source never reports is void.",
-      precision: "Whole source rows by the city's application date, counted with the typeshi rule.",
+      precision: "Whole source rows by the city's application date, counted with the typeshi rule.", // tock's old name: these words are in the rule hash
       version: RULEBOOK_VERSION,
     },
   },
