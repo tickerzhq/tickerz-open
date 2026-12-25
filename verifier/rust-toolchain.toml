@@ -1,0 +1,5 @@
+# One compiler, so a rebuild anywhere makes the same wasm bytes.
+[toolchain]
+channel = "1.97.0"
+targets = ["wasm32-unknown-unknown"]
+profile = "minimal"

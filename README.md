@@ -124,7 +124,8 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 |---|---|---|
 | [`oracle/`](oracle) | The public recount: checks each signed report, counts the period again from its source, co-signs on an exact match | Daily (`cosign.yml`) |
 | [`cosigns/`](cosigns), [`disputes/`](disputes), [`late/`](late) | Its output: one file per co-signed report, one per disagreement read in time, one per different count read past the limit | Daily |
-| [`notary/`](notary), [`tls-proofs/`](tls-proofs) | The independent Notary: a TLSNotary proof that the $TARIFF input came, unaltered, from api.fiscaldata.treasury.gov, attested to this workflow by Sigstore. One file per month | Daily (`tls-notary.yml`), proves only a new month |
+| [`notary/`](notary), [`tls-proofs/`](tls-proofs) | The independent Notary: TLSNotary proofs that the $TARIFF, $REFUNDS and $GIFT inputs came, unaltered, from api.fiscaldata.treasury.gov, attested to this workflow by Sigstore. One file per ticker and month | Daily (`tls-notary.yml`), proves only a new month |
+| [`verifier/`](verifier) | The wasm verifier tickerz.com runs on those proofs, rebuilt here byte for byte from source and attested | On every change (`wasm-verifier.yml`) |
 | [`outcomes/`](outcomes) | Tickerz's written answer to each dispute, with the evidence | When a dispute is answered |
 | [`src/`](src), [`scripts/`](scripts) | The $MINTS counter, the daily seal check, the mirror, and the retired $GIGS and $WAGE math kept as history | `npm run verify`, `mints`, `gigs` |
 | [`prints/`](prints), [`daily-proofs/`](daily-proofs) | The settlement files and daily proofs, mirrored from tickerz.com | Twice a day (`mirror.yml`) |

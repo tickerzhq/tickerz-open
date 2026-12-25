@@ -340,6 +340,17 @@ async fn prove(notary: &str, url: &str, out: &str) -> Result<()> {
 // Anyone: check a presentation
 // ----------------------------------------------------------------------------------------------------------------
 
+/// The status code on the response's first line, "HTTP/1.1 200 OK". An error page is never a proof of a value.
+fn http_status(raw: &[u8]) -> Result<u16> {
+    let end = raw.windows(2).position(|w| w == b"\r\n").ok_or_else(|| anyhow!("no status line"))?;
+    let line = std::str::from_utf8(&raw[..end]).map_err(|_| anyhow!("status line is not text"))?;
+    let mut parts = line.splitn(3, ' ');
+    if parts.next() != Some("HTTP/1.1") {
+        bail!("not an HTTP/1.1 response");
+    }
+    parts.next().and_then(|c| c.parse().ok()).ok_or_else(|| anyhow!("no status code"))
+}
+
 /// The body of an HTTP/1.1 response: after the blank line, de-chunked when the server chunked it.
 fn http_body(raw: &[u8]) -> Result<Vec<u8>> {
     let at = raw.windows(4).position(|w| w == b"\r\n\r\n").ok_or_else(|| anyhow!("no header end"))?;
@@ -381,6 +392,10 @@ fn verify(file: &str, key_hex: &str, expect_host: &str) -> Result<()> {
     }
     let recv = tr.received_unsafe(tr.len_received())?;
     let sent = tr.sent_unsafe(tr.len_sent())?;
+    let status = http_status(&recv)?;
+    if status != 200 {
+        bail!("the server answered {status}, not 200");
+    }
     let body = http_body(&recv)?;
     let request_line = String::from_utf8_lossy(&sent).lines().next().unwrap_or("").to_string();
     let parsed: serde_json::Value = serde_json::from_slice(&body).unwrap_or(serde_json::Value::Null);
@@ -388,6 +403,7 @@ fn verify(file: &str, key_hex: &str, expect_host: &str) -> Result<()> {
         "{}",
         json!({
             "verified": true,
+            "status": status,
             "server_name": name.as_str(),
             "time": connection_info.time,
             "notary_key": key,
