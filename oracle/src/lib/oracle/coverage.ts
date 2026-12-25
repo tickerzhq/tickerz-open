@@ -84,6 +84,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   DRIVEWAY: {},
   MOLD: {},
   SPLINT: {},
+  PASSUP: {},
 };
 
 /**
