@@ -65,6 +65,11 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   PERM: { firstPrintDays: 7 }, STRPA: { firstPrintDays: 7 },
   JINGLE: {},
   BARF: {},
+  HONK: {},
+  BARKING: {},
+  DRAGRACE: {},
+  PLATES: {},
+  SCOOTER: {},
 };
 
 /**
