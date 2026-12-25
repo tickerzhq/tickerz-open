@@ -22,4 +22,4 @@ The model is `claude-opus-5-5`. The request also sets `fallbacks: "default"` (be
 
 This recipe calls a paid API with your key, so it is not run in this repo's tests; the test only checks that the files parse. No output is shown here because none was captured: run it yourself. Never commit a key.
 
-The Tickerz tools Claude sees are the ones the server lists (https://tickerz.com/connect). Two of them write: `name_a_number` and `submit_forecast`. To keep Claude to reading, add a `configs` entry that turns those two off in the `mcp_toolset`, as the Claude API docs for the MCP connector describe.
+The Tickerz tools Claude sees are the ones the server lists (https://tickerz.com/connect). One of them writes: `name_a_number`. To keep Claude to reading, add a `configs` entry that turns it off in the `mcp_toolset`, as the Claude API docs for the MCP connector describe.

@@ -1,7 +1,7 @@
 {
   "name": "tickerz",
   "displayName": "Tickerz",
-  "version": "0.6.3",
+  "version": "0.6.4",
   "description": "Verifiable reality for markets and AI. Ask for a number and Claude answers from the record: the value, the period, the source, the rule that counted it, and the signed report where one exists. Check a figure or a whole draft, see what was revised after it was published, and read how unusual trading is for a US stock or a coin. Six skills and the Tickerz server. No key, no account.",
   "author": { "name": "Tickerz", "email": "desk@tickerz.com", "url": "https://tickerz.com" },
   "homepage": "https://tickerz.com/connect",

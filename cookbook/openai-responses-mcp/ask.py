@@ -21,8 +21,8 @@ TICKERZ = {
     "server_label": "tickerz",
     "server_description": "Tickerz: indexes of what people do, signed numbers, and the unusual trading Terminal. Not advice.",
     "server_url": "https://tickerz.com/mcp",
-    # Every Tickerz tool reads public data except name_a_number and submit_forecast, which write what you send.
-    # Leave those two out here, so nothing is sent without your say.
+    # Every Tickerz tool reads public data except name_a_number, which sends Tickerz what you write.
+    # Leave it out here, so nothing is sent without your say.
     "allowed_tools": [
         "find_index", "list_indices", "get_index", "get_rule", "get_report", "list_feeds", "get_listing_kit",
         "board", "asset", "base_rate", "receipts", "arena", "open_questions", "get_question", "methodology",

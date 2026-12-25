@@ -8,7 +8,7 @@ Verifiable reality for markets and AI, inside Claude. Ask for a number and Claud
   - `verify-a-tickerz-number`: the signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base.
   - `list-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
   - `unusual-trading-terminal`: the unusual trading score, base rates and receipts. Not advice.
-  - `forecast-the-next-print`: the forecast engine's range (display only) and the Arena (points only).
+  - `forecast-the-next-print`: the forecast engine's range (display only) and the open Arena questions.
   - `request-a-new-number`: send a request for a new index with `name_a_number`.
 
 The same skills install into other agents with `npx skills add tickerzhq/tickerz-open`.
@@ -29,10 +29,10 @@ The Terminal's unusual trading scores compare current activity with each asset's
 
 ## What it connects to and sends
 
-The plugin adds the remote Tickerz MCP server and six text skills. When Claude calls a Tickerz tool, it sends the tool's arguments over HTTPS. `check_draft` sends the draft's text, which Tickerz does not store or log. `name_a_number` sends a request for a new index. `submit_forecast` sends your Arena forecast under the handle you choose.
+The plugin adds the remote Tickerz MCP server and six text skills. When Claude calls a Tickerz tool, it sends the tool's arguments over HTTPS. `check_draft` sends the draft's text, which Tickerz does not store or log. `name_a_number` sends a private request for a new index. It is the only tool that writes. No tool publishes what you type.
 
 ## Privacy
 
-See the [Tickerz privacy policy](https://tickerz.com/privacy) for MCP call logging, new index requests and forecasts.
+See the [Tickerz privacy policy](https://tickerz.com/privacy) for MCP call logging and new index requests.
 
 The code and text here are MIT licensed. The Tickerz name and mark, used as the plugin's icon, are not covered by that licence.
