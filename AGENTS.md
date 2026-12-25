@@ -44,6 +44,7 @@ Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run the
 
 - `mirror.yml`, 01:40 and 13:40 UTC: copies the prints from tickerz.com into `prints/` and `daily-proofs/` with `node scripts/mirror.ts` (Node 24 runs the TypeScript directly, no install). It fails and writes nothing if a first print already here changed or a period disappeared.
 - `source-snapshots.yml`, 03:23 UTC: reads three CC0 city datasets and commits unsigned counts under `snapshots/`. Run `node scripts/source-snapshots.ts verify` with Node 24 to check the archive offline. Never edit the dated files by hand.
+- `senses.yml`, 02:20, 10:20 and every hour from 11:00 to 15:00 UTC: runs `senses/count.py` (Python 3.12, `senses/requirements.txt`) and commits new lines to `senses/*.csv`. A line on file never changes; the job fails if one would. Tests: `python senses/test_count.py`.
 - `sdk-drift.yml`, 06:41 UTC: runs `node cli/codegen/gen.mjs --drift` (one read of tickerz.com/openapi.json) and keeps one issue labelled `sdk-drift` open while `cli/openapi.json` differs from it. It pushes nothing.
 - `forecast.yml`, 14:10 UTC: runs `models/forecast.py` and commits `forecasts/`.
 - `cosign.yml`, 16:40 UTC: runs `oracle/scripts/cosign.ts` and commits `cosigns/`, `disputes/` and `late/`.

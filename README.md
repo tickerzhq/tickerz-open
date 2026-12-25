@@ -128,6 +128,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`src/`](src), [`scripts/`](scripts) | The $MINTS counter, the daily seal check, the mirror, and the retired $GIGS and $WAGE math kept as history | `npm run verify`, `mints`, `gigs` |
 | [`prints/`](prints), [`daily-proofs/`](daily-proofs) | The settlement files and daily proofs, mirrored from tickerz.com | Twice a day (`mirror.yml`) |
 | [`snapshots/`](snapshots) | Unsigned counts from three city datasets, with a dated copy and a [recount command](#city-source-snapshots) | Daily (`source-snapshots.yml`) |
+| [`senses/`](senses) | Counts from a satellite's lightning camera, a seismometer and London's traffic cameras, and the code that makes them | Daily (`senses.yml`) |
 | [`models/`](models), [`forecasts/`](forecasts) | Tickerz Forecast v1, the open forecast baseline, and its live record | Daily (`forecast.yml`) |
 | [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
 | [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |

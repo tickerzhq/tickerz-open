@@ -1,0 +1,29 @@
+# Senses
+
+Counts from things that are not numbers until someone counts them. One line a day each, made by [`count.py`](count.py) in [this repo's daily job](../.github/workflows/senses.yml). No key.
+
+| File | What a day is | Source |
+| --- | --- | --- |
+| [`bolt.csv`](bolt.csv) | Lightning flashes in every file the lightning camera on GOES-19 posted for the UTC day | [NOAA GOES on AWS](https://registry.opendata.aws/noaa-goes/), public domain |
+| [`hum.csv`](hum.csv) | How fast the ground moves under station CI.USC in Los Angeles, in nanometres a second | [Southern California Earthquake Data Center](https://registry.opendata.aws/southern-california-earthquakes/), free to use and display. Cite [SCEDC](https://doi.org/10.7909/C3WD3xH1) and [SCSN](https://doi.org/10.7914/SN/CI) |
+| [`london.csv`](london.csv) | Vehicles in view for every 100 pictures from London's traffic cameras | Powered by [TfL Open Data](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service). Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019 |
+| [`london-looks.csv`](london-looks.csv) | The five looks a day `london.csv` is made of | The same |
+
+## The rules
+
+- **Lightning.** The camera posts one file every 20 seconds, 4,320 a day. A day counts every flash in every file. A day with fewer than 4,277 files is left out. The camera faces the Americas and the Atlantic, misses about a quarter of flashes and reports some that are glare: [NOAA's own test](https://www.noaasis.noaa.gov/pdf/ps-pvr/goes19/GLM/Provisional/GOES-19_GLM_Provisional_ReadMe.pdf) found 75.3% seen and 1.8% false.
+- **The hum.** The root mean square speed of the ground, up and down, between 4 and 14 hertz, for each minute from 8 am to 4 pm in Los Angeles. The day is the median minute. That is the band [a 2020 study in Science](https://www.science.org/doi/10.1126/science.abd2438) used to watch cities go quiet. A day with fewer than 432 of its 480 minutes is left out. It is one instrument, not the city.
+- **London.** Five looks a day, at 11:00, 12:00, 13:00, 14:00 and 15:00 UTC, always in daylight. Each look opens every camera's newest picture, drops any older than 20 minutes and any shown on two cameras, and counts cars, vans, buses, trucks and motorcycles with [D-FINE](https://huggingface.co/onnx-community/dfine_s_coco-ONNX), an open model. Parked vehicles count too, and small or hidden ones are missed, so it says how the day compares with others, not how many vehicles London has.
+
+A picture is held in memory while it is counted, then dropped. No plate, face or person is read or kept. London's pictures are replaced by TfL every few minutes, so a look cannot be counted again later.
+
+A line on file never changes. The job fails if one would. Each day it also counts one lightning day and one hum day from the week before again, and fails if either no longer matches its line.
+
+## Count a day yourself
+
+```sh
+pip install --require-hashes -r senses/requirements.txt
+python senses/count.py bolt 2026-12-23   # flashes, files. Reads about 1 GB
+python senses/count.py hum 2026-12-23    # nanometres a second, minutes
+python senses/test_count.py              # the rules, no network
+```
