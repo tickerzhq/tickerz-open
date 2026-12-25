@@ -84,6 +84,14 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   DRIVEWAY: {},
   MOLD: {},
   SPLINT: {},
+  BOLT: {},
+  THRUM: {},
+  FLAWS: {},
+  AITRIALS: {},
+  GLP1: {},
+  DELVE: {},
+  AIAGENTS: {},
+  HUMANOID: {},
 };
 
 /**
@@ -103,6 +111,7 @@ export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
   YESNO: "DefiLlama, Kalshi and Polymarket terms require written consent for this index",
   TRENCHES: "DefiLlama bars commercial use without written consent, and no launchpad was found to publish its own daily fees",
   H100: "Four sellers' pricing pages grant no licence to reuse their prices, and DigitalOcean's policy bars scraping; needs their word",
+  JAM: "TfL replaces each picture within minutes, so a look cannot be taken again, and its licence starts with a registration Tickerz has not made yet",
 };
 
 /**
@@ -181,7 +190,7 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
 /** Joined here before their readers were copied into tickerz-open. A line leaves once that copy is on its main. */
-const NOT_YET_IN_OPEN: readonly string[] = [];
+const NOT_YET_IN_OPEN: readonly string[] = ["BOLT", "THRUM"];
 
 /**
  * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
@@ -213,7 +222,7 @@ export const PUBLIC_RECOUNT_WAIT_LINE = "Read again from the source before it is
 export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean(def.harm) || def.ticker in OFF_SETTLEMENT || def.ticker in AWAITING_ANNOUNCEMENT;
 
 /** Who publishes the source, by source kind, so the Oracle can say what its recount reads. */
-export type Family = "portal" | "agency" | "science" | "publisher" | "chain";
+export type Family = "portal" | "agency" | "science" | "publisher" | "chain" | "senses";
 export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>> = {
   socrata_months: "portal", socrata_wide: "portal", typeshi_rows: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
   cdc_overdose: "portal", cdc_mental_health: "portal",
@@ -227,6 +236,8 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   fiscal_month: "agency", ecb_month: "agency", cso_month: "agency", ssb_month: "agency", ons_month: "agency", indec_cpi: "agency",
   sg_pawn: "agency", lichess_games: "publisher", usno_lod: "science", elexon_morning: "publisher", swpc_sunspots: "science",
   energinet_tech: "publisher", my_pledges: "agency", jp_bears: "agency", zurich_passes: "portal",
+  count_months: "publisher",
+  senses_day: "senses",
   gift_months: "agency", lfb_animals: "portal", neso_frequency: "publisher",
   qld_pokies: "agency", inah_zone: "agency", my_blood: "agency",
 };
@@ -237,6 +248,7 @@ export const FAMILY_WORDS: Readonly<Record<Family, string>> = {
   agency: "Official: the agency's own file, read again, must match",
   science: "Official: the science agency's file, read again, must match",
   publisher: "One publisher: its own file, read again, must match",
+  senses: "Counted by Tickerz in a public job from the instrument's own files. The check confirms the site shows that job's line, not that the job counted right",
   chain: "Counted from the chain: the swaps, read again from a public node, must give the same number",
 };
 
