@@ -227,8 +227,11 @@ export async function readCoe(f: { category: string }, ctx: HumanCtx): Promise<O
  * `monthly` marks a file whose rows carry one date a month ($SPIN, $PARLAY, $STUCK). A later row there is the next
  * month's, weeks away, so it cannot show that this month is whole. Every other file dates each row by its day, and its
  * newest month prints only once the file reaches past the month's end.
+ *
+ * `except` leaves out the rows its `where` keeps that are dated before a day. New York renamed HEAT/HOT WATER in the fall
+ * of 2026, and its earlier rows under the new name, all from August to October 2023, copy rows under the old name.
  */
-export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true };
+export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } };
 /** Months asked for again on every run, newest first: a city can post a late row into last month. */
 export const SOCRATA_REREAD_MONTHS = 2;
 
@@ -278,8 +281,9 @@ async function postedSince(s: SocrataCount, day: string, now: number, get: Gette
  * A query over a big file (New York's 311 has tens of millions of rows) can take half a minute or more. So a run asks
  * for the newest SOCRATA_REREAD_MONTHS again (a city can post a late row into last month) and for at most
  * SOCRATA_BACKFILL_MONTHS (or the index's own backfillMonths) of history not yet on file, the newest first. A long history fills over a few daily runs.
+ * `recheck` is a range of old months asked for again on every run, once on file: a corrected rule reaches the record there.
  */
-export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: string; lagDays: number; backfillMonths?: number }, ctx: HumanCtx): Promise<Observation[]> {
+export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string } }, ctx: HumanCtx): Promise<Observation[]> {
   const next = nextMonth;
   const newest = newestClosedMonth(ctx.now, f.lagDays);
   const windowStart = firstWholeMonth(dayOf(ctx.now - ctx.window * 864e5));
@@ -298,6 +302,7 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   const ranges: [string, string][] = [];
   if (chunk.length) ranges.push([chunk[0], next(chunk[chunk.length - 1])]);
   for (let m = readFrom; m < end; m = next(m)) ranges.push([m, next(m)]);
+  if (f.recheck && f.recheck.from >= since && ctx.have.has(f.recheck.from)) ranges.push([f.recheck.from, f.recheck.before]);
   if (f.sources.some((s) => s.sum !== undefined && !/^[a-z0-9_]+$/.test(s.sum))) fail("socrata_bad_sum_field");
   const per = await Promise.all(f.sources.map(async (s) => {
     const months = new Map<string, number>();
