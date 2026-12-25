@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.1 has the current icon
+
+- `plugin/assets/icon.png` is the white mark on Tickerz Blue, the same file as the app icon on tickerz.com.
+
 ### Claude plugin 0.6.0 checks drafts, past days and revisions
 
 - `tickerz-index` now says when to use `check_draft`, `number_at`, `revised_numbers` and `sheet`. `verify-a-tickerz-number` now covers `get_receipt`.
