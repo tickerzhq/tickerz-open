@@ -88,7 +88,7 @@ export type SourceKind =
   | { kind: "usgs_quake_months"; from: string; lagDays: number; minMagnitude: number; backfillMonths?: number }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
-  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true }[]; from?: string; lagDays: number; backfillMonths?: number }
+  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string } }
   /**
    * The eighth batch (federal.ts), two numbers Kalshi lists weekly markets on. tsa_checkpoint: TSA's daily
    * checkpoint numbers, averaged Monday to Sunday. fr_executive_orders: numbered executive orders by signing date,
@@ -3094,7 +3094,7 @@ export const INDICES: IndexDef[] = [
     slug: "noheat",
     lead: true,
     name: "No heat complaints in New York",
-    counts: "Complaints made to New York City's 311 line in a month that a home has no heat or no hot water (311's HEAT/HOT WATER type, either spelling), by the date each was made. Counted from January 2020, the first month of the city's current 311 file. A complaint is a call or a web form, not a cold apartment.",
+    counts: "Complaints made to New York City's 311 line in a month that a home has no heat or no hot water (311's HEAT/HOT WATER type, either spelling), by the date each was made. Counted from January 2020, the first month of the city's current 311 file. The file holds some complaints of August to October 2023 twice; the copies are left out. A complaint is a call or a web form, not a cold apartment.",
     why: "From October to May a New York landlord has to keep the heat on. This is how often tenants tell the city it is off.",
     unit: ["complaint", "complaints"],
     format: "count",
@@ -3109,7 +3109,8 @@ export const INDICES: IndexDef[] = [
       from: "2020-01-01",
       lagDays: 4,
       backfillMonths: 6,
-      sources: [{ domain: "data.cityofnewyork.us", dataset: "erm2-nwe9", dateField: "created_date", where: "complaint_type in ('HEAT/HOT WATER', 'Heat/Hot Water')" }],
+      sources: [{ domain: "data.cityofnewyork.us", dataset: "erm2-nwe9", dateField: "created_date", where: "complaint_type in ('HEAT/HOT WATER', 'Heat/Hot Water')", except: { where: "complaint_type='Heat/Hot Water'", before: "2026-09-01" } }],
+      recheck: { from: "2023-08-01", before: "2023-11-01" },
     },
     cadence: "Monthly. 311 posts complaints a day or two late; a month prints four days after it ends.",
     step: "month",
