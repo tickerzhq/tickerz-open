@@ -52,7 +52,10 @@ jobs:
         id: list
         env:
           ONE: ${{ inputs.ticker }}
+          RECORD_DATE: ${{ inputs.record_date }}
         run: |
+          # A month end names one month of one series; it is never applied to every ticker.
+          if [ -n "$RECORD_DATE" ] && [ -z "$ONE" ]; then echo "record_date needs a ticker" >&2; exit 1; fi
           if [ -n "$ONE" ]; then
             jq -e --arg t "$ONE" 'has($t)' notary/sources.json > /dev/null || { echo "no source for $ONE" >&2; exit 1; }
             echo "tickers=$(jq -cn --arg t "$ONE" '[$t]')" >> "$GITHUB_OUTPUT"

@@ -57,7 +57,7 @@ kill "$NOTARY" 2>/dev/null || true
 rm -f "$OUT/attestation.tlsn"
 
 "$BIN" verify "$OUT/presentation.tlsn" "$PUB" "$HOST" > "$OUT/verify.json"
-jq -e --arg r "$RECORD" --argjson row "$ROW" '.verified == true and .status == 200 and (.data | length) == 1 and .data[0].record_date == $r and (.data[0] as $d | [$row | to_entries[] | $d[.key] == .value] | all)' "$OUT/verify.json" > /dev/null
+jq -e --arg r "$RECORD" --argjson row "$ROW" '.verified == true and .status == 200 and (.data | length) == 1 and .data[0].record_date == $r and (.data[0] as $d | [$row | to_entries[] | $d[.key] == .value] | all) and (.data[0][$f] | type == "string" and test("^-?[0-9]+(\\.[0-9]+)?$"))' --arg f "$FIELD" "$OUT/verify.json" > /dev/null
 
 jq -n \
   --slurpfile v "$OUT/verify.json" \
