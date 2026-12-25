@@ -83,6 +83,11 @@ LA = ZoneInfo("America/Los_Angeles")
 HUM_SCALE = [("2010-01-01", 627372967.506232), ("2026-12-17", 632944166.081411)]
 HUM_MINUTES = 480
 HUM_MIN_MINUTES = 432
+#: A day with minutes missing waits this many days for the rest, then stands as it is.
+HUM_WAIT_DAYS = 3
+#: The recorder was changed inside this day's eight hours.
+HUM_CHANGED = "2026-12-16"
+HUM_STATION = "https://service.scedc.caltech.edu/fdsnws/station/1/query?net=CI&sta=USC&cha=BHZ&level=channel&format=text&starttime=2023-01-01T00:00:00"
 HUM_BAND = (4.0, 14.0)
 
 
@@ -95,8 +100,18 @@ def minute_rms(x: np.ndarray, rate: float) -> float:
     return float(np.sqrt(2 * power[band].sum() / (len(x) * (w**2).sum())))
 
 
+def hum_scale_holds() -> None:
+    """The network's station file must still give the scale used here, with no newer one."""
+    newest = get(HUM_STATION)[0].decode().strip().splitlines()[-1].split("|")
+    if float(newest[11]) != HUM_SCALE[-1][1] or newest[16] < f"{dt.date.today()}":
+        raise RuntimeError(f"the station's recorder changed: {'|'.join(newest[10:])}")
+
+
 def hum(day: dt.date):
     from obspy import read
+
+    if day.isoformat() == HUM_CHANGED:
+        return None, 0
 
     scale = [s for since, s in HUM_SCALE if since <= day.isoformat()][-1]
     body = get(f"{SCEDC}{day:%Y}/{day:%Y_%j}/CIUSC__BHZ___{day:%Y%j}.ms")[0]
@@ -126,6 +141,8 @@ MAX_BOX = 0.25
 #: A picture older than this is a camera that has stopped.
 MAX_AGE_S = 20 * 60
 LOOK_HOURS = (11, 12, 13, 14, 15)
+#: A look that would start later than this in its hour is skipped: the sun sets just before 16:00 UTC in December.
+LOOK_LAST_MINUTE = 40
 MIN_LOOKS = 4
 MIN_SHARE = 0.75
 
@@ -144,11 +161,12 @@ def detector():
 
     path = os.path.join(os.environ.get("SENSES_CACHE", "/tmp"), MODEL_SHA + ".onnx")
     if not os.path.exists(path):
-        body = get(MODEL, 300)[0]
-        if hashlib.sha256(body).hexdigest() != MODEL_SHA:
+        with open(path + ".part", "wb") as f:
+            f.write(get(MODEL, 300)[0])
+        os.replace(path + ".part", path)
+    with open(path, "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != MODEL_SHA:
             raise RuntimeError("the model file is not the one this count was tested with")
-        with open(path, "wb") as f:
-            f.write(body)
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1
     net = ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
@@ -231,7 +249,9 @@ def save(name: str, new) -> None:
 
 
 #: The first day each count covers, and the hours after a UTC day ends before its source is whole.
-SINCE = {"bolt": (dt.date(2026, 6, 1), 2), "hum": (dt.date(2024, 1, 1), 10)}
+SINCE = {"bolt": (dt.date(2026, 6, 1), 2), "hum": (dt.date(2023, 9, 11), 10)}
+#: This many days in a row without a line means the source has stopped, and the run fails.
+STOPPED_DAYS = 4
 
 
 def close_london(now: dt.datetime) -> None:
@@ -252,6 +272,8 @@ def update(name: str, now: dt.datetime) -> int:
     have = {r["day"] for r in rows(name)}
     last = (now - dt.timedelta(hours=wait)).date() - DAY
     failed = 0
+    if name == "hum":
+        hum_scale_holds()
     for i in range(10):
         day = last - i * DAY
         if day < since or day.isoformat() in have:
@@ -263,8 +285,13 @@ def update(name: str, now: dt.datetime) -> int:
             failed += i == 0
             continue
         print(name, day, value, parts)
-        if value is not None:
+        waits = name == "hum" and parts < HUM_MINUTES and i < HUM_WAIT_DAYS
+        if value is not None and not waits:
             save(name, [[day, value, parts]])
+    newest = max((r["day"] for r in rows(name)), default="")
+    if newest < (last - STOPPED_DAYS * DAY).isoformat():
+        print(f"::error::{name} has no line since {newest}")
+        failed += 1
     return failed
 
 
@@ -290,8 +317,8 @@ def main(argv) -> int:
         return 1 if sum(check(n, now) for n in argv[1:]) else 0
     if argv[:1] == ["look"]:
         at = now.replace(minute=0, second=0, microsecond=0)
-        if at.hour not in LOOK_HOURS:
-            print(f"{at:%H}:00 UTC is not one of the five looks")
+        if at.hour not in LOOK_HOURS or now.minute > LOOK_LAST_MINUTE:
+            print(f"{now:%H:%M} UTC is not one of the five looks")
             return 0
         key = f"{at:%Y-%m-%dT%H:00Z}"
         if key in {r["look"] for r in rows("london-looks")}:

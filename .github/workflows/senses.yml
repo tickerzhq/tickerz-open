@@ -57,12 +57,12 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: python senses/count.py update bolt hum
-      # A day from last week, counted again from the source: it must match the line on file. Once a day is enough.
+      # A day from last week, counted again from the source: it must match the line on file.
       - name: Count a day again
         id: again
         if: github.event_name != 'pull_request'
         continue-on-error: true
-        run: if [ "$(date -u +%H)" = 10 ]; then python senses/count.py check bolt hum; fi
+        run: if [ "$(date -u +%H)" -lt 11 ]; then python senses/count.py check bolt hum; fi
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -94,7 +94,7 @@ jobs:
           if git diff -- senses | grep -E '^-[^-]'; then echo "::error::a line on file changed"; exit 1; fi
           git config user.name "tickerz"
           git config user.email "support@tickerz.com"
-          git add -- senses/bolt.csv senses/hum.csv senses/london.csv senses/london-looks.csv
+          git add -- senses/*.csv
           git diff --cached --quiet && exit 0
           git commit -m "Count the senses for $(date -u +%F)"
           for i in 1 2 3; do

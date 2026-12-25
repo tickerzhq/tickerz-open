@@ -47,6 +47,14 @@ check("a day whose source is not whole is left out", "2026-12-20" not in {r["day
 check("before the source is whole the newest day waits", c.update("bolt", dt.datetime(2026, 12, 26, 1, tzinfo=dt.timezone.utc)) == 0 and dt.date(2026, 12, 25) not in calls)
 
 
+# hum: a day with minutes missing waits; a station whose recorder changed stops the count.
+c.hum_scale_holds = lambda: None
+c.hum = lambda day: (1900, 450)
+c.update("hum", dt.datetime(2026, 12, 25, 12, tzinfo=dt.timezone.utc))
+check("a day with minutes missing waits three days", [r["day"] for r in c.rows("hum")][-1] == "2026-12-21")
+c.hum = lambda day: (None, 0)
+check("a source that has stopped fails the run", c.update("hum", dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc)) == 1)
+
 now = dt.datetime(2026, 12, 25, 3, tzinfo=dt.timezone.utc)
 check("a day counted again matches its line", c.check("bolt", now) == 0)
 c.bolt = lambda day: (101, 4320)
