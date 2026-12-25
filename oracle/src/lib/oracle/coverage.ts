@@ -84,6 +84,10 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   DRIVEWAY: {},
   MOLD: {},
   SPLINT: {},
+  FLAWS: {},
+  AITRIALS: {},
+  GLP1: {},
+  DELVE: {},
 };
 
 /**
@@ -227,6 +231,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   fiscal_month: "agency", ecb_month: "agency", cso_month: "agency", ssb_month: "agency", ons_month: "agency", indec_cpi: "agency",
   sg_pawn: "agency", lichess_games: "publisher", usno_lod: "science", elexon_morning: "publisher", swpc_sunspots: "science",
   energinet_tech: "publisher", my_pledges: "agency", jp_bears: "agency", zurich_passes: "portal",
+  count_months: "publisher",
   gift_months: "agency", lfb_animals: "portal", neso_frequency: "publisher",
   qld_pokies: "agency", inah_zone: "agency", my_blood: "agency",
 };
