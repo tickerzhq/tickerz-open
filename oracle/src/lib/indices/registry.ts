@@ -4008,6 +4008,7 @@ export const INDICES: IndexDef[] = [
     why: "In a tall building, one broken elevator is everybody's problem.",
     unit: ["complaint", "complaints"],
     format: "count",
+    seasonal: true,
     source: {
       name: "NYC Open Data, 311 Service Requests from 2020 to present, complaint type Elevator",
       url: "https://data.cityofnewyork.us/d/erm2-nwe9",
@@ -4077,6 +4078,7 @@ export const INDICES: IndexDef[] = [
     why: "A bad storm shows up in its month.",
     unit: ["report", "reports"],
     format: "count",
+    seasonal: true,
     source: {
       name: "NYC Open Data, 311 Service Requests from 2020 to present, complaint type Damaged Tree, descriptor Entire Tree Has Fallen Down",
       url: "https://data.cityofnewyork.us/d/erm2-nwe9",
