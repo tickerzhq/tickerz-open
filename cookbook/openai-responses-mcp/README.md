@@ -21,7 +21,7 @@ The tool, as OpenAI's MCP guide describes it (checked Dec 4 2026):
 }
 ```
 
-`allowed_tools` leaves out `name_a_number` and `submit_forecast`, the two tools that write, so the model only reads. With `require_approval: "never"` the calls run without asking; the output has one `mcp_list_tools` item and one `mcp_call` item per call.
+`allowed_tools` leaves out `name_a_number`, the one tool that writes, so the model only reads. With `require_approval: "never"` the calls run without asking; the output has one `mcp_list_tools` item and one `mcp_call` item per call.
 
 The same call with curl:
 

@@ -1,6 +1,6 @@
 ---
 name: forecast-the-next-print
-description: Forecast the next number of a Tickerz index, or read the forecast engine's range. Use when someone wants to call an index's next print in the Tickerz Arena for points, see the likely next number and its 8 in 10 range, check how unusual the newest number was against the range given before it, or read Arena standings. Points only, no money; the engine's range is display only.
+description: Read the forecast for the next number of a Tickerz index, and the open Arena questions. Use when someone wants to see the likely next number and its 8 in 10 range, check how unusual the newest number was against the range given before it, or read Arena standings. Points only, no money; the engine's range is display only.
 ---
 
 # Forecast the next print
@@ -17,11 +17,11 @@ Use MCP `get_index` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{t
 
 See available ranges at https://tickerz.com/forecast. Some indexes have too little history for a forecast. The open baseline runs in https://github.com/tickerzhq/tickerz-open (`models/forecast.py`, record in `forecasts/`).
 
-## Call it in the Arena (writes)
+## Arena questions
 
-1. MCP `get_forecast_questions`: each open question with its period, the level it is called against, and when forecasts close (when the period called begins). `get_forecast_questions` with `id` gives one question; forecasts are listed only after it closes.
-2. Get explicit consent before sending the number, handle and question. Explain that the handle and forecast become public after close and a later entry replaces the previous one. Only submit the forecast the person approved.
-3. MCP `submit_forecast` with `ticker` (or `question_id`), `handle` (3 to 20 letters, digits or underscores) and a nonnegative `value` in the index's unit. The first forecast under a new handle returns `handle_key` once: tell the person to keep it secret and send it with later forecasts. One forecast per handle per question; the latest before close stands.
+MCP `get_forecast_questions` lists each open question with its period, the level it is called against, and when forecasts close (when the period called begins). With `id` it gives one question; forecasts are listed only after it closes.
+
+No Tickerz tool submits a forecast. If the person wants to enter one, send them to https://tickerz.com/arena. Say that the handle and forecast become public after close and that a later entry replaces the previous one.
 
 Graded on the number as first published: `100 * max(0, 1 - abs(percent error) / 25%)`, rounded. Standings rank handles with 3 or more graded. Points only: no money, no prizes.
 
