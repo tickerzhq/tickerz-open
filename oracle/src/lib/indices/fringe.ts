@@ -220,9 +220,15 @@ export async function readCoe(f: { category: string }, ctx: HumanCtx): Promise<O
  * `rows`, a month counts only once it has exactly that many rows (one per licensee, say), so a month half posted never
  * prints as a low sum. With `zeroMonths` (01 to 12), those months can truly have no rows ($JINGLE in winter): an empty
  * newest one is a zero once the same file holds a row dated after it. In any other month silence still fails, so a
- * renamed category never prints as zero.
+ * renamed category never prints as zero, and an older month with no rows stays open: $DUMP's March 2023, when Oakland's
+ * file has no request of any kind, was never posted. With `emptyIsZero` an older month with no rows is a zero instead:
+ * $EVICTED, whose own words say so, had ten of them during the ban on evictions, April 2020 to March 2021.
+ *
+ * `monthly` marks a file whose rows carry one date a month ($SPIN, $PARLAY, $STUCK). A later row there is the next
+ * month's, weeks away, so it cannot show that this month is whole. Every other file dates each row by its day, and its
+ * newest month prints only once the file reaches past the month's end.
  */
-export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[] };
+export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true };
 /** Months asked for again on every run, newest first: a city can post a late row into last month. */
 export const SOCRATA_REREAD_MONTHS = 2;
 
@@ -247,17 +253,27 @@ export function parseSocrataMonths(body: unknown, summed = false, rows?: number)
 /** Most months one run asks for beyond the newest SOCRATA_REREAD_MONTHS. Chicago's 311 portal took 52 s on Nov 12 2026 for seven years of one service code; the index cron has 60 s in all. */
 export const SOCRATA_BACKFILL_MONTHS = 24;
 
-/** Whether the whole file, not only the rows an index counts, holds a row dated on or after `day`: it is still being posted. */
-async function postedSince(s: SocrataCount, day: string, get: Getter): Promise<boolean> {
-  const q = new URLSearchParams({ $select: s.dateField, $where: `${s.dateField} >= '${day}T00:00:00'`, $limit: "1" });
+/**
+ * Whether the whole file, not only the rows an index counts, holds a row dated from `day` to today: it is still being
+ * posted, past the month that ended the day before. A row dated in the future is a typing error and shows nothing:
+ * Dallas's shelter file held intakes dated 2027, 2029 and 2030 on Dec 24 2026. Today is the UTC day, which no US city
+ * is ever ahead of.
+ */
+async function postedSince(s: SocrataCount, day: string, now: number, get: Getter): Promise<boolean> {
+  const today = dayOf(now);
+  const q = new URLSearchParams({ $select: s.dateField, $where: `${s.dateField} >= '${day}T00:00:00' AND ${s.dateField} < '${addDays(today, 1)}T00:00:00'`, $limit: "1" });
   const body = await json(get, `https://${s.domain}/resource/${s.dataset}.json?${q}`, "socrata", 25_000);
-  return Array.isArray(body) && String((body[0] as Record<string, unknown> | undefined)?.[s.dateField] ?? "") >= day;
+  const row = Array.isArray(body) ? String((body[0] as Record<string, unknown> | undefined)?.[s.dateField] ?? "").slice(0, 10) : "";
+  return row >= day && row <= today;
 }
 
 /**
  * The sum of each source's rows per calendar month, for months that have ended at least `lagDays` ago and begin on
  * or after `from`. Every source must answer, or nothing prints. A source with no rows in the newest month has
- * stopped updating, and the read fails rather than print its silence as zero (`zeroMonths` names the exceptions).
+ * stopped updating, and the read fails rather than print its silence as zero (`zeroMonths` names the exceptions). So
+ * does a source whose file stops inside the newest month: some rows are not a whole month (Oakland's 311 file stopped
+ * on Nov 29 2026 and still held 29 days of November on Dec 24). That is asked beside the month's own query, and only
+ * until the month is on file, so a daily run costs the portal nothing more once a month has printed.
  *
  * A query over a big file (New York's 311 has tens of millions of rows) can take half a minute or more. So a run asks
  * for the newest SOCRATA_REREAD_MONTHS again (a city can post a late row into last month) and for at most
@@ -285,21 +301,23 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   if (f.sources.some((s) => s.sum !== undefined && !/^[a-z0-9_]+$/.test(s.sum))) fail("socrata_bad_sum_field");
   const per = await Promise.all(f.sources.map(async (s) => {
     const months = new Map<string, number>();
-    const parts = await Promise.all(ranges.map(([a, b]) => {
+    const patient: Getter = (url) => askPatiently(ctx.get, url, { tryMs: 25_000, budgetMs: 25_000 });
+    const whole = s.monthly || ctx.have.has(newest) ? null : postedSince(s, end, ctx.now, patient);
+    const [reaches, ...parts] = await Promise.all([whole, ...ranges.map(([a, b]) => {
       // A busy answer (Chicago's 503 for $POTHOLE at 17:40 UTC Dec 7 2026, under a second) is asked once more while the
       // 25 s still leaves room; a slow one keeps its whole 25 s, since a month of codes can take 10 s or more.
-      const patient: Getter = (url) => askPatiently(ctx.get, url, { tryMs: 25_000, budgetMs: 25_000 });
       return json(patient, socrataCountUrl(s, "month", a, b), "socrata", 25_000).then((b) => parseSocrataMonths(b, !!s.sum, s.rows));
-    }));
+    })]);
     for (const part of parts) for (const [m, n] of part) months.set(m, n);
-    if (!months.has(newest) && !(s.zeroMonths?.includes(newest.slice(5, 7)) && (await postedSince(s, end, ctx.get)))) fail(`socrata_behind_${s.dataset}`);
+    if (reaches === false) fail(`socrata_behind_${s.dataset}`);
+    if (!months.has(newest) && !(s.zeroMonths?.includes(newest.slice(5, 7)) && (reaches ?? (await postedSince(s, end, ctx.now, patient))))) fail(`socrata_behind_${s.dataset}`);
     return months;
   }));
   const out = new Map<string, number>();
   for (const [a, b] of ranges) for (let m = a; m < b; m = next(m)) {
-    // A month with no rows is a true zero for a count. For a sum or a source that needs every row, it is a month not
-    // posted (or not posted in full), and it does not print.
-    if (f.sources.some((s, i) => (s.sum !== undefined || s.rows !== undefined) && !per[i].has(m))) continue;
+    // A month with no rows was not posted, and it stays open, as each index's settlement text says. It is a true zero
+    // only for a count whose entry says so (emptyIsZero, or one of its zeroMonths).
+    if (f.sources.some((s, i) => !per[i].has(m) && (s.sum !== undefined || s.rows !== undefined || !(s.emptyIsZero || s.zeroMonths?.includes(m.slice(5, 7)))))) continue;
     out.set(m, per.reduce((sum, months) => sum + (months.get(m) ?? 0), 0));
   }
   if (!out.size) fail("socrata_empty");

@@ -9,7 +9,8 @@
  * Tickers with signed reports: every index the Oracle signs (oracle/src/lib/oracle/coverage.ts). The checks and the count are the code the
  * daily co-signing job runs (oracle/src/lib/oracle/report.ts and cosign.ts); this script only writes nothing and signs
  * nothing. $MINTS reads the public Solana RPC unless SOLANA_RPC_URL is set, and a day back takes a minute or two.
- * Exits 0 when everything checks and the count matches, 1 when anything does not.
+ * Exits 0 when everything checks and the count matches, 1 when a signature or the number does not, and 2 when the
+ * source gave no whole period to count, which shows nothing wrong.
  */
 import { recount } from "../src/lib/oracle/cosign";
 import { RECOUNTED } from "../src/lib/oracle/coverage";
@@ -52,11 +53,15 @@ const show = (v: string, decimals: number) => (Number(v) / 10 ** decimals).toLoc
   const match = c.value != null && c.value === r.value;
   const got = c.value == null ? `no count (${c.error ?? "unknown"})` : show(c.value, r.decimals);
   console.log(`  recount   ${got} from ${c.how}`);
-  console.log(match ? `\nMatch: the recount equals the signed value.` : `\nNO MATCH: signed ${show(r.value, r.decimals)}, recounted ${got}.`);
+  const words = match ? "Match: the recount equals the signed value."
+    : c.value == null ? `COULD NOT RECOUNT: signed ${show(r.value, r.decimals)}, and the source gave ${got}. This is not a mismatch.`
+      : `NO MATCH: signed ${show(r.value, r.decimals)}, recounted ${got}.`;
+  console.log(`\n${words}`);
   // A final or corrected report is final only through the recount's co-signature: without a valid one it fails here.
   const finalOk = r.status === "provisional" || cosigned;
   if (!finalOk) console.log(`\nNOT FINAL: the report says ${r.status} but carries no valid co-signature from ${short(COSIGNER)}.`);
-  process.exit(sigOk && match && finalOk ? 0 : 1);
+  // 2: nothing was counted, so nothing is shown to be wrong. 1: a signature, a co-signature or the number failed.
+  process.exit(!sigOk || !finalOk ? 1 : match ? 0 : c.value == null ? 2 : 1);
 })().catch((e) => {
   console.error(e instanceof Error ? e.message : e);
   process.exit(1);

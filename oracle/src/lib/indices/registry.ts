@@ -88,7 +88,7 @@ export type SourceKind =
   | { kind: "usgs_quake_months"; from: string; lagDays: number; minMagnitude: number; backfillMonths?: number }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
-  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[] }[]; from?: string; lagDays: number; backfillMonths?: number }
+  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true }[]; from?: string; lagDays: number; backfillMonths?: number }
   /**
    * The eighth batch (federal.ts), two numbers Kalshi lists weekly markets on. tsa_checkpoint: TSA's daily
    * checkpoint numbers, averaged Monday to Sunday. fr_executive_orders: numbered executive orders by signing date,
@@ -1434,7 +1434,7 @@ export const INDICES: IndexDef[] = [
       kind: "socrata_months",
       from: "2017-01-01",
       lagDays: 14,
-      sources: [{ domain: "data.cityofnewyork.us", dataset: "6z8x-wfk4", dateField: "executed_date", where: "residential_commercial_ind in('Residential','R')" }], // the city codes residential rows R as well as Residential since Sep 2026
+      sources: [{ domain: "data.cityofnewyork.us", dataset: "6z8x-wfk4", dateField: "executed_date", where: "residential_commercial_ind in('Residential','R')", emptyIsZero: true }], // the city codes residential rows R as well as Residential since Sep 2026
     },
     cadence: "Monthly. The city updates its list every week or two; a month prints fourteen days after it ends, and the two newest months are read again every day, so a late report shows as a revision.",
     step: "month",
@@ -1712,7 +1712,7 @@ export const INDICES: IndexDef[] = [
       kind: "socrata_months",
       from: "2021-11-01",
       lagDays: 45,
-      sources: [{ domain: "data.ct.gov", dataset: "imqd-at3c", dateField: "month_ending", where: "licensee in ('Mohegan Digital, LLC', 'MPI Master Wagering License CT, LLC')", sum: "wagers", rows: 2 }],
+      sources: [{ domain: "data.ct.gov", dataset: "imqd-at3c", dateField: "month_ending", where: "licensee in ('Mohegan Digital, LLC', 'MPI Master Wagering License CT, LLC')", sum: "wagers", rows: 2, monthly: true }],
     },
     cadence: "Monthly. The state posts a month about six weeks after it ends; a month prints 45 days after it ends.",
     step: "month",
@@ -1751,7 +1751,7 @@ export const INDICES: IndexDef[] = [
       kind: "socrata_months",
       from: "2021-11-01",
       lagDays: 45,
-      sources: [{ domain: "data.ct.gov", dataset: "xf6g-659c", dateField: "month_ending", where: "1=1", sum: "wagers", rows: 3 }],
+      sources: [{ domain: "data.ct.gov", dataset: "xf6g-659c", dateField: "month_ending", where: "1=1", sum: "wagers", rows: 3, monthly: true }],
     },
     cadence: "Monthly. The state posts a month about six weeks after it ends; a month prints 45 days after it ends.",
     step: "month",
@@ -1857,7 +1857,7 @@ export const INDICES: IndexDef[] = [
     slug: "dump",
     lead: true,
     name: "Illegal dumping reported in Oakland",
-    counts: "Reports of illegal dumping made to Oakland's 311 call center in a month, by the date each was made: every request whose type starts with Illegal Dumping, debris and mattresses alike. Every report counts. Counted from January 2014, the first full year of the city's file.",
+    counts: "Reports of illegal dumping made to Oakland's 311 call center in a month, by the date each was made: every request whose type starts with Illegal Dumping, debris and mattresses alike. Every report counts. Counted from May 2023. The city's file is nearly empty from February 8 to April 16 2023.",
     why: "Oakland reports a pile of dumped trash, a couch or a mattress about two thousand times a month.",
     unit: ["report", "reports"],
     format: "count",
@@ -1869,7 +1869,7 @@ export const INDICES: IndexDef[] = [
     },
     fetch: {
       kind: "socrata_months",
-      from: "2014-01-01",
+      from: "2023-05-01",
       lagDays: 10,
       sources: [{ domain: "data.oaklandca.gov", dataset: "quth-gb8e", dateField: "datetimeinit", where: "description like 'Illegal Dumping%'" }],
     },
@@ -3450,7 +3450,7 @@ export const INDICES: IndexDef[] = [
       lagDays: 21,
       // One small row a month, so the whole history comes in one query (about a second).
       backfillMonths: 600,
-      sources: [{ domain: "data.ny.gov", dataset: "rc78-7x78", dateField: "month", where: "equipment_type='Elevator'", sum: "entrapments" }],
+      sources: [{ domain: "data.ny.gov", dataset: "rc78-7x78", dateField: "month", where: "equipment_type='Elevator'", sum: "entrapments", monthly: true }],
     },
     cadence: "Monthly. The MTA adds a month in the weeks after it ends; Tickerz reads it from the 21st day.",
     step: "month",
@@ -4451,6 +4451,25 @@ export function constituentsDropped(def: Pick<IndexDef, "constituents" | "fetch"
   if (!drop) return null;
   const kept = constituentsOn(def, drop.from);
   return { names: (def.constituents ?? []).filter((c) => !kept.includes(c)), from: drop.from };
+}
+
+/**
+ * The first period an index counts: its reader's `from`, or null when it has none. A row on file from before it is not
+ * shown, scored, listed or served (store.ts); the table and the daily proofs keep it as recorded. $DUMP has such rows
+ * since its start moved to May 2023 (Dec 24 2026).
+ */
+export function startOf(ticker: string): string | null {
+  const f = indexByTicker(ticker)?.fetch;
+  return f && "from" in f && f.from ? f.from : null;
+}
+
+/** Whether an index still counts a period: true for a key that is not a live index (a companion, a retired one). */
+const starts = new Map<string, string | null>();
+export function countsPeriod(ticker: string, period: string): boolean {
+  // Asked for every row of the board, so each index is looked up once.
+  if (!starts.has(ticker)) starts.set(ticker, startOf(ticker));
+  const start = starts.get(ticker) ?? null;
+  return start === null || period >= start;
 }
 
 export function indexByTicker(ticker: string): IndexDef | null {
