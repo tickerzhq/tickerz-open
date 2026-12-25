@@ -27,7 +27,7 @@ import { readEdgarItem, readEdgarText } from "./edgar";
 import { readDamHubs, readGisQueue } from "./power";
 import { readH100 } from "./compute";
 import { readFxFix, type RpcPost } from "./fx";
-import { TYPESHI_ROW_LIMIT, TYPESHI_ROW_RULES } from "./typeshiRows";
+import { TOCK_ROW_LIMIT, TOCK_ROW_RULES } from "./tockRows";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 
@@ -292,10 +292,10 @@ export async function readSource(
   const f = def.fetch;
   switch (f.kind) {
     case "typeshi_rows": {
-      const rule = TYPESHI_ROW_RULES[f.rule];
+      const rule = TOCK_ROW_RULES[f.rule];
       const response = await ctx.get(rule.FILE, {}, { timeoutMs: 20_000 });
-      const body = json(response, "typeshi rows");
-      if (!Array.isArray(body) || body.length >= TYPESHI_ROW_LIMIT) throw new Error("typeshi rows: invalid or capped source response");
+      const body = json(response, "tock rows");
+      if (!Array.isArray(body) || body.length >= TOCK_ROW_LIMIT) throw new Error("tock rows: invalid or capped source response");
       if (def.lateRows) await refuseRepeats(rule.FILE, def.lateRows.id, body.length, ctx.get);
       const counts = rule.count(response.text, { since, today });
       return completeDays(counts, today, def.trailingPartial).map((reading) => ({
