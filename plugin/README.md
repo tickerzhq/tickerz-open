@@ -35,4 +35,4 @@ The plugin adds the remote Tickerz MCP server and six text skills. When Claude c
 
 See the [Tickerz privacy policy](https://tickerz.com/privacy) for MCP call logging, new index requests and forecasts.
 
-The code and text here are MIT licensed. The Tickerz name and mark, used as the plugin's icon (`assets/icon.png`), are not covered by that licence.
+The code and text here are MIT licensed. The Tickerz name and mark, used as the plugin's icon, are not covered by that licence.

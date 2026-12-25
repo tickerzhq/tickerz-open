@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.2 keeps its icon where the directory reads it
+
+- The icon moved to `plugin/.claude-plugin/icon.png`, the place the Claude directory asks for. The picture is the same.
+- The plugin README no longer names the icon file. The directory's check on Dec 25 2026 said it would refuse a plugin whose text names a picture it has not read as code.
+
 ### Claude plugin 0.6.1 has the current icon
 
 - `plugin/assets/icon.png` is the white mark on Tickerz Blue, the same file as the app icon on tickerz.com.
