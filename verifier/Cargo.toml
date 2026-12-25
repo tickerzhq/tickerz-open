@@ -1,0 +1,32 @@
+[package]
+name = "tickerz-zktls-verify"
+version = "0.1.0"
+edition = "2024"
+publish = false
+description = "Checks a TLSNotary presentation of a Tickerz source fetch, in a browser or in Node"
+
+# Its own workspace, apart from notary/.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+tlsn-attestation = { git = "https://github.com/tlsnotary/tlsn", tag = "v0.1.0-beta.1" }
+tlsn-core = { git = "https://github.com/tlsnotary/tlsn", tag = "v0.1.0-beta.1", features = ["mozilla-certs"] }
+bincode = "1.3"
+hex = "0.4"
+serde_json = "1"
+sha2 = "0.10"
+wasm-bindgen = "0.2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.2", features = ["js"] }
+# rand 0.10 (through tlsn) pulls in getrandom 0.4, which needs the same opt-in.
+getrandom_04 = { package = "getrandom", version = "0.4", features = ["wasm_js"] }
+
+[profile.release]
+opt-level = "s"
+lto = true
+codegen-units = 1
+panic = "abort"

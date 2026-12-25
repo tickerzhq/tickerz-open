@@ -1,33 +1,40 @@
 #!/usr/bin/env bash
-# One TLSNotary proof of the newest $TARIFF month from Treasury Fiscal Data (MTS table 4, Customs Duties), made in this
-# public repo's GitHub Actions run. The Notary key is made here, lives only in this step's memory and is never stored:
-# the run's Sigstore attestation is what ties its public key to this workflow, this commit and this run.
+# One TLSNotary proof of a ticker's newest month from Treasury Fiscal Data, made in this public repo's GitHub Actions
+# run. What each ticker is proven from (the dataset, the filter, the field, the row it must hold) is in
+# notary/sources.json, the same table as TLS_SOURCES in tickerz's src/lib/receipt/tlsCore.ts. The Notary key is made
+# here, lives only in this step's memory and is never stored: the run's Sigstore attestation is what ties its public
+# key to this workflow, this commit and this run.
 #
-# Usage: notary/prove.sh <bin> <out dir> [record date YYYY-MM-DD]
+# Usage: notary/prove.sh <bin> <out dir> <TICKER> [record date YYYY-MM-DD]
 # Writes <out>/presentation.tlsn, <out>/statement.json and <out>/outputs: period=YYYY-MM-01 and skip=true when
-# tls-proofs/TARIFF/<period>.json is already committed and FORCE is not 1, else skip=false.
+# tls-proofs/<TICKER>/<period>.json is already committed and FORCE is not 1, else skip=false.
 set -euo pipefail
 BIN=$1
 OUT=$2
-RECORD=${3:-}
-HOST=api.fiscaldata.treasury.gov
-API="https://$HOST/services/api/fiscal_service/v1/accounting/mts/mts_table_4"
-FILTER='classification_desc:eq:Customs%20Duties'
-FIELD=current_month_gross_rcpt_amt
+TICKER=$3
+RECORD=${4:-}
+SRC=$(jq -ce --arg t "$TICKER" '.[$t]' "$(dirname "$0")/sources.json") || { echo "no source for $TICKER" >&2; exit 1; }
+HOST=$(jq -r .host <<<"$SRC")
+API="https://$HOST$(jq -r .path <<<"$SRC")"
+FILTER=$(jq -r .filter <<<"$SRC")
+FIELD=$(jq -r .field <<<"$SRC")
+ROW=$(jq -c .row <<<"$SRC")
+# The fields asked for: the date, the row's own fields, then the value.
+FIELDS=$(jq -r --arg f "$FIELD" '["record_date"] + (.row | keys) + [$f] | join(",")' <<<"$SRC")
 UA=tickerz-agent/notary
 mkdir -p "$OUT"
 
 if [ -z "$RECORD" ]; then
-  RECORD=$(curl -fsS --max-time 30 -A "$UA" "$API?filter=$FILTER&sort=-record_date&page%5Bsize%5D=1&fields=record_date" | jq -r '.data[0].record_date')
+  RECORD=$(curl -fsS --max-time 30 -A "$UA" "$API?${FILTER:+filter=$FILTER&}sort=-record_date&page%5Bsize%5D=1&fields=record_date" | jq -r '.data[0].record_date')
 fi
 [[ "$RECORD" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || { echo "bad record date: $RECORD" >&2; exit 1; }
 PERIOD="${RECORD:0:7}-01"
-if [ -f "tls-proofs/TARIFF/$PERIOD.json" ] && [ "${FORCE:-0}" != 1 ]; then
+if [ -f "tls-proofs/$TICKER/$PERIOD.json" ] && [ "${FORCE:-0}" != 1 ]; then
   printf 'skip=true\nperiod=%s\n' "$PERIOD" > "$OUT/outputs"
   exit 0
 fi
 
-URL="$API?filter=$FILTER,record_date:eq:$RECORD&fields=record_date,classification_desc,$FIELD"
+URL="$API?filter=${FILTER:+$FILTER,}record_date:eq:$RECORD&fields=$FIELDS"
 
 KEY=$(openssl rand -hex 32)
 echo "::add-mask::$KEY"
@@ -50,17 +57,17 @@ kill "$NOTARY" 2>/dev/null || true
 rm -f "$OUT/attestation.tlsn"
 
 "$BIN" verify "$OUT/presentation.tlsn" "$PUB" "$HOST" > "$OUT/verify.json"
-jq -e --arg r "$RECORD" '.verified == true and (.data | length) == 1 and .data[0].record_date == $r and .data[0].classification_desc == "Customs Duties"' "$OUT/verify.json" > /dev/null
+jq -e --arg r "$RECORD" --argjson row "$ROW" '.verified == true and .status == 200 and (.data | length) == 1 and .data[0].record_date == $r and (.data[0] as $d | [$row | to_entries[] | $d[.key] == .value] | all)' "$OUT/verify.json" > /dev/null
 
 jq -n \
   --slurpfile v "$OUT/verify.json" \
-  --arg url "$URL" --arg host "$HOST" --arg field "$FIELD" --arg period "$PERIOD" --arg record "$RECORD" \
+  --arg ticker "$TICKER" --arg url "$URL" --arg host "$HOST" --arg field "$FIELD" --arg period "$PERIOD" --arg record "$RECORD" \
   --arg psha "$(sha256sum "$OUT/presentation.tlsn" | cut -d' ' -f1)" \
   --arg repo "${GITHUB_REPOSITORY:-local}" --arg wf "${GITHUB_WORKFLOW_REF:-local}" --arg sha "${GITHUB_SHA:-local}" \
   --arg run "${GITHUB_RUN_ID:-0}" --arg attempt "${GITHUB_RUN_ATTEMPT:-0}" \
   '$v[0] as $v | {
     schema: "tickerz-tls-statement/1",
-    ticker: "TARIFF",
+    ticker: $ticker,
     period: $period,
     record_date: $record,
     url: $url,

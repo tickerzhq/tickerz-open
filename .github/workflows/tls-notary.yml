@@ -1,18 +1,22 @@
-# The independent Notary: a TLSNotary proof that the $TARIFF input came, unaltered, from api.fiscaldata.treasury.gov.
+# The independent Notary: TLSNotary proofs that each Treasury input ($TARIFF, $REFUNDS, $GIFT; notary/sources.json)
+# came, unaltered, from api.fiscaldata.treasury.gov.
 # The Prover and the Notary both run here, from the code in notary/, with a Notary key made in this run and never
 # stored. No Tickerz secret reaches this workflow. actions/attest signs the presentation's digest and the statement
 # with a short-lived Sigstore certificate that names this workflow file, the commit and the run, and logs it in
 # Sigstore's public transparency log, so a reader can check where the Notary key came from without trusting Tickerz.
-# tickerz reads tls-proofs/TARIFF/<period>.json and checks it in src/lib/receipt/tls.ts (the source_tls check).
-# Daily, after the Monthly Treasury Statement posts (about 19:00 UTC on its day): a run with nothing new skips.
+# tickerz reads tls-proofs/<TICKER>/<period>.json and checks it in src/lib/receipt/tls.ts (the source_tls check).
+# Daily, after the Monthly Treasury Statement posts (about 19:00 UTC on its day): a ticker with nothing new skips.
 name: tls-notary
 on:
   schedule:
     - cron: "21 21 * * *"
   workflow_dispatch:
     inputs:
+      ticker:
+        description: "One ticker to prove (TARIFF, REFUNDS or GIFT). Empty: every ticker."
+        required: false
       record_date:
-        description: "Month end to prove (YYYY-MM-DD). Empty: the newest month."
+        description: "Month end to prove (YYYY-MM-DD), with one ticker. Empty: the newest month."
         required: false
       force:
         description: "Prove again even when the month has a proof"
@@ -24,19 +28,12 @@ concurrency:
   group: tls-notary
   cancel-in-progress: false
 jobs:
-  # The proof and the attestation. It can't write to the repo: the token isn't saved for later steps. Its only
-  # write permissions are the OIDC token for the Sigstore certificate and the attestation itself.
-  prove:
+  # The Notary and Prover, built once from notary/ at this commit and handed to each proof job.
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
-    permissions:
-      contents: read
-      id-token: write
-      attestations: write
-      artifact-metadata: write
+    timeout-minutes: 30
     outputs:
-      skip: ${{ steps.prove.outputs.skip }}
-      period: ${{ steps.prove.outputs.period }}
+      tickers: ${{ steps.list.outputs.tickers }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -51,13 +48,54 @@ jobs:
           key: notary-${{ runner.os }}-${{ hashFiles('notary/Cargo.lock') }}
       - run: cargo build --release --locked
         working-directory: notary
+      - name: The tickers to prove
+        id: list
+        env:
+          ONE: ${{ inputs.ticker }}
+        run: |
+          if [ -n "$ONE" ]; then
+            jq -e --arg t "$ONE" 'has($t)' notary/sources.json > /dev/null || { echo "no source for $ONE" >&2; exit 1; }
+            echo "tickers=$(jq -cn --arg t "$ONE" '[$t]')" >> "$GITHUB_OUTPUT"
+          else
+            echo "tickers=$(jq -c keys notary/sources.json)" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: tickerz-notary
+          path: notary/target/release/tickerz-notary
+          retention-days: 1
+  # One proof and its attestation per ticker. It can't write to the repo: the token isn't saved for later steps. Its
+  # only write permissions are the OIDC token for the Sigstore certificate and the attestation itself.
+  prove:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        ticker: ${{ fromJSON(needs.build.outputs.tickers) }}
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: tickerz-notary
+          path: bin
       - name: Prove the newest month
         id: prove
         env:
+          TICKER: ${{ matrix.ticker }}
           RECORD_DATE: ${{ inputs.record_date }}
           FORCE: ${{ inputs.force && '1' || '0' }}
         run: |
-          bash notary/prove.sh notary/target/release/tickerz-notary out "$RECORD_DATE"
+          chmod +x bin/tickerz-notary
+          bash notary/prove.sh bin/tickerz-notary out "$TICKER" "$RECORD_DATE"
           cat out/outputs >> "$GITHUB_OUTPUT"
       - name: Attest the presentation and the statement
         id: attest
@@ -70,27 +108,29 @@ jobs:
       - name: Assemble the proof file
         if: steps.prove.outputs.skip == 'false'
         env:
+          TICKER: ${{ matrix.ticker }}
           BUNDLE: ${{ steps.attest.outputs.bundle-path }}
           PERIOD: ${{ steps.prove.outputs.period }}
         run: |
-          mkdir -p proof/tls-proofs/TARIFF
+          mkdir -p "proof/tls-proofs/$TICKER"
           jq -n --slurpfile s out/statement.json --slurpfile b "$BUNDLE" --arg p "$(base64 -w0 out/presentation.tlsn)" \
             '{schema: "tickerz-tls-proof/1", statement: $s[0], presentation_base64: $p, bundle: $b[0]}' \
-            > "proof/tls-proofs/TARIFF/$PERIOD.json"
+            > "proof/tls-proofs/$TICKER/$PERIOD.json"
           {
-            echo "## \$TARIFF $PERIOD proven from api.fiscaldata.treasury.gov"
+            echo "## \$$TICKER $PERIOD proven from api.fiscaldata.treasury.gov"
             echo '```json'; jq . out/statement.json; echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: steps.prove.outputs.skip == 'false'
         with:
-          name: tls-proof
+          name: tls-proof-${{ matrix.ticker }}
           path: proof
           retention-days: 3
-  # The only job that can write. It runs nothing installed: it takes the proof file and commits it to main.
+  # The only job that can write. It runs nothing installed: it takes the proof files and commits them to main. It
+  # runs when some ticker failed too, so one bad month doesn't hold the others back.
   commit:
     needs: prove
-    if: needs.prove.outputs.skip == 'false'
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -99,16 +139,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: tls-proof
+          pattern: tls-proof-*
+          merge-multiple: true
           path: .
-      - name: Commit the proof
-        env:
-          PERIOD: ${{ needs.prove.outputs.period }}
+      - name: Commit the proofs
         run: |
           git config user.name "tickerz-open tls-notary"
           git config user.email "desk@tickerz.com"
           git add tls-proofs
           git diff --cached --quiet && exit 0
-          git commit -m "tls-notary: \$TARIFF $PERIOD"
+          names=$(git diff --cached --name-only | sed -E 's#tls-proofs/([^/]+)/([^/]+)\.json#$\1 \2#' | paste -sd, - | sed 's/,/, /g')
+          git commit -m "tls-notary: $names"
           for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 5; done
           exit 1

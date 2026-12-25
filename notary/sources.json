@@ -1,0 +1,23 @@
+{
+  "TARIFF": {
+    "host": "api.fiscaldata.treasury.gov",
+    "path": "/services/api/fiscal_service/v1/accounting/mts/mts_table_4",
+    "filter": "classification_desc:eq:Customs%20Duties",
+    "field": "current_month_gross_rcpt_amt",
+    "row": { "classification_desc": "Customs Duties" }
+  },
+  "REFUNDS": {
+    "host": "api.fiscaldata.treasury.gov",
+    "path": "/services/api/fiscal_service/v1/accounting/mts/mts_table_4",
+    "filter": "classification_desc:eq:Customs%20Duties",
+    "field": "current_month_refund_amt",
+    "row": { "classification_desc": "Customs Duties" }
+  },
+  "GIFT": {
+    "host": "api.fiscaldata.treasury.gov",
+    "path": "/services/api/fiscal_service/v2/accounting/od/gift_contributions",
+    "filter": "",
+    "field": "contribution_amt",
+    "row": {}
+  }
+}
