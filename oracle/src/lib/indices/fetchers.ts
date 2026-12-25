@@ -28,7 +28,9 @@ import { readEdgarItem, readEdgarText } from "./edgar";
 import { readDamHubs, readGisQueue } from "./power";
 import { readH100 } from "./compute";
 import { readFxFix, type RpcPost } from "./fx";
+import { sensesDays, sensesUrl } from "./senses";
 import { TOCK_ROW_LIMIT, TOCK_ROW_RULES } from "./tockRows";
+import { readCountMonths } from "./countMonths";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 
@@ -304,6 +306,8 @@ export async function readSource(
         ...(reading.period < f.historyBefore ? { backfill: true } : {}),
       }));
     }
+    case "senses_day":
+      return completeDays(sensesDays(await ctx.get(sensesUrl(f.file)), f.column), today, def.trailingPartial).filter((o) => o.period >= since);
     case "socrata": {
       const where = [`${f.dateField}>='${since}T00:00:00'`, f.where].filter(Boolean).join(" AND ");
       const params = new URLSearchParams({
@@ -413,6 +417,8 @@ export async function readSource(
       return readNeoFirstObs(f, human);
     case "jpl_close_approaches":
       return readCloseApproaches(f, human);
+    case "count_months":
+      return readCountMonths(f, human, ctx.day);
     case "usgs_quake_months":
       return readQuakeMonths(f, human);
     case "noaa_co2_monthly":
