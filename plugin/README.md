@@ -29,7 +29,7 @@ The Terminal's unusual trading scores compare current activity with each asset's
 
 ## What it connects to and sends
 
-The plugin adds the remote Tickerz MCP server and six text skills. When Claude calls a Tickerz tool, it sends the tool's arguments over HTTPS. `check_draft` sends the draft's text, which Tickerz does not store or log. `name_a_number` sends a private request for a new index. It is the only tool that writes. No tool publishes what you type.
+The plugin adds the remote Tickerz MCP server and six text skills. When Claude calls a Tickerz tool, it sends the tool's arguments over HTTPS. `check_draft` sends the draft's text, which Tickerz does not store or log. `name_a_number` sends a private request for a new index. It is the only tool that writes.
 
 ## Privacy
 

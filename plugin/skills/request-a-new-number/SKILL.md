@@ -11,7 +11,7 @@ Use MCP `number` with `question` in plain words. If an index or a live factory s
 
 ## Then name it
 
-This tool sends a private request to Tickerz. It publishes nothing the person typed. Get explicit consent before sending the proposed count, ticker and source URL. Send only the fields the person approved.
+This tool sends a private request to Tickerz. Get explicit consent before sending the proposed count, ticker and source URL. Send only the fields the person approved.
 
 - MCP `name_a_number` with:
   - `counts` (required): what should be counted, one line, 3 to 160 characters, e.g. "new Farcaster accounts per day".

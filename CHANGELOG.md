@@ -8,7 +8,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### Claude plugin 0.6.4 publishes nothing
 
-- The Tickerz server no longer has `submit_forecast`, and `name_a_number` sends only a private request. Forecasts are entered at https://tickerz.com/arena. The skills, the README and the cookbook say so.
+- The Tickerz server no longer has `submit_forecast`, and `name_a_number` sends only a private request. Forecasts are entered at https://tickerz.com/arena.
 
 ### Claude plugin 0.6.3 says what Tickerz is first
 

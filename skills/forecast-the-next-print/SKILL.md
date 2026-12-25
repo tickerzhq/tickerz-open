@@ -17,7 +17,7 @@ Use MCP `get_index` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{t
 
 See available ranges at https://tickerz.com/forecast. Some indexes have too little history for a forecast. The open baseline runs in https://github.com/tickerzhq/tickerz-open (`models/forecast.py`, record in `forecasts/`).
 
-## Call it in the Arena
+## Arena questions
 
 MCP `get_forecast_questions` lists each open question with its period, the level it is called against, and when forecasts close (when the period called begins). With `id` it gives one question; forecasts are listed only after it closes.
 
