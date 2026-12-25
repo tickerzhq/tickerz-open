@@ -11,6 +11,7 @@
 import { unzip, excelSerialToDay, readXlsx, type XlsxCell } from "../xlsxLite";
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class PowerSourceError extends Error {
   constructor(message: string) {
@@ -56,10 +57,10 @@ export function parseErcotList(body: unknown): ErcotDoc[] {
   if (!Array.isArray(list)) return fail("ercot_bad_list");
   return list.map((x) => {
     const d = (x as { Document?: Record<string, unknown> })?.Document;
-    const id = String(d?.DocID ?? "");
-    const name = String(d?.FriendlyName ?? "");
-    const constructed = String(d?.ConstructedName ?? "");
-    const published = String(d?.PublishDate ?? "");
+    const id = asText(d?.DocID);
+    const name = asText(d?.FriendlyName);
+    const constructed = asText(d?.ConstructedName);
+    const published = asText(d?.PublishDate);
     if (!/^\d+$/.test(id) || !name || !constructed || !/^\d{4}-\d{2}-\d{2}T/.test(published)) return fail("ercot_bad_list");
     return { id, name, constructed, published };
   });

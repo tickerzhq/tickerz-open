@@ -10,6 +10,7 @@
  */
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class FederalSourceError extends Error {
   constructor(message: string) {
@@ -219,9 +220,9 @@ export function parseFrPage(body: unknown): { count: number; next: string | null
     if (raw === null || raw === undefined || raw === "") continue;
     const number = Number(raw);
     if (!Number.isInteger(number) || number <= 0) return fail("fr_bad_number");
-    const signed = String(r.signing_date ?? "");
+    const signed = asText(r.signing_date);
     if (!isDay(signed)) return fail("fr_bad_signing_date");
-    orders.push({ number, signed, document: String(r.document_number ?? "") });
+    orders.push({ number, signed, document: asText(r.document_number) });
   }
   const next = typeof b.next_page_url === "string" && b.next_page_url ? b.next_page_url : null;
   return { count: b.count, next, orders, seen: results.length };
@@ -298,6 +299,6 @@ export function parseFreshness(body: unknown): string | null {
   if (!b || typeof b.count !== "number") return fail("fr_bad_shape");
   if (b.count === 0) return null;
   const r = Array.isArray(b.results) ? (b.results[0] as { publication_date?: unknown } | undefined) : undefined;
-  const d = String(r?.publication_date ?? "");
+  const d = asText(r?.publication_date);
   return isDay(d) ? d : fail("fr_bad_shape");
 }

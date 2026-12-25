@@ -11,6 +11,7 @@
 import { addDays, dayOf, type Observation } from "./fetchers";
 import { firstWholeMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class IndustrySourceError extends Error {
   constructor(message: string) {
@@ -53,9 +54,9 @@ export function parseCpsc(body: unknown, start: string, end: string): CpscRecall
   if (!Array.isArray(body)) return fail("cpsc_not_array");
   const seen = new Map<string, string>();
   for (const r of body as Record<string, unknown>[]) {
-    const number = String(r?.RecallNumber ?? "").trim();
+    const number = asText(r?.RecallNumber).trim();
     if (!number) return fail("cpsc_no_number");
-    const day = String(r?.RecallDate ?? "").slice(0, 10);
+    const day = asText(r?.RecallDate).slice(0, 10);
     if (!isDay(day)) return fail("cpsc_bad_date");
     if (day < start || day > end) return fail("cpsc_out_of_range");
     const had = seen.get(number);

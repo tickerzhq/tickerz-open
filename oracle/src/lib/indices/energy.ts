@@ -9,6 +9,7 @@
  */
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class EnergySourceError extends Error {
   constructor(message: string) {
@@ -86,9 +87,9 @@ export function parseGrid(body: unknown): Map<string, number> {
   for (const row of r.data as Record<string, unknown>[]) {
     if (row.respondent !== "US48" || row.type !== "D" || row.timezone !== "Eastern") return fail("eia_wrong_series");
     if (row["value-units"] !== "megawatthours") return fail("eia_wrong_unit");
-    const day = String(row.period ?? "");
+    const day = asText(row.period);
     if (!isDay(day)) return fail("eia_bad_day");
-    const raw = String(row.value ?? "");
+    const raw = asText(row.value);
     if (!/^\d+$/.test(raw)) return fail("eia_bad_value");
     const v = Number(raw);
     if (!(v > GRID_MIN_DAY && v < GRID_MAX_DAY)) return fail("eia_bad_value");

@@ -33,13 +33,14 @@ import { TOCK_ROW_LIMIT, TOCK_ROW_RULES } from "./tockRows";
 import { readCountMonths } from "./countMonths";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
+import { asText } from "../asText";
 
 export type Observation = {
   /** UTC day, YYYY-MM-DD. For a weekly source, the Saturday the week ends on. */
   period: string;
   /** The level. Null for a difference index read for the first time (no earlier reading to subtract). */
   value: number | null;
-  /** The reading behind a difference index. */
+  /** The reading behind a difference index, or the day the source last updated the period, yyyymmdd (format.ts sourceDay). */
   raw?: number;
   /** A BLS month loaded as history: today's Bureau figure, not a first print. The seal skips it. */
   backfill?: boolean;
@@ -281,7 +282,7 @@ async function refuseRepeats(file: string, id: string, rows: number, get: Getter
   const params = new URLSearchParams({ $select: `count(*) as n, count(distinct ${id}) as d`, $where: url.searchParams.get("$where") ?? "true" });
   const body = json(await get(`${url.origin}${url.pathname}?${params.toString()}`), "record ids");
   const { n, d } = (Array.isArray(body) ? body[0] ?? {} : {}) as { n?: unknown; d?: unknown };
-  if (!(rows > 0) || Number(n) !== rows || Number(d) !== rows) throw new SourceError(`source_repeats_records: ${rows} rows read, ${n} counted, ${d} records`);
+  if (!(rows > 0) || Number(n) !== rows || Number(d) !== rows) throw new SourceError(`source_repeats_records: ${rows} rows read, ${asText(n)} counted, ${asText(d)} records`);
 }
 
 export async function readSource(

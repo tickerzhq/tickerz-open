@@ -15,7 +15,7 @@ export const SOLANA_MAINNET_CAIP = "solana:5eykt4UsFv8P8NJdTREpY1vzqKqZKvdp";
 export const LAMPORTS_PER_SOL = 1_000_000_000;
 
 const B58 = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
-const B58_INDEX = new Map([...B58].map((c, i) => [c, i]));
+const B58_INDEX = new Map(Array.from(B58).map((c, i) => [c, i]));
 
 export function base58Encode(bytes: Uint8Array): string {
   let n = 0n;

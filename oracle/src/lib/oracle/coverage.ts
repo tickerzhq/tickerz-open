@@ -94,6 +94,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   HUMANOID: {},
   PASSUP: {},
   SIGHTING: {},
+  DESAL: {},
 };
 
 /**

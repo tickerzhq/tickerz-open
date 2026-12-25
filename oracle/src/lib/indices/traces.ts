@@ -13,6 +13,7 @@ import { pdfPieces, pdfRows } from "../pdfText";
 import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class TraceSourceError extends Error {
   constructor(message: string) {
@@ -112,7 +113,7 @@ export function parseEnerginet(body: unknown): Map<string, HourSum> {
   const seen = new Set<string>();
   const out = new Map<string, HourSum>();
   for (const r of b.records as Record<string, unknown>[]) {
-    const [utc, dk, mwh] = [String(r?.TimeUTC ?? ""), String(r?.TimeDK ?? ""), r?.Consumption_MWh];
+    const [utc, dk, mwh] = [asText(r?.TimeUTC), asText(r?.TimeDK), r?.Consumption_MWh];
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00:00$/.test(utc) || !/^\d{4}-\d{2}-\d{2}T\d{2}:00:00$/.test(dk) || r?.DK36Code !== DKTECH_CODE) return fail("energinet_bad_row");
     if (seen.has(utc)) return fail("energinet_two_rows_in_an_hour");
     seen.add(utc);
@@ -334,7 +335,7 @@ export function parseZurich(body: unknown): Map<number, CounterHour> {
   if (b.result.records.length >= ZURICH_ROW_CAP) return fail("zurich_cut_off");
   const out = new Map<number, CounterHour>();
   for (const r of b.result.records as Record<string, unknown>[]) {
-    const [t, n, u] = [String(r?.timestamp ?? ""), String(r?.pedestrians_count ?? ""), r?.unverified];
+    const [t, n, u] = [asText(r?.timestamp), asText(r?.pedestrians_count), r?.unverified];
     if (!/^\d{4}-\d{2}-\d{2}T\d{2}:00:00Z$/.test(t) || (u !== "True" && u !== "False")) return fail("zurich_bad_row");
     // An hour with no figure leaves its month short.
     if (n === "") continue;
@@ -348,7 +349,8 @@ export function parseZurich(body: unknown): Map<number, CounterHour> {
 /** A Zurich month's passes: every hour on file and verified, and none from 6:00 to midnight at 0. Null otherwise. */
 export function zurichMonth(hours: ReadonlyMap<number, CounterHour>, month: string): number | null {
   const parts: (number | null)[] = [];
-  for (let t = zurichMonthStart(month); t < zurichMonthStart(nextMonth(month)); t += 36e5) {
+  const end = zurichMonthStart(nextMonth(month));
+  for (let t = zurichMonthStart(month); t < end; t += 36e5) {
     const h = hours.get(t);
     const stopped = h?.passes === 0 && Number(zurichHour(t).slice(11)) >= ZURICH_WALK_FROM;
     parts.push(h?.verified && !stopped ? h.passes : null);

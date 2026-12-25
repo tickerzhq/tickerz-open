@@ -93,7 +93,7 @@ export type SourceKind =
   | ({ kind: "count_months" } & import("./countMonths").CountMonths)
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
-  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string } }
+  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string } }
   /**
    * The eighth batch (federal.ts), two numbers Kalshi lists weekly markets on. tsa_checkpoint: TSA's daily
    * checkpoint numbers, averaged Monday to Sunday. fr_executive_orders: numbered executive orders by signing date,
@@ -4861,6 +4861,43 @@ export const INDICES: IndexDef[] = [
       manipulation: "Cheap in small numbers.",
       fallback: "If the city posts nothing for the month, it stays open. A month it never posts is void.",
       precision: "Whole requests with the service name Parks - Wildlife Sightings, by requested date, Calgary time as the city records it.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "DESAL",
+    slug: "desal",
+    lead: true,
+    name: "Drinking water Catalonia makes from the sea",
+    counts: "A month's output of drinking water at Catalonia's two desalination plants, El Prat de Llobregat and La Tordera. Counted from January 2017.",
+    why: "The plants make more in a drought.",
+    unit: ["million cubic metres", "million cubic metres"],
+    format: "count",
+    decimals: 2,
+    source: {
+      name: "Generalitat de Catalunya, Dessalinitzadores de Catalunya",
+      url: "https://analisi.transparenciacatalunya.cat/d/k8sn-8pqw",
+      terms: "Open information licence of Catalonia: reuse and derived works allowed with credit.",
+      termsUrl: "https://web.gencat.cat/ca/generalitat/dades-indicadors/dades-obertes/llicencies",
+      attribution: "Source: Generalitat de Catalunya. Departament de Territori, Habitatge i Transició Ecològica. Last updated by the source: [updated:desal]. Monthly totals by Tickerz.",
+    },
+    fetch: { kind: "socrata_months", from: "2017-01-01", lagDays: 22, backfillMonths: 6, sources: [{ domain: "analisi.transparenciacatalunya.cat", dataset: "k8sn-8pqw", dateField: "dia", where: "codi_estaci in('F019603', 'F019289')", sum: "volum_hm3", everyDay: { key: "codi_estaci", values: ["F019603", "F019289"] }, updated: true }] },
+    cadence: "Daily at the source. It goes over each month again, usually by the 21st of the next. A month prints from 22 days after it ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    reviseHold: 0.1,
+    window: 4200,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Posted by the government. Shown, not settled on.",
+      manipulation: "The operator decides how much the plants make.",
+      fallback: "A month stays open until the file has both plants for every day of it. A month it never completes is void.",
+      precision: "Millions of cubic metres (hm3), two places.",
       version: RULEBOOK_VERSION,
     },
   },

@@ -10,6 +10,7 @@
 import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class StrangeSourceError extends Error {
   constructor(message: string) {
@@ -58,7 +59,7 @@ export const SG_PAWN_SERIES = "Number Of Pledges Received";
 export function parsePawnPledges(body: unknown): Map<string, number> {
   const b = body as { success?: unknown; result?: { records?: unknown } };
   if (b?.success !== true || !Array.isArray(b.result?.records)) return fail("sg_pawn_bad_shape");
-  const rows = (b.result.records as Record<string, unknown>[]).filter((r) => String(r.DataSeries ?? "").trim() === SG_PAWN_SERIES);
+  const rows = (b.result.records as Record<string, unknown>[]).filter((r) => asText(r.DataSeries).trim() === SG_PAWN_SERIES);
   if (rows.length !== 1) return fail("sg_pawn_series_not_once");
   const out = new Map<string, number>();
   for (const [col, raw] of Object.entries(rows[0])) {
@@ -66,7 +67,7 @@ export function parsePawnPledges(body: unknown): Map<string, number> {
     const p = /^(\d{4})([A-Z][a-z]{2})$/.exec(col);
     const k = p ? MONTH_ABBR.indexOf(p[2]) : -1;
     if (!p || k < 0) return fail("sg_pawn_bad_month");
-    const s = String(raw ?? "").trim();
+    const s = asText(raw).trim();
     // A month the registry has not filled in is no reading.
     if (s === "" || s === "na" || s === "-") continue;
     if (!/^[1-9]\d*$/.test(s)) return fail("sg_pawn_bad_value");
@@ -186,7 +187,7 @@ export function parseElexonDemand(body: unknown): Map<string, Map<number, number
   if (!Array.isArray(body)) return fail("elexon_bad_shape");
   const out = new Map<string, Map<number, number>>();
   for (const r of body as Record<string, unknown>[]) {
-    const [d, p, mw] = [String(r?.settlementDate ?? ""), r?.settlementPeriod, r?.initialDemandOutturn];
+    const [d, p, mw] = [asText(r?.settlementDate), r?.settlementPeriod, r?.initialDemandOutturn];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || typeof p !== "number" || !Number.isInteger(p) || p < 1 || p > 50) return fail("elexon_bad_row");
     // A half hour with no figure leaves its day short, and a short day is not used.
     if (mw === null || mw === undefined) continue;
@@ -298,7 +299,7 @@ export function parseSwpcSunspots(body: unknown): Map<string, number> {
   if (!Array.isArray(body)) return fail("swpc_bad_shape");
   const out = new Map<string, number>();
   for (const r of body as Record<string, unknown>[]) {
-    const m = String(r?.["time-tag"] ?? "");
+    const m = asText(r?.["time-tag"]);
     const v = r?.observed_swpc_ssn;
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(m) || typeof v !== "number" || !Number.isFinite(v) || v > 1000) return fail("swpc_bad_row");
     if (v === -1) continue;

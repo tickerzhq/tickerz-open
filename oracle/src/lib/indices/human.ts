@@ -16,6 +16,7 @@ import LISTS from "../../data/indices/crux-lists-v1.json";
 import { pdfPieces, pdfRows } from "../pdfText";
 import { excelSerialToDay, readXlsx } from "../xlsxLite";
 import { USER_AGENT, addDays, askPatiently, dayOf, type Getter, type Observation } from "./fetchers";
+import { asText } from "../asText";
 
 /** A getter for files that are not text: a workbook, a PDF, a gzip. `range` asks for the first bytes only. */
 export type BytesGetter = (url: string, opts?: { timeoutMs?: number; range?: [number, number] }) => Promise<{ status: number; bytes: Uint8Array }>;
@@ -508,7 +509,7 @@ export const TX_FILLING_MONTHS = 4;
  */
 export function parseTexasReceipts(rows: Record<string, unknown>[]): Map<string, number> {
   const months = rows
-    .map((r) => ({ period: `${String(r.d ?? "").slice(0, 7)}-01`, value: Number(r.v), n: Number(r.n) }))
+    .map((r) => ({ period: `${asText(r.d).slice(0, 7)}-01`, value: Number(r.v), n: Number(r.n) }))
     .filter((m) => /^\d{4}-\d{2}-01$/.test(m.period) && Number.isFinite(m.value) && Number.isFinite(m.n))
     .sort((a, b) => (a.period < b.period ? -1 : 1));
   const out = new Map<string, number>();
@@ -534,7 +535,7 @@ export async function readTexasReceipts(ctx: HumanCtx): Promise<Observation[]> {
   // Reports are dated the last day of their month; a stray date inside a month is added to that month.
   const byMonth = new Map<string, { v: number; n: number }>();
   for (const r of rows) {
-    const key = String(r.d ?? "").slice(0, 7);
+    const key = asText(r.d).slice(0, 7);
     const cur = byMonth.get(key) ?? { v: 0, n: 0 };
     byMonth.set(key, { v: cur.v + Number(r.v), n: cur.n + Number(r.n) });
   }
@@ -547,8 +548,8 @@ export async function readTexasReceipts(ctx: HumanCtx): Promise<Observation[]> {
 export function parseOverdose(rows: Record<string, unknown>[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const r of rows) {
-    if (r.state !== "US" || r.indicator !== "Number of Drug Overdose Deaths" || !/12 month/i.test(String(r.period ?? ""))) continue;
-    const m = MONTHS.indexOf(String(r.month ?? "").toLowerCase());
+    if (r.state !== "US" || r.indicator !== "Number of Drug Overdose Deaths" || !/12 month/i.test(asText(r.period))) continue;
+    const m = MONTHS.indexOf(asText(r.month).toLowerCase());
     const y = Number(r.year);
     const v = Number(r.data_value);
     if (m < 0 || !Number.isInteger(y) || !Number.isFinite(v) || v <= 0) continue;
@@ -574,7 +575,7 @@ export function parseMentalHealthVisits(rows: Record<string, unknown>[]): Map<st
   const out = new Map<string, number>();
   for (const r of rows) {
     if (r.condition !== "Any Mental Health" || r.demographics_type !== "Total") continue;
-    const p = String(r.month_end ?? "");
+    const p = asText(r.month_end);
     const v = Number(r.rate_per_100000_visits);
     if (/^\d{4}-\d{2}$/.test(p) && Number.isFinite(v) && v > 0) out.set(`${p}-01`, v);
   }
@@ -597,7 +598,7 @@ export async function readMentalHealthVisits(ctx: HumanCtx): Promise<Observation
 export function parseShelter(rows: Record<string, unknown>[]): Map<string, number> {
   const out = new Map<string, number>();
   for (const r of rows) {
-    const d = String(r.date_of_census ?? "").slice(0, 10);
+    const d = asText(r.date_of_census).slice(0, 10);
     const v = Number(r.total_individuals_in_shelter);
     if (/^\d{4}-\d{2}-\d{2}$/.test(d) && Number.isFinite(v) && v > 0) out.set(d, v);
   }
@@ -649,7 +650,7 @@ export function parseLonely(file: Uint8Array): { lonely: number; adults: number 
   const sheet = readXlsx(file)[0];
   if (!sheet) return fail("census_no_sheet");
   if (!/Feelings of Loneliness/i.test(String(sheet.rows[0]?.cells.A ?? ""))) return fail("census_not_loneliness");
-  const is = (v: unknown, re: RegExp) => re.test(String(v ?? "").trim());
+  const is = (v: unknown, re: RegExp) => re.test(asText(v).trim());
   const sub = sheet.rows.find((r) => Object.values(r.cells).some((v) => is(v, /^always( or usually)?$/i)));
   const group = sub ? sheet.rows.find((r) => r.r === sub.r - 1) : null;
   const total = sheet.rows.find((r) => is(r.cells.A, /^total$/i));
