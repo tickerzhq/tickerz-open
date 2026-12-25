@@ -56,7 +56,9 @@ jobs:
         env:
           RECORD_DATE: ${{ inputs.record_date }}
           FORCE: ${{ inputs.force && '1' || '0' }}
-        run: bash notary/prove.sh notary/target/release/tickerz-notary out "$RECORD_DATE" | tee -a "$GITHUB_OUTPUT"
+        run: |
+          bash notary/prove.sh notary/target/release/tickerz-notary out "$RECORD_DATE"
+          cat out/outputs >> "$GITHUB_OUTPUT"
       - name: Attest the presentation and the statement
         id: attest
         if: steps.prove.outputs.skip == 'false'
