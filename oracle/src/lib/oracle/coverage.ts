@@ -70,6 +70,10 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   DRAGRACE: {},
   PLATES: {},
   SCOOTER: {},
+  LOST: {},
+  SHAFT: {},
+  YAP: {},
+  TIMBER: {},
 };
 
 /**
