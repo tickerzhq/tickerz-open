@@ -1,6 +1,6 @@
 # Tickerz cookbook
 
-Small recipes that use only the public, keyless Tickerz API (`https://tickerz.com/api/v1`) and MCP server (`https://tickerz.com/mcp`). Each one is a folder with a README and code, and runs in a few requests. Run them from the repo root after `npm ci`.
+Small recipes that use only the public, keyless Tickerz API (`https://tickerz.com/api/v1`) and MCP server (`https://tickerz.com/mcp`). One pays for a read, and only when told to. Each one is a folder with a README and code, and runs in a few requests. Run them from the repo root after `npm ci`.
 
 | Recipe | What it does | Needs |
 |---|---|---|
@@ -12,6 +12,7 @@ Small recipes that use only the public, keyless Tickerz API (`https://tickerz.co
 | [openai-responses-mcp](openai-responses-mcp) | An OpenAI model answers with Tickerz tools through the Responses API's remote MCP tool | Your OpenAI key |
 | [readme-badge](readme-badge) | Print the Markdown and HTML for a live index badge | Nothing |
 | [typescript-sdk](typescript-sdk) | Check claimed numbers against the record with the typed TypeScript client; exits 3 on a mismatch | Node |
+| [agent-buys-receipts](agent-buys-receipts) | An agent reads a price, pays in USDC under a limit from an Alchemy Agent Wallet, and checks every receipt it bought | Node; to pay, the Alchemy CLI and USDC on Base |
 | [python-stdlib](python-stdlib) | Read indexes from Python with the `tickerz` package, standard library only | Python 3.10 or later |
 | [transfer-forecast](transfer-forecast) | Test a Labs forecast rule against recent counts on your own data or a public example | Node |
 
