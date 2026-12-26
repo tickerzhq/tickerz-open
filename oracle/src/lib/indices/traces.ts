@@ -149,13 +149,11 @@ export function averageMegawatts(month: string, days: readonly HourSum[]): numbe
 }
 
 export async function readDanishTech(f: { from: string; lagDays: number }, ctx: HumanCtx): Promise<Observation[]> {
-  const days = new Map<string, HourSum>();
-  // The newest months are asked for up to today: a row in a later month shows that a month has been filled past its end.
-  const runs = monthRuns(f.from, ctx, DKTECH_REREAD_MONTHS, HOURLY_BACKFILL_MONTHS);
-  for (const [i, [a, b]] of runs.entries()) {
-    const end = i === runs.length - 1 ? addDays(dayOf(ctx.now), 1) : nextMonth(b);
-    for (const [d, h] of parseEnerginet(parseJson(await text(ctx, energinetUrl(a, end), "energinet"), "energinet"))) days.set(d, h);
-  }
+  // One request, from the oldest month wanted up to today. Energinet allows about one per dataset in five minutes, so a
+  // second is refused with a 429: asking for old and new months apart failed every read from Dec 25 2026. Reading up to
+  // today shows, by a row in a later month, that a month has been filled past its end.
+  const start = monthRuns(f.from, ctx, DKTECH_REREAD_MONTHS, HOURLY_BACKFILL_MONTHS)[0]?.[0] ?? fail("energinet_empty");
+  const days = parseEnerginet(parseJson(await text(ctx, energinetUrl(start, addDays(dayOf(ctx.now), 1)), "energinet"), "energinet"));
   const newest = monthOf([...days.keys()].sort().pop() ?? fail("energinet_empty"));
   const byMonth = new Map<string, HourSum[]>();
   for (const [d, h] of days) byMonth.set(monthOf(d), [...(byMonth.get(monthOf(d)) ?? []), h]);
