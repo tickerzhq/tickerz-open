@@ -1,7 +1,7 @@
 name: Senses
 
 # Counts lightning from a satellite, the ground's hum in Los Angeles, the vehicles on London's traffic cameras, snow on
-# river cameras, blue whale song, the metres driven on Mars and shooting stars (senses/README.md), and commits one line a day to senses/*.csv. London is looked at five times a day, 11:00 to 15:00
+# river cameras, blue whale song, the metres driven on Mars, shooting stars and ships seen by radar (senses/README.md), and commits one line a day to senses/*.csv. London is looked at five times a day, 11:00 to 15:00
 # UTC, always daylight there. No key and no secret.
 on:
   schedule:
@@ -100,12 +100,12 @@ jobs:
         with:
           path: ~/senses-model
           key: senses-model-fd6e1402
-      - name: Count the snow, the whales, the rovers and the meteors
+      - name: Count the snow, the whales, the rovers, the meteors and the ships
         id: update
         if: steps.hour.outputs.early == 'yes'
         timeout-minutes: 25
         continue-on-error: true
-        run: mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update rover snow whale meteors
+        run: mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update rover snow whale meteors hormuz
       - name: Count a day again
         id: again
         if: steps.hour.outputs.early == 'yes'
@@ -122,6 +122,8 @@ jobs:
             senses/whale-months.csv
             senses/rover-months.csv
             senses/meteors.csv
+            senses/hormuz.csv
+            senses/hormuz-months.csv
             senses/month-revisions.csv
           retention-days: 3
     outputs:

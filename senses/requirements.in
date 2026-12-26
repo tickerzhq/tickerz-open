@@ -5,3 +5,5 @@ obspy
 h5py
 onnxruntime
 pillow
+rasterio==1.5.2
+scipy==1.18.1

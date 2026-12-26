@@ -2,6 +2,7 @@
 import datetime as dt
 import os
 import tempfile
+import types
 
 import numpy as np
 
@@ -230,9 +231,33 @@ whole = "".join(line + "\n" for line in whole.split("\n") if not any(f" {h:02}:3
 check("a day with a silence of over four hours is not counted", c.meteors(D(2026, 12, 8)) == (None, 2, 360))
 c.sky = real
 
-for name in ("bolt", "hum", "london", "london-looks", "meteors"):
+# -- ships
+points = [types.SimpleNamespace(col=x * 5000, row=y * 4000, x=55.6 + x * 0.5 - y * 0.05, y=27.4 - y * 0.35 - x * 0.02) for x in range(6) for y in range(6)]
+there, back = c.places(points)
+check("a place in the picture and its longitude and latitude agree both ways", np.abs(back(*there(np.array([9000.0]), np.array([7000.0])).T) - [9000, 7000]).max() < 1)
+sea = np.random.default_rng(1).normal(30, 3, (400, 500)).astype("f4")
+water = np.ones(sea.shape, bool)
+check("open sea has no ships", c.bright(sea, sea, water) == [])
+ship = sea.copy()
+ship[100:106, 200:206] = 400
+ship[300:302, 50:53] = 400
+check("a large ship and a small one are two things, with their sizes", sorted(a for *_, a in c.bright(ship, ship, water)) == [6, 36])
+check("something bright in one channel only is not a ship", c.bright(ship, sea, water) == [])
+water[90:120, 190:220] = False
+check("nothing outside the water counts", [a for *_, a in c.bright(ship, ship, water)] == [6])
+one = [(26.5, 56.5, 30), (26.6, 56.5, 24)]
+check("a pass's line is its large ships", c.pass_line("2026-03-01T02:06Z", 93, "1c", one, 0.99) == ["2026-03-01T02:06Z", 1, 93, "1c", 30])
+check("a pass with something wider than any ship has no number", c.pass_line("2026-05-30T02:14Z", 166, "1d", [*one, (26.4, 56.5, 1963)], 1.0)[1] == "")
+check("a pass that missed part of the water has no line", c.pass_line("2026-03-01T02:06Z", 93, "1c", one, 0.9) is None)
+lines = [{"pass": f"2026-11-{d:02}T02:06Z", "large_ships": str(n)} for d, n in zip(range(1, 10), [2, 3, 1, 2, "", 4, 2, 3, 2])]
+check("a month is the average of its passes, storms left out", c.hormuz_months(lines, D(2026, 12, 6)) == [["2026-11-01", "2.4", 8]])
+check("a month waits five days", c.hormuz_months(lines, D(2026, 12, 5)) == [])
+check("a month with too few passes has no line", c.hormuz_months(lines[:7], D(2026, 12, 9)) == [])
+
+for name in ("bolt", "hum", "london", "london-looks", "meteors", "hormuz"):
     c.HERE = os.path.dirname(os.path.abspath(c.__file__))
     got = c.rows(name)
     keys = [r[c.HEADS[name][0]] for r in got]
     check(f"{name}.csv is in date order, each line once", keys == sorted(set(keys)))
+check("the water is the strait's own map", c.strait_water().shape == (4444, 4500))
 print(f"{passed} passed")
