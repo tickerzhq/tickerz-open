@@ -26,7 +26,7 @@ concurrency:
 jobs:
   count:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,15 +57,17 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: python senses/count.py update bolt hum
-      # Its own step: a river camera or a whale never holds up the two above.
+      # Its own step: a stalled camera server is cut off here, and the counts above are kept.
       - name: Count the snow, the whales and the rovers
         id: more
+        timeout-minutes: 15
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: if [ "$(date -u +%H)" -lt 11 ]; then mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update snow whale; fi
       # A day from last week, counted again from the source: it must match the line on file.
       - name: Count a day again
         id: again
+        timeout-minutes: 15
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: if [ "$(date -u +%H)" -lt 11 ]; then SENSES_CACHE=~/senses-model python senses/count.py check bolt hum snow whale; fi

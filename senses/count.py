@@ -24,6 +24,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
@@ -503,18 +504,27 @@ def update(name: str, now: dt.datetime) -> int:
     return failed
 
 
+def close_months(name: str, new) -> int:
+    """Adds the finished months. A month on file keeps its first count: when the source now gives another, that is an error to read."""
+    have = {r["day"]: list(r.values()) for r in rows(name)}
+    moved = [r for r in new if r[0] in have and have[r[0]] != [str(v) for v in r]]
+    for r in moved:
+        print(f"::error::{name} {r[0]} is on file as {have[r[0]][1:]} and now counts {r[1:]}")
+    save(name, new)
+    return len(moved)
+
+
 def update_months(now: dt.datetime) -> int:
-    """Closes the finished whale and rover months. 1 when NASA's files could not be read."""
+    """Closes the finished whale and rover months. Above 0 when NASA's files could not be read or a closed month moved."""
     import json
 
-    save("whale-months", whale_months(rows("whale"), now.date()))
+    moved = close_months("whale-months", whale_months(rows("whale"), now.date()))
     try:
         files = {r: json.loads(get(MARS.format(r))[0]) for r in ROVERS}
-        save("rover-months", rover_months(files, now.date()))
+        return moved + close_months("rover-months", rover_months(files, now.date()))
     except Exception as e:
         print(f"::warning::rover: {e}")
-        return 1
-    return 0
+        return moved + 1
 
 
 def same_count(name: str, line, value, parts) -> bool:
@@ -569,15 +579,23 @@ def main(argv) -> int:
         name, day, last = argv[1], dt.date.fromisoformat(argv[2]), dt.date.fromisoformat(argv[3])
         with open(argv[4], "w", newline="") as f:
             w = csv.writer(f, lineterminator="\n")
+            broken = 0
             while day <= last:
                 try:
                     value, *parts = COUNTS[name](day)
                     if value is not None:
                         w.writerow([day, value, *parts])
-                except Exception as e:  # a day the source never posted has no line
+                except urllib.error.HTTPError as e:
+                    # A day the source never posted has no line. Any other answer is a count that broke.
                     print(f"{name} {day}: {e}", file=sys.stderr)
+                    broken += e.code != 404
+                except Exception as e:
+                    print(f"{name} {day}: {e}", file=sys.stderr)
+                    broken += 1
                 day += DAY
-        return 0
+        if broken:
+            print(f"::error::{name}: {broken} days could not be read. Count them again before the file is used")
+        return 1 if broken else 0
     if len(argv) == 2 and argv[0] in COUNTS:
         print(*COUNTS[argv[0]](dt.date.fromisoformat(argv[1])))
         return 0

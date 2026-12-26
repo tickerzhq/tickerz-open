@@ -4,8 +4,6 @@ name: Senses first count
 # year to a machine. It writes nothing here. The files it leaves are the first lines of senses/snow.csv and whale.csv.
 on:
   workflow_dispatch:
-  pull_request:
-    paths: [".github/workflows/senses-first-count.yml"]
 
 permissions:
   contents: read

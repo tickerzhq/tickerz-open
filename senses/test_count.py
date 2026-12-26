@@ -75,6 +75,28 @@ line = {"day": "2026-01-01", "per_100_cameras": "50.0", "cameras": "600", "snowy
 check("two cameras of slack", c.same_count("snow", line, "50.3", [600, 302]) and not c.same_count("snow", line, "50.5", [600, 303]))
 check("none for sound", not c.same_count("whale", {"day": "d", "times_background": "1.00", "minutes": "96"}, "1.01", [96]))
 
+# months: a closed month keeps its first count, and a source that changed is an error, never silence.
+c.HERE = tempfile.mkdtemp()
+check("a new month is added", c.close_months("rover-months", [["2026-11-01", 210, 5]]) == 0)
+check("the same month again is nothing", c.close_months("rover-months", [["2026-11-01", 210, 5]]) == 0)
+check("a month NASA corrected is an error", c.close_months("rover-months", [["2026-11-01", 250, 6]]) == 1)
+check("and its line stays", c.rows("rover-months") == [{"day": "2026-11-01", "metres": "210", "drives": "5"}])
+
+# days: a day the source never posted has no line, and a day that broke fails the run.
+import urllib.error
+
+def day_of(d):
+    if d.day == 2:
+        raise urllib.error.HTTPError("u", 404, "not found", None, None)
+    if d.day == 3:
+        raise TimeoutError("slow")
+    return "1.00", 96
+real, c.whale = c.whale, day_of
+out = os.path.join(tempfile.mkdtemp(), "out.csv")
+check("a missing day is a gap", c.main(["days", "whale", "2026-01-01", "2026-01-02", out]) == 0 and open(out).read() == "2026-01-01,1.00,96\n")
+check("a broken day fails", c.main(["days", "whale", "2026-01-01", "2026-01-03", out]) == 1)
+c.whale = real
+
 # files: a line is never changed.
 c.HERE = tempfile.mkdtemp()
 c.save("bolt", [["2026-12-02", 5, 4320]])
