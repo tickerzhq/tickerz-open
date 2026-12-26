@@ -152,6 +152,31 @@ real_get, c.ROVERS = c.get, {"MSL": c.ROVERS["MSL"]}
 c.get = lambda url, *a: (json.dumps({"features": [drive(5100, 10.4), drive(5220, 5)]}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
 for run in (1, 2):
     check(f"a short file adds nothing, run {run}", c.update_rover(dt.datetime(2027, 4, 21, tzinfo=dt.timezone.utc)) == 1 and len(c.rows("rover-months")) == 2)
+# rover: a drive NASA takes out holds the count for two weeks, by name, then its month keeps its line and the count goes on.
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
+points = [drive(5100, 10.4), drive(5100, 20), drive(5220, 5)]
+c.get = lambda url, *a: (json.dumps({"features": points}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
+on = lambda d: c.update_rover(dt.datetime(2027, 4, d, tzinfo=dt.timezone.utc))
+held = lambda: [(r["seen"], r["missing"]) for r in c.rows("rover-holds")]
+check("one drive gone holds the count and is named", on(1) == 1 and held() == [("2027-04-01", "2026-12:1")])
+check("the same drive gone the next day is one line", on(2) == 1 and len(held()) == 1 and len(c.rows("rover-months")) == 2)
+points.append(drive(5100, 0.05))
+check("the file whole again goes on by itself", on(3) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-02-01")
+check("and that is kept too", held()[-1] == ("2027-04-03", ""))
+points.pop()
+check("gone again starts the two weeks again", on(4) == 1 and held()[-1] == ("2027-04-04", "2026-12:1"))
+check("still held on day thirteen", on(17) == 1 and len(held()) == 3)
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
+on(1)
+check("after two weeks NASA's count is written beside the month", on(15) == 1 and [(r["day"], r["first"], r["now"]) for r in c.rows("month-revisions")] == [("2026-12-01", "30/3", "30/2")])
+check("the next run is quiet and adds the new months", on(16) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-03-01")
+check("the month keeps the number it was published with", c.rows("rover-months")[0] == {"day": "2026-12-01", "metres": "30", "drives": "3"})
+check("and the runs after stay quiet", on(17) == 0 and on(29) == 0)
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 300, 30], ["2027-01-01", 0, 0]])
+check("many drives gone is a broken file, however long it lasts", on(1) == 1 and on(30) == 1 and c.rows("month-revisions") == [])
 c.get = real_get
 c.whale = real
 
