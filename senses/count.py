@@ -8,7 +8,7 @@
   rover   metres NASA's two rovers drove on Mars in a month (NASA/JPL-Caltech)
   meteors shooting stars caught by the Global Meteor Network's cameras in a UTC day (CC BY 4.0)
   hormuz  large ships a radar satellite sees in the Strait of Hormuz (contains modified Copernicus Sentinel data)
-  flares  places in southern Iraq where a satellite sees gas burning at oil fields at night (NOAA, public domain)
+  flares  places in southern Iraq where a satellite sees gas burning at oil and gas sites at night (NOAA, public domain)
 
 Each writes one line a day to its CSV here. A line is never changed: a day is read once, after its source is whole.
 A picture is held in memory while its vehicles are counted, then dropped. No plate, face or person is read or kept.
@@ -20,6 +20,7 @@ A picture is held in memory while its vehicles are counted, then dropped. No pla
   python senses/count.py days snow 2025-10-01 2025-10-31 out.csv    count a stretch of past days into a file
   python senses/count.py passes 2026-02-20 2026-03-07 out.csv       count the ships in every radar pass between two days
 """
+import calendar
 import csv
 import datetime as dt
 import functools
@@ -782,15 +783,18 @@ def hormuz_months(lines, today: dt.date):
 NOAA20 = "https://noaa-nesdis-n20-pds.s3.amazonaws.com/"
 #: West and north of iraq-south.png and one of its squares, in degrees. White is Iraq, south of 33 and east of 46.
 IRAQ, SQUARE = (46.0, 33.0), 0.05
-#: Pictures begun between these times, UTC, hold every pass over it. A whole night has about 92.
+#: Pictures begun between these times, UTC, hold at least one whole pass a night. A whole night has about 92.
 FLARE_TIMES, FLARE_MIN_FILES = ("2120", "2330"), 88
 #: A night counts when its clearest pass saw at least this share of the land without cloud.
 FLARE_MIN_CLEAR = 95
-#: Fewer sampled points than this and the pass saw only an edge of the land.
-FLARE_MIN_POINTS = 45
+#: A whole pass has 75 to 109 sampled points on the land. With fewer than this it saw only part of it.
+FLARE_MIN_POINTS = 65
 OIL_OR_GAS = 1
-CLOUD = 4
+#: NOAA's marks for a point whose ground was not seen: not processed, a repeated line, glint, cloud, unclassified.
+HIDDEN = (0, 1, 2, 4, 6)
 FLARE_MONTH_MIN_NIGHTS = 5
+#: The job looks for a missing night for ten days, then the month closes without it.
+FLARE_MONTH_WAIT_DAYS = 12
 
 
 def iraq_south() -> np.ndarray:
@@ -809,7 +813,7 @@ def squares(lat: np.ndarray, lon: np.ndarray, land: np.ndarray):
 
 
 def flare_picture(key: str, land: np.ndarray):
-    """One picture: the sampled points on the land, those under cloud, and the square and heat of each flare pixel."""
+    """One picture: the sampled points on the land, those not seen for cloud, and the square and heat of each flare pixel."""
     import h5py
 
     with h5py.File(io.BytesIO(get(NOAA20 + key)[0]), "r") as f:
@@ -823,11 +827,12 @@ def flare_picture(key: str, land: np.ndarray):
             here, at = squares(f["FP_Latitude"][:], f["FP_Longitude"][:], land)
             here &= f["FP_PersistentAnomalyCategory"][:] == OIL_OR_GAS
             fires = list(zip(at[here].tolist(), f["FP_FireRadiativePower"][:][here].tolist()))
-        return int(on.sum()), int((mask[on] == CLOUD).sum()), fires
+        return int(on.sum()), int(np.isin(mask[on], HIDDEN).sum()), fires
 
 
 def clearest(pictures):
-    """The clearest pass of a night, from its pictures in time order: [seconds, points, cloudy points, fires]."""
+    """The pass of a night that counts, from its pictures in time order: [seconds, points, hidden points, fires]. It is the
+    one that saw the most of the land, out of those clear enough. When none is, the clearest."""
     passes = []
     for at, points, cloudy, fires in pictures:
         if passes and at - passes[-1][0] < 400:
@@ -836,7 +841,12 @@ def clearest(pictures):
         else:
             passes.append([at, points, cloudy, list(fires)])
     whole = [p for p in passes if p[1] >= FLARE_MIN_POINTS]
-    return max(whole, key=lambda p: (1 - p[2] / p[1], p[1]), default=None)
+    clear = [p for p in whole if clear_pct(p) >= FLARE_MIN_CLEAR]
+    return max(clear, key=lambda p: p[1], default=None) or max(whole, key=lambda p: 1 - p[2] / p[1], default=None)
+
+
+def clear_pct(one) -> int:
+    return 100 * (one[1] - one[2]) // one[1]
 
 
 def flares(day: dt.date):
@@ -848,6 +858,8 @@ def flares(day: dt.date):
             raise RuntimeError(f"{day} hour {hour}: the list is cut short")
         keys += re.findall(r"<Key>([^<]+\.nc)</Key>", body)
     timed = sorted((m[1], k) for k in keys if (m := re.search(r"_s\d{8}(\d{6})", k)) and FLARE_TIMES[0] <= m[1][:4] <= FLARE_TIMES[1])
+    if not keys and dt.datetime.now(dt.timezone.utc).date() - day > 3 * DAY:
+        raise RuntimeError(f"{day}: NOAA has no v1r3 file of that night")
     if len(timed) < FLARE_MIN_FILES:
         return None, len(timed), 0, 0
     land = iraq_south()
@@ -856,19 +868,27 @@ def flares(day: dt.date):
     best = clearest([(int(t[:2]) * 3600 + int(t[2:4]) * 60 + int(t[4:]), *p) for (t, _), p in zip(timed, seen) if p])
     if best is None:
         return "", 0, 0, 0
-    clear = math.floor(100 * (1 - best[2] / best[1]))
+    clear = clear_pct(best)
     burning = {square for square, _ in best[3]}
     return ("" if clear < FLARE_MIN_CLEAR else len(burning)), clear, len(best[3]), round(sum(mw for _, mw in best[3]))
 
 
 def flare_months(lines, today: dt.date):
-    """Places burning on a clear night, on average over a month's clear nights, for each month that is over."""
-    months = {}
+    """Places burning on a month's middle clear night, for each month that is over. The middle and not the average, so a
+    few nights of fog that NOAA took for clear cannot pull it down. Of two middle nights it is the lower.
+
+    A month waits for every night to have a line, for as long as a late one can still come."""
+    from statistics import median_low
+
+    months, on_file = {}, {}
     for r in lines:
+        m = r["day"][:7]
+        on_file[m] = on_file.get(m, 0) + 1
         if r["places"] != "":
-            months.setdefault(r["day"][:7], []).append(int(r["places"]))
-    return [[f"{m}-01", f"{sum(v) / len(v):.1f}", len(v)] for m, v in sorted(months.items())
-            if len(v) >= FLARE_MONTH_MIN_NIGHTS and closed(m, today, 2)]
+            months.setdefault(m, []).append(int(r["places"]))
+    whole = {m for m in months if on_file[m] == calendar.monthrange(int(m[:4]), int(m[5:]))[1]}
+    return [[f"{m}-01", median_low(v), len(v)] for m, v in sorted(months.items())
+            if len(v) >= FLARE_MONTH_MIN_NIGHTS and closed(m, today, 2 if m in whole else FLARE_MONTH_WAIT_DAYS)]
 
 
 # --------------------------------------------------------------------------------------------------------------- files
@@ -1049,8 +1069,7 @@ def update_hormuz(now: dt.datetime) -> int:
 
 def update_flares(now: dt.datetime) -> int:
     failed = update("flares", now)
-    # A month waits while one of its nights is missing and may still come.
-    return failed + (0 if failed else close_months("flares-months", flare_months(rows("flares"), now.date()), now))
+    return failed + close_months("flares-months", flare_months(rows("flares"), now.date()), now)
 
 
 def close_months(name: str, new, now: dt.datetime) -> int:
