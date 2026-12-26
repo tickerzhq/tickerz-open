@@ -39,17 +39,7 @@ export const BLS_NOT_FIRST_PRINT = "Loaded later: the Bureau's current figure an
 
 export type BlsTransform = "change_x1000" | "level" | "pct_mom_1dp";
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** "Sep 2026" from "2026-09-01". */
-export function monthLabel(period: string): string {
-  const [y, m] = period.split("-").map(Number);
-  return `${MONTHS[(m ?? 1) - 1] ?? period} ${y}`;
-}
-
-/** The span a monthly number covers: "Nov 2026", or "12 months to Nov 2026" for a total of the year ending then (registry: yearTotal). */
-export const spanLabel = (def: { yearTotal?: true }, period: string): string =>
-  def.yearTotal ? `12 months to ${monthLabel(period)}` : monthLabel(period);
+export { monthLabel, spanLabel } from "./format";
 
 /** The first of the month `n` months from `period` (YYYY-MM-01). */
 export function addMonths(period: string, n: number): string {

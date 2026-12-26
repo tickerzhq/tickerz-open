@@ -107,3 +107,15 @@ export function sourceDay(def: Pick<IndexDef, "fetch">, raw: number | null | und
   const m = sourceDated(def) && raw != null ? /^(20\d{2})(\d{2})(\d{2})$/.exec(String(raw)) : null;
   return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
 }
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** "Sep 2026" from "2026-09-01". */
+export function monthLabel(period: string): string {
+  const [y, m] = period.split("-").map(Number);
+  return `${MONTHS[(m ?? 1) - 1] ?? period} ${y}`;
+}
+
+/** The span a monthly number covers: "Nov 2026", or "12 months to Nov 2026" for a total of the year ending then (registry: yearTotal). */
+export const spanLabel = (def: { yearTotal?: true }, period: string): string =>
+  def.yearTotal ? `12 months to ${monthLabel(period)}` : monthLabel(period);
