@@ -29,6 +29,7 @@
  * name a node by label ("alchemy", "helius", "drpc", or the public host), never by URL.
  */
 import { fallback, http, type Transport } from "viem";
+import { ALCHEMY_PLANS, alchemyPlan } from "./alchemyPlan";
 
 export type Env = Record<string, string | undefined>;
 
@@ -58,11 +59,14 @@ export const SECRET_ENV = [
   "EIA_API_KEY",
 ] as const;
 
+/** Alchemy's network slugs for the chains read here. A launched ticker's come from launchpad/networks.ts. */
+const ALCHEMY_SLUG = { base: "base-mainnet", solana: "solana-mainnet", ethereum: "eth-mainnet", optimism: "opt-mainnet", arbitrum: "arb-mainnet" } as const;
+
 /** The Alchemy endpoint for a chain, or null when no key is set. */
-export function alchemyUrl(chain: "base" | "solana", env: Env = process.env): string | null {
+export function alchemyUrl(chain: keyof typeof ALCHEMY_SLUG, env: Env = process.env): string | null {
   const key = alchemyKey(env);
   if (!key) return null;
-  return `https://${chain === "base" ? "base-mainnet" : "solana-mainnet"}.g.alchemy.com/v2/${key}`;
+  return `https://${ALCHEMY_SLUG[chain]}.g.alchemy.com/v2/${key}`;
 }
 
 export const isAlchemy = (url: string) => /\.g\.alchemy\.com\//.test(url);
@@ -139,9 +143,10 @@ export function solanaRpcs(publicNodes: readonly string[], env: Env = process.en
 
 /**
  * Alchemy's free plan allows 300 compute units a second (a 10 second rolling window). Calls to Alchemy wait their turn
- * at 200 a second, so the Terminal's price reads keep room and a read is not refused for speed.
+ * at 200 a second, so the Terminal's price reads keep room and a read is not refused for speed. Pay as you go allows
+ * more (src/lib/alchemyPlan.ts).
  */
-export const ALCHEMY_CU_PER_SEC = 200;
+export const ALCHEMY_CU_PER_SEC = ALCHEMY_PLANS.free.cuPerSec;
 /** Compute units per call, from https://www.alchemy.com/docs/reference/compute-unit-costs (read Oct 6 2026). */
 export const ALCHEMY_CU: Readonly<Record<string, number>> = {
   eth_blockNumber: 10,
@@ -151,19 +156,19 @@ export const ALCHEMY_CU: Readonly<Record<string, number>> = {
   eth_getLogs: 60,
   getSignaturesForAddress: 40,
 };
-/** A pacer: each call waits until Alchemy has room for its compute units under ALCHEMY_CU_PER_SEC. */
-export function alchemyPacer(now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))) {
+/** A pacer: each call waits until Alchemy has room for its compute units under cuPerSec, the free plan's unless given. */
+export function alchemyPacer(now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), cuPerSec: number = ALCHEMY_CU_PER_SEC) {
   let nextFreeAt = 0;
   return async (cu: number): Promise<void> => {
     const t = now();
     const start = Math.max(t, nextFreeAt);
-    nextFreeAt = start + (cu * 1000) / ALCHEMY_CU_PER_SEC;
+    nextFreeAt = start + (cu * 1000) / cuPerSec;
     if (start > t) await sleep(start - t);
   };
 }
 
 /** The one pacer every Alchemy call in this process shares. */
-export const alchemyTurn = alchemyPacer();
+export const alchemyTurn = alchemyPacer(undefined, undefined, alchemyPlan().cuPerSec);
 
 /**
  * Helius's free plan allows 10 requests a second. Calls to Helius wait their turn at 8 a second (a batch counts each

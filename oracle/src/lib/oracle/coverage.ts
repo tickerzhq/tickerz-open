@@ -101,6 +101,10 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   LEFTBEHIND: {},
   REENTRY: {},
   DIBS: {},
+  SNOWED: {},
+  BARITONE: {},
+  ROVER: {},
+  WISH: {},
 };
 
 /**
@@ -199,7 +203,7 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
 /** Joined here before their readers were copied into tickerz-open. A line leaves once that copy is on its main. */
-const NOT_YET_IN_OPEN: readonly string[] = ["BOLT", "THRUM"];
+const NOT_YET_IN_OPEN: readonly string[] = [];
 
 /**
  * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
