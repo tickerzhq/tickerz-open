@@ -95,6 +95,15 @@ real, c.whale = c.whale, day_of
 out = os.path.join(tempfile.mkdtemp(), "out.csv")
 check("a missing day is a gap", c.main(["days", "whale", "2026-01-01", "2026-01-02", out]) == 0 and open(out).read() == "2026-01-01,1.00,96\n")
 check("a broken day fails", c.main(["days", "whale", "2026-01-01", "2026-01-03", out]) == 1)
+jan = dt.datetime(2026, 1, 14, 12, tzinfo=dt.timezone.utc)
+def quiet(d):
+    raise urllib.error.HTTPError("u", 404, "not found", None, None)
+def changed(d):
+    raise RuntimeError("the sound file changed shape")
+c.whale = quiet
+check("whale days not posted yet are excused", c.update("whale", jan) == 0)
+c.whale = changed
+check("whale files that cannot be read are not", c.update("whale", jan) == 10)
 c.whale = real
 
 # files: a line is never changed.

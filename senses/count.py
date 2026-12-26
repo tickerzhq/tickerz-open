@@ -491,7 +491,9 @@ def update(name: str, now: dt.datetime) -> int:
             value, *parts = count(day)
         except Exception as e:
             print(f"::warning::{name} {day}: {e}")
-            failed += i == 0 and name not in MAY_STOP
+            # Not posted yet is excused for a source that may stop. A file that is there and cannot be read never is.
+            quiet = isinstance(e, urllib.error.HTTPError) and e.code == 404
+            failed += not quiet if name in MAY_STOP else i == 0
             continue
         print(name, day, value, *parts)
         waits = name == "hum" and parts[0] < HUM_MINUTES and i < HUM_WAIT_DAYS
