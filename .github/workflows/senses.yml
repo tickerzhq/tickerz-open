@@ -1,7 +1,7 @@
 name: Senses
 
 # Counts lightning from a satellite, the ground's hum in Los Angeles, the vehicles on London's traffic cameras, snow on
-# river cameras, blue whale song, the metres driven on Mars, shooting stars and ships seen by radar (senses/README.md), and commits one line a day to senses/*.csv. London is looked at five times a day, 11:00 to 15:00
+# river cameras, blue whale song, the metres driven on Mars, shooting stars, ships seen by radar and gas burning at Iraq's oil fields (senses/README.md), and commits one line a day to senses/*.csv. London is looked at five times a day, 11:00 to 15:00
 # UTC, always daylight there. No key and no secret.
 on:
   schedule:
@@ -100,18 +100,18 @@ jobs:
         with:
           path: ~/senses-model
           key: senses-model-fd6e1402
-      - name: Count the snow, the whales, the rovers, the meteors and the ships
+      - name: Count the snow, the whales, the rovers, the meteors, the ships and the flares
         id: update
         if: steps.hour.outputs.early == 'yes'
         timeout-minutes: 25
         continue-on-error: true
-        run: mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update rover snow whale meteors hormuz
+        run: mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update rover snow whale meteors hormuz flares
       - name: Count a day again
         id: again
         if: steps.hour.outputs.early == 'yes'
         timeout-minutes: 8
         continue-on-error: true
-        run: SENSES_CACHE=~/senses-model python senses/count.py check snow whale meteors hormuz
+        run: SENSES_CACHE=~/senses-model python senses/count.py check snow whale meteors hormuz flares
       - if: steps.hour.outputs.early == 'yes'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -124,6 +124,8 @@ jobs:
             senses/meteors.csv
             senses/hormuz.csv
             senses/hormuz-months.csv
+            senses/flares.csv
+            senses/flares-months.csv
             senses/month-revisions.csv
           retention-days: 3
     outputs:

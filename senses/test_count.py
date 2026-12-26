@@ -263,7 +263,33 @@ check("a month is the average of its passes, storms left out", c.hormuz_months(l
 check("a month waits five days", c.hormuz_months(lines, D(2026, 12, 5)) == [])
 check("a month with too few passes has no line", c.hormuz_months(lines[:7], D(2026, 12, 9)) == [])
 
-for name in ("bolt", "hum", "london", "london-looks", "meteors", "hormuz"):
+# -- flares
+held, c.HERE = c.HERE, os.path.dirname(os.path.abspath(c.__file__))
+land = c.iraq_south()
+c.HERE = held
+check("Rumaila is on the map; Kuwait, Iran and Baghdad are not", [bool(v) for v in c.squares(np.array([30.40, 29.05, 31.0, 33.3]), np.array([47.30, 47.6, 48.55, 44.4]), land)[0]] == [True, False, False, False])
+same_place = c.squares(np.array([30.401, 30.404, 30.451]), np.array([47.301, 47.304, 47.301]), land)[1]
+check("two flames in one square are one place, and the next square is another", len(set(same_place.tolist())) == 2)
+first, again = (0, 40, 0, [(1, 5.0)]), (85, 60, 5, [(1, 4.0), (2, 3.0)])
+joined = [85, 100, 5, [(1, 5.0), (1, 4.0), (2, 3.0)]]
+check("pictures taken one after the other are one pass", c.clearest([first, again]) == joined)
+check("of two clear passes, the one that saw more land counts", c.clearest([first, again, (6100, 80, 0, [(3, 1.0)])]) == joined)
+check("a pass under cloud gives way to a clear one", c.clearest([(0, 100, 6, []), (6100, 80, 0, [(3, 1.0)])]) == [6100, 80, 0, [(3, 1.0)]])
+check("with no clear pass, the clearest", c.clearest([(0, 100, 60, []), (6100, 80, 8, [])])[2] == 8)
+check("points NOAA never processed are not clear land", 0 in c.HIDDEN and 1 in c.HIDDEN and 5 not in c.HIDDEN)
+check("a pass that saw only an edge is not", c.clearest([(0, 40, 0, [])]) is None)
+nights = [{"day": f"2026-11-{d:02}", "places": str(n)} for d, n in zip(range(1, 31), [40, 42, "", 41, 14, "", 44, 40, *[""] * 22])]
+check("a month is its middle clear night, whatever one foggy night says", c.flare_months(nights, D(2026, 12, 3)) == [["2026-11-01", 40, 6]])
+check("a month with a night still to come waits for it", c.flare_months(nights[:-1], D(2026, 12, 12)) == [])
+check("a night that never came is given up", c.flare_months(nights[:-1], D(2026, 12, 13)) == [["2026-11-01", 40, 6]])
+check("a month with too few clear nights has no line", c.flare_months([{**n, "places": ""} if i > 4 else n for i, n in enumerate(nights)], D(2026, 12, 13)) == [])
+real, c.flares = c.flares, lambda day: ("", 31, 4, 9)
+check("a cloudy night is on file without a number", c.update_flares(dt.datetime(2026, 12, 26, 10, 20, tzinfo=dt.timezone.utc)) == 0 and c.rows("flares")[-1] == {"day": "2026-12-25", "places": "", "clear_pct": "31", "fire_pixels": "4", "megawatts": "9"})
+c.flares = lambda day: (None, 12, 0, 0)
+check("a night still being posted has no line", c.update("flares", dt.datetime(2026, 12, 27, 10, 20, tzinfo=dt.timezone.utc)) == 0 and c.rows("flares")[-1]["day"] == "2026-12-25")
+c.flares = real
+
+for name in ("bolt", "hum", "london", "london-looks", "meteors", "hormuz", "flares"):
     c.HERE = os.path.dirname(os.path.abspath(c.__file__))
     got = c.rows(name)
     keys = [r[c.HEADS[name][0]] for r in got]
