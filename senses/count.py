@@ -575,7 +575,8 @@ def meteors(day: dt.date):
 
 
 # --------------------------------------------------------------------------------------------------------------- ships
-#: The Sentinel-1 radar satellites pass over the Strait of Hormuz every few days on three paths. Radar sees a steel ship
+#: The Sentinel-1 radar satellites pass over the Strait of Hormuz every few days. Three of their paths see all of the
+#: water counted here; a fourth, 130, sees only the west and is left out. Radar sees a steel ship
 #: at night, through cloud, and whether or not the ship says where it is. Microsoft keeps a public copy of the pictures.
 PASSES = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
 PASS_KEY = "https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-1-grd"
@@ -586,8 +587,8 @@ STRAIT = (56.05, 26.05, 56.95, 26.85)
 STEP = (0.0002, 0.00018)
 #: How far a ship must stand above the sea around it, in each of the radar's two channels.
 SHIP_OVER_SEA = (3.0, 2.0)
-#: Pixels of 20 metres that shine. 25 is a large ship. Over 400 is no ship: the largest cover about 60, and up to 200
-#: with their glare. A pass with one that wide is a storm on the water, and is left out.
+#: Pixels of 20 metres that shine. 25 is a large ship. Over 400 is no ship: the widest on file
+#: is 280, glare included. A pass with one that wide is a storm on the water, and is left out.
 LARGE_SHIP = 25
 NO_SHIP = 400
 #: The share of that water a pass must have seen.
@@ -666,6 +667,12 @@ def strait_water() -> np.ndarray:
     return np.array(Image.open(os.path.join(HERE, "hormuz-water.png")).convert("L")) > 0
 
 
+def add_ship(found, ship):
+    """The same ship can be in the overlap of two parts, cut by the edge of one. The larger sighting is kept."""
+    same = [o for o in found if abs(ship[0] - o[0]) < 0.002 and abs(ship[1] - o[1]) < 0.002]
+    return [o for o in found if o not in same] + [max([*same, ship], key=lambda o: o[2])]
+
+
 def ships_in(parts, key: str, water: np.ndarray, seen_only: bool = False):
     """Every bright thing on the strait's water in one pass, and the share of the water the pass saw. seen_only: the water
     it saw, for hormuz_water.py."""
@@ -692,9 +699,7 @@ def ships_in(parts, key: str, water: np.ndarray, seen_only: bool = False):
         seen[y[sea], x[sea]] = True
         for r, c, area in [] if seen_only else bright(cross, same, sea):
             here = (lat[r, c], lon[r, c])
-            # The same ship can be in the overlap of two parts.
-            if not any(abs(here[0] - o[0]) < 0.002 and abs(here[1] - o[1]) < 0.002 for o in found):
-                found.append((*here, area))
+            found = add_ship(found, (*here, area))
     whole = ndimage.binary_closing(seen, iterations=2)
     if seen_only:
         return whole & water
@@ -732,20 +737,22 @@ def pass_line(at: str, path: int, satellite: str, found, seen: float):
 
 
 def hormuz(first: dt.date, last: dt.date, have=frozenset()):
-    """The lines of the passes between two days that are not on file."""
+    """Each line of the passes between two days that are not on file, or the error that kept one from being counted."""
     import json
 
-    water, out = strait_water(), []
+    water = strait_water()
     for at, path, satellite, parts in passes(first, last):
         if at in have:
             continue
-        key = json.loads(get(PASS_KEY)[0])["token"]
-        found, seen = ships_in(parts, key, water)
+        try:
+            found, seen = ships_in(parts, json.loads(get(PASS_KEY)[0])["token"], water)
+        except Exception as e:
+            yield RuntimeError(f"pass {at} could not be read: {e}")
+            continue
         line = pass_line(at, path, satellite, found, seen)
         print("hormuz", at, path, satellite, "large", line and line[1], "of", len(found), "seen", round(seen, 3), file=sys.stderr)
         if line:
-            out.append(line)
-    return out
+            yield line
 
 
 def hormuz_months(lines, today: dt.date):
@@ -911,12 +918,21 @@ def update_hormuz(now: dt.datetime) -> int:
     """Adds the passes of the last three weeks that are not on file, then the months that are over."""
     try:
         last = now.date() - PASS_WAIT_DAYS * DAY
-        save("hormuz", hormuz(max(HORMUZ_SINCE, last - 21 * DAY), last, {r["pass"] for r in rows("hormuz")}))
+        broken = 0
+        # Saved one by one: a picture that cannot be read costs its own pass and no other.
+        for line in hormuz(max(HORMUZ_SINCE, last - 21 * DAY), last, {r["pass"] for r in rows("hormuz")}):
+            if isinstance(line, Exception):
+                print(f"::warning::hormuz: {line}")
+                broken += 1
+            else:
+                save("hormuz", [line])
         newest = max((r["pass"][:10] for r in rows("hormuz")), default="")
         if newest < (last - 10 * DAY).isoformat():
             print(f"::error::no radar pass over the strait since {newest}")
             return 1
-        return close_months("hormuz-months", hormuz_months(rows("hormuz"), now.date()), now)
+        # A month with a pass still to be read waits, unless that pass has been out of reach for three weeks.
+        months = [] if broken else hormuz_months(rows("hormuz"), now.date())
+        return close_months("hormuz-months", months, now) + broken
     except Exception as e:
         print(f"::warning::hormuz: {e}")
         return 1
@@ -962,8 +978,27 @@ def same_count(name: str, line, value, parts) -> bool:
     return [str(value), *map(str, parts)] == [line[h] for h in head[1:]]
 
 
+def check_hormuz(now: dt.datetime) -> int:
+    """Counts the newest pass at least eight days old again. A ship at the cutoff can fall either side on another machine."""
+    old = [r for r in rows("hormuz") if r["pass"][:10] <= (now.date() - 8 * DAY).isoformat()]
+    if not old:
+        return 0
+    line = old[-1]
+    day = dt.date.fromisoformat(line["pass"][:10])
+    again = next((r for r in hormuz(day, day) if isinstance(r, Exception) or r[0] == line["pass"]), None)
+    if again is None or isinstance(again, Exception):
+        print(f"::warning::hormuz {line['pass']} could not be counted again: {again}")
+        return 1
+    was, now_says = line["large_ships"], str(again[1])
+    same = was == now_says if "" in (was, now_says) else abs(int(was) - int(now_says)) <= 1
+    print("hormuz", line["pass"], "counts the same again:" if same else "::error::no longer matches its line:", was, now_says)
+    return 0 if same else 1
+
+
 def check(name: str, now: dt.datetime) -> int:
     """Counts the day a week before the newest again, from the source. 1 when it no longer matches its line."""
+    if name == "hormuz":
+        return check_hormuz(now)
     if name in MAY_STOP:
         # The newest line at least a week old, however long the source has been quiet.
         old = [r["day"] for r in rows(name) if r["day"] <= (now.date() - 8 * DAY).isoformat() and r["times_background"]]
@@ -1012,8 +1047,12 @@ def main(argv) -> int:
     if argv[:1] == ["passes"] and len(argv) == 4:
         # The passes between two days into a file of their own, for a first count: first day, last day, file.
         with open(argv[3], "w", newline="") as f:
-            csv.writer(f, lineterminator="\n").writerows(hormuz(dt.date.fromisoformat(argv[1]), dt.date.fromisoformat(argv[2])))
-        return 0
+            lines = list(hormuz(dt.date.fromisoformat(argv[1]), dt.date.fromisoformat(argv[2])))
+            broken = [e for e in lines if isinstance(e, Exception)]
+            csv.writer(f, lineterminator="\n").writerows(r for r in lines if not isinstance(r, Exception))
+        for e in broken:
+            print(f"::error::{e}")
+        return 1 if broken else 0
     if argv[:1] == ["days"] and len(argv) == 5:
         # A stretch of past days into a file of their own, for a first count: name, first day, last day, file.
         name, day, last = argv[1], dt.date.fromisoformat(argv[2]), dt.date.fromisoformat(argv[3])

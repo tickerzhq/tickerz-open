@@ -1,7 +1,7 @@
 """Makes hormuz-water.png, the water count.py counts ships on: python senses/hormuz_water.py
 
-Water in ESA WorldCover 2021 (CC BY 4.0), at least 500 metres from any land, that two passes of each of the radar
-satellites' three paths all saw. Run once, on December 26 2026. It is kept so anyone can make the map again.
+Water in ESA WorldCover 2021 (CC BY 4.0), at least 500 metres from any land, that two passes on each of the three
+paths count.py uses all saw. Run once, on December 26 2026. It is kept so anyone can make the map again.
 """
 import json
 import os
@@ -30,7 +30,9 @@ def main() -> None:
         kind = v.read(1)
     # 80 is permanent water and 0 is open sea with no class.
     water = ndimage.binary_opening((kind == 80) | (kind == 0), iterations=2)
-    water = ndimage.binary_erosion(water, iterations=25, border_value=1)
+    # In metres, in a straight line: a degree of longitude is shorter than one of latitude.
+    metres = (c.STEP[1] * 110_800, c.STEP[0] * 99_700)
+    water = ndimage.distance_transform_edt(water, sampling=metres) >= 500
     shared = water.copy()
     paths = set()
     for day in SEEN_BY:

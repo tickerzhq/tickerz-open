@@ -250,6 +250,14 @@ check("a pass's line is its large ships", c.pass_line("2026-03-01T02:06Z", 93, "
 check("a pass with something wider than any ship has no number", c.pass_line("2026-05-30T02:14Z", 166, "1d", [*one, (26.4, 56.5, 1963)], 1.0)[1] == "")
 check("a pass that missed part of the water has no line", c.pass_line("2026-03-01T02:06Z", 93, "1c", one, 0.9) is None)
 lines = [{"pass": f"2026-11-{d:02}T02:06Z", "large_ships": str(n)} for d, n in zip(range(1, 10), [2, 3, 1, 2, "", 4, 2, 3, 2])]
+check("a ship cut by the edge of one part keeps its whole size from the other", c.add_ship([(26.5, 56.5, 12)], (26.5005, 56.5005, 36)) == [(26.5005, 56.5005, 36)] and c.add_ship([(26.5, 56.5, 36)], (26.5005, 56.5005, 12)) == [(26.5, 56.5, 36)])
+check("two ships apart stay two", len(c.add_ship([(26.5, 56.5, 12)], (26.51, 56.5, 36))) == 2)
+kept = [["2026-12-20T02:06Z", 2, 93, "1c", 30], RuntimeError("bad picture"), ["2026-12-22T02:06Z", 3, 93, "1c", 30]]
+real, c.hormuz = c.hormuz, lambda *a: iter(kept)
+check("a picture that cannot be read fails the run and costs no other pass", c.update_hormuz(dt.datetime(2026, 12, 26, 3, tzinfo=dt.timezone.utc)) == 1 and [r["large_ships"] for r in c.rows("hormuz")] == ["2", "3"])
+c.hormuz = lambda *a: iter([["2026-12-20T02:06Z", 5, 93, "1c", 30]])
+check("a pass counted again that moved is an error", c.check_hormuz(dt.datetime(2026, 12, 29, 3, tzinfo=dt.timezone.utc)) == 1)
+c.hormuz = real
 check("a month is the average of its passes, storms left out", c.hormuz_months(lines, D(2026, 12, 6)) == [["2026-11-01", "2.4", 8]])
 check("a month waits five days", c.hormuz_months(lines, D(2026, 12, 5)) == [])
 check("a month with too few passes has no line", c.hormuz_months(lines[:7], D(2026, 12, 9)) == [])
