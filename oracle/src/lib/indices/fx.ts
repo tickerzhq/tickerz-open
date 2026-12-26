@@ -5,7 +5,7 @@
  * rule and why each other venue was left out are in docs/Source Contracts Fringe Indexes 2026-11-12.md (the tenth
  * batch).
  *
- * The rule, version 1, for UTC day D and one currency:
+ * The rule, version 2, for UTC day D and one currency:
  *   1. Every Uniswap v3 style Swap event of each listed pool in the blocks whose timestamps fall in D.
  *   2. Each swap gives its dollar leg (the stablecoin side, USDC or USDT taken as one dollar) and the pool's mid price
  *      after it (sqrtPriceX96 in the event), in local currency per dollar. A swap under FX_MIN_SWAP_USD is left out,
@@ -16,9 +16,17 @@
  *      or by execution, moves by about half the push for the fees alone (the verifier's finding, Dec 7 2026). Holding
  *      the price away for hours means trading against everyone who arbitrages it back. The mid price also leaves out
  *      the pool fee, so a one-way day does not tilt the number.
+ *      A pool whose price at the end of any block is more than FX_MAX_SWING times the median of its own day, or under
+ *      the median divided by it, has no price that day (version 2, Dec 26 2026).
  *   4. Across pools: the dollar-weighted median of the pool prices; a pool more than FX_MAX_GAP from it is left out.
  *   5. The fix is the dollar-weighted mean of the pools left in, if they traded at least `minUsd` dollars in at least
  *      `minSwaps` swaps. A thinner day has no fix: it is never carried forward or filled in.
+ *
+ * Why version 2. On Dec 25 2026 one sale of 50,000,000 cNGN took nearly every dollar out of the one pool $NAIRA reads.
+ * A Uniswap v3 pool with one side empty has a price near the end of its range: 302 trillion naira per dollar, in force
+ * for 23 blocks. Version 1 averaged those blocks with the rest and published 80,782,100,293.48. Step 4 could not catch
+ * it, as one pool is its own median. With several pools, one that carries half the dollars or more is the median too,
+ * and the good pools are the ones left out. fxIndices.test.ts runs that day's swaps.
  *
  * Chain data is final once the day is FX_SETTLE_SECONDS behind the chain head, so a day is read once and never revised.
  * Nothing here writes. Every parser fails closed: an answer that does not look like the one the rule describes throws.
@@ -52,6 +60,12 @@ export const FX_RPC: Record<FxChain, { urls: readonly string[]; maxRange: number
 export const SWAP_TOPIC = "0xc42079f94a6350d7e6235f29174924f928cc2ac818eb64fed8004e115fbcca67";
 /** A pool more than this far from the cross-pool median is left out of the day. */
 export const FX_MAX_GAP = 0.02;
+/**
+ * How far a pool's price at the end of a block may go from its own median of the day, as a multiple either way, before
+ * the pool has no price that day. Read again on Dec 26 2026, the $NAIRA pool
+ * stayed within 1.04 on every other day since Nov 1, and the $REAIS pools on every day since Nov 17.
+ */
+export const FX_MAX_SWING = 1.5;
 /** A day is read only once the chain head is this far past its end. */
 export const FX_SETTLE_SECONDS = 1_800;
 /** Until this hour UTC, a missing yesterday is read on every run: the daily seal is stamped after 12:00 UTC. */
@@ -175,7 +189,8 @@ export type FxPoolDay = { address: string; usd: number; swaps: number; price: nu
  * One pool's day from its swaps of at least FX_MIN_SWAP_USD, in blocks [.., lastBlock]: the swaps that meet the floor,
  * the dollars traded counted as each block's net flow (so a round trip inside one block adds nothing, to the floor or
  * to the pool's weight among pools; Codex's finding on #1543), and the mid price weighted by blocks from the first such
- * swap to lastBlock. Within a block only its last swap's price counts. A pool with no such swap has no price.
+ * swap to lastBlock. Within a block only its last swap's price counts. A pool with no such swap has no price, and nor
+ * has one whose price in force was ever more than FX_MAX_SWING from its median over the same blocks: it was drained.
  */
 export function poolDay(address: string, swaps: readonly FxPlacedSwap[], lastBlock: number): FxPoolDay {
   const kept = swaps.filter((s) => s.usd >= FX_MIN_SWAP_USD && s.local > 0).sort((a, b) => a.block - b.block || a.index - b.index);
@@ -186,21 +201,26 @@ export function poolDay(address: string, swaps: readonly FxPlacedSwap[], lastBlo
   if (kept.some((s) => s.block > lastBlock)) return fail("fx_swap_after_day");
   // The price in force from each block that has a swap to the next one, then to the day's last block.
   let weighted = 0;
+  const inForce: { price: number; weight: number }[] = [];
   for (let i = 0; i < kept.length; i++) {
     if (i + 1 < kept.length && must(kept[i + 1]).block === must(kept[i]).block) continue;
     const next = kept.slice(i + 1).find((s) => s.block > must(kept[i]).block)?.block ?? lastBlock + 1;
-    weighted += must(kept[i]).price * (next - must(kept[i]).block);
+    const blocks = next - must(kept[i]).block;
+    weighted += must(kept[i]).price * blocks;
+    inForce.push({ price: must(kept[i]).price, weight: blocks });
   }
+  const usual = weightedMedian(inForce);
+  if (inForce.some((p) => p.price > usual * FX_MAX_SWING || p.price < usual / FX_MAX_SWING)) return { address, usd, swaps: kept.length, price: null };
   return { address, usd, swaps: kept.length, price: weighted / (lastBlock + 1 - must(kept[0]).block) };
 }
 
-/** The dollar-weighted median of pool prices: the lowest price at which half the dollars are at or below it. */
-export function weightedMedian(points: readonly { price: number; usd: number }[]): number {
+/** The weighted median of prices, by dollars across pools and by blocks within one: the lowest price at which half the weight is at or below it. */
+export function weightedMedian(points: readonly { price: number; weight: number }[]): number {
   const sorted = [...points].sort((a, b) => a.price - b.price);
-  const total = sorted.reduce((s, p) => s + p.usd, 0);
+  const total = sorted.reduce((s, p) => s + p.weight, 0);
   let run = 0;
   for (const p of sorted) {
-    run += p.usd;
+    run += p.weight;
     if (run >= total / 2) return p.price;
   }
   return fail("fx_no_pools");
@@ -208,11 +228,11 @@ export function weightedMedian(points: readonly { price: number; usd: number }[]
 
 export type FxFix = { value: number | null; usd: number; swaps: number; kept: string[]; left: string[] };
 
-/** The day's fix from its pools (steps 4 and 5 of the rule). value is null on a day too thin to fix. */
+/** The day's fix from its pools (steps 4 and 5 of the rule). value is null on a day too thin to fix, or with no pool that has a price. */
 export function fixFromPools(pools: readonly FxPoolDay[], rule: Pick<FxRule, "minUsd" | "minSwaps">): FxFix {
   const traded = pools.filter((p): p is FxPoolDay & { price: number } => p.price != null && p.usd > 0);
   if (!traded.length) return { value: null, usd: 0, swaps: 0, kept: [], left: pools.map((p) => p.address) };
-  const median = weightedMedian(traded);
+  const median = weightedMedian(traded.map((p) => ({ price: p.price, weight: p.usd })));
   const kept = traded.filter((p) => Math.abs(p.price / median - 1) <= FX_MAX_GAP);
   const usd = kept.reduce((s, p) => s + p.usd, 0);
   const swaps = kept.reduce((s, p) => s + p.swaps, 0);

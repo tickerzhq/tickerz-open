@@ -295,10 +295,11 @@ export const GOINGCONCERN_DOUBT_PHRASES = ["conditions raise substantial doubt",
 export const GOINGCONCERN_NOT_PHRASES = ["has been alleviated", "have been alleviated", "was alleviated", "were alleviated", "alleviated the substantial doubt", "alleviated substantial doubt", "no longer exists", "no substantial doubt", "not raise substantial doubt", "no longer raise substantial doubt", "substantial doubt does not exist", "substantial doubt did not exist"];
 
 /**
- * The stablecoin FX batch's shared rule (fx.ts), version 1 from Dec 7 2026. A change to a pool list, a floor or the outlier
- * gap is a new version, never an edit of this one.
+ * The stablecoin FX batch's shared rule (fx.ts): version 1 from Dec 7 2026, version 2 from Dec 26 2026, which leaves
+ * out a pool whose price broke during the day. A change to a pool list, a floor, the outlier gap or the swing is a new
+ * version, never an edit of this one; the words of version 1 are in oracle/rules.ts RULE_CORRECTIONS.
  */
-export const FX_RULE_VERSION = `${RULEBOOK_VERSION}, stablecoin FX rule v1 from 2026-12-07`;
+export const FX_RULE_VERSION = `${RULEBOOK_VERSION}, stablecoin FX rule v2 from 2026-12-26`;
 /** $NAIRA reads one pool: no other public pool trades cNGN against a dollar stablecoin in size (checked Dec 7 2026). */
 export const NAIRA_POOLS: readonly FxPool[] = [
   // Celo, Uniswap v3, 0.01% fee. token0 USDT (6 decimals), token1 cNGN (6).
@@ -470,6 +471,11 @@ export type IndexDef = {
    * a fees or claims file may need it later.
    */
   guard?: number;
+  /**
+   * How far past every number on file a new one may go before it is held for review, as a multiple either way
+   * (integrity.ts farFlag). Absent: FAR_TIMES. Set lower for an exchange rate, where half as much again in a day is news.
+   */
+  farTimes?: number;
   /** Counts harm to people: violent crime, or deaths. Published, never called. */
   harm?: true;
   /**
@@ -5240,7 +5246,7 @@ export const INDICES: IndexDef[] = [
     ticker: "NAIRA",
     slug: "naira",
     name: "Naira per dollar on chain",
-    counts: "How many naira one US dollar bought on chain in the UTC day: the price of the cNGN / USDT pool on Celo, averaged over the day's blocks from its first swap. USDT is taken as one dollar and cNGN as one naira. Swaps under a dollar are left out. A day with less than $5,000 traded or fewer than 20 swaps has no fix. Counted from November 2026.",
+    counts: "How many naira one US dollar bought on chain in the UTC day: the price of the cNGN / USDT pool on Celo, averaged over the day's blocks from its first swap. USDT is taken as one dollar and cNGN as one naira. Swaps under a dollar are left out. A day with less than $5,000 traded or fewer than 20 swaps has no fix. Nor has a day when the pool's price goes above one and a half times its median for the day or below two thirds of it. Counted from November 2026.",
     why: "Naira move between people and businesses on stablecoin rails at a rate that can differ from the official one.",
     constituents: NAIRA_POOLS.map((p) => p.pair),
     unit: ["naira per dollar", "naira per dollar"],
@@ -5254,6 +5260,7 @@ export const INDICES: IndexDef[] = [
     },
     fetch: { kind: "evm_fx_fix", currency: "NGN", from: FX_FROM, pools: NAIRA_POOLS, minUsd: 5_000, minSwaps: 20, decimals: 2 },
     cadence: FX_CADENCE,
+    farTimes: 1.5,
     step: 1,
     baseline: "daily",
     trailingPartial: 0,
@@ -5274,7 +5281,7 @@ export const INDICES: IndexDef[] = [
     ticker: "REAIS",
     slug: "reais",
     name: "Reais per dollar on chain",
-    counts: "How many Brazilian reais one US dollar bought on chain in the UTC day, counted by Tickerz from the Swap events of three public pools: BRLA / USDC and BRZ / USDT0 on Polygon and BRLA / USDT on Celo. Each pool's price is averaged over the day's blocks from its first swap; a pool more than 2% from the pools' median, weighted by dollars traded, is left out; the fix is the mean of the rest weighted by dollars traded, each block counting its net flow. USDC and USDT are taken as one dollar, BRLA and BRZ as one real. Swaps under a dollar are left out. A day with less than $5,000 traded or fewer than 20 swaps has no fix. Counted from November 2026.",
+    counts: "How many Brazilian reais one US dollar bought on chain in the UTC day, counted by Tickerz from the Swap events of three public pools: BRLA / USDC and BRZ / USDT0 on Polygon and BRLA / USDT on Celo. Each pool's price is averaged over the day's blocks from its first swap; a pool whose price goes above one and a half times its median for the day, or below two thirds of it, is left out. So is a pool more than 2% from the median of the rest, weighted by dollars traded. The fix is the mean of the rest weighted by dollars traded, each block counting its net flow. USDC and USDT are taken as one dollar, BRLA and BRZ as one real. Swaps under a dollar are left out. A day with less than $5,000 traded or fewer than 20 swaps has no fix. Counted from November 2026.",
     why: "Two Brazilian issuers' real tokens trade against dollar stablecoins every day, weekends included, when the official market is shut.",
     constituents: REAIS_POOLS.map((p) => p.pair),
     unit: ["reais per dollar", "reais per dollar"],
@@ -5288,6 +5295,7 @@ export const INDICES: IndexDef[] = [
     },
     fetch: { kind: "evm_fx_fix", currency: "BRL", from: FX_FROM, pools: REAIS_POOLS, minUsd: 5_000, minSwaps: 20, decimals: 4 },
     cadence: FX_CADENCE,
+    farTimes: 1.5,
     step: 1,
     baseline: "daily",
     trailingPartial: 0,
@@ -5298,7 +5306,7 @@ export const INDICES: IndexDef[] = [
     settlement: {
       grade: "display",
       why: "Counted from the chain by Tickerz with no third party in the path, across two issuers' tokens and two chains, so one pool cannot set the day alone, and a venue can count the same swaps itself. Shown, not settled on, while the record is weeks long.",
-      manipulation: "Moderate. Each block counts at the price it ends on, so a push swapped back inside one block counts for nothing. Moving the day means holding the price of the busiest pool away from the market for hours against everyone who arbitrages it back, and a pool pushed more than 2% from the others is left out.",
+      manipulation: "Moderate. Each block counts at the price it ends on, so a push swapped back inside one block counts for nothing. Moving the day means holding the price of the busiest pool away from the market for hours against everyone who arbitrages it back, and a pool pushed more than 2% from the others, or drained on one side, is left out.",
       fallback: FX_FALLBACK,
       precision: "Reais per US dollar to four decimals, half away from zero, from each pool's price averaged over blocks, the pools weighted by dollars traded.",
       version: FX_RULE_VERSION,
@@ -5733,9 +5741,31 @@ export function startOf(ticker: string): string | null {
   return f && "from" in f && f.from ? f.from : null;
 }
 
-/** Whether an index still counts a period: true for a key that is not a live index (a companion, a retired one). */
+/**
+ * Numbers Tickerz published and took back because they were wrong, with nothing right to put in their place. The row
+ * stays in index_levels as it was recorded, and nothing reads it: countsPeriod is false for it, so no page, score,
+ * series, forecast, call or signed report uses the number, and the cron never writes over it (store.ts). The number
+ * itself is kept here, and /api/indices/{ticker} serves this list as `withdrawn`. A number that can be counted again is
+ * corrected instead (oracle/rules.ts RULE_CORRECTIONS). Lines are added, never edited or removed.
+ */
+export type Withdrawn = { ticker: string; period: string; value: number; recorded_at: string; withdrawn: string; why: string };
+export const WITHDRAWN: readonly Withdrawn[] = [
+  {
+    ticker: "NAIRA",
+    period: "2026-12-25",
+    value: 80782100293.48,
+    recorded_at: "2026-12-26T00:40:30.278Z",
+    withdrawn: "2026-12-26",
+    why: "One sale took nearly every dollar out of the one pool the index reads. For 23 blocks the pool's price was hundreds of trillions of naira per dollar. The day has no fix.",
+  },
+];
+export const withdrawnOf = (ticker: string): Withdrawn[] => WITHDRAWN.filter((w) => w.ticker === ticker);
+const WITHDRAWN_KEYS: ReadonlySet<string> = new Set(WITHDRAWN.map((w) => `${w.ticker}:${w.period}`));
+
+/** Whether an index still counts a period: not one withdrawn, and true for a key that is not a live index (a companion, a retired one). */
 const starts = new Map<string, string | null>();
 export function countsPeriod(ticker: string, period: string): boolean {
+  if (WITHDRAWN_KEYS.has(`${ticker}:${period}`)) return false;
   // Asked for every row of the board, so each index is looked up once.
   if (!starts.has(ticker)) starts.set(ticker, startOf(ticker));
   const start = starts.get(ticker) ?? null;

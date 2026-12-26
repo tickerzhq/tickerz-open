@@ -7,7 +7,9 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { indexByTicker } from "../oracle/src/lib/indices/registry";
+import { gunzipSync } from "node:zlib";
+import { poolDay, parseSwap } from "../oracle/src/lib/indices/fx";
+import { NAIRA_POOLS, countsPeriod, indexByTicker } from "../oracle/src/lib/indices/registry";
 import { readPeriod } from "../oracle/src/lib/oracle/recount";
 
 declare global {
@@ -67,6 +69,16 @@ const laterFetch = (async (_url: string, init?: RequestInit) => {
 const old = await readPeriod(def, "2026-12-06", { now: LATER, fetchImpl: laterFetch });
 assert.equal(old.error, undefined);
 assert.equal(old.value, 1460.27, "the same fix, recounted 60 days later");
+passed++;
+
+// Dec 25 2026: a sale took nearly every dollar out of the pool. Rule version 2 gives the pool no price, so the day has no fix.
+const drained = JSON.parse(gunzipSync(readFileSync(new URL("./fixtures/fx-naira-2026-12-25.json.gz", import.meta.url))).toString("utf8")) as { endBlock: number; logs: (Log & { logIndex: string })[] };
+const pool = NAIRA_POOLS[0];
+assert.ok(pool);
+const swaps = drained.logs.map((l) => ({ ...parseSwap(l.data, pool), block: Number.parseInt(l.blockNumber, 16), index: Number.parseInt(l.logIndex, 16) }));
+assert.equal(swaps.length, 160);
+assert.equal(poolDay(pool.address, swaps, drained.endBlock - 1).price, null, "a drained pool has no price");
+assert.equal(countsPeriod("NAIRA", "2026-12-25"), false, "the number published for that day is withdrawn");
 passed++;
 
 console.log(`${passed} passed`);
