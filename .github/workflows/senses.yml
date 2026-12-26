@@ -105,13 +105,13 @@ jobs:
         if: steps.hour.outputs.early == 'yes'
         timeout-minutes: 25
         continue-on-error: true
-        run: mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update rover meteors snow whale
+        run: mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update rover snow whale meteors
       - name: Count a day again
         id: again
         if: steps.hour.outputs.early == 'yes'
         timeout-minutes: 8
         continue-on-error: true
-        run: SENSES_CACHE=~/senses-model python senses/count.py check meteors snow whale
+        run: SENSES_CACHE=~/senses-model python senses/count.py check snow whale meteors
       - if: steps.hour.outputs.early == 'yes'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

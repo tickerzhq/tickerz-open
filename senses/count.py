@@ -22,6 +22,7 @@ import datetime as dt
 import functools
 import hashlib
 import io
+import math
 import os
 import re
 import sys
@@ -45,7 +46,7 @@ HEADS = {
     "whale": ["day", "times_background", "minutes"],
     "whale-months": ["day", "times_background", "days"],
     "rover-months": ["day", "metres", "drives"],
-    "meteors": ["day", "meteors", "cameras"],
+    "meteors": ["day", "meteors", "cameras", "longest_quiet_minutes"],
 }
 
 
@@ -497,16 +498,22 @@ def rover_months(files, today: dt.date):
 
 
 # ------------------------------------------------------------------------------------------------------------- meteors
+#: The first, third and last column of the two header lines.
+METEOR_HEADS = [("Unique trajectory", "Beginning", "Participating"), ("identifier", "UTC Time", "stations")]
 SKY = "https://globalmeteornetwork.org/data/traj_summary_data/daily/"
-#: The network works out each night again for 14 days, as late cameras send theirs, and then leaves its file alone.
+#: The network works out each night again for 14 days, as late cameras send theirs. After that a file changes only when
+#: the network works its whole archive out again, as it did in October 2026.
 METEOR_SETTLES_DAYS = 14
+#: It is always night over some of the cameras. On the quietest days looked at in 2024 to 2026 the longest wait for a
+#: meteor was under two hours; on August 31 2024 the network was silent for 22. Longer than this is the network, not the sky.
+METEOR_MAX_QUIET_MINUTES = 240
 
 
 @functools.lru_cache(maxsize=4)
 def sky(name: str) -> str:
     """A file from the network, or its list for an empty name. A day shares a file with the next: volunteers pay for the
     server, so a stretch of days asks for each file once."""
-    return get(SKY + name, timeout=180)[0].decode()
+    return get(SKY + name, timeout=60)[0].decode()
 
 
 def sky_files(page: str, day: dt.date):
@@ -516,24 +523,26 @@ def sky_files(page: str, day: dt.date):
     names = {}
     for name, d, a, b in re.findall(r'href="(traj_summary_(\d{8})_solrange_(\d+)\.0-(\d+)\.0\.txt)"', page):
         names[name] = (dt.datetime.strptime(d, "%Y%m%d").date(), int(a) % 360, int(b) % 360)
-    near = sorted((d, a, b, n) for n, (d, a, b) in names.items() if day - 3 * DAY <= d <= day + 2 * DAY)
+    # Two on one date go in the order of the year. In March 359 comes before 0.
+    order = lambda f: (f[0], (f[1] + 180) % 360 if f[0].month == 3 else f[1])
+    near = sorted(((d, a, b, n) for n, (d, a, b) in names.items() if day - 3 * DAY <= d <= day + 2 * DAY), key=order)
     before = [f for f in near if f[0] < day][-1:]
     after = [f for f in near if f[0] > day][:1]
     chain = before + [f for f in near if f[0] == day] + after
-    # Two on one date can sit either side of 360, where the smaller number comes second.
-    if len(chain) == 4 and chain[1][1] != chain[0][2]:
-        chain[1], chain[2] = chain[2], chain[1]
     if not before or not after or any(x[2] != y[1] for x, y in zip(chain, chain[1:])):
         return None
     return [f[3] for f in chain[:-1]]
 
 
 def meteor_lines(name: str, text: str, day: dt.date):
-    """Each meteor's id and its cameras, for those that began on the UTC day."""
+    """Each meteor's id, the minute of the UTC day it began and its cameras, for those that began on the day."""
     made = re.search(r"Summary generated on (\d{4}-\d{2}-\d{2})", text)
     starts = dt.datetime.strptime(name[13:21], "%Y%m%d").date()
     if not made or dt.date.fromisoformat(made[1]) < starts + METEOR_SETTLES_DAYS * DAY:
         raise RuntimeError("a meteor file is not settled yet")
+    heads = [[c.strip(" #") for c in line.split(";")] for line in text.splitlines()[:8] if line.startswith("#") and ";" in line]
+    if [(h[0], h[2], h[-1]) for h in heads[:2]] != METEOR_HEADS or {len(h) for h in heads[:2]} != {86}:
+        raise RuntimeError("the meteor file's columns have moved")
     out = {}
     for line in text.splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
@@ -542,7 +551,8 @@ def meteor_lines(name: str, text: str, day: dt.date):
         if len(c) != 86 or not re.fullmatch(r"\d{4}-\d{2}-\d{2} [\d:.]+", c[2]):
             raise RuntimeError(f"a meteor line reads another way: {line[:60]}")
         if c[2][:10] == day.isoformat():
-            out[c[0]] = c[85].split(",")
+            hour, minute, second = c[2][11:].split(":")
+            out[c[0]] = (int(hour) * 60 + int(minute) + float(second) / 60, c[85].split(","))
     return out
 
 
@@ -550,13 +560,14 @@ def meteors(day: dt.date):
     """Meteors two or more of the network's cameras caught on a UTC day, and the cameras that caught one."""
     files = sky_files(sky(""), day)
     if not files:
-        return None, 0
+        return None, 0, 0
     seen = {}
     for f in files:
         seen.update(meteor_lines(f, sky(f), day))
-    if not seen:
-        raise RuntimeError(f"no meteor on {day}: the network was down, not the sky")
-    return len(seen), len({c for cs in seen.values() for c in cs})
+    at = [0.0, *sorted(minute for minute, _ in seen.values()), 1440.0]
+    quiet = math.ceil(max(b - a for a, b in zip(at, at[1:])))
+    cameras = len({c for _, cs in seen.values() for c in cs})
+    return (None if quiet > METEOR_MAX_QUIET_MINUTES else len(seen)), cameras, quiet
 
 
 # --------------------------------------------------------------------------------------------------------------- files
@@ -766,6 +777,15 @@ def check(name: str, now: dt.datetime) -> int:
     return 0 if same else 1
 
 
+def checked(name: str, now: dt.datetime) -> int:
+    """One source that cannot be read never costs the others their check."""
+    try:
+        return check(name, now)
+    except Exception as e:
+        print(f"::warning::{name} could not be counted again: {e}")
+        return 1
+
+
 def main(argv) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     if argv[:1] == ["update"]:
@@ -774,7 +794,7 @@ def main(argv) -> int:
         failed = (london_stopped(now) if "bolt" in argv else 0) + sum(late[n](now) if n in late else update(n, now) for n in argv[1:])
         return 1 if failed else 0
     if argv[:1] == ["check"]:
-        return 1 if sum(check(n, now) for n in argv[1:]) else 0
+        return 1 if sum(checked(n, now) for n in argv[1:]) else 0
     if argv[:1] == ["look"]:
         at = now.replace(minute=0, second=0, microsecond=0)
         if at.hour not in LOOK_HOURS or now.minute > LOOK_LAST_MINUTE:

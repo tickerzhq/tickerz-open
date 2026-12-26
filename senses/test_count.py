@@ -207,19 +207,28 @@ check("a day whose next file is not posted is not counted", c.sky_files(page, D(
 check("a day with a file missing beside it is not counted", c.sky_files(page.replace("20261208_solrange_256.0-257.0", "gone"), D(2026, 12, 8)) is None)
 skip = link("20260418", 28, 29) + link("20260419", 29, 30) + link("20260421", 30, 31)
 check("a date with no file of its own is in the one before", names(c.sky_files(skip, D(2026, 4, 20))) == ["20260419029"[:8] + "29."])
-two = link("20260319", 358, 359) + link("20260320", 0, 1) + link("20260320", 359, 360) + link("20260321", 1, 2)
+two = link("20260318", 357, 358) + link("20260322", 2, 3) + link("20260319", 358, 359) + link("20260320", 0, 1) + link("20260320", 359, 360) + link("20260321", 1, 2)
 check("two files on one date, either side of 360, are both read in order", [n[31:34] for n in c.sky_files(two, D(2026, 3, 20))] == ["358", "359", "0.0"])
+check("and so are the days on either side of it", [len(c.sky_files(two, D(2026, 3, d))) for d in (19, 21)] == [2, 2])
 row = lambda i, at, cams: ";".join([i, "0", at] + ["x"] * 82 + [cams])
 name = "traj_summary_20261207_solrange_255.0-256.0.txt"
-made = lambda d: f"# Summary generated on {d} 05:50:00.1+00:00 UTC\n# id; b\n\n"
+head = lambda first, third, last: "#  " + ";".join([first, "x", third] + ["x"] * 82 + [last]) + "\n"
+made = lambda d: f"# Summary generated on {d} 05:50:00.1+00:00 UTC\n\r\n" + head("Unique trajectory", "Beginning", "Participating") + head("identifier", "UTC Time", "stations") + "\n"
 text = made("2026-12-21") + row("a", "2026-12-07 23:59:59.9", "US0001,US0002") + "\n" + row("b", "2026-12-08 00:00:00.1", "US0001,US0003") + "\n"
-check("a meteor counts on the UTC day it began", c.meteor_lines(name, text, D(2026, 12, 8)) == {"b": ["US0001", "US0003"]})
-for what, bad in (("a file still being worked on", text.replace("2026-12-21", "2026-12-20")), ("a line with a column gone", text + "c;0;2026-12-08 00:00:01\n")):
+check("a meteor counts on the UTC day it began", c.meteor_lines(name, text, D(2026, 12, 8)) == {"b": (0.1 / 60, ["US0001", "US0003"])})
+for what, bad in (("a file still being worked on", text.replace("2026-12-21", "2026-12-20")), ("a line with a column gone", text + "c;0;2026-12-08 00:00:01\n"), ("a file whose columns changed places", text.replace("UTC Time", "Duration"))):
     try:
         c.meteor_lines(name, bad, D(2026, 12, 8))
         check(what + " is refused", False)
     except RuntimeError:
         check(what + " is refused", True)
+
+whole = made("2026-12-22") + "".join(row(str(h), f"2026-12-08 {h:02}:30:00.0", "US0001,US0002") + "\n" for h in range(24))
+real, c.sky = c.sky, lambda name: whole if name else page
+check("a day is its meteors, its cameras and its longest silence", c.meteors(D(2026, 12, 8)) == (24, 2, 60))
+whole = "".join(line + "\n" for line in whole.split("\n") if not any(f" {h:02}:30" in line for h in range(3, 8)))
+check("a day with a silence of over four hours is not counted", c.meteors(D(2026, 12, 8)) == (None, 2, 360))
+c.sky = real
 
 for name in ("bolt", "hum", "london", "london-looks", "meteors"):
     c.HERE = os.path.dirname(os.path.abspath(c.__file__))
