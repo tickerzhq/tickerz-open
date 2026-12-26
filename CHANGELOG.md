@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.6 says what its tools can do in your name
+
+- The README and the manifest say that `name_a_number` is the only tool that sends a request, and that no tool publishes, deletes, pays or changes access.
+
 ### Claude plugin 0.6.5 uses only the Tickerz server
 
 - The skills no longer tell Claude to run packages or scripts, call the API outside the plugin's server, or fetch files from other addresses. Recounts and signature checks you can run yourself are in `cookbook/` and the README.

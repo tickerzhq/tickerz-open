@@ -30,7 +30,15 @@ The plugin adds one remote server, `https://tickerz.com/mcp`, and six text skill
 - When Claude calls a Tickerz tool, the tool's arguments go to tickerz.com over HTTPS. No tool asks for a key or a password.
 - `check_draft` sends the text of a draft you ask Claude to check. Tickerz does not store or log it.
 - To count usage, Tickerz sends its analytics provider, PostHog, the tool, your client's name, whether the call worked, and the ticker, date or category it was about. It never sends the words of a question, a claim, a request or a draft.
-- `name_a_number` sends Tickerz a private request for a new index. The skills tell Claude to get your consent first. No other tool files anything.
+
+## What Claude can do in your name
+
+One tool on the server sends something to Tickerz for a person to act on. Every other tool only reads and answers.
+
+- `name_a_number` sends Tickerz a request to count a new number: what to count and, if you give them, a source link and a ticker. Your words are never published. Tickerz posts its own answer on a public page. The skills tell Claude to get your consent first.
+- `trading_floor` is a forecasting game with simulated money. The ranges you play are scored and returned, and nothing is stored.
+
+No tool publishes, posts, deletes, pays, buys, sells, places an order or changes anyone's access.
 
 ## Privacy
 
