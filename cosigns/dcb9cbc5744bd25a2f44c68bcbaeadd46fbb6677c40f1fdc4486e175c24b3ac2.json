@@ -1,0 +1,10 @@
+{
+  "report_hash": "dcb9cbc5744bd25a2f44c68bcbaeadd46fbb6677c40f1fdc4486e175c24b3ac2",
+  "ticker": "STRAIT",
+  "period": "2026-11-01",
+  "value": "31",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "KT21kHM9NrYhPGZwc5tY8HJjuXeN7NDLtCBEAhqc93duVTjZP5LY9BatFVG2z8S6MTj632QHXLdS8fTpR4km6Fr",
+  "how": "Copernicus Sentinel-1 radar, counted by Tickerz in tickerz-open, read again (senses_day)",
+  "at": "2026-12-26T16:53:47.602Z"
+}

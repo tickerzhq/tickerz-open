@@ -1,0 +1,10 @@
+{
+  "report_hash": "255d6997bf880d8b4b98b28b2cd435d45bbc2bcb661f63620041797224ec74c4",
+  "ticker": "SNOWED",
+  "period": "2026-12-25",
+  "value": "323",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "4d1vFgvmcEdXtkNupq54CtuYXCcvvYRGghBBvWrXgDrUroz4muuWum39XQPJkZNYdL3oJdWa58j45wHdBUEgtqE9",
+  "how": "US Geological Survey river cameras, counted by Tickerz in tickerz-open, read again (senses_day)",
+  "at": "2026-12-26T16:52:28.900Z"
+}

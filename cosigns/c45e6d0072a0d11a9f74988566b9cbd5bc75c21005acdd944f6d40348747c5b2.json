@@ -1,0 +1,10 @@
+{
+  "report_hash": "c45e6d0072a0d11a9f74988566b9cbd5bc75c21005acdd944f6d40348747c5b2",
+  "ticker": "BOLT",
+  "period": "2026-12-25",
+  "value": "1441194",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "2iKs8f9nhc661k8Fy3FaGLcMSQL7ooWsyMKgAe1DvWBa9VXY76aX2k7aLvdX1hYADss9YvZFjML64RvpR5oMhvUv",
+  "how": "NOAA, GOES-19 Geostationary Lightning Mapper, counted by Tickerz in tickerz-open, read again (senses_day)",
+  "at": "2026-12-26T16:52:27.508Z"
+}
