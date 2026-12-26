@@ -504,8 +504,8 @@ SKY = "https://globalmeteornetwork.org/data/traj_summary_data/daily/"
 #: The network works out each night again for 14 days, as late cameras send theirs. After that a file changes only when
 #: the network works its whole archive out again, as it did in October 2026.
 METEOR_SETTLES_DAYS = 14
-#: It is always night over some of the cameras. On the quietest days looked at in 2024 to 2026 the longest wait for a
-#: meteor was under two hours; on August 31 2024 the network was silent for 22. Longer than this is the network, not the sky.
+#: It is always night over some of the cameras. From 2024 to 2026 the longest wait on any day kept was 125 minutes;
+#: on August 31 2024 the network was silent for 22 hours. Longer than this is the network, not the sky.
 METEOR_MAX_QUIET_MINUTES = 240
 
 
