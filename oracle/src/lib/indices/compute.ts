@@ -14,6 +14,7 @@
  */
 import { dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class ComputeSourceError extends Error {
   constructor(message: string) {
@@ -153,7 +154,7 @@ export function parseDigitalOceanH100(html: string): number {
   }
   if (offers.length !== 1) return fail(offers.length ? "digitalocean_two_offers" : "digitalocean_no_offer");
   const spec = offers[0].priceSpecification as { price?: unknown; priceCurrency?: unknown; unitText?: unknown } | undefined;
-  if (!/H100/.test(String(offers[0].name ?? ""))) return fail("digitalocean_not_h100");
+  if (!/H100/.test(asText(offers[0].name))) return fail("digitalocean_not_h100");
   if (!spec || spec.priceCurrency !== "USD" || spec.unitText !== "GPU hour" || typeof spec.price !== "number") return fail("digitalocean_bad_price");
   return inRange(spec.price, "digitalocean_out_of_range");
 }

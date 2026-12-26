@@ -12,6 +12,7 @@
  */
 import { dayOf, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class WorldSourceError extends Error {
   constructor(message: string) {
@@ -44,7 +45,7 @@ function parseJson(text: string, code: string): unknown {
 
 /** A decimal string as the publisher wrote it, scaled to whole units and rounded to `decimals`. Never negative. */
 export function scaled(raw: unknown, scale: number, decimals: number, code: string): number {
-  const s = String(raw ?? "").trim();
+  const s = asText(raw).trim();
   if (!/^\d+(\.\d+)?$/.test(s)) return fail(`${code}_bad_value`);
   const f = 10 ** decimals;
   const v = Math.round(Number(s) * scale * f) / f;
@@ -77,7 +78,7 @@ export function parseFiscalMonths(b: unknown, f: Pick<FiscalMonth, "field" | "sc
   if (!Array.isArray(data)) return fail("fiscal_bad_shape");
   const out = new Map<string, number>();
   for (const r of data as Record<string, unknown>[]) {
-    const day = String(r.record_date ?? "");
+    const day = asText(r.record_date);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return fail("fiscal_bad_date");
     const m = monthOf(day);
     if (out.has(m)) return fail("fiscal_two_rows_in_a_month");
@@ -276,7 +277,7 @@ export function parseOnsMonths(b: unknown, cdid: string, decimals: number): Map<
   if (String(d.description.cdid ?? "").toUpperCase() !== cdid.toUpperCase()) return fail("ons_wrong_series");
   const out = new Map<string, number>();
   for (const r of d.months as Record<string, unknown>[]) {
-    const m = /^(\d{4}) ([A-Z]{3})$/.exec(String(r.date ?? ""));
+    const m = /^(\d{4}) ([A-Z]{3})$/.exec(asText(r.date));
     const k = m ? MONTH_ABBR.indexOf(m[2]) : -1;
     if (!m || k < 0) return fail("ons_bad_month");
     if (r.value === "" || r.value === null || r.value === undefined) continue;

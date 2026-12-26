@@ -20,6 +20,7 @@ import * as coreCpi from "../../data/typeshi/corecpi.count";
 import { NOT_FIRST } from "../firstPublished";
 import type { IndexDef } from "./registry";
 import type { Observation, Poster } from "./fetchers";
+import { asText } from "../asText";
 
 export const BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/";
 export const BLS_USER_AGENT = "tickerz-agent/indices";
@@ -163,16 +164,16 @@ export function parseBlsBody(text: string): Map<string, BlsPoint[]> {
     throw new Error("bls_bad_json");
   }
   const root = body as { status?: unknown; Results?: { series?: unknown } };
-  if (root?.status !== "REQUEST_SUCCEEDED") throw new Error(`bls_${String(root?.status ?? "no_status")}`);
+  if (root?.status !== "REQUEST_SUCCEEDED") throw new Error(`bls_${asText(root?.status, "no_status")}`);
   const series = root.Results?.series;
   if (!Array.isArray(series)) throw new Error("bls_no_series");
   const out = new Map<string, BlsPoint[]>();
   for (const s of series as { seriesID?: unknown; data?: unknown }[]) {
-    const id = String(s?.seriesID ?? "");
+    const id = asText(s?.seriesID);
     if (!id || !Array.isArray(s.data)) continue;
     const pts: BlsPoint[] = [];
     for (const row of s.data as { year?: unknown; period?: unknown; value?: unknown }[]) {
-      const period = blsPeriodKey(String(row?.year ?? ""), String(row?.period ?? ""));
+      const period = blsPeriodKey(asText(row?.year), asText(row?.period));
       const value = blsNumber(row?.value);
       if (!period || value == null) continue;
       pts.push({ period, value });

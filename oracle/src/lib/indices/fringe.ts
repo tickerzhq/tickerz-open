@@ -10,7 +10,8 @@
  */
 import { addDays, askPatiently, dayOf, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
-import { nextMonth, socrataCountUrl } from "./countIt";
+import { daysOfMonth, nextMonth, socrataCountUrl } from "./countIt";
+import { asText } from "../asText";
 
 class FringeSourceError extends Error {
   constructor(message: string) {
@@ -115,7 +116,7 @@ export function parseHibp(body: unknown): Map<string, number> {
   if (!Array.isArray(body) || !body.length) return fail("hibp_bad_shape");
   const out = new Map<string, number>();
   for (const b of body as Record<string, unknown>[]) {
-    const added = String(b.AddedDate ?? "");
+    const added = asText(b.AddedDate);
     const n = b.PwnCount;
     if (!/^\d{4}-\d{2}-\d{2}T/.test(added) || typeof n !== "number" || !Number.isFinite(n) || n < 0) return fail("hibp_bad_row");
     if (b.IsFabricated === true) continue;
@@ -153,7 +154,7 @@ export function parseKev(body: unknown): Map<string, number> {
   if (typeof b.count === "number" && b.count !== rows.length) fail("kev_count_mismatch");
   const out = new Map<string, number>();
   for (const v of rows) {
-    const d = String(v.dateAdded ?? "");
+    const d = asText(v.dateAdded);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return fail("kev_bad_row");
     const m = monthOf(d);
     out.set(m, (out.get(m) ?? 0) + 1);
@@ -187,8 +188,8 @@ export function parseCoe(records: Record<string, unknown>[], category: string): 
   const byMonth = new Map<string, Map<string, number>>();
   for (const r of records) {
     if (r.vehicle_class !== category) continue;
-    const m = String(r.month ?? "");
-    const bid = String(r.bidding_no ?? "");
+    const m = asText(r.month);
+    const bid = asText(r.bidding_no);
     const v = Number(r.premium);
     if (!/^\d{4}-\d{2}$/.test(m) || !/^[12]$/.test(bid) || !Number.isFinite(v) || v <= 0) return fail("coe_bad_row");
     const month = byMonth.get(m) ?? new Map<string, number>();
@@ -230,17 +231,29 @@ export async function readCoe(f: { category: string }, ctx: HumanCtx): Promise<O
  *
  * `except` leaves out the rows its `where` keeps that are dated before a day. New York renamed HEAT/HOT WATER in the fall
  * of 2026, and its earlier rows under the new name, all from August to October 2023, copy rows under the old name.
+ *
+ * `everyDay` is a daily file summed by month whose missing days are filled in later ($DESAL): one row a day for each of
+ * `values` in column `key`. A month counts only when every one of those days has exactly one row with a number. Until
+ * then the month stays open and the others still read.
+ *
+ * `updated` keeps the day the source last changed a month's rows (Socrata's :updated_at), for a licence that asks for it.
  */
-export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } };
+export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } };
 /** Months asked for again on every run, newest first: a city can post a late row into last month. */
 export const SOCRATA_REREAD_MONTHS = 2;
 
 /** Rows of date_trunc_ym(field) as m, count(*) as n, as a map of month to count. */
-export function parseSocrataMonths(body: unknown, summed = false, rows?: number): Map<string, number> {
+export function parseSocrataMonths(body: unknown, summed = false, rows?: number, aDay?: number): Map<string, number> {
   if (!Array.isArray(body)) return fail("socrata_bad_shape");
   const out = new Map<string, number>();
   for (const r of body as Record<string, unknown>[]) {
-    const m = String(r.m ?? "").slice(0, 10);
+    const m = asText(r.m).slice(0, 10);
+    // Every row, the rows with a number, and the distinct pairs of a day and a key must each be exact: a row twice beside a
+    // missing day or an empty one passes none of them all.
+    if (aDay !== undefined && /^\d{4}-\d{2}-01$/.test(m)) {
+      const whole = aDay * daysOfMonth(m).length;
+      if (Number(r.k) !== whole || Number(r.r) !== whole || Number(r.d) !== whole) continue;
+    }
     // A sum over only empty cells comes back null: that fails, it is never read as 0.
     const n = r.n === null || r.n === undefined || r.n === "" ? NaN : Number(r.n);
     const ok = summed ? Number.isFinite(n) && n >= 0 : Number.isInteger(n) && n >= 0;
@@ -251,6 +264,15 @@ export function parseSocrataMonths(body: unknown, summed = false, rows?: number)
     out.set(m, summed ? Math.round(n * 100) / 100 : n);
   }
   return out;
+}
+
+/** The day each month's rows last changed at the source, as yyyymmdd: max(:updated_at) as u. A month without one fails. */
+export function parseSocrataUpdated(body: unknown): Map<string, number> {
+  if (!Array.isArray(body)) return fail("socrata_bad_shape");
+  return new Map((body as Record<string, unknown>[]).map((r) => {
+    const day = /^(20\d{2})-(\d{2})-(\d{2})T/.exec(asText(r.u));
+    return day ? [asText(r.m).slice(0, 10), Number(day.slice(1, 4).join(""))] as const : fail("socrata_no_update_date");
+  }));
 }
 
 /** Most months one run asks for beyond the newest SOCRATA_REREAD_MONTHS. Chicago's 311 portal took 52 s on Nov 12 2026 for seven years of one service code; the index cron has 60 s in all. */
@@ -266,7 +288,7 @@ async function postedSince(s: SocrataCount, day: string, now: number, get: Gette
   const today = dayOf(now);
   const q = new URLSearchParams({ $select: s.dateField, $where: `${s.dateField} >= '${day}T00:00:00' AND ${s.dateField} < '${addDays(today, 1)}T00:00:00'`, $limit: "1" });
   const body = await json(get, `https://${s.domain}/resource/${s.dataset}.json?${q}`, "socrata", 25_000);
-  const row = Array.isArray(body) ? String((body[0] as Record<string, unknown> | undefined)?.[s.dateField] ?? "").slice(0, 10) : "";
+  const row = Array.isArray(body) ? asText((body[0] as Record<string, unknown> | undefined)?.[s.dateField]).slice(0, 10) : "";
   return row >= day && row <= today;
 }
 
@@ -304,18 +326,27 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   for (let m = readFrom; m < end; m = next(m)) ranges.push([m, next(m)]);
   if (f.recheck && f.recheck.from >= since && ctx.have.has(f.recheck.from)) ranges.push([f.recheck.from, f.recheck.before]);
   if (f.sources.some((s) => s.sum !== undefined && !/^[a-z0-9_]+$/.test(s.sum))) fail("socrata_bad_sum_field");
+  if (f.sources.some((s) => s.everyDay && (s.sum === undefined || !/^[a-z0-9_]+$/.test(s.everyDay.key)))) fail("socrata_bad_every_day");
+  const updated = new Map<string, number>();
   const per = await Promise.all(f.sources.map(async (s) => {
     const months = new Map<string, number>();
+    let waits = false;
     const patient: Getter = (url) => askPatiently(ctx.get, url, { tryMs: 25_000, budgetMs: 25_000 });
     const whole = s.monthly || ctx.have.has(newest) ? null : postedSince(s, end, ctx.now, patient);
     const [reaches, ...parts] = await Promise.all([whole, ...ranges.map(([a, b]) => {
       // A busy answer (Chicago's 503 for $POTHOLE at 17:40 UTC Dec 7 2026, under a second) is asked once more while the
       // 25 s still leaves room; a slow one keeps its whole 25 s, since a month of codes can take 10 s or more.
-      return json(patient, socrataCountUrl(s, "month", a, b), "socrata", 25_000).then((b) => parseSocrataMonths(b, !!s.sum, s.rows));
+      return json(patient, socrataCountUrl(s, "month", a, b), "socrata", 25_000).then((b) => {
+        if (s.updated) for (const [m, day] of parseSocrataUpdated(b)) updated.set(m, Math.max(day, updated.get(m) ?? 0));
+        if (s.everyDay) waits ||= (b as Record<string, unknown>[]).some((r) => asText(r.m).slice(0, 10) === newest && Number(r.s) === s.everyDay!.values.length);
+        return parseSocrataMonths(b, !!s.sum, s.rows, s.everyDay?.values.length);
+      });
     })]);
     for (const part of parts) for (const [m, n] of part) months.set(m, n);
     if (reaches === false) fail(`socrata_behind_${s.dataset}`);
-    if (!months.has(newest) && !(s.zeroMonths?.includes(newest.slice(5, 7)) && (reaches ?? (await postedSince(s, end, ctx.now, patient))))) fail(`socrata_behind_${s.dataset}`);
+    // A newest month still missing a day waits, and the months before it are still read. A file that stopped failed above;
+    // a month with none of one key's rows (a plant that stopped, or a renamed code) fails here.
+    if (!months.has(newest) && !waits && !(s.zeroMonths?.includes(newest.slice(5, 7)) && (reaches ?? (await postedSince(s, end, ctx.now, patient))))) fail(`socrata_behind_${s.dataset}`);
     return months;
   }));
   const out = new Map<string, number>();
@@ -326,7 +357,7 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
     out.set(m, per.reduce((sum, months) => sum + (months.get(m) ?? 0), 0));
   }
   if (!out.size) fail("socrata_empty");
-  return sortByPeriod(out);
+  return sortByPeriod(out).map((o) => (updated.has(o.period) ? { ...o, raw: updated.get(o.period) } : o));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -347,7 +378,7 @@ export function parseStatcanVector(body: unknown, vector: number): Map<string, n
   if (!first || first.status !== "SUCCESS" || !obj || obj.vectorId !== vector || !Array.isArray(obj.vectorDataPoint)) return fail("statcan_bad_shape");
   const out = new Map<string, number>();
   for (const p of obj.vectorDataPoint as Record<string, unknown>[]) {
-    const m = String(p.refPer ?? "");
+    const m = asText(p.refPer);
     if (!/^\d{4}-\d{2}-01$/.test(m)) return fail("statcan_bad_period");
     if (p.scalarFactorCode !== 3) return fail("statcan_bad_scale");
     if (STATCAN_SKIP.has(Number(p.statusCode)) || p.value === null) continue;
@@ -422,8 +453,8 @@ export function parseNySnap(body: unknown): Map<string, number> {
   if (!Array.isArray(body)) return fail("snap_bad_shape");
   const rows: { m: string; p: number; n: number }[] = [];
   for (const r of body as Record<string, unknown>[]) {
-    const y = String(r.year ?? "");
-    const mc = String(r.month_code ?? "");
+    const y = asText(r.year);
+    const mc = asText(r.month_code);
     const p = Number(r.p);
     const n = Number(r.n);
     if (!/^\d{4}$/.test(y) || !/^(?:[1-9]|1[0-2])$/.test(mc) || !Number.isInteger(p) || p <= 0 || !Number.isInteger(n) || n <= 0) return fail("snap_bad_row");
@@ -465,7 +496,7 @@ export function parseSocrataWide(body: unknown, dateField: string): Map<string, 
   if (!Array.isArray(body)) return fail("wide_bad_shape");
   const out = new Map<string, number>();
   for (const r of body as Record<string, unknown>[]) {
-    const d = String(r[dateField] ?? "").slice(0, 10);
+    const d = asText(r[dateField]).slice(0, 10);
     // A county left blank makes Socrata's sum null, which Number() would read as 0: a missing total fails instead.
     const t = r.t === null || r.t === undefined || r.t === "" ? NaN : Number(r.t);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(d) || !Number.isInteger(t) || t < 0) return fail("wide_bad_row");

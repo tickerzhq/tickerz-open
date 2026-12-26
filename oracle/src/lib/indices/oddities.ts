@@ -12,6 +12,7 @@ import { readXlsx, type XlsxCell } from "../xlsxLite";
 import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class OdditySourceError extends Error {
   constructor(message: string) {
@@ -73,7 +74,7 @@ export function parseGifts(body: unknown): Map<string, number> {
   const out = new Map<string, number>();
   const seen = new Set<string>();
   for (const r of b.data as Record<string, unknown>[]) {
-    const [day, amount] = [String(r?.record_date ?? ""), String(r?.contribution_amt ?? "")];
+    const [day, amount] = [asText(r?.record_date), asText(r?.contribution_amt)];
     if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || addDays(day, 1) !== nextMonth(monthOf(day))) return fail("gift_not_a_month_end");
     const p = /^(-?)(\d+)\.(\d{2})$/.exec(amount);
     if (!p) return fail("gift_bad_amount");
@@ -117,9 +118,9 @@ export const LFB_TAIL_DAYS = 4;
 /** The workbook's address and the last month the brigade says it covers. */
 export function parseLfbDataset(body: unknown): { url: string; through: string } {
   const rs = Object.values((body as { resources?: Record<string, Record<string, unknown>> })?.resources ?? {});
-  const hit = rs.filter((r) => LFB_TITLE.test(String(r?.title ?? "")));
+  const hit = rs.filter((r) => LFB_TITLE.test(asText(r?.title)));
   if (hit.length !== 1) return fail("lfb_file_not_once");
-  const [url, from, to] = [String(hit[0].url ?? ""), String(hit[0].temporal_coverage_from ?? ""), String(hit[0].temporal_coverage_to ?? "")];
+  const [url, from, to] = [asText(hit[0].url), asText(hit[0].temporal_coverage_from), asText(hit[0].temporal_coverage_to)];
   if (!url.startsWith(LFB_DOWNLOADS)) return fail("lfb_bad_address");
   if (from !== "2009-01" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(to)) return fail("lfb_bad_coverage");
   return { url, through: `${to}-01` };
@@ -195,12 +196,12 @@ export function parseNesoFiles(body: unknown): Map<string, string> {
   const out = new Map<string, string>();
   const seen = new Set<string>();
   for (const r of b.result.resources as Record<string, unknown>[]) {
-    const p = /\/fnew-(\d{4})-(\d{1,2})\.(?:csv|zip)$/.exec(String(r?.url ?? ""));
+    const p = /\/fnew-(\d{4})-(\d{1,2})\.(?:csv|zip)$/.exec(asText(r?.url));
     if (!p) continue;
     const m = `${p[1]}-${p[2].padStart(2, "0")}-01`;
     if (seen.has(m)) return fail("neso_two_files_for_a_month");
     seen.add(m);
-    const id = String(r.id ?? "");
+    const id = asText(r.id);
     if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id)) return fail("neso_bad_id");
     // A file that is not loaded into the query service yet leaves its month open.
     if (r.datastore_active === true) out.set(m, id);
@@ -229,12 +230,12 @@ export function parseNesoMonth(body: unknown, month: string): number | null {
   const rows = b?.result?.records;
   if (b?.success !== true || !Array.isArray(rows) || rows.length !== 1) return fail("neso_bad_answer");
   const r = rows[0] as Record<string, unknown>;
-  const whole = (v: unknown) => (/^\d+$/.test(String(v ?? "")) ? Number(v) : fail("neso_bad_count"));
+  const whole = (v: unknown) => (/^\d+$/.test(asText(v)) ? Number(v) : fail("neso_bad_count"));
   const [n, readings] = [whole(r.n), whole(r.readings)];
   const seconds = daysIn(month) * 86_400;
   if (n !== seconds || readings !== seconds || whole(r.ordered) !== seconds - 1) return null;
   // Midnight is written with or without its time, and the day and time are joined by a space or a T.
-  const at = (v: unknown) => { const s = String(v ?? "").replace("T", " "); return s.length === 10 ? `${s} 00:00:00` : s; };
+  const at = (v: unknown) => { const s = asText(v).replace("T", " "); return s.length === 10 ? `${s} 00:00:00` : s; };
   if (at(r.first) !== `${month} 00:00:00` || at(r.last) !== `${addDays(nextMonth(month), -1)} 23:59:59`) return null;
   const outside = whole(r.outside);
   return outside <= seconds ? outside : fail("neso_bad_count");

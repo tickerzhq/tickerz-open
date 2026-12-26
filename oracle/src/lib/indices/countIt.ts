@@ -31,7 +31,7 @@ export function daysOfMonth(month: string): string[] {
 export function socrataCountUrl(s: SocrataCount, by: "month" | "day", from: string, before: string): string {
   const [trunc, key] = by === "month" ? ["date_trunc_ym", "m"] : ["date_trunc_ymd", "d"];
   const q = new URLSearchParams({
-    $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}`,
+    $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}${s.everyDay && s.sum ? `, count(${s.sum}) as k, count(*) as r, count(distinct ${s.dateField} || ${s.everyDay.key}) as d, count(distinct ${s.everyDay.key}) as s` : ""}${s.updated ? ", max(:updated_at) as u" : ""}`,
     $where: `${s.where}${s.except ? ` AND NOT (${s.except.where} AND ${s.dateField} < '${s.except.before}T00:00:00')` : ""} AND ${s.dateField} >= '${from}T00:00:00' AND ${s.dateField} < '${before}T00:00:00'`,
     $group: key,
     $order: key,
@@ -81,8 +81,8 @@ export function countSpec(
 ): CountSpec | null {
   const city = COUNT_IT[def.ticker];
   if (!city || !complete || def.fetch.kind !== "socrata_months" || def.fetch.sources.length !== 1 || def.fetch.sources[0].except) return null;
-  const { domain, dataset, dateField, where, sum, rows } = def.fetch.sources[0];
-  if (sum !== undefined || rows !== undefined) return null;
+  const { domain, dataset, dateField, where, sum, rows, everyDay } = def.fetch.sources[0];
+  if (sum !== undefined || rows !== undefined || everyDay !== undefined) return null;
   return {
     ticker: def.ticker,
     source: { domain, dataset, dateField, where },
@@ -113,7 +113,7 @@ export function parseCityDays(body: unknown, month: string): DayCount[] | null {
   const days = new Map(daysOfMonth(month).map((d) => [d, 0]));
   const seen = new Set<string>();
   for (const r of body as Record<string, unknown>[]) {
-    const day = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?$/.exec(String(r?.d ?? ""))?.[1];
+    const day = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.0+)?$/.exec(typeof r?.d === "string" ? r.d : "")?.[1];
     const n = typeof r?.n === "string" && /^\d+$/.test(r.n) ? Number(r.n) : r?.n;
     if (!day || !days.has(day) || seen.has(day) || typeof n !== "number" || !Number.isSafeInteger(n) || n < 0) return null;
     seen.add(day);

@@ -10,6 +10,7 @@
 import { addDays, dayOf, type Observation } from "./fetchers";
 import { firstWholeMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { asText } from "../asText";
 
 class HealthSourceError extends Error {
   constructor(message: string) {
@@ -55,12 +56,12 @@ export const FDA_MAX_MONTH = 3_000;
  */
 export function parseFdaYear(body: unknown, year: number): { days: Map<string, number>; updated: string } {
   const b = body as { meta?: { last_updated?: unknown }; results?: unknown };
-  const updated = String(b?.meta?.last_updated ?? "");
+  const updated = asText(b?.meta?.last_updated);
   if (!isDay(updated)) return fail("fda_bad_meta");
   if (!Array.isArray(b.results)) return fail("fda_bad_shape");
   const days = new Map<string, number>();
   for (const r of b.results as { time?: unknown; count?: unknown }[]) {
-    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(String(r?.time ?? ""));
+    const m = /^(\d{4})(\d{2})(\d{2})$/.exec(asText(r?.time));
     if (!m) return fail("fda_bad_day");
     const day = `${m[1]}-${m[2]}-${m[3]}`;
     if (!isDay(day) || Number(m[1]) !== year) return fail("fda_bad_day");

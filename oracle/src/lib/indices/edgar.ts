@@ -17,6 +17,7 @@
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import type { EdgarTextRule } from "./registry";
+import { asText } from "../asText";
 
 class EdgarSourceError extends Error {
   constructor(message: string) {
@@ -43,8 +44,9 @@ export const EDGAR_MAX_PAGES = 40;
 export const EDGAR_REREAD_WEEKS = 2;
 /** A run starts no new week after this long, so all six indexes finish inside the cron's 28 second budget. */
 export const EDGAR_RUN_MS = 16_000;
-/** The gap between two requests to the SEC, across every EDGAR index in this process: five a second at most. */
-export const edgarPace = { gapMs: 200 };
+/** The gap between two requests to the SEC, across every EDGAR index in this process: five a second at most. And the wait
+ * before a failed request is asked again. The tests set both to 0 so nothing waits. */
+export const edgarPace = { gapMs: 200, retryMs: 1000 };
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // One request at a time is admitted: each waits for the one before it to be sent, then for edgarPace.gapMs from the
@@ -112,17 +114,17 @@ export function parseEftsPage(body: unknown): { total: number; hits: EftsHit[] }
   const hits = (h.hits as { _id?: unknown; _source?: Record<string, unknown> }[]).map((x): EftsHit => {
     const s = x?._source;
     if (!s || typeof x._id !== "string") return fail("edgar_bad_shape");
-    const adsh = String(s.adsh ?? "");
+    const adsh = asText(s.adsh);
     if (!ADSH.test(adsh) || !x._id.startsWith(`${adsh}:`)) return fail("edgar_bad_accession");
-    const fileDate = String(s.file_date ?? "");
+    const fileDate = asText(s.file_date);
     if (!isDay(fileDate)) return fail("edgar_bad_date");
-    const form = String(s.form ?? "");
+    const form = asText(s.form);
     if (!/^[0-9A-Z][0-9A-Z -]*(\/A)?$/.test(form)) return fail("edgar_bad_form");
     const ciks = strings(s.ciks, "edgar_bad_cik");
     if (!ciks.length || ciks.some((c) => !/^\d{10}$/.test(c))) return fail("edgar_bad_cik");
     const items = strings(s.items, "edgar_bad_items");
     if (items.some((i) => !/^\d{1,2}\.\d{2}$/.test(i))) return fail("edgar_bad_items");
-    return { id: x._id, adsh, form, fileDate, ciks, items, sics: strings(s.sics, "edgar_bad_sic"), fileType: String(s.file_type ?? "") };
+    return { id: x._id, adsh, form, fileDate, ciks, items, sics: strings(s.sics, "edgar_bad_sic"), fileType: asText(s.file_type) };
   });
   return { total, hits };
 }
@@ -179,7 +181,7 @@ async function eftsPage(ctx: HumanCtx, url: string): Promise<{ total: number; hi
     // 403 and 429 are the SEC asking a reader to slow down: stop for this run rather than ask again.
     if (res && (res.status === 403 || res.status === 429)) return halt(ctx, `edgar_http_${res.status}`);
     if (attempt >= 2) return fail(`edgar_http_${res?.status ?? "timeout"}`);
-    await sleep(1000);
+    await sleep(edgarPace.retryMs);
   }
 }
 
