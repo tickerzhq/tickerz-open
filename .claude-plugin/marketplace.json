@@ -11,7 +11,7 @@
     {
       "name": "tickerz",
       "source": "./plugin",
-      "description": "Look up public indexes with their counting rules and sources. Check signed proofs where available, and read research and unusual trading scores. Includes the Tickerz MCP server and six skills. No Tickerz key required."
+      "description": "Look up public indexes with their counting rules and sources. Read signed reports where available, and read research and unusual trading scores. Includes the Tickerz MCP server and six skills. No Tickerz key required."
     }
   ]
 }

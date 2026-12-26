@@ -7,15 +7,14 @@ description: Read the forecast for the next number of a Tickerz index, and the o
 
 ## The engine's range (read only)
 
-Use MCP `get_index` with `ticker`, or `GET https://tickerz.com/api/v1/indices/{ticker}`. Check `engine` and `engine.next` before quoting a range. If either is null, say that no next forecast is available.
+Use MCP `get_index` with `ticker`. Check `engine` and `engine.next` before quoting a range. If either is null, say that no next forecast is available.
 
 - Give `next.period`, the median `p50` and the 80% range from `p10` to `p90` in the index's unit. The range is an estimate.
 - For the last outcome use `newest.where` and `newest.one_in` when available. For the scored record, give `record.scored` and `record.inside_80`.
-- When `engine.receipt_url` is present, fetch it to check the forecast. Match `receipt.ticker` and `receipt.period` to the forecast. Read `receipt.output` using its `decimals`. If the receipt is unavailable, say so.
-- Check `receipt.model_version` against `model_version` at https://tickerz.com/data/engine.json only for the same run. Match `made_at`, ticker and forecast period first. If the file has advanced, say that the earlier run could not be checked against this file. `issued_at` dates the receipt and can be later than the forecast.
+- When `engine.receipt_url` is present, give it as a link to the signed forecast receipt. Say that you have not checked the receipt.
 - A signed forecast receipt records an estimate. It remains `display_only` and cannot verify an observed number or settle a market. Use MCP `get_report` for the observed number.
 
-See available ranges at https://tickerz.com/forecast. Some indexes have too little history for a forecast. The open baseline runs in https://github.com/tickerzhq/tickerz-open (`models/forecast.py`, record in `forecasts/`).
+See available ranges at https://tickerz.com/forecast. Some indexes have too little history for a forecast.
 
 ## Arena questions
 
