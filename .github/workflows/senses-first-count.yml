@@ -1,7 +1,8 @@
 name: Senses first count
 
-# The first count of the whales, in public: every past day read from the source by count.py, four months
-# to a machine. It writes nothing here. The snow was counted the same way in run 51895554277.
+# The first count of the meteors, in public: every past day read from the source by count.py, three months to a
+# machine and four machines at a time. It writes nothing here. The snow was counted the same way in run 51895554277 and
+# the whales in run 51903103093. The meteors were counted in run 51910207781.
 on:
   workflow_dispatch:
 
@@ -14,43 +15,21 @@ jobs:
     timeout-minutes: 120
     strategy:
       fail-fast: false
-      max-parallel: 18
+      max-parallel: 4
       matrix:
         part:
-          - "whale 2015-07-28 2015-12-31"
-          - "whale 2016-01-01 2016-04-30"
-          - "whale 2016-05-01 2016-08-31"
-          - "whale 2016-09-01 2016-12-31"
-          - "whale 2017-01-01 2017-04-30"
-          - "whale 2017-05-01 2017-08-31"
-          - "whale 2017-09-01 2017-12-31"
-          - "whale 2018-01-01 2018-04-30"
-          - "whale 2018-05-01 2018-08-31"
-          - "whale 2018-09-01 2018-12-31"
-          - "whale 2019-01-01 2019-04-30"
-          - "whale 2019-05-01 2019-08-31"
-          - "whale 2019-09-01 2019-12-31"
-          - "whale 2020-01-01 2020-04-30"
-          - "whale 2020-05-01 2020-08-31"
-          - "whale 2020-09-01 2020-12-31"
-          - "whale 2021-01-01 2021-04-30"
-          - "whale 2021-05-01 2021-08-31"
-          - "whale 2021-09-01 2021-12-31"
-          - "whale 2022-01-01 2022-04-30"
-          - "whale 2022-05-01 2022-08-31"
-          - "whale 2022-09-01 2022-12-31"
-          - "whale 2023-01-01 2023-04-30"
-          - "whale 2023-05-01 2023-08-31"
-          - "whale 2023-09-01 2023-12-31"
-          - "whale 2024-01-01 2024-04-30"
-          - "whale 2024-05-01 2024-08-31"
-          - "whale 2024-09-01 2024-12-31"
-          - "whale 2025-01-01 2025-04-30"
-          - "whale 2025-05-01 2025-08-31"
-          - "whale 2025-09-01 2025-12-31"
-          - "whale 2026-01-01 2026-04-30"
-          - "whale 2026-05-01 2026-08-31"
-          - "whale 2026-09-01 2026-12-31"
+          - "meteors 2024-01-01 2024-03-31"
+          - "meteors 2024-04-01 2024-06-30"
+          - "meteors 2024-07-01 2024-09-30"
+          - "meteors 2024-10-01 2024-12-31"
+          - "meteors 2025-01-01 2025-03-31"
+          - "meteors 2025-04-01 2025-06-30"
+          - "meteors 2025-07-01 2025-09-30"
+          - "meteors 2025-10-01 2025-12-31"
+          - "meteors 2026-01-01 2026-03-31"
+          - "meteors 2026-04-01 2026-06-30"
+          - "meteors 2026-07-01 2026-09-30"
+          - "meteors 2026-10-01 2026-12-09"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
