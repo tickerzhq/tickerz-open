@@ -1,8 +1,11 @@
-"""Counts from things that are not numbers: a camera in orbit, a seismometer and street cameras.
+"""Counts from things that are not numbers: a camera in orbit, a seismometer, cameras, a microphone and two robots.
 
   bolt    lightning flashes GOES-19's lightning camera saw in a UTC day (NOAA, public domain)
   hum     how hard the ground under one Los Angeles station shook, 8 am to 4 pm, at the pitch people make (SCEDC)
   london  vehicles in view on London's traffic cameras, five looks a day (Powered by TfL Open Data)
+  snow    river cameras looking at snow or ice at noon, out of a fixed list (USGS, public domain)
+  whale   how far blue whale song stands above the deep sea around it, off California (MBARI, CC BY 4.0)
+  rover   metres NASA's two rovers drove on Mars in a month (NASA/JPL-Caltech)
 
 Each writes one line a day to its CSV here. A line is never changed: a day is read once, after its source is whole.
 A picture is held in memory while its vehicles are counted, then dropped. No plate, face or person is read or kept.
@@ -11,6 +14,7 @@ A picture is held in memory while its vehicles are counted, then dropped. No pla
   python senses/count.py update bolt hum      add every finished day that is missing
   python senses/count.py check bolt hum       count a day from last week again: it must match its line
   python senses/count.py look                 one look at London's cameras now
+  python senses/count.py days snow 2025-10-01 2025-10-31 out.csv    count a stretch of past days into a file
 """
 import csv
 import datetime as dt
@@ -20,6 +24,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from zoneinfo import ZoneInfo
@@ -34,14 +39,18 @@ HEADS = {
     "hum": ["day", "nm_per_s", "minutes"],
     "london": ["day", "vehicles_per_100_pictures", "looks", "pictures", "vehicles"],
     "london-looks": ["look", "listed", "pictures", "vehicles"],
+    "snow": ["day", "per_100_cameras", "cameras", "snowy"],
+    "whale": ["day", "times_background", "minutes"],
+    "whale-months": ["day", "times_background", "days"],
+    "rover-months": ["day", "metres", "drives"],
 }
 
 
-def get(url: str, timeout: int = 60, tries: int = 3):
+def get(url: str, timeout: int = 60, tries: int = 3, extra=None):
     """The body and the headers. A failure is raised, never read as zero."""
     for i in range(tries):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers=AGENT), timeout=timeout) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={**AGENT, **(extra or {})}), timeout=timeout) as r:
                 return r.read(), r.headers
         except Exception:
             if i == tries - 1:
@@ -159,14 +168,7 @@ def detector():
     import onnxruntime as ort
     from PIL import Image
 
-    path = os.path.join(os.environ.get("SENSES_CACHE", "/tmp"), MODEL_SHA + ".onnx")
-    if not os.path.exists(path):
-        with open(path + ".part", "wb") as f:
-            f.write(get(MODEL, 300)[0])
-        os.replace(path + ".part", path)
-    with open(path, "rb") as f:
-        if hashlib.sha256(f.read()).hexdigest() != MODEL_SHA:
-            raise RuntimeError("the model file is not the one this count was tested with")
+    path = model_file(MODEL, MODEL_SHA)
     opts = ort.SessionOptions()
     opts.intra_op_num_threads = 1
     net = ort.InferenceSession(path, opts, providers=["CPUExecutionProvider"])
@@ -227,6 +229,270 @@ def london_day(day: str, looks):
     return [day, f"{100 * seen / pictures:.1f}", len(whole), pictures, seen]
 
 
+# ---------------------------------------------------------------------------------------------------------------- snow
+RIVERS = "https://usgs-nims-images.s3.amazonaws.com/"
+SIGHT = "https://huggingface.co/Xenova/clip-vit-base-patch32/resolve/6b7c523703ae26e39be4b03774966f8571c7f523/onnx/vision_model.onnx"
+SIGHT_SHA = "fd6e1402a588279d1723c7534d4bcba5bc0b14b47dfab0e46f8c47b8270d7d40"
+#: A picture this far along the line from "bare ground" to "snow" (snow-line.json) shows snow or ice.
+SNOW_AT = 0.0069
+#: The day stands when this share of the fixed list sent a picture in its own noon hour.
+SNOW_MIN_SHARE = 0.75
+#: More pictures than this that are there and cannot be read, and the day is tried again on a later run.
+SNOW_MAX_FAILED = 10
+ZONES = {"US/Central": "America/Chicago", "US/Eastern": "America/New_York", "US/Mountain": "America/Denver",
+         "US/Alaska": "America/Anchorage", "US/Pacific": "America/Los_Angeles", "US/East-Indiana": "America/Indiana/Indianapolis"}
+
+
+def river_cameras():
+    """The fixed list: every camera USGS had put up by October 2025 that was still sending on December 25 2026."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "snow-cameras.csv"), newline="") as f:
+        return [(r["camera"], ZoneInfo(ZONES.get(r["zone"], r["zone"]))) for r in csv.DictReader(f)]
+
+
+def noon_prefix(camera: str, zone, day: dt.date) -> str:
+    """The start of the names of a camera's pictures in its own noon hour. The names carry UTC."""
+    at = dt.datetime.combine(day, dt.time(12), zone).astimezone(dt.timezone.utc)
+    return f"720/{camera}/{camera}___{at:%Y-%m-%dT%H}-"
+
+
+def snow_line() -> np.ndarray:
+    import json
+
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "snow-line.json")) as f:
+        return np.array(json.load(f)["line"], np.float32)
+
+
+def model_file(url: str, sha: str) -> str:
+    path = os.path.join(os.environ.get("SENSES_CACHE", "/tmp"), sha + ".onnx")
+    if not os.path.exists(path):
+        with open(path + ".part", "wb") as f:
+            f.write(get(url, 300)[0])
+        os.replace(path + ".part", path)
+    with open(path, "rb") as f:
+        if hashlib.sha256(f.read()).hexdigest() != sha:
+            raise RuntimeError("the model file is not the one this count was tested with")
+    return path
+
+
+def snow_scorer():
+    """How snowy one picture looks: its place on the line, from an open vision model."""
+    import onnxruntime as ort
+    from PIL import Image
+
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = 1
+    net = ort.InferenceSession(model_file(SIGHT, SIGHT_SHA), opts, providers=["CPUExecutionProvider"])
+    name, line = net.get_inputs()[0].name, snow_line()
+    mean, sd = np.array([0.48145466, 0.4578275, 0.40821073]), np.array([0.26862954, 0.26130258, 0.27577711])
+
+    def score(body: bytes) -> float:
+        im = Image.open(io.BytesIO(body)).convert("RGB").resize((224, 224), Image.BICUBIC)
+        x = ((np.asarray(im, np.float32) / 255 - mean) / sd).transpose(2, 0, 1)[None].astype(np.float32)
+        v = net.run(None, {name: x})[0][0]
+        return float(v @ line / np.linalg.norm(v))
+
+    return score
+
+
+def snow_day(day: dt.date, scores, listed: int):
+    """A day's number from its pictures' scores, or None with too few cameras."""
+    if len(scores) < SNOW_MIN_SHARE * listed:
+        return None, len(scores), 0
+    snowy = sum(s >= SNOW_AT for s in scores)
+    return f"{100 * snowy / len(scores):.1f}", len(scores), snowy
+
+
+def snow(day: dt.date):
+    cameras, score = river_cameras(), snow_scorer()
+
+    failed = []
+
+    def one(c):
+        try:
+            keys = re.findall(r"<Key>([^<]+\.jpg)</Key>", get(f"{RIVERS}?list-type=2&prefix={noon_prefix(*c, day)}&max-keys=1", 30)[0].decode())
+            return score(get(RIVERS + keys[0], 30)[0]) if keys else None
+        except Exception as e:
+            print(f"{c[0]}: {e}", file=sys.stderr)
+            failed.append(c[0])
+            return None
+
+    with ThreadPoolExecutor(12) as ex:
+        scores = [s for s in ex.map(one, cameras) if s is not None]
+    # A camera that sent nothing is the day. Many that could not be read are a bad connection, and the line would be thin for good.
+    if len(failed) > SNOW_MAX_FAILED:
+        raise RuntimeError(f"{len(failed)} cameras could not be read")
+    return snow_day(day, scores, len(cameras))
+
+
+# --------------------------------------------------------------------------------------------------------------- whale
+SEA = "https://pacific-sound-2khz.s3.amazonaws.com/"
+#: The day is its median minute: one minute every quarter hour, so a passing ship cannot make or drown a day.
+WHALE_EVERY = 15
+WHALE_MIN_MINUTES = 48
+WHALE_SINCE = dt.date(2015, 7, 28)
+#: MBARI lists no microphone recording between these days (its second stopped, its third began). Files are there for some
+#: of them: a frozen signal, or sound from nothing it names. They have a line and no number.
+WHALE_OFF = (dt.date(2024, 8, 8), dt.date(2025, 4, 9))
+#: A file that is posted and is not a sound file this count knows gets a line with no number after this many days.
+WHALE_GIVE_UP_DAYS = 30
+#: A month stands when this many of its days do. It closes when MBARI has posted a file for each of its days, or this
+#: long after it ends: most files come in three days, some batches in three months.
+WHALE_LAST_WAIT_DAYS = 120
+WHALE_MIN_DAYS = 20
+
+
+def whale_pitch(day: dt.date) -> float:
+    """The pitch of the call's strongest part, in hertz. It falls every year: MBARI's line for this microphone, 2015 to 2026."""
+    a, b = dt.date(day.year, 1, 1), dt.date(day.year + 1, 1, 1)
+    return 43.72 - 0.222 * (day.year + (day - a) / (b - a) - 2016)
+
+
+def loudness(raw: bytes) -> np.ndarray:
+    """One minute of 24 bit sound at 2,000 samples a second as decibels every 0.1 hertz up to 70, in one second windows."""
+    a = np.frombuffer(raw, np.uint8).reshape(-1, 3).astype(np.int32)
+    x = ((a[:, 0] | a[:, 1] << 8 | a[:, 2] << 16) ^ 0x800000) - 0x800000
+    x = x.reshape(-1, 2000) / 2**23
+    x = (x - x.mean(1, keepdims=True)) * np.hanning(2000)
+    return 10 * np.log10((np.abs(np.fft.rfft(x, n=20000, axis=1)) ** 2)[:, :701].mean(0) + 1e-20)
+
+
+def song(db: np.ndarray, pitch: float) -> float:
+    """Decibels by which the call's pitch stands above the sea 6.5 hertz either side of it (MBARI's call index)."""
+    at = lambda hz: db[int(round(hz * 10))]
+    return float(at(pitch - 0.5) + at(pitch + 0.5) - at(pitch - 6.5) - at(pitch + 6.5)) / 2
+
+
+def dead(raw: bytes) -> bool:
+    """A minute the microphone did not hear: mostly zeros, or one value over and over. Neither is a quiet sea."""
+    return raw.count(0) > len(raw) / 2 or raw == raw[:3] * (len(raw) // 3)
+
+
+def sound_shape(head: bytes):
+    """Channels, samples a second, bits and the byte the sound starts at. The chunks are walked one by one: the file's own
+    title holds the word "data", so looking for that word finds the title and not the sound."""
+    import struct
+
+    if head[:4] != b"RIFF" or head[8:12] != b"WAVE":
+        raise RuntimeError("not a sound file")
+    at, shape = 12, None
+    while at + 8 <= len(head):
+        kind, size = head[at : at + 4], struct.unpack("<I", head[at + 4 : at + 8])[0]
+        if kind == b"fmt ":
+            _, channels, rate, _, _, bits = struct.unpack("<HHIIHH", head[at + 8 : at + 24])
+            shape = (channels, rate, bits)
+        if kind == b"data":
+            return shape, at + 8
+        at += 8 + size + size % 2
+    raise RuntimeError("the sound does not start in the first bytes")
+
+
+def whale(day: dt.date):
+
+    if WHALE_OFF[0] <= day <= WHALE_OFF[1]:
+        return "", 0
+    url = f"{SEA}{day:%Y/%m}/MARS-{day:%Y%m%d}T000000Z-2kHz.wav"
+    head, headers = get(url, 60, 3, {"Range": "bytes=0-8191"})
+    size = int(headers["content-range"].split("/")[1])
+    shape, start = sound_shape(head)
+    if shape != (1, 2000, 24):
+        raise RuntimeError(f"{day}: the sound file changed shape")
+    minute, pitch = 360000, whale_pitch(day)
+
+    def one(i: int):
+        a = start + i * minute
+        if a + minute > size:
+            return None
+        raw = get(url, 60, 4, {"Range": f"bytes={a}-{a + minute - 1}"})[0]
+        return None if dead(raw) else song(loudness(raw), pitch)
+
+    with ThreadPoolExecutor(12) as ex:
+        got = [s for s in ex.map(one, range(0, 1440, WHALE_EVERY)) if s is not None]
+    if len(got) < WHALE_MIN_MINUTES:
+        # The file is there and the microphone was off for most of it: a line with no number, so it is not read again.
+        return "", len(got)
+    return f"{10 ** (float(np.median(got)) / 10):.2f}", len(got)
+
+
+def sound_files() -> dict:
+    """Every day MBARI has posted a sound file for, and the day it was posted."""
+    days, after = {}, ""
+    while True:
+        body = get(f"{SEA}?list-type=2&start-after={after}")[0].decode()
+        keys = re.findall(r"<Key>([^<]+)</Key><LastModified>(\d{4}-\d\d-\d\d)", body)
+        for k, posted in keys:
+            m = re.search(r"MARS-(\d{4})(\d\d)(\d\d)T000000Z-2kHz\.wav$", k)
+            if m:
+                days["-".join(m.groups())] = posted
+        if "<IsTruncated>true" not in body:
+            return days
+        after = keys[-1][0]
+
+
+def whale_months(days, posted: set, today: dt.date):
+    """Every finished month with enough days, as its median day."""
+    by = {}
+    for r in days:
+        if r["times_background"]:
+            by.setdefault(r["day"][:7], []).append(float(r["times_background"]))
+    counted, out = {r["day"] for r in days}, []
+    for m, v in sorted(by.items()):
+        first = dt.date.fromisoformat(f"{m}-01")
+        every = {f"{first + i * DAY}" for i in range(31) if f"{first + i * DAY}"[:7] == m}
+        # Every file in, and every file counted. Without them all, only once the wait is over.
+        ready = every <= posted and every <= counted if not closed(m, today, WHALE_LAST_WAIT_DAYS) else (every & posted) <= counted
+        if len(v) >= WHALE_MIN_DAYS and closed(m, today, 0) and ready:
+            out.append([f"{m}-01", f"{np.median(v):.1f}", len(v)])
+    return out
+
+
+def closed(month: str, today: dt.date, wait: int) -> bool:
+    y, m = int(month[:4]), int(month[5:7])
+    return today >= dt.date(y + m // 12, m % 12 + 1, 1) + wait * DAY
+
+
+# --------------------------------------------------------------------------------------------------------------- rover
+MARS = "https://mars.nasa.gov/mmgis-maps/{0}/Layers/json/{0}_waypoints.json"
+#: Landing, UTC. A Mars day is 88,775.244 seconds, and NASA numbers them from the landing.
+ROVERS = {"MSL": dt.datetime(2012, 8, 6, 5, 17), "M20": dt.datetime(2021, 2, 18, 20, 55)}
+SOL_S = 88775.244
+#: NASA posts a drive days after it happens, and some later. A month closes this long after it ends.
+ROVER_WAIT_DAYS = 14
+
+
+def month_of(rover: str, sol: float) -> str:
+    return f"{ROVERS[rover] + dt.timedelta(seconds=SOL_S * sol):%Y-%m}"
+
+
+def next_month(m: str) -> str:
+    return f"{dt.date(int(m[:4]) + int(m[5:]) // 12, int(m[5:]) % 12 + 1, 1):%Y-%m}"
+
+
+def rover_months(files, today: dt.date):
+    """Metres driven by both rovers in each finished month, by the UTC date of the Mars day, and how many drives.
+
+    `files` holds each rover's drives and the day NASA last changed its file. A month needs each file to
+    hold a drive from a later month, or to have changed two weeks after the month ended. Until then it waits: a stale file
+    never prints a short month or a 0.
+    """
+    metres, drives, good = {}, {}, []
+    for rover, (body, changed) in files.items():
+        points = [f["properties"] for f in body["features"]]
+        if not points:
+            raise RuntimeError(f"{rover}: NASA's file holds no drives")
+        for p in points:
+            m, d = month_of(rover, p["sol"]), float(p["dist_m"])
+            if d < 0:
+                raise RuntimeError(f"{rover} sol {p['sol']}: a drive of {d} metres")
+            metres[m] = metres.get(m, 0) + d
+            drives[m] = drives.get(m, 0) + (d > 0)
+        good.append((max(month_of(rover, p["sol"]) for p in points), changed))
+    out, m = [], min(metres)
+    while closed(m, today, ROVER_WAIT_DAYS) and all(last > m or closed(m, changed, ROVER_WAIT_DAYS) for last, changed in good):
+        out.append([f"{m}-01", round(metres.get(m, 0)), drives.get(m, 0)])
+        m = next_month(m)
+    return out
+
+
 # --------------------------------------------------------------------------------------------------------------- files
 def rows(name: str):
     path = os.path.join(HERE, name + ".csv")
@@ -242,14 +508,31 @@ def save(name: str, new) -> None:
     have = {r[head[0]]: [r[h] for h in head] for r in rows(name)}
     for r in new:
         have.setdefault(str(r[0]), [str(v) for v in r])
-    with open(os.path.join(HERE, name + ".csv"), "w", newline="") as f:
+    path = os.path.join(HERE, name + ".csv")
+    # Written beside and moved into place, so a run that is cut off never leaves half a file.
+    with open(path + ".part", "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(head)
         w.writerows(have[k] for k in sorted(have))
+    os.replace(path + ".part", path)
 
 
 #: The first day each count covers, and the hours after a UTC day ends before its source is whole.
-SINCE = {"bolt": (dt.date(2026, 6, 1), 2), "hum": (dt.date(2023, 9, 11), 10)}
+SINCE = {
+    "bolt": (dt.date(2026, 6, 1), 2),
+    "hum": (dt.date(2023, 9, 11), 10),
+    # Noon in Alaska is 21:00 UTC and a picture can be an hour late, so the day after is soon enough.
+    "snow": (dt.date(2025, 10, 1), 1),
+    "whale": (WHALE_SINCE, 48),
+}
+#: How each day is counted, and how far a second count may sit from its line before the check fails. The vision model
+#: can land a hair either side of its cutoff on another machine, so two cameras of about 690 may differ.
+COUNTS = {"bolt": lambda d: bolt(d), "hum": lambda d: hum(d), "snow": lambda d: snow(d), "whale": lambda d: whale(d)}
+SNOW_SLACK = 2
+#: The microphone has stopped for months before. MBARI's files stopping is their news, not a broken count.
+MAY_STOP = {"whale"}
+#: Whale days one run counts, oldest first. MBARI sometimes posts a month at once, and a run has 35 minutes.
+WHALE_DAYS_PER_RUN = 60
 #: This many days in a row without a line means the source has stopped, and the run fails.
 STOPPED_DAYS = 4
 
@@ -276,7 +559,7 @@ def london_stopped(now: dt.datetime) -> int:
 
 def update(name: str, now: dt.datetime) -> int:
     """Adds the finished days of the last ten that are not on file. Returns how many could not be read."""
-    count = {"bolt": bolt, "hum": hum}[name]
+    count = COUNTS[name]
     since, wait = SINCE[name]
     have = {r["day"] for r in rows(name)}
     last = (now - dt.timedelta(hours=wait)).date() - DAY
@@ -288,15 +571,15 @@ def update(name: str, now: dt.datetime) -> int:
         if day < since or day.isoformat() in have:
             continue
         try:
-            value, parts = count(day)
+            value, *parts = count(day)
         except Exception as e:
             print(f"::warning::{name} {day}: {e}")
             failed += i == 0
             continue
-        print(name, day, value, parts)
-        waits = name == "hum" and parts < HUM_MINUTES and i < HUM_WAIT_DAYS
+        print(name, day, value, *parts)
+        waits = name == "hum" and parts[0] < HUM_MINUTES and i < HUM_WAIT_DAYS
         if value is not None and not waits:
-            save(name, [[day, value, parts]])
+            save(name, [[day, value, *parts]])
     newest = max((r["day"] for r in rows(name)), default="")
     if newest < (last - STOPPED_DAYS * DAY).isoformat():
         print(f"::error::{name} has no line since {newest}")
@@ -304,16 +587,114 @@ def update(name: str, now: dt.datetime) -> int:
     return failed
 
 
+def update_whale(now: dt.datetime) -> int:
+    """Counts every day MBARI has posted that has no line, however late it came. Returns how many could not be read."""
+    files, have = sound_files(), {r["day"] for r in rows("whale")}
+    posted = set(files)
+    new = sorted(d for d in posted - have if d >= WHALE_SINCE.isoformat())
+    failed = 0
+    for d in new[:WHALE_DAYS_PER_RUN]:
+        try:
+            value, minutes = whale(dt.date.fromisoformat(d))
+        except RuntimeError as e:
+            # The file came and is not one this count can read. MBARI has a month to post it again.
+            print(f"::warning::whale {d}: {e}")
+            if files[d] > (now.date() - WHALE_GIVE_UP_DAYS * DAY).isoformat():
+                failed += 1
+                continue
+            value, minutes = "", 0
+        except Exception as e:
+            print(f"::warning::whale {d}: {e}")
+            failed += 1
+            continue
+        print("whale", d, value or "too little sound", minutes)
+        save("whale", [[d, value, minutes]])
+    if len(new) > WHALE_DAYS_PER_RUN:
+        print(f"whale: {len(new) - WHALE_DAYS_PER_RUN} more days wait for the next run")
+    if posted and max(posted) < (now.date() - 14 * DAY).isoformat():
+        print(f"::warning::MBARI has posted no sound since {max(posted)}")
+    return failed + close_months("whale-months", whale_months(rows("whale"), posted, now.date()), now)
+
+
+def update_rover(now: dt.datetime) -> int:
+    import json
+    from email.utils import parsedate_to_datetime
+
+    try:
+        files = {}
+        for r in ROVERS:
+            body, headers = get(MARS.format(r))
+            files[r] = (json.loads(body), parsedate_to_datetime(headers["last-modified"]).date())
+        newest = min(changed for _, changed in files.values())
+        if newest < now.date() - 45 * DAY:
+            print(f"::warning::NASA has not changed one of its drive files since {newest}")
+        new = rover_months(files, now.date())
+        # Fewer drives than are on file already is a file cut short, whatever its date. Nothing is added until it is whole.
+        have = {r["day"]: int(r["drives"]) for r in rows("rover-months")}
+        if sum(r[2] for r in new if r[0] in have) < sum(have.values()):
+            print("::error::NASA's drive files hold fewer drives than the months on file")
+            return 1
+        return close_months("rover-months", new, now)
+    except Exception as e:
+        print(f"::warning::rover: {e}")
+        return 1
+
+
+def close_months(name: str, new, now: dt.datetime) -> int:
+    """Adds the finished months. A month on file keeps its first count for good.
+
+    When the source now gives another count, that is written beside it in month-revisions.csv, and the run fails once so
+    a person reads it. No new month is added in that run: a source that has just moved is not one to print from.
+    """
+    have = {r["day"]: list(r.values())[1:] for r in rows(name)}
+    last = {(r["file"], r["day"]): r["now"] for r in rows("month-revisions")}
+    moved = 0
+    for day, *v in new:
+        says = "/".join(str(x) for x in v)
+        if day in have and says != last.get((name, day), "/".join(have[day])):
+            print(f"::error::{name} {day} is on file as {'/'.join(have[day])} and now counts {says}")
+            add_revision([f"{now:%Y-%m-%dT%H:%M:%SZ}", name, day, "/".join(have[day]), says])
+            moved += 1
+    if not moved:
+        save(name, [r for r in new if r[0] not in have])
+    return moved
+
+
+def add_revision(row) -> None:
+    path = os.path.join(HERE, "month-revisions.csv")
+    fresh = not os.path.exists(path)
+    with open(path, "a", newline="") as f:
+        w = csv.writer(f, lineterminator="\n")
+        if fresh:
+            w.writerow(["seen", "file", "day", "first", "now"])
+        w.writerow(row)
+
+
+def same_count(name: str, line, value, parts) -> bool:
+    """Whether a second count agrees with the line on file."""
+    if value is None:
+        return False
+    head = HEADS[name]
+    if name == "snow":
+        return abs(parts[0] - int(line["cameras"])) <= SNOW_SLACK and abs(parts[1] - int(line["snowy"])) <= SNOW_SLACK
+    return [str(value), *map(str, parts)] == [line[h] for h in head[1:]]
+
+
 def check(name: str, now: dt.datetime) -> int:
     """Counts the day a week before the newest again, from the source. 1 when it no longer matches its line."""
-    day = ((now - dt.timedelta(hours=SINCE[name][1])).date() - 8 * DAY).isoformat()
+    if name in MAY_STOP:
+        # The newest line at least a week old, however long the source has been quiet.
+        old = [r["day"] for r in rows(name) if r["day"] <= (now.date() - 8 * DAY).isoformat() and r["times_background"]]
+        day = max(old, default="")
+    else:
+        day = ((now - dt.timedelta(hours=SINCE[name][1])).date() - 8 * DAY).isoformat()
     line = next((r for r in rows(name) if r["day"] == day), None)
     if line is None:
         print(name, day, "has no line")
         return 0
-    value, parts = {"bolt": bolt, "hum": hum}[name](dt.date.fromisoformat(day))
-    same = [day, str(value), str(parts)] == [line[h] for h in HEADS[name]]
-    print(name, day, "counts the same again:" if same else "::error::no longer matches its line:", value, parts)
+    value, *parts = COUNTS[name](dt.date.fromisoformat(day))
+    same = same_count(name, line, value, parts)
+    print(name, day, "counts the same again:" if same else "::error::no longer matches its line:", value, *parts)
     return 0 if same else 1
 
 
@@ -321,7 +702,9 @@ def main(argv) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     if argv[:1] == ["update"]:
         close_london(now)
-        return 1 if london_stopped(now) + sum(update(n, now) for n in argv[1:]) else 0
+        late = {"whale": update_whale, "rover": update_rover}
+        failed = (london_stopped(now) if "bolt" in argv else 0) + sum(late[n](now) if n in late else update(n, now) for n in argv[1:])
+        return 1 if failed else 0
     if argv[:1] == ["check"]:
         return 1 if sum(check(n, now) for n in argv[1:]) else 0
     if argv[:1] == ["look"]:
@@ -335,8 +718,30 @@ def main(argv) -> int:
         save("london-looks", [[key, *look()]])
         close_london(now)
         return 0
-    if len(argv) == 2 and argv[0] in ("bolt", "hum"):
-        print(*{"bolt": bolt, "hum": hum}[argv[0]](dt.date.fromisoformat(argv[1])))
+    if argv[:1] == ["days"] and len(argv) == 5:
+        # A stretch of past days into a file of their own, for a first count: name, first day, last day, file.
+        name, day, last = argv[1], dt.date.fromisoformat(argv[2]), dt.date.fromisoformat(argv[3])
+        with open(argv[4], "w", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            broken = 0
+            while day <= last:
+                try:
+                    value, *parts = COUNTS[name](day)
+                    if value is not None:
+                        w.writerow([day, value, *parts])
+                except urllib.error.HTTPError as e:
+                    # A day the source never posted has no line. Any other answer is a count that broke.
+                    print(f"{name} {day}: {e}", file=sys.stderr)
+                    broken += e.code != 404
+                except Exception as e:
+                    print(f"{name} {day}: {e}", file=sys.stderr)
+                    broken += 1
+                day += DAY
+        if broken:
+            print(f"::error::{name}: {broken} days could not be read. Count them again before the file is used")
+        return 1 if broken else 0
+    if len(argv) == 2 and argv[0] in COUNTS:
+        print(*COUNTS[argv[0]](dt.date.fromisoformat(argv[1])))
         return 0
     print(__doc__)
     return 2
