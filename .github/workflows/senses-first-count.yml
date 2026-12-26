@@ -2,7 +2,7 @@ name: Senses first count
 
 # The first count of the ships in the Strait of Hormuz, in public: every past radar pass read by count.py, a month to a
 # machine. It writes nothing here. Before it: the snow in run 51895554277, the whales in run 51903103093 and the meteors
-# in run 51910207781. The ships were counted in run 51912595655.
+# in run 51910207781. The ships were counted in run 51916555526.
 on:
   workflow_dispatch:
 
