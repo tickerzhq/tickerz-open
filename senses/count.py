@@ -320,6 +320,9 @@ SEA = "https://pacific-sound-2khz.s3.amazonaws.com/"
 #: The day is its median minute: one minute every quarter hour, so a passing ship cannot make or drown a day.
 WHALE_EVERY = 15
 WHALE_MIN_MINUTES = 48
+#: The present microphone's first day. The one before it (2017 to 2024) was far noisier in itself, which hid song, so its
+#: years cannot be set beside these.
+WHALE_SINCE = dt.date(2025, 4, 10)
 #: A month stands when this many of its days do.
 WHALE_MIN_DAYS = 20
 
@@ -442,13 +445,13 @@ SINCE = {
     "hum": (dt.date(2023, 9, 11), 10),
     # Noon in Alaska is 21:00 UTC and a picture can be an hour late, so the day after is soon enough.
     "snow": (dt.date(2025, 10, 1), 1),
-    "whale": (dt.date(2015, 7, 28), 60),
+    "whale": (WHALE_SINCE, 60),
 }
 #: How each day is counted, and how far a second count may sit from its line before the check fails. The vision model
 #: can land a hair either side of its cutoff on another machine, so two cameras of about 690 may differ.
 COUNTS = {"bolt": lambda d: bolt(d), "hum": lambda d: hum(d), "snow": lambda d: snow(d), "whale": lambda d: whale(d)}
 SNOW_SLACK = 2
-#: The microphone was off from August 2024 to April 2025. MBARI's files stopping is their news, not a broken count.
+#: The microphone has stopped for months before. MBARI's files stopping is their news, not a broken count.
 MAY_STOP = {"whale"}
 #: This many days in a row without a line means the source has stopped, and the run fails.
 STOPPED_DAYS = 4
