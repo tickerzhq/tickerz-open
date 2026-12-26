@@ -72,7 +72,8 @@ jobs:
     outputs:
       failed: ${{ steps.look.outcome == 'failure' || steps.update.outcome == 'failure' || steps.again.outcome == 'failure' }}
 
-  # Its own machine, twice a day: a stalled camera server or a month of whale files at once never holds up the counts above.
+  # Its own machine, twice a day: a stalled camera server or a month of whale files at once never costs the counts above
+  # their lines. The next run waits for this one, so a slow 10:20 run can cost London one of its five looks.
   more:
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
@@ -166,4 +167,4 @@ jobs:
           exit 1
       - name: Fail if a source could not be read
         if: ${{ always() && (needs.count.result != 'success' || needs.more.result != 'success' || needs.count.outputs.failed == 'true' || needs.more.outputs.failed == 'true') }}
-        run: echo "::error::A source could not be read. The count job says which, or which day no longer matches its line."; exit 1
+        run: echo "::error::A source could not be read. The two count jobs say which, or which day no longer matches its line."; exit 1

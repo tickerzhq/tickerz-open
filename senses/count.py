@@ -330,6 +330,11 @@ SEA = "https://pacific-sound-2khz.s3.amazonaws.com/"
 WHALE_EVERY = 15
 WHALE_MIN_MINUTES = 48
 WHALE_SINCE = dt.date(2015, 7, 28)
+#: MBARI lists no microphone recording between these days (its second stopped, its third began). Files are there for some
+#: of them: a frozen signal, or sound from nothing it names. They have a line and no number.
+WHALE_OFF = (dt.date(2024, 8, 8), dt.date(2025, 4, 9))
+#: A file that is posted and is not a sound file this count knows gets a line with no number after this many days.
+WHALE_GIVE_UP_DAYS = 30
 #: A month stands when this many of its days do. It closes when MBARI has posted a file for each of its days, or this
 #: long after it ends: most files come in three days, some batches in three months.
 WHALE_LAST_WAIT_DAYS = 120
@@ -357,6 +362,11 @@ def song(db: np.ndarray, pitch: float) -> float:
     return float(at(pitch - 0.5) + at(pitch + 0.5) - at(pitch - 6.5) - at(pitch + 6.5)) / 2
 
 
+def dead(raw: bytes) -> bool:
+    """A minute the microphone did not hear: mostly zeros, or one value over and over. Neither is a quiet sea."""
+    return raw.count(0) > len(raw) / 2 or raw == raw[:3] * (len(raw) // 3)
+
+
 def sound_shape(head: bytes):
     """Channels, samples a second, bits and the byte the sound starts at. The chunks are walked one by one: the file's own
     title holds the word "data", so looking for that word finds the title and not the sound."""
@@ -378,6 +388,8 @@ def sound_shape(head: bytes):
 
 def whale(day: dt.date):
 
+    if WHALE_OFF[0] <= day <= WHALE_OFF[1]:
+        return "", 0
     url = f"{SEA}{day:%Y/%m}/MARS-{day:%Y%m%d}T000000Z-2kHz.wav"
     head, headers = get(url, 60, 3, {"Range": "bytes=0-8191"})
     size = int(headers["content-range"].split("/")[1])
@@ -391,8 +403,7 @@ def whale(day: dt.date):
         if a + minute > size:
             return None
         raw = get(url, 60, 4, {"Range": f"bytes={a}-{a + minute - 1}"})[0]
-        # A dead microphone writes zeros: silence is not a quiet sea.
-        return None if raw.count(0) > len(raw) / 2 else song(loudness(raw), pitch)
+        return None if dead(raw) else song(loudness(raw), pitch)
 
     with ThreadPoolExecutor(12) as ex:
         got = [s for s in ex.map(one, range(0, 1440, WHALE_EVERY)) if s is not None]
@@ -402,19 +413,19 @@ def whale(day: dt.date):
     return f"{10 ** (float(np.median(got)) / 10):.2f}", len(got)
 
 
-def sound_files() -> set:
-    """Every day MBARI has posted a sound file for."""
-    days, after = set(), ""
+def sound_files() -> dict:
+    """Every day MBARI has posted a sound file for, and the day it was posted."""
+    days, after = {}, ""
     while True:
         body = get(f"{SEA}?list-type=2&start-after={after}")[0].decode()
-        keys = re.findall(r"<Key>([^<]+)</Key>", body)
-        for k in keys:
+        keys = re.findall(r"<Key>([^<]+)</Key><LastModified>(\d{4}-\d\d-\d\d)", body)
+        for k, posted in keys:
             m = re.search(r"MARS-(\d{4})(\d\d)(\d\d)T000000Z-2kHz\.wav$", k)
             if m:
-                days.add("-".join(m.groups()))
+                days["-".join(m.groups())] = posted
         if "<IsTruncated>true" not in body:
             return days
-        after = keys[-1]
+        after = keys[-1][0]
 
 
 def whale_months(days, posted: set, today: dt.date):
@@ -459,8 +470,9 @@ def next_month(m: str) -> str:
 def rover_months(files, today: dt.date):
     """Metres driven by both rovers in each finished month, by the UTC date of the Mars day, and how many drives.
 
-    `files` holds each rover's drives and the day NASA last changed its file. A file older than a month's close cannot
-    say what was driven in it, so that month waits: a stale file never prints a short month or a 0.
+    `files` holds each rover's drives and the day NASA last changed its file. A month needs each file to
+    hold a drive from a later month, or to have changed two weeks after the month ended. Until then it waits: a stale file
+    never prints a short month or a 0.
     """
     metres, drives, good = {}, {}, []
     for rover, (body, changed) in files.items():
@@ -475,7 +487,7 @@ def rover_months(files, today: dt.date):
             drives[m] = drives.get(m, 0) + (d > 0)
         good.append((max(month_of(rover, p["sol"]) for p in points), changed))
     out, m = [], min(metres)
-    while closed(m, today, ROVER_WAIT_DAYS) and all(last > m or closed(m, changed, 0) for last, changed in good):
+    while closed(m, today, ROVER_WAIT_DAYS) and all(last > m or closed(m, changed, ROVER_WAIT_DAYS) for last, changed in good):
         out.append([f"{m}-01", round(metres.get(m, 0)), drives.get(m, 0)])
         m = next_month(m)
     return out
@@ -496,10 +508,13 @@ def save(name: str, new) -> None:
     have = {r[head[0]]: [r[h] for h in head] for r in rows(name)}
     for r in new:
         have.setdefault(str(r[0]), [str(v) for v in r])
-    with open(os.path.join(HERE, name + ".csv"), "w", newline="") as f:
+    path = os.path.join(HERE, name + ".csv")
+    # Written beside and moved into place, so a run that is cut off never leaves half a file.
+    with open(path + ".part", "w", newline="") as f:
         w = csv.writer(f, lineterminator="\n")
         w.writerow(head)
         w.writerows(have[k] for k in sorted(have))
+    os.replace(path + ".part", path)
 
 
 #: The first day each count covers, and the hours after a UTC day ends before its source is whole.
@@ -574,12 +589,20 @@ def update(name: str, now: dt.datetime) -> int:
 
 def update_whale(now: dt.datetime) -> int:
     """Counts every day MBARI has posted that has no line, however late it came. Returns how many could not be read."""
-    posted, have = sound_files(), {r["day"] for r in rows("whale")}
+    files, have = sound_files(), {r["day"] for r in rows("whale")}
+    posted = set(files)
     new = sorted(d for d in posted - have if d >= WHALE_SINCE.isoformat())
     failed = 0
     for d in new[:WHALE_DAYS_PER_RUN]:
         try:
             value, minutes = whale(dt.date.fromisoformat(d))
+        except RuntimeError as e:
+            # The file came and is not one this count can read. MBARI has a month to post it again.
+            print(f"::warning::whale {d}: {e}")
+            if files[d] > (now.date() - WHALE_GIVE_UP_DAYS * DAY).isoformat():
+                failed += 1
+                continue
+            value, minutes = "", 0
         except Exception as e:
             print(f"::warning::whale {d}: {e}")
             failed += 1
@@ -602,7 +625,16 @@ def update_rover(now: dt.datetime) -> int:
         for r in ROVERS:
             body, headers = get(MARS.format(r))
             files[r] = (json.loads(body), parsedate_to_datetime(headers["last-modified"]).date())
-        return close_months("rover-months", rover_months(files, now.date()), now)
+        newest = min(changed for _, changed in files.values())
+        if newest < now.date() - 45 * DAY:
+            print(f"::warning::NASA has not changed one of its drive files since {newest}")
+        new = rover_months(files, now.date())
+        # Fewer drives than are on file already is a file cut short, whatever its date. Nothing is added until it is whole.
+        have = {r["day"]: int(r["drives"]) for r in rows("rover-months")}
+        if sum(r[2] for r in new if r[0] in have) < sum(have.values()):
+            print("::error::NASA's drive files hold fewer drives than the months on file")
+            return 1
+        return close_months("rover-months", new, now)
     except Exception as e:
         print(f"::warning::rover: {e}")
         return 1
@@ -615,13 +647,13 @@ def close_months(name: str, new, now: dt.datetime) -> int:
     a person reads it. No new month is added in that run: a source that has just moved is not one to print from.
     """
     have = {r["day"]: list(r.values())[1:] for r in rows(name)}
-    known = {(r["file"], r["day"], r["now"]) for r in rows("month-revisions")}
+    last = {(r["file"], r["day"]): r["now"] for r in rows("month-revisions")}
     moved = 0
     for day, *v in new:
-        v = [str(x) for x in v]
-        if day in have and have[day] != v and (name, day, v[0] + "/" + v[1]) not in known:
-            print(f"::error::{name} {day} is on file as {have[day]} and now counts {v}")
-            add_revision([f"{name} {day} {now:%Y-%m-%d}", name, day, "/".join(have[day]), "/".join(v)])
+        says = "/".join(str(x) for x in v)
+        if day in have and says != last.get((name, day), "/".join(have[day])):
+            print(f"::error::{name} {day} is on file as {'/'.join(have[day])} and now counts {says}")
+            add_revision([f"{now:%Y-%m-%dT%H:%M:%SZ}", name, day, "/".join(have[day]), says])
             moved += 1
     if not moved:
         save(name, [r for r in new if r[0] not in have])

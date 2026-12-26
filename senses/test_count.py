@@ -55,6 +55,10 @@ check("the call was at 43.7 hertz in 2016 and near 41.3 in late 2026", abs(c.wha
 check("a tone at the pitch stands out", c.song(c.loudness(sound(sea + 1e-2 * np.sin(2 * np.pi * (pitch + 0.5) * sec))), pitch) > 10)
 check("plain noise does not", abs(c.song(c.loudness(sound(sea)), pitch)) < 1.5)
 check("a tone beside the pitch does not", c.song(c.loudness(sound(sea + 1e-2 * np.sin(2 * np.pi * (pitch - 6.5) * sec))), pitch) < 0)
+check("zeros are a dead microphone", c.dead(bytes(360000)))
+check("so is one value over and over", c.dead(b"\x12\x34\x56" * 120000))
+check("a quiet sea is not", not c.dead(sound(sea)))
+check("a day MBARI lists no microphone for has no number, whatever its file holds", c.whale(dt.date(2024, 11, 20)) == ("", 0))
 import struct
 title = b"INFOINAM" + struct.pack("<I", 50) + b"MBARI ocean audio data, start 20261105T000000 UTC\0"
 wav = b"RIFF" + struct.pack("<I", 0) + b"WAVE" + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, 2000, 6000, 3, 24) + b"LIST" + struct.pack("<I", len(title)) + title + b"data" + struct.pack("<I", 9)
@@ -76,12 +80,14 @@ check("nineteen days with sound are not a month", c.whale_months(quiet, every, d
 
 # rover: metres by the month of the Mars day, both rovers together, and a month with no drive is 0.
 drive = lambda sol, m: {"properties": {"sol": sol, "dist_m": m}}
-new_file = dt.date(2027, 3, 1)
+new_file = dt.date(2027, 3, 15)
 msl, m20 = {"features": [drive(5100, 10.4), drive(5160, 5)]}, {"features": [drive(2060, 20), drive(2060, 0.0)]}
 mars = c.rover_months({"MSL": (msl, new_file), "M20": (m20, new_file)}, dt.date(2027, 3, 15))
 check("drives land in their month, and a month with none is 0", [r[1] for r in mars] == [30, 0, 5] and mars[0][2] == 2)
+check("a file from two days after February does not close February", [r[0] for r in c.rover_months({"MSL": (msl, dt.date(2027, 3, 2)), "M20": (m20, dt.date(2027, 3, 2))}, dt.date(2027, 3, 15))][-1] == "2027-01-01")
 check("a month closes two weeks after it ends", c.closed("2026-12", dt.date(2027, 1, 15), 14) and not c.closed("2026-12", dt.date(2027, 1, 14), 14))
-check("a file NASA stopped changing never prints a later month", [r[0] for r in c.rover_months({"MSL": (msl, new_file), "M20": (m20, dt.date(2027, 1, 5))}, dt.date(2027, 3, 15))] == ["2026-12-01"])
+check("a file NASA stopped changing never prints a later month", [r[0] for r in c.rover_months({"MSL": (msl, new_file), "M20": (m20, dt.date(2027, 1, 20))}, dt.date(2027, 3, 15))] == ["2026-12-01"])
+check("a file last changed just after a month ends does not close it", c.rover_months({"MSL": (msl, new_file), "M20": (m20, dt.date(2027, 1, 14))}, dt.date(2027, 3, 15)) == [])
 for name, bad in (("a negative drive", {"features": [drive(5100, -1)]}), ("a file with no drives", {"features": []})):
     try:
         c.rover_months({"MSL": (bad, new_file)}, dt.date(2027, 3, 15)); check(name + " is refused", False)
@@ -102,6 +108,8 @@ moved = [["2026-11-01", 250, 6], ["2026-12-01", 90, 2]]
 check("a month NASA corrected is an error", c.close_months("rover-months", moved, at) == 1)
 check("its line stays and nothing new is printed", c.rows("rover-months") == [{"day": "2026-11-01", "metres": "210", "drives": "5"}])
 check("what it says now is kept", [r["now"] for r in c.rows("month-revisions")] == ["250/6"])
+check("a month that goes back is written too", c.close_months("rover-months", [["2026-11-01", 210, 5]], at) == 1 and c.rows("month-revisions")[-1]["now"] == "210/5")
+check("and that it moved again", c.close_months("rover-months", moved, at) == 1)
 check("the next run is quiet and goes on", c.close_months("rover-months", moved, at) == 0 and len(c.rows("rover-months")) == 2)
 
 # days: a day the source never posted has no line, and a day that broke fails the run.
@@ -119,7 +127,7 @@ check("a missing day is a gap", c.main(["days", "whale", "2026-01-01", "2026-01-
 check("a broken day fails", c.main(["days", "whale", "2026-01-01", "2026-01-03", out]) == 1)
 # whale: every day posted and not on file is counted, however late it came.
 c.HERE = tempfile.mkdtemp()
-c.sound_files = lambda: {"2026-01-01", "2026-03-30", "2026-04-01"}
+c.sound_files = lambda: {"2026-01-01": "2026-01-03", "2026-03-30": "2026-06-29", "2026-04-01": "2026-06-29"}
 c.whale = lambda d: ("", 3) if d.month == 3 else ("2.00", 96)
 late = dt.datetime(2026, 7, 1, tzinfo=dt.timezone.utc)
 check("late days are counted", c.update_whale(late) == 0 and [r["times_background"] for r in c.rows("whale")] == ["2.00", "", "2.00"])
@@ -127,8 +135,23 @@ def broken_day(d):
     raise RuntimeError("the sound file changed shape")
 c.whale = broken_day
 check("days on file are not read again", c.update_whale(late) == 0)
-c.sound_files = lambda: {"2026-04-02"}
+c.sound_files = lambda: {"2026-04-02": "2026-06-20"}
 check("a file that cannot be read fails the run", c.update_whale(late) == 1)
+check("for a month, then its day has no number", c.update_whale(late + dt.timedelta(30)) == 0 and c.rows("whale")[-1] == {"day": "2026-04-02", "times_background": "", "minutes": "0"})
+def slow_day(d):
+    raise TimeoutError("slow")
+c.whale, c.sound_files = slow_day, lambda: {"2026-04-03": "2026-04-05"}
+check("a slow source is never given up on", c.update_whale(late) == 1 and len(c.rows("whale")) == 4)
+
+# rover: a file cut short adds nothing, on any run, however new its date.
+import json
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-11-01", 30, 2], ["2026-12-01", 0, 0]])
+real_get, c.ROVERS = c.get, {"MSL": c.ROVERS["MSL"]}
+c.get = lambda url, *a: (json.dumps({"features": [drive(5100, 10.4), drive(5220, 5)]}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
+for run in (1, 2):
+    check(f"a short file adds nothing, run {run}", c.update_rover(dt.datetime(2027, 4, 21, tzinfo=dt.timezone.utc)) == 1 and len(c.rows("rover-months")) == 2)
+c.get = real_get
 c.whale = real
 
 # files: a line is never changed.
