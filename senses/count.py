@@ -8,6 +8,7 @@
   rover   metres NASA's two rovers drove on Mars in a month (NASA/JPL-Caltech)
   meteors shooting stars caught by the Global Meteor Network's cameras in a UTC day (CC BY 4.0)
   hormuz  large ships a radar satellite sees in the Strait of Hormuz (contains modified Copernicus Sentinel data)
+  flares  places in southern Iraq where a satellite sees gas burning at oil fields at night (NOAA, public domain)
 
 Each writes one line a day to its CSV here. A line is never changed: a day is read once, after its source is whole.
 A picture is held in memory while its vehicles are counted, then dropped. No plate, face or person is read or kept.
@@ -51,6 +52,8 @@ HEADS = {
     "meteors": ["day", "meteors", "cameras", "longest_quiet_minutes"],
     "hormuz": ["pass", "large_ships", "path", "satellite", "widest"],
     "hormuz-months": ["day", "large_ships_in_view", "passes"],
+    "flares": ["day", "places", "clear_pct", "fire_pixels", "megawatts"],
+    "flares-months": ["day", "places_burning", "nights"],
 }
 
 
@@ -772,6 +775,102 @@ def hormuz_months(lines, today: dt.date):
             if len(v) >= MONTH_MIN_PASSES and closed(m, today, MONTH_WAIT_DAYS)]
 
 
+# -------------------------------------------------------------------------------------------------------------- flares
+#: NOAA-20 crosses Iraq at about 1:30 in the morning there. NOAA finds every hot spot in its pictures and marks the ones
+#: at known oil and gas flares. Counted here: the squares of 0.05 degrees, about 5 kilometres, with one or more of them.
+#: The flames can be hotter or cooler from night to night and look larger from the side. Whether a place burns does not.
+NOAA20 = "https://noaa-nesdis-n20-pds.s3.amazonaws.com/"
+#: West and north of iraq-south.png and one of its squares, in degrees. White is Iraq, south of 33 and east of 46.
+IRAQ, SQUARE = (46.0, 33.0), 0.05
+#: Pictures begun between these times, UTC, hold every pass over it. A whole night has about 92.
+FLARE_TIMES, FLARE_MIN_FILES = ("2120", "2330"), 88
+#: A night counts when its clearest pass saw at least this share of the land without cloud.
+FLARE_MIN_CLEAR = 95
+#: Fewer sampled points than this and the pass saw only an edge of the land.
+FLARE_MIN_POINTS = 45
+OIL_OR_GAS = 1
+CLOUD = 4
+FLARE_MONTH_MIN_NIGHTS = 5
+
+
+def iraq_south() -> np.ndarray:
+    from PIL import Image
+
+    return np.array(Image.open(os.path.join(HERE, "iraq-south.png")).convert("L")) > 0
+
+
+def squares(lat: np.ndarray, lon: np.ndarray, land: np.ndarray):
+    """Whether each point is on the land counted, and the number of its square."""
+    x = np.floor((lon - IRAQ[0]) / SQUARE + 1e-9).astype(int)
+    y = np.floor((IRAQ[1] - lat) / SQUARE + 1e-9).astype(int)
+    inside = (x >= 0) & (x < land.shape[1]) & (y >= 0) & (y < land.shape[0])
+    inside[inside] = land[y[inside], x[inside]]
+    return inside, y * land.shape[1] + x
+
+
+def flare_picture(key: str, land: np.ndarray):
+    """One picture: the sampled points on the land, those under cloud, and the square and heat of each flare pixel."""
+    import h5py
+
+    with h5py.File(io.BytesIO(get(NOAA20 + key)[0]), "r") as f:
+        lat, lon, mask, sun = (f["Sampled_" + x][:].ravel() for x in ("Latitude", "Longitude", "FireMask", "SolarZenith"))
+        on, _ = squares(lat, lon, land)
+        on &= sun > 90
+        if not on.any():
+            return None
+        fires = []
+        if f["FP_Latitude"].shape[0]:
+            here, at = squares(f["FP_Latitude"][:], f["FP_Longitude"][:], land)
+            here &= f["FP_PersistentAnomalyCategory"][:] == OIL_OR_GAS
+            fires = list(zip(at[here].tolist(), f["FP_FireRadiativePower"][:][here].tolist()))
+        return int(on.sum()), int((mask[on] == CLOUD).sum()), fires
+
+
+def clearest(pictures):
+    """The clearest pass of a night, from its pictures in time order: [seconds, points, cloudy points, fires]."""
+    passes = []
+    for at, points, cloudy, fires in pictures:
+        if passes and at - passes[-1][0] < 400:
+            last = passes[-1]
+            passes[-1] = [at, last[1] + points, last[2] + cloudy, last[3] + fires]
+        else:
+            passes.append([at, points, cloudy, list(fires)])
+    whole = [p for p in passes if p[1] >= FLARE_MIN_POINTS]
+    return max(whole, key=lambda p: (1 - p[2] / p[1], p[1]), default=None)
+
+
+def flares(day: dt.date):
+    """Places burning on the night that begins on a UTC day. No number when cloud hid some of the land."""
+    keys = []
+    for hour in ("21", "22", "23"):
+        body = get(f"{NOAA20}?list-type=2&max-keys=1000&prefix=VIIRS_EFIRE_VIIRSI_EDR/{day:%Y/%m/%d}/EFIRE-VIIRSI_v1r3_n20_s{day:%Y%m%d}{hour}")[0].decode()
+        if "<IsTruncated>false" not in body:
+            raise RuntimeError(f"{day} hour {hour}: the list is cut short")
+        keys += re.findall(r"<Key>([^<]+\.nc)</Key>", body)
+    timed = sorted((m[1], k) for k in keys if (m := re.search(r"_s\d{8}(\d{6})", k)) and FLARE_TIMES[0] <= m[1][:4] <= FLARE_TIMES[1])
+    if len(timed) < FLARE_MIN_FILES:
+        return None, len(timed), 0, 0
+    land = iraq_south()
+    with ThreadPoolExecutor(12) as ex:
+        seen = list(ex.map(lambda t: flare_picture(t[1], land), timed))
+    best = clearest([(int(t[:2]) * 3600 + int(t[2:4]) * 60 + int(t[4:]), *p) for (t, _), p in zip(timed, seen) if p])
+    if best is None:
+        return "", 0, 0, 0
+    clear = math.floor(100 * (1 - best[2] / best[1]))
+    burning = {square for square, _ in best[3]}
+    return ("" if clear < FLARE_MIN_CLEAR else len(burning)), clear, len(best[3]), round(sum(mw for _, mw in best[3]))
+
+
+def flare_months(lines, today: dt.date):
+    """Places burning on a clear night, on average over a month's clear nights, for each month that is over."""
+    months = {}
+    for r in lines:
+        if r["places"] != "":
+            months.setdefault(r["day"][:7], []).append(int(r["places"]))
+    return [[f"{m}-01", f"{sum(v) / len(v):.1f}", len(v)] for m, v in sorted(months.items())
+            if len(v) >= FLARE_MONTH_MIN_NIGHTS and closed(m, today, 2)]
+
+
 # --------------------------------------------------------------------------------------------------------------- files
 def rows(name: str):
     path = os.path.join(HERE, name + ".csv")
@@ -805,10 +904,13 @@ SINCE = {
     "whale": (WHALE_SINCE, 48),
     # The second of a day's files starts on the day itself and settles two weeks later.
     "meteors": (dt.date(2024, 1, 1), 24 * (METEOR_SETTLES_DAYS + 2)),
+    # NOAA posts a picture within hours of taking it.
+    "flares": (dt.date(2024, 7, 1), 9),
 }
 #: How each day is counted, and how far a second count may sit from its line before the check fails. The vision model
 #: can land a hair either side of its cutoff on another machine, so two cameras of about 690 may differ.
-COUNTS = {"bolt": lambda d: bolt(d), "hum": lambda d: hum(d), "snow": lambda d: snow(d), "whale": lambda d: whale(d), "meteors": lambda d: meteors(d)}
+COUNTS = {"bolt": lambda d: bolt(d), "hum": lambda d: hum(d), "snow": lambda d: snow(d), "whale": lambda d: whale(d), "meteors": lambda d: meteors(d),
+          "flares": lambda d: flares(d)}
 SNOW_SLACK = 2
 #: The microphone has stopped for months before. MBARI's files stopping is their news, not a broken count.
 MAY_STOP = {"whale"}
@@ -945,6 +1047,12 @@ def update_hormuz(now: dt.datetime) -> int:
         return 1
 
 
+def update_flares(now: dt.datetime) -> int:
+    failed = update("flares", now)
+    # A month waits while one of its nights is missing and may still come.
+    return failed + (0 if failed else close_months("flares-months", flare_months(rows("flares"), now.date()), now))
+
+
 def close_months(name: str, new, now: dt.datetime) -> int:
     """Adds the finished months. A month on file keeps its first count for good.
 
@@ -1035,7 +1143,7 @@ def main(argv) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     if argv[:1] == ["update"]:
         close_london(now)
-        late = {"whale": update_whale, "rover": update_rover, "hormuz": update_hormuz}
+        late = {"whale": update_whale, "rover": update_rover, "hormuz": update_hormuz, "flares": update_flares}
         failed = (london_stopped(now) if "bolt" in argv else 0) + sum(late[n](now) if n in late else update(n, now) for n in argv[1:])
         return 1 if failed else 0
     if argv[:1] == ["check"]:
