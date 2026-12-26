@@ -1,4 +1,4 @@
-"""Counts from things that are not numbers: a camera in orbit, a seismometer, cameras, a microphone and two robots.
+"""Counts from things that are not numbers: cameras in orbit, on rivers and on the night sky, a seismometer, a microphone and two robots.
 
   bolt    lightning flashes GOES-19's lightning camera saw in a UTC day (NOAA, public domain)
   hum     how hard the ground under one Los Angeles station shook, 8 am to 4 pm, at the pitch people make (SCEDC)
@@ -6,6 +6,7 @@
   snow    river cameras looking at snow or ice at noon, out of a fixed list (USGS, public domain)
   whale   how far blue whale song stands above the deep sea around it, off California (MBARI, CC BY 4.0)
   rover   metres NASA's two rovers drove on Mars in a month (NASA/JPL-Caltech)
+  meteors shooting stars caught by the Global Meteor Network's cameras in a UTC day (CC BY 4.0)
 
 Each writes one line a day to its CSV here. A line is never changed: a day is read once, after its source is whole.
 A picture is held in memory while its vehicles are counted, then dropped. No plate, face or person is read or kept.
@@ -43,6 +44,7 @@ HEADS = {
     "whale": ["day", "times_background", "minutes"],
     "whale-months": ["day", "times_background", "days"],
     "rover-months": ["day", "metres", "drives"],
+    "meteors": ["day", "meteors", "cameras"],
 }
 
 
@@ -493,6 +495,62 @@ def rover_months(files, today: dt.date):
     return out
 
 
+# ------------------------------------------------------------------------------------------------------------- meteors
+SKY = "https://globalmeteornetwork.org/data/traj_summary_data/daily/"
+#: The network works out each night again for 14 days, as late cameras send theirs, and then leaves its file alone.
+METEOR_SETTLES_DAYS = 14
+
+
+def sky_files(page: str, day: dt.date):
+    """The files that hold a UTC day. A file is one degree of the Earth's way round the Sun, about 24 hours and 20
+    minutes, named for the date it starts on, so some dates have two files and some have none. None when the files
+    around the day do not follow on from one another."""
+    names = {}
+    for name, d, a, b in re.findall(r'href="(traj_summary_(\d{8})_solrange_(\d+)\.0-(\d+)\.0\.txt)"', page):
+        names[name] = (dt.datetime.strptime(d, "%Y%m%d").date(), int(a) % 360, int(b) % 360)
+    near = sorted((d, a, b, n) for n, (d, a, b) in names.items() if day - 3 * DAY <= d <= day + 2 * DAY)
+    before = [f for f in near if f[0] < day][-1:]
+    after = [f for f in near if f[0] > day][:1]
+    chain = before + [f for f in near if f[0] == day] + after
+    # Two on one date can sit either side of 360, where the smaller number comes second.
+    if len(chain) == 4 and chain[1][1] != chain[0][2]:
+        chain[1], chain[2] = chain[2], chain[1]
+    if not before or not after or any(x[2] != y[1] for x, y in zip(chain, chain[1:])):
+        return None
+    return [f[3] for f in chain[:-1]]
+
+
+def meteor_lines(name: str, text: str, day: dt.date):
+    """Each meteor's id and its cameras, for those that began on the UTC day."""
+    made = re.search(r"Summary generated on (\d{4}-\d{2}-\d{2})", text)
+    starts = dt.datetime.strptime(name[13:21], "%Y%m%d").date()
+    if not made or dt.date.fromisoformat(made[1]) < starts + METEOR_SETTLES_DAYS * DAY:
+        raise RuntimeError("a meteor file is not settled yet")
+    out = {}
+    for line in text.splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        c = [x.strip() for x in line.split(";")]
+        if len(c) != 86 or not re.fullmatch(r"\d{4}-\d{2}-\d{2} [\d:.]+", c[2]):
+            raise RuntimeError(f"a meteor line reads another way: {line[:60]}")
+        if c[2][:10] == day.isoformat():
+            out[c[0]] = c[85].split(",")
+    return out
+
+
+def meteors(day: dt.date):
+    """Meteors two or more of the network's cameras caught on a UTC day, and the cameras that caught one."""
+    files = sky_files(get(SKY)[0].decode(), day)
+    if not files:
+        return None, 0
+    seen = {}
+    for f in files:
+        seen.update(meteor_lines(f, get(SKY + f, timeout=180)[0].decode(), day))
+    if not seen:
+        raise RuntimeError(f"no meteor on {day}: the network was down, not the sky")
+    return len(seen), len({c for cs in seen.values() for c in cs})
+
+
 # --------------------------------------------------------------------------------------------------------------- files
 def rows(name: str):
     path = os.path.join(HERE, name + ".csv")
@@ -524,10 +582,12 @@ SINCE = {
     # Noon in Alaska is 21:00 UTC and a picture can be an hour late, so the day after is soon enough.
     "snow": (dt.date(2025, 10, 1), 1),
     "whale": (WHALE_SINCE, 48),
+    # The second of a day's files starts on the day itself and settles two weeks later.
+    "meteors": (dt.date(2024, 1, 1), 24 * (METEOR_SETTLES_DAYS + 2)),
 }
 #: How each day is counted, and how far a second count may sit from its line before the check fails. The vision model
 #: can land a hair either side of its cutoff on another machine, so two cameras of about 690 may differ.
-COUNTS = {"bolt": lambda d: bolt(d), "hum": lambda d: hum(d), "snow": lambda d: snow(d), "whale": lambda d: whale(d)}
+COUNTS = {"bolt": lambda d: bolt(d), "hum": lambda d: hum(d), "snow": lambda d: snow(d), "whale": lambda d: whale(d), "meteors": lambda d: meteors(d)}
 SNOW_SLACK = 2
 #: The microphone has stopped for months before. MBARI's files stopping is their news, not a broken count.
 MAY_STOP = {"whale"}

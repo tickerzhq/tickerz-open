@@ -197,7 +197,31 @@ check("a last look that never came does not lose the day", [r["looks"] for r in 
 check("London is not late four days after its last line", c.london_stopped(dt.datetime(2026, 12, 30, 3, tzinfo=dt.timezone.utc)) == 0)
 check("London with no line for longer fails the run", c.london_stopped(dt.datetime(2027, 1, 2, 3, tzinfo=dt.timezone.utc)) == 1)
 
-for name in ("bolt", "hum", "london", "london-looks"):
+# -- meteors
+D = dt.date
+link = lambda d, a, b: f'<a href="traj_summary_{d}_solrange_{a}.0-{b}.0.txt">'
+page = link("20261206", 254, 255) + link("20261207", 255, 256) + link("20261208", 256, 257) + link("20261209", 257, 258)
+names = lambda got: [n[13:21] + n[31:34] for n in got]
+check("a day is in the file that starts on it and the one before", names(c.sky_files(page, D(2026, 12, 8))) == ["20261207255", "20261208256"])
+check("a day whose next file is not posted is not counted", c.sky_files(page, D(2026, 12, 9)) is None)
+check("a day with a file missing beside it is not counted", c.sky_files(page.replace("20261208_solrange_256.0-257.0", "gone"), D(2026, 12, 8)) is None)
+skip = link("20260418", 28, 29) + link("20260419", 29, 30) + link("20260421", 30, 31)
+check("a date with no file of its own is in the one before", names(c.sky_files(skip, D(2026, 4, 20))) == ["20260419029"[:8] + "29."])
+two = link("20260319", 358, 359) + link("20260320", 0, 1) + link("20260320", 359, 360) + link("20260321", 1, 2)
+check("two files on one date, either side of 360, are both read in order", [n[31:34] for n in c.sky_files(two, D(2026, 3, 20))] == ["358", "359", "0.0"])
+row = lambda i, at, cams: ";".join([i, "0", at] + ["x"] * 82 + [cams])
+name = "traj_summary_20261207_solrange_255.0-256.0.txt"
+made = lambda d: f"# Summary generated on {d} 05:50:00.1+00:00 UTC\n# id; b\n\n"
+text = made("2026-12-21") + row("a", "2026-12-07 23:59:59.9", "US0001,US0002") + "\n" + row("b", "2026-12-08 00:00:00.1", "US0001,US0003") + "\n"
+check("a meteor counts on the UTC day it began", c.meteor_lines(name, text, D(2026, 12, 8)) == {"b": ["US0001", "US0003"]})
+for what, bad in (("a file still being worked on", text.replace("2026-12-21", "2026-12-20")), ("a line with a column gone", text + "c;0;2026-12-08 00:00:01\n")):
+    try:
+        c.meteor_lines(name, bad, D(2026, 12, 8))
+        check(what + " is refused", False)
+    except RuntimeError:
+        check(what + " is refused", True)
+
+for name in ("bolt", "hum", "london", "london-looks", "meteors"):
     c.HERE = os.path.dirname(os.path.abspath(c.__file__))
     got = c.rows(name)
     keys = [r[c.HEADS[name][0]] for r in got]
