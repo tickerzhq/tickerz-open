@@ -7,6 +7,7 @@
   whale   how far blue whale song stands above the deep sea around it, off California (MBARI, CC BY 4.0)
   rover   metres NASA's two rovers drove on Mars in a month (NASA/JPL-Caltech)
   meteors shooting stars caught by the Global Meteor Network's cameras in a UTC day (CC BY 4.0)
+  hormuz  large ships a radar satellite sees in the Strait of Hormuz (contains modified Copernicus Sentinel data)
 
 Each writes one line a day to its CSV here. A line is never changed: a day is read once, after its source is whole.
 A picture is held in memory while its vehicles are counted, then dropped. No plate, face or person is read or kept.
@@ -16,6 +17,7 @@ A picture is held in memory while its vehicles are counted, then dropped. No pla
   python senses/count.py check bolt hum       count a day from last week again: it must match its line
   python senses/count.py look                 one look at London's cameras now
   python senses/count.py days snow 2025-10-01 2025-10-31 out.csv    count a stretch of past days into a file
+  python senses/count.py passes 2026-02-20 2026-03-07 out.csv       count the ships in every radar pass between two days
 """
 import csv
 import datetime as dt
@@ -47,6 +49,8 @@ HEADS = {
     "whale-months": ["day", "times_background", "days"],
     "rover-months": ["day", "metres", "drives"],
     "meteors": ["day", "meteors", "cameras", "longest_quiet_minutes"],
+    "hormuz": ["pass", "large_ships", "path", "satellite", "widest"],
+    "hormuz-months": ["day", "large_ships_in_view", "passes"],
 }
 
 
@@ -570,6 +574,204 @@ def meteors(day: dt.date):
     return (None if quiet > METEOR_MAX_QUIET_MINUTES else len(seen)), cameras, quiet
 
 
+# --------------------------------------------------------------------------------------------------------------- ships
+#: The Sentinel-1 radar satellites pass over the Strait of Hormuz every few days. Three of their paths see all of the
+#: water counted here; a fourth, 130, sees only the west and is left out. Radar sees a steel ship
+#: at night, through cloud, and whether or not the ship says where it is. Microsoft keeps a public copy of the pictures.
+PASSES = "https://planetarycomputer.microsoft.com/api/stac/v1/search"
+PASS_KEY = "https://planetarycomputer.microsoft.com/api/sas/v1/token/sentinel-1-grd"
+PATHS = {57, 93, 166}
+#: West, south, east and north of hormuz-water.png, and one of its pixels in degrees: about 20 metres. White is water
+#: that all three paths see, at least 500 metres from land. Land is from ESA WorldCover 2021.
+STRAIT = (56.05, 26.05, 56.95, 26.85)
+STEP = (0.0002, 0.00018)
+#: How far a ship must stand above the sea around it, in each of the radar's two channels.
+SHIP_OVER_SEA = (3.0, 2.0)
+#: Pixels of 20 metres that shine. 25 is a large ship. Over 400 is no ship: the widest on file
+#: is 280, glare included. A pass with one that wide is a storm on the water, and is left out.
+LARGE_SHIP = 25
+NO_SHIP = 400
+#: The share of that water a pass must have seen.
+STRAIT_MIN_SEEN = 0.97
+#: The parts of a pass are posted hours to a day after it.
+PASS_WAIT_DAYS = 3
+MONTH_WAIT_DAYS = 5
+MONTH_MIN_PASSES = 8
+HORMUZ_SINCE = dt.date(2025, 10, 1)
+
+
+def cubic(x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    return np.stack([x**i * y**j for i in range(4) for j in range(4 - i)], -1)
+
+
+def places(points):
+    """From the picture's own tie points: column and row to longitude and latitude, and back."""
+    col, row, lon, lat = (np.array([getattr(p, k) for p in points], float) for k in ("col", "row", "x", "y"))
+    col, row, lon, lat = col / 2e4, row / 2e4, lon - 56.5, lat - 26.5
+    there = np.linalg.lstsq(cubic(col, row), np.stack([lon, lat], 1), rcond=None)[0]
+    back = np.linalg.lstsq(cubic(lon, lat), np.stack([col, row], 1), rcond=None)[0]
+    return (lambda c, r: cubic(c / 2e4, r / 2e4) @ there + [56.5, 26.5]), (lambda x, y: cubic(x - 56.5, y - 26.5) @ back * 2e4)
+
+
+def radar(href: str, key: str):
+    """The part of one radar picture over the strait, at 20 metres, with where it begins. None when it is not there."""
+    import rasterio
+    from rasterio.enums import Resampling
+    from rasterio.windows import Window
+
+    with rasterio.Env(GDAL_DISABLE_READDIR_ON_OPEN="EMPTY_DIR", GDAL_HTTP_MAX_RETRY="4", GDAL_HTTP_RETRY_DELAY="2",
+                      GDAL_HTTP_TIMEOUT="60", GDAL_HTTP_USERAGENT=AGENT["User-Agent"]), rasterio.open(f"{href}?{key}") as pic:
+        there, back = places(pic.gcps[0])
+        west, south, east, north = STRAIT
+        corners = back(np.array([west, west, east, east]), np.array([south, north, south, north]))
+        c0, r0 = (int(max(0, v)) // 2 * 2 for v in corners.min(0))
+        width, height = (int(min(full, v)) - at for full, v, at in zip((pic.width, pic.height), corners.max(0), (c0, r0)))
+        if width < 400 or height < 400:
+            return None
+        shape = (height // 2, width // 2)
+        a = pic.read(1, window=Window(c0, r0, shape[1] * 2, shape[0] * 2), out_shape=shape, resampling=Resampling.average)
+        return a.astype("f4"), there, c0, r0
+
+
+def over_sea(a: np.ndarray, sea: np.ndarray) -> np.ndarray:
+    """Each pixel as a multiple of the sea around it: the middle of its 500 metre square and the 24 squares near it."""
+    from scipy import ndimage
+
+    k = 25
+    high, wide = a.shape[0] // k, a.shape[1] // k
+    squares = np.where(sea, a, np.nan)[: high * k, : wide * k].reshape(high, k, wide, k).transpose(0, 2, 1, 3).reshape(high, wide, -1)
+    known = (~np.isnan(squares)).sum(2) >= 60
+    if not known.any():
+        return np.zeros_like(a)
+    level = np.full((high, wide), np.nan)
+    level[known] = np.nanmedian(squares[known], 1)
+    near = ndimage.distance_transform_edt(~known, return_distances=False, return_indices=True)
+    level = ndimage.median_filter(level[tuple(near)], 5)
+    full = np.pad(np.kron(level, np.ones((k, k))), ((0, a.shape[0] - high * k), (0, a.shape[1] - wide * k)), mode="edge")
+    return a / full
+
+
+def bright(cross: np.ndarray, same: np.ndarray, sea: np.ndarray):
+    """The things that stand out of the sea in both channels: the row, the column and the pixels of each."""
+    from scipy import ndimage
+
+    hot = sea & (over_sea(cross, sea) > SHIP_OVER_SEA[0]) & (over_sea(same, sea) > SHIP_OVER_SEA[1])
+    lab, n = ndimage.label(ndimage.binary_dilation(hot, iterations=2))
+    ids = range(1, n + 1)
+    return [(int(p[0]), int(p[1]), int(a)) for p, a in zip(ndimage.center_of_mass(hot, lab, ids), ndimage.sum(hot, lab, ids))] if n else []
+
+
+def strait_water() -> np.ndarray:
+    from PIL import Image
+
+    return np.array(Image.open(os.path.join(HERE, "hormuz-water.png")).convert("L")) > 0
+
+
+def add_part(found, part):
+    """The ships of one more part of a pass. A ship in the overlap of two parts can be cut by the edge of one, so the
+    larger sighting is kept. Two ships side by side in the same part are two."""
+    left, out = list(found), []
+    for ship in part:
+        same = [o for o in left if abs(ship[0] - o[0]) < 0.002 and abs(ship[1] - o[1]) < 0.002]
+        if same:
+            twin = min(same, key=lambda o: abs(ship[0] - o[0]) + abs(ship[1] - o[1]))
+            left.remove(twin)
+            ship = max(twin, ship, key=lambda o: o[2])
+        out.append(ship)
+    return left + out
+
+
+def ships_in(parts, key: str, water: np.ndarray, seen_only: bool = False):
+    """Every bright thing on the strait's water in one pass, and the share of the water the pass saw. seen_only: the water
+    it saw, for hormuz_water.py."""
+    from scipy import ndimage
+
+    west, _, _, north = STRAIT
+    seen, found = np.zeros_like(water), []
+    for cross_href, same_href in parts:
+        got, other = radar(cross_href, key), radar(same_href, key)
+        if got is None or other is None:
+            continue
+        cross, there, c0, r0 = got
+        same = other[0]
+        # Where each pixel is, worked out every 20 pixels and filled in between.
+        rows_, cols = np.mgrid[0 : cross.shape[0] + 20 : 20, 0 : cross.shape[1] + 20 : 20]
+        grid = there(cols.ravel() * 2.0 + c0, rows_.ravel() * 2.0 + r0).reshape(*rows_.shape, 2)
+        at = np.mgrid[0 : cross.shape[0], 0 : cross.shape[1]] / 20.0
+        lon, lat = (ndimage.map_coordinates(grid[..., i], at, order=1) for i in (0, 1))
+        x, y = np.floor((lon - west) / STEP[0]).astype(int), np.floor((north - lat) / STEP[1]).astype(int)
+        inside = (x >= 0) & (x < water.shape[1]) & (y >= 0) & (y < water.shape[0])
+        sea = np.zeros(cross.shape, bool)
+        sea[inside] = water[y[inside], x[inside]]
+        sea &= (cross > 0) & (same > 0)
+        seen[y[sea], x[sea]] = True
+        if not seen_only:
+            found = add_part(found, [(lat[r, c], lon[r, c], area) for r, c, area in bright(cross, same, sea)])
+    whole = ndimage.binary_closing(seen, iterations=2)
+    if seen_only:
+        return whole & water
+    return found, float((whole & water).sum() / water.sum())
+
+
+def passes(first: dt.date, last: dt.date):
+    """Each pass between two days: when it began, its path, its satellite and its pictures."""
+    import json
+
+    ask = {"collections": ["sentinel-1-grd"], "bbox": list(STRAIT), "datetime": f"{first}T00:00:00Z/{last}T23:59:59Z", "limit": 250}
+    body = urllib.request.Request(PASSES, json.dumps(ask).encode(), {**AGENT, "Content-Type": "application/json"})
+    with urllib.request.urlopen(body, timeout=60) as r:
+        answer = json.loads(r.read())
+    if any(link.get("rel") == "next" for link in answer.get("links", [])) and len(answer["features"]) >= 250:
+        raise RuntimeError("more radar pictures than one answer holds: ask for fewer days")
+    out = {}
+    for item in sorted(answer["features"], key=lambda f: f["properties"]["datetime"]):
+        p = item["properties"]
+        if p["sat:relative_orbit"] not in PATHS or not {"vv", "vh"} <= set(item["assets"]):
+            continue
+        name = (p["datetime"][:10], p["sat:relative_orbit"], p["platform"][-2:])
+        one = out.setdefault(name, {"at": p["datetime"][:16] + "Z", "parts": []})
+        one["parts"].append((item["assets"]["vh"]["href"], item["assets"]["vv"]["href"]))
+    return [(v["at"], name[1], name[2], v["parts"]) for name, v in sorted(out.items(), key=lambda kv: kv[1]["at"])]
+
+
+def pass_line(at: str, path: int, satellite: str, found, seen: float):
+    """A pass's line. No number when a storm lit up the water. None when the pass did not see all of it."""
+    if seen < STRAIT_MIN_SEEN:
+        return None
+    widest = max((area for *_, area in found), default=0)
+    large = sum(area >= LARGE_SHIP for *_, area in found)
+    return [at, "" if widest > NO_SHIP else large, path, satellite, widest]
+
+
+def hormuz(first: dt.date, last: dt.date, have=frozenset()):
+    """Each line of the passes between two days that are not on file, or the error that kept one from being counted."""
+    import json
+
+    water = strait_water()
+    for at, path, satellite, parts in passes(first, last):
+        if at in have:
+            continue
+        try:
+            found, seen = ships_in(parts, json.loads(get(PASS_KEY)[0])["token"], water)
+        except Exception as e:
+            yield RuntimeError(f"pass {at} could not be read: {e}")
+            continue
+        line = pass_line(at, path, satellite, found, seen)
+        print("hormuz", at, path, satellite, "large", line and line[1], "of", len(found), "seen", round(seen, 3), file=sys.stderr)
+        if line:
+            yield line
+
+
+def hormuz_months(lines, today: dt.date):
+    """Large ships in view in a pass, on average over a month's passes, for each month that is over."""
+    months = {}
+    for r in lines:
+        if r["large_ships"] != "":
+            months.setdefault(r["pass"][:7], []).append(int(r["large_ships"]))
+    return [[f"{m}-01", f"{sum(v) / len(v):.1f}", len(v)] for m, v in sorted(months.items())
+            if len(v) >= MONTH_MIN_PASSES and closed(m, today, MONTH_WAIT_DAYS)]
+
+
 # --------------------------------------------------------------------------------------------------------------- files
 def rows(name: str):
     path = os.path.join(HERE, name + ".csv")
@@ -719,6 +921,30 @@ def update_rover(now: dt.datetime) -> int:
         return 1
 
 
+def update_hormuz(now: dt.datetime) -> int:
+    """Adds the passes of the last three weeks that are not on file, then the months that are over."""
+    try:
+        last = now.date() - PASS_WAIT_DAYS * DAY
+        broken = 0
+        # Saved one by one: a picture that cannot be read costs its own pass and no other.
+        for line in hormuz(max(HORMUZ_SINCE, last - 21 * DAY), last, {r["pass"] for r in rows("hormuz")}):
+            if isinstance(line, Exception):
+                print(f"::warning::hormuz: {line}")
+                broken += 1
+            else:
+                save("hormuz", [line])
+        newest = max((r["pass"][:10] for r in rows("hormuz")), default="")
+        if newest < (last - 10 * DAY).isoformat():
+            print(f"::error::no radar pass over the strait since {newest}")
+            return 1
+        # A month with a pass still to be read waits, unless that pass has been out of reach for three weeks.
+        months = [] if broken else hormuz_months(rows("hormuz"), now.date())
+        return close_months("hormuz-months", months, now) + broken
+    except Exception as e:
+        print(f"::warning::hormuz: {e}")
+        return 1
+
+
 def close_months(name: str, new, now: dt.datetime) -> int:
     """Adds the finished months. A month on file keeps its first count for good.
 
@@ -759,8 +985,27 @@ def same_count(name: str, line, value, parts) -> bool:
     return [str(value), *map(str, parts)] == [line[h] for h in head[1:]]
 
 
+def check_hormuz(now: dt.datetime) -> int:
+    """Counts the newest pass at least eight days old again. A ship at the cutoff can fall either side on another machine."""
+    old = [r for r in rows("hormuz") if r["pass"][:10] <= (now.date() - 8 * DAY).isoformat()]
+    if not old:
+        return 0
+    line = old[-1]
+    day = dt.date.fromisoformat(line["pass"][:10])
+    again = next((r for r in hormuz(day, day) if isinstance(r, Exception) or r[0] == line["pass"]), None)
+    if again is None or isinstance(again, Exception):
+        print(f"::warning::hormuz {line['pass']} could not be counted again: {again}")
+        return 1
+    was, now_says = line["large_ships"], str(again[1])
+    same = was == now_says if "" in (was, now_says) else abs(int(was) - int(now_says)) <= 1
+    print("hormuz", line["pass"], "counts the same again:" if same else "::error::no longer matches its line:", was, now_says)
+    return 0 if same else 1
+
+
 def check(name: str, now: dt.datetime) -> int:
     """Counts the day a week before the newest again, from the source. 1 when it no longer matches its line."""
+    if name == "hormuz":
+        return check_hormuz(now)
     if name in MAY_STOP:
         # The newest line at least a week old, however long the source has been quiet.
         old = [r["day"] for r in rows(name) if r["day"] <= (now.date() - 8 * DAY).isoformat() and r["times_background"]]
@@ -790,7 +1035,7 @@ def main(argv) -> int:
     now = dt.datetime.now(dt.timezone.utc)
     if argv[:1] == ["update"]:
         close_london(now)
-        late = {"whale": update_whale, "rover": update_rover}
+        late = {"whale": update_whale, "rover": update_rover, "hormuz": update_hormuz}
         failed = (london_stopped(now) if "bolt" in argv else 0) + sum(late[n](now) if n in late else update(n, now) for n in argv[1:])
         return 1 if failed else 0
     if argv[:1] == ["check"]:
@@ -806,6 +1051,15 @@ def main(argv) -> int:
         save("london-looks", [[key, *look()]])
         close_london(now)
         return 0
+    if argv[:1] == ["passes"] and len(argv) == 4:
+        # The passes between two days into a file of their own, for a first count: first day, last day, file.
+        with open(argv[3], "w", newline="") as f:
+            lines = list(hormuz(dt.date.fromisoformat(argv[1]), dt.date.fromisoformat(argv[2])))
+            broken = [e for e in lines if isinstance(e, Exception)]
+            csv.writer(f, lineterminator="\n").writerows(r for r in lines if not isinstance(r, Exception))
+        for e in broken:
+            print(f"::error::{e}")
+        return 1 if broken else 0
     if argv[:1] == ["days"] and len(argv) == 5:
         # A stretch of past days into a file of their own, for a first count: name, first day, last day, file.
         name, day, last = argv[1], dt.date.fromisoformat(argv[2]), dt.date.fromisoformat(argv[3])
