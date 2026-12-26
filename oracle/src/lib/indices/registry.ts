@@ -186,7 +186,7 @@ export type SourceKind =
    * The senses (senses.ts, Dec 25 2026): a count Tickerz makes in its public repository, tickerz-open, from something
    * that is not a number: a satellite's files, a seismometer, cameras, a microphone. One CSV with one line a day, or one a month dated its first day.
    */
-  | { kind: "senses_day"; file: "bolt" | "hum" | "london" | "snow" | "whale-months" | "rover-months" | "meteors"; column: string }
+  | { kind: "senses_day"; file: "bolt" | "hum" | "london" | "snow" | "whale-months" | "rover-months" | "meteors"; column: string; /** Days after a period ends before the job writes its line, where the source needs them. */ settleDays?: number }
   /**
    * The stablecoin FX batch (fx.ts): a stablecoin FX fix, local currency per US dollar for a UTC day, counted by Tickerz from
    * the Swap events of the listed public pools. `decimals` is the rounding of the printed number.
@@ -5180,7 +5180,7 @@ export const INDICES: IndexDef[] = [
       termsUrl: "https://www.jpl.nasa.gov/jpl-image-use-policy/",
       attribution: "Drives: courtesy NASA/JPL-Caltech. Added up by Tickerz, which NASA has not reviewed or endorsed.",
     },
-    fetch: { kind: "senses_day", file: "rover-months", column: "metres" },
+    fetch: { kind: "senses_day", file: "rover-months", column: "metres", settleDays: 14 },
     cadence: "Monthly, two weeks after the month ends, so late drives are in.",
     step: "month",
     baseline: "monthly",
@@ -5215,8 +5215,8 @@ export const INDICES: IndexDef[] = [
       termsUrl: "https://creativecommons.org/licenses/by/4.0/",
       attribution: "Meteors: Global Meteor Network, CC BY 4.0. Counted by day by Tickerz, which the network has not reviewed or endorsed.",
     },
-    fetch: { kind: "senses_day", file: "meteors", column: "meteors" },
-    cadence: "Daily, about 16 days later. The network works each night out again for 14 days as late cameras report.",
+    fetch: { kind: "senses_day", file: "meteors", column: "meteors", settleDays: 16 },
+    cadence: "Daily, about 16 days later. The network corrects each night for 14 days as late cameras report.",
     step: 1,
     baseline: "daily",
     close: false,
@@ -5229,7 +5229,7 @@ export const INDICES: IndexDef[] = [
     settlement: {
       grade: "display",
       why: "Clouds, moonlight and the number of cameras all move it. Shown, not settled on.",
-      manipulation: "Not practical: it takes two cameras to agree on each meteor's path.",
+      manipulation: "Hard: a false meteor needs two cameras that agree on its path, and a day has hundreds or thousands of real ones.",
       fallback: "A day stays open until the network's files for it are 14 days old. A day with over four hours in a row without one meteor, anywhere, is void: that is the network, not the sky.",
       precision: "Whole meteors, each counted once, by the UTC day it began.",
       version: RULEBOOK_VERSION,
