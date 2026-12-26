@@ -19,6 +19,7 @@ A picture is held in memory while its vehicles are counted, then dropped. No pla
 """
 import csv
 import datetime as dt
+import functools
 import hashlib
 import io
 import os
@@ -501,6 +502,13 @@ SKY = "https://globalmeteornetwork.org/data/traj_summary_data/daily/"
 METEOR_SETTLES_DAYS = 14
 
 
+@functools.lru_cache(maxsize=4)
+def sky(name: str) -> str:
+    """A file from the network, or its list for an empty name. A day shares a file with the next: volunteers pay for the
+    server, so a stretch of days asks for each file once."""
+    return get(SKY + name, timeout=180)[0].decode()
+
+
 def sky_files(page: str, day: dt.date):
     """The files that hold a UTC day. A file is one degree of the Earth's way round the Sun, about 24 hours and 20
     minutes, named for the date it starts on, so some dates have two files and some have none. None when the files
@@ -540,12 +548,12 @@ def meteor_lines(name: str, text: str, day: dt.date):
 
 def meteors(day: dt.date):
     """Meteors two or more of the network's cameras caught on a UTC day, and the cameras that caught one."""
-    files = sky_files(get(SKY)[0].decode(), day)
+    files = sky_files(sky(""), day)
     if not files:
         return None, 0
     seen = {}
     for f in files:
-        seen.update(meteor_lines(f, get(SKY + f, timeout=180)[0].decode(), day))
+        seen.update(meteor_lines(f, sky(f), day))
     if not seen:
         raise RuntimeError(f"no meteor on {day}: the network was down, not the sky")
     return len(seen), len({c for cs in seen.values() for c in cs})
