@@ -9,7 +9,7 @@ Counts from things that are not numbers until someone counts them. One line a da
 | [`london.csv`](london.csv) | Vehicles in view for every 100 pictures from London's traffic cameras | Powered by [TfL Open Data](https://tfl.gov.uk/corporate/terms-and-conditions/transport-data-service). Contains OS data © Crown copyright and database rights 2016 and Geomni UK Map data © and database rights 2019 |
 | [`london-looks.csv`](london-looks.csv) | The five looks a day `london.csv` is made of | The same |
 | [`snow.csv`](snow.csv) | River cameras looking at snow or ice at noon, for every 100 on a fixed list | [USGS river cameras](https://apps.usgs.gov/hivis/), public domain |
-| [`whale.csv`](whale.csv), [`whale-months.csv`](whale-months.csv) | How many times louder blue whale song is than the deep sea around it, a day and a month | [MBARI Pacific Ocean Sound Recordings](https://registry.opendata.aws/pacific-sound/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
+| [`whale.csv`](whale.csv), [`whale-months.csv`](whale-months.csv) | The sound power at the pitch of blue whale song, as a multiple of the deep sea around it, a day and a month | [MBARI Pacific Ocean Sound Recordings](https://registry.opendata.aws/pacific-sound/), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) |
 | [`rover-months.csv`](rover-months.csv) | Metres Curiosity and Perseverance drove on Mars in a month | NASA/JPL-Caltech, [Curiosity](https://mars.nasa.gov/maps/location/?mission=Curiosity) and [Perseverance](https://mars.nasa.gov/maps/location/?mission=M20) drive files |
 
 ## The rules
