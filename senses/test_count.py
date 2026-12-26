@@ -34,6 +34,47 @@ check("five looks make a day", c.london_day("2026-12-26", [look(h) for h in rang
 check("three looks do not", c.london_day("2026-12-26", [look(h) for h in range(11, 14)]) is None)
 check("a look with half the cameras is not used", c.london_day("2026-12-26", [look(h) for h in range(11, 14)] + [look(14, 400), look(15, 400)]) is None)
 
+# snow: each camera is read at its own noon, and a day needs most of the list.
+from zoneinfo import ZoneInfo
+
+check("noon in Chicago in winter is 18:00 UTC", c.noon_prefix("WI_X", ZoneInfo("America/Chicago"), dt.date(2026, 1, 20)) == "720/WI_X/WI_X___2026-01-20T18-")
+check("and 17:00 in summer", c.noon_prefix("WI_X", ZoneInfo("America/Chicago"), dt.date(2026, 7, 20)) == "720/WI_X/WI_X___2026-07-20T17-")
+check("one snowy picture in four is 25.0", c.snow_day(dt.date(2026, 1, 1), [c.SNOW_AT, -1, -1, -1], 4) == ("25.0", 4, 1))
+check("a day with too few cameras has no number", c.snow_day(dt.date(2026, 1, 1), [1, 1], 4)[0] is None)
+check("every camera on the list has a time zone", len(c.river_cameras()) == 697)
+check("the line from bare ground to snow has the model's 512 parts", c.snow_line().shape == (512,))
+
+# whale: a tone at the call's pitch is heard, one either side of it is not, and the pitch falls.
+sec = np.arange(120000) / 2000.0
+sea = np.random.default_rng(1).normal(0, 1e-3, 120000)
+def sound(x):
+    n = np.round(np.clip(x, -1, 1) * (2**23 - 1)).astype(np.int32)
+    return np.stack([n & 255, n >> 8 & 255, n >> 16 & 255], 1).astype(np.uint8).tobytes()
+pitch = c.whale_pitch(dt.date(2026, 11, 5))
+check("the call was at 43.7 hertz in 2016 and near 41.3 in late 2026", abs(c.whale_pitch(dt.date(2016, 1, 1)) - 43.72) < 1e-9 and abs(pitch - 41.31) < 0.02)
+check("a tone at the pitch stands out", c.song(c.loudness(sound(sea + 1e-2 * np.sin(2 * np.pi * (pitch + 0.5) * sec))), pitch) > 10)
+check("plain noise does not", abs(c.song(c.loudness(sound(sea)), pitch)) < 1.5)
+check("a tone beside the pitch does not", c.song(c.loudness(sound(sea + 1e-2 * np.sin(2 * np.pi * (pitch - 6.5) * sec))), pitch) < 0)
+nov = [{"day": f"2026-11-{d:02d}", "times_background": str(d)} for d in range(1, 21)]
+check("a month is its median day, a week after it ends", c.whale_months(nov, dt.date(2026, 12, 8)) == [["2026-11-01", "10.5", 20]])
+check("not before", c.whale_months(nov, dt.date(2026, 12, 7)) == [])
+check("nineteen days are not a month", c.whale_months(nov[:19], dt.date(2026, 12, 8)) == [])
+
+# rover: metres by the month of the Mars day, both rovers together, and a month with no drive is 0.
+drive = lambda sol, m: {"properties": {"sol": sol, "dist_m": m}}
+mars = c.rover_months({"MSL": {"features": [drive(5100, 10.4), drive(5160, 5)]}, "M20": {"features": [drive(2060, 20), drive(2060, 0.0)]}}, dt.date(2027, 3, 15))
+check("drives land in their month", [r[1] for r in mars][:3] == [30, 0, 5] and mars[0][2] == 2)
+check("a month closes two weeks after it ends", c.closed("2026-12", dt.date(2027, 1, 15), 14) and not c.closed("2026-12", dt.date(2027, 1, 14), 14))
+try:
+    c.rover_months({"MSL": {"features": [drive(5100, -1)]}}, dt.date(2027, 3, 15)); check("a negative drive is refused", False)
+except RuntimeError:
+    check("a negative drive is refused", True)
+
+# check: a second snow count may differ by two cameras, never by three. The others must match exactly.
+line = {"day": "2026-01-01", "per_100_cameras": "50.0", "cameras": "600", "snowy": "300"}
+check("two cameras of slack", c.same_count("snow", line, "50.3", [600, 302]) and not c.same_count("snow", line, "50.5", [600, 303]))
+check("none for sound", not c.same_count("whale", {"day": "d", "times_background": "1.00", "minutes": "96"}, "1.01", [96]))
+
 # files: a line is never changed.
 c.HERE = tempfile.mkdtemp()
 c.save("bolt", [["2026-12-02", 5, 4320]])

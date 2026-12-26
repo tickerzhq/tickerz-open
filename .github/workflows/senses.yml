@@ -1,7 +1,7 @@
 name: Senses
 
-# Counts lightning from a satellite, the ground's hum in Los Angeles and the vehicles on London's traffic cameras
-# (senses/README.md), and commits one line a day to senses/*.csv. London is looked at five times a day, 11:00 to 15:00
+# Counts lightning from a satellite, the ground's hum in Los Angeles, the vehicles on London's traffic cameras, snow on
+# river cameras, blue whale song and the metres driven on Mars (senses/README.md), and commits one line a day to senses/*.csv. London is looked at five times a day, 11:00 to 15:00
 # UTC, always daylight there. No key and no secret.
 on:
   schedule:
@@ -45,7 +45,7 @@ jobs:
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/senses-model
-          key: senses-model-cd8a49a9
+          key: senses-model-cd8a49a9-fd6e1402
       # Two steps, so London's look, which cannot be taken again, never waits on the others or falls with them.
       - name: Look at London's cameras
         id: look
@@ -57,12 +57,18 @@ jobs:
         if: github.event_name != 'pull_request'
         continue-on-error: true
         run: python senses/count.py update bolt hum
+      # Its own step: a river camera or a whale never holds up the two above.
+      - name: Count the snow, the whales and the rovers
+        id: more
+        if: github.event_name != 'pull_request'
+        continue-on-error: true
+        run: if [ "$(date -u +%H)" -lt 11 ]; then mkdir -p ~/senses-model && SENSES_CACHE=~/senses-model python senses/count.py update snow whale; fi
       # A day from last week, counted again from the source: it must match the line on file.
       - name: Count a day again
         id: again
         if: github.event_name != 'pull_request'
         continue-on-error: true
-        run: if [ "$(date -u +%H)" -lt 11 ]; then python senses/count.py check bolt hum; fi
+        run: if [ "$(date -u +%H)" -lt 11 ]; then SENSES_CACHE=~/senses-model python senses/count.py check bolt hum snow whale; fi
       - if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -70,7 +76,7 @@ jobs:
           path: senses/*.csv
           retention-days: 3
     outputs:
-      failed: ${{ steps.look.outcome == 'failure' || steps.update.outcome == 'failure' || steps.again.outcome == 'failure' }}
+      failed: ${{ steps.look.outcome == 'failure' || steps.update.outcome == 'failure' || steps.more.outcome == 'failure' || steps.again.outcome == 'failure' }}
 
   # The only job that can write. It runs nothing installed: it takes the CSV files and commits them to main.
   commit:
