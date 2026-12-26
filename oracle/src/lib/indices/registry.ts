@@ -186,7 +186,7 @@ export type SourceKind =
    * The senses (senses.ts, Dec 25 2026): a count Tickerz makes in its public repository, tickerz-open, from something
    * that is not a number: a satellite's files, a seismometer, cameras, a microphone. One CSV with one line a day, or one a month dated its first day.
    */
-  | { kind: "senses_day"; file: "bolt" | "hum" | "london" | "snow" | "whale-months" | "rover-months" | "meteors"; column: string; /** Days after a period ends before the job writes its line, where the source needs them. */ settleDays?: number }
+  | { kind: "senses_day"; file: "bolt" | "hum" | "london" | "snow" | "whale-months" | "rover-months" | "meteors" | "hormuz-months"; column: string; /** Days after a period ends before the job writes its line, where the source needs them. */ settleDays?: number }
   /**
    * The stablecoin FX batch (fx.ts): a stablecoin FX fix, local currency per US dollar for a UTC day, counted by Tickerz from
    * the Swap events of the listed public pools. `decimals` is the rounding of the printed number.
@@ -5238,6 +5238,42 @@ export const INDICES: IndexDef[] = [
       manipulation: "Hard: a false meteor needs two cameras that agree on its path, and a day has hundreds or thousands of real ones.",
       fallback: "A day stays open until the network's files for it are 14 days old. A day with over four hours in a row without one meteor, anywhere, is void: that is the network, not the sky.",
       precision: "Whole meteors, each counted once, by the UTC day it began.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "STRAIT",
+    slug: "strait",
+    lead: true,
+    name: "Large ships in the Strait of Hormuz",
+    counts: "Large ships in view when a radar satellite passes over the Strait of Hormuz, on average over the month's passes, about 15 a month. Radar sees a steel ship at night and through cloud, whether or not the ship says where it is. It counts ships in view at one moment, not crossings, and cannot tell a moving ship from one at anchor. Counted from October 2025.",
+    why: "Much of the world's seaborne oil leaves through this strait. The count collapsed in March 2026, when the strait closed.",
+    unit: ["large ship", "large ships"],
+    format: "count",
+    decimals: 1,
+    source: {
+      name: "Copernicus Sentinel-1 radar, counted by Tickerz in tickerz-open",
+      url: "https://dataspace.copernicus.eu/data-collections/copernicus-sentinel-data/sentinel-1",
+      terms: "Copernicus Sentinel data is free to use, copy and adapt for any lawful purpose, with a notice. The count is Tickerz's own.",
+      termsUrl: "https://sentinels.copernicus.eu/documents/247904/690755/Sentinel_Data_Legal_Notice",
+      attribution: "Contains modified Copernicus Sentinel data 2025 and 2026. Counted by Tickerz, which the European Union and ESA have not reviewed or endorsed.",
+    },
+    fetch: { kind: "senses_day", file: "hormuz-months", column: "large_ships_in_view", settleDays: 5 },
+    cadence: "Monthly, five days after the month ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "A cutoff decides what is a large ship. Shown, not settled on.",
+      manipulation: "Hard: it would take moving large ships.",
+      fallback: "A month stays open until every pass in it that can be read is counted. A month with fewer than eight passes is void.",
+      precision: "One decimal: the average over the month's passes of the ships that shine over 25 pixels of 20 metres in about 3,800 square kilometres of water. A pass with a storm on the water is left out.",
       version: RULEBOOK_VERSION,
     },
   },
