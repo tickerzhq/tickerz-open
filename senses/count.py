@@ -667,10 +667,18 @@ def strait_water() -> np.ndarray:
     return np.array(Image.open(os.path.join(HERE, "hormuz-water.png")).convert("L")) > 0
 
 
-def add_ship(found, ship):
-    """The same ship can be in the overlap of two parts, cut by the edge of one. The larger sighting is kept."""
-    same = [o for o in found if abs(ship[0] - o[0]) < 0.002 and abs(ship[1] - o[1]) < 0.002]
-    return [o for o in found if o not in same] + [max([*same, ship], key=lambda o: o[2])]
+def add_part(found, part):
+    """The ships of one more part of a pass. A ship in the overlap of two parts can be cut by the edge of one, so the
+    larger sighting is kept. Two ships side by side in the same part are two."""
+    left, out = list(found), []
+    for ship in part:
+        same = [o for o in left if abs(ship[0] - o[0]) < 0.002 and abs(ship[1] - o[1]) < 0.002]
+        if same:
+            twin = min(same, key=lambda o: abs(ship[0] - o[0]) + abs(ship[1] - o[1]))
+            left.remove(twin)
+            ship = max(twin, ship, key=lambda o: o[2])
+        out.append(ship)
+    return left + out
 
 
 def ships_in(parts, key: str, water: np.ndarray, seen_only: bool = False):
@@ -697,9 +705,8 @@ def ships_in(parts, key: str, water: np.ndarray, seen_only: bool = False):
         sea[inside] = water[y[inside], x[inside]]
         sea &= (cross > 0) & (same > 0)
         seen[y[sea], x[sea]] = True
-        for r, c, area in [] if seen_only else bright(cross, same, sea):
-            here = (lat[r, c], lon[r, c])
-            found = add_ship(found, (*here, area))
+        if not seen_only:
+            found = add_part(found, [(lat[r, c], lon[r, c], area) for r, c, area in bright(cross, same, sea)])
     whole = ndimage.binary_closing(seen, iterations=2)
     if seen_only:
         return whole & water
