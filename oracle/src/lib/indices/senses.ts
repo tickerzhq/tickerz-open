@@ -4,6 +4,7 @@
  * one line a day; this reads that line. A line is never changed there, so a file that breaks its own order is refused.
  */
 import type { Getter } from "./fetchers";
+import { must } from "../must";
 
 /** A real calendar day: February 31 is refused. */
 const isDay = (d: string) => {
@@ -25,8 +26,8 @@ export function sensesDays(res: Awaited<ReturnType<Getter>>, column: string): Ma
   let last = "";
   for (const line of lines) {
     const cells = line.split(",").map((c) => c.trim());
-    const [day, value] = [cells[0], Number(cells[at])];
-    if (cells.length !== names.length || !isDay(day) || day <= last || !/^\d+(\.\d+)?$/.test(cells[at])) throw new Error(`senses: bad line ${line.slice(0, 60)}`);
+    const [day, value] = [must(cells[0]), Number(cells[at])];
+    if (cells.length !== names.length || !isDay(day) || day <= last || !/^\d+(\.\d+)?$/.test(must(cells[at]))) throw new Error(`senses: bad line ${line.slice(0, 60)}`);
     out.set(day, value);
     last = day;
   }

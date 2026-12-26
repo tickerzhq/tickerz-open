@@ -34,6 +34,7 @@ import { readCountMonths } from "./countMonths";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 import { asText } from "../asText";
+import { must } from "../must";
 
 export type Observation = {
   /** UTC day, YYYY-MM-DD. For a weekly source, the Saturday the week ends on. */
@@ -120,7 +121,7 @@ function json(res: { status: number; text: string }, what: string): unknown {
 export function sumArticles(series: Map<string, number>[]): Map<string, number> {
   const out = new Map<string, number>();
   if (!series.length) return out;
-  for (const [day, v] of series[0]) {
+  for (const [day, v] of must(series[0])) {
     let total = v;
     let all = true;
     for (const s of series.slice(1)) {
@@ -220,7 +221,7 @@ export function parseDolClaims(text: string, since: string, mode: "sample" | "na
   const iWeek = head.indexOf("rptdate");
   const iIc = head.indexOf("c3");
   if (iSt < 0 || iWeek < 0 || iIc < 0) throw new SourceError("dol_columns_missing");
-  if ([iSt, iWeek, iIc].some(i => head.lastIndexOf(head[i]) !== i)) throw new SourceError("dol_columns_duplicate");
+  if ([iSt, iWeek, iIc].some(i => head.lastIndexOf(must(head[i])) !== i)) throw new SourceError("dol_columns_duplicate");
   // One figure per state per week. A repeated row with the same figure is ignored; a state listed twice with two
   // different figures makes the week unreadable, so it is dropped rather than counted twice.
   const weeks = new Map<string, { byState: Map<string, number>; conflict: boolean }>();
@@ -614,7 +615,7 @@ export function solanaRpc(ctx: RpcCtx & { env?: Env }) {
   // endpoint is Helius, the source of record, so it means another endpoint served part of the run.
   const state = { calls: 0, retries: 0, endpoint: () => endpoints[at], fellBack: () => at > 0 };
   const leave = (why: string) => {
-    if (isKeyed(endpoints[0]) && at + 1 < endpoints.length) logFallback("solana", endpoints[at], endpoints[at + 1], why);
+    if (isKeyed(must(endpoints[0])) && at + 1 < endpoints.length) logFallback("solana", must(endpoints[at]), must(endpoints[at + 1]), why);
   };
   async function call<T>(method: string, params: unknown[]): Promise<T> {
     let last = "no_endpoint";
@@ -622,7 +623,7 @@ export function solanaRpc(ctx: RpcCtx & { env?: Env }) {
       const body = JSON.stringify({ jsonrpc: "2.0", id: ++id, method, params });
       const send = async () => {
         state.calls++;
-        try { return await ctx.post(endpoints[at], body); } catch { return { status: 0, text: "" }; }
+        try { return await ctx.post(must(endpoints[at]), body); } catch { return { status: 0, text: "" }; }
       };
       let res = await send();
       if (res.status === 429) {
@@ -690,12 +691,12 @@ export async function pageSignatures(rpc: ReturnType<typeof solanaRpc>, o: SigPa
     if (!Array.isArray(page)) throw new SourceError("solana_sigs_not_array");
     pages++;
     o.onPage?.(page);
-    if (page.length && !newest) newest = { signature: page[0].signature, blockTime: page[0].blockTime ?? null };
+    if (page.length && !newest) newest = { signature: must(page[0]).signature, blockTime: must(page[0]).blockTime ?? null };
     const { reachedFrom } = tallySigs(page, o.fromSec, tally);
     if (page.length) {
       const last = page[page.length - 1];
-      oldest = { signature: last.signature, blockTime: last.blockTime ?? null };
-      before = last.signature;
+      oldest = { signature: must(last).signature, blockTime: must(last).blockTime ?? null };
+      before = must(last).signature;
     }
     if (reachedFrom || page.length < SIGS_PAGE) return { tally, newest, oldest, complete: true, pages };
   }
@@ -797,5 +798,5 @@ export function chainObservations(s: ChainState, nowMs: number): Observation[] {
   return Object.keys(s.days)
     .filter((d) => !(heldFrom && heldTo && d >= heldFrom && d <= heldTo))
     .sort()
-    .map((d) => ({ period: d, value: s.days[d] }));
+    .map((d) => ({ period: d, value: must(s.days[d]) }));
 }

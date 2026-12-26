@@ -17,6 +17,7 @@ import type { RpcPost } from "../indices/fx";
 import type { IndexDef } from "../indices/registry";
 import { providerTurn } from "../chainRpc";
 import { partsOf, type Parts } from "./parts";
+import { must } from "../must";
 
 export type RawRead = { value: number | null; bytes: Buffer; rows: number; error?: string };
 export type Fetcher = typeof fetch;
@@ -90,7 +91,7 @@ export async function countSolanaDay(
     // Signatures newer than the day are passed over; tallySigs stops at the first one older than its start.
     const inOrBefore = pg.filter((s) => s.blockTime == null || s.blockTime < dayEnd);
     const { reachedFrom } = tallySigs(inOrBefore, dayStart, tally);
-    if (pg.length) before = pg[pg.length - 1].signature;
+    if (pg.length) before = must(pg[pg.length - 1]).signature;
     if (opts.whole && !reachedFrom && pg.length < SIGS_PAGE) {
       return { value: null, bytes: Buffer.concat(raw), rows, error: "history_ends_inside_day" };
     }
@@ -259,7 +260,7 @@ export function parseBlsFlat(text: string, series: string, fromYear = 0): Record
     const [id, year, period, value] = line.split("\t").map((x) => x?.trim());
     if (id !== series || !/^M(0[1-9]|1[0-2])$/.test(period ?? "") || Number(year) < fromYear) continue;
     const v = Number(value);
-    if (value && Number.isFinite(v)) levels[`${year}-${period.slice(1)}`] = v;
+    if (value && Number.isFinite(v)) levels[`${year}-${must(period).slice(1)}`] = v;
   }
   return levels;
 }
@@ -271,7 +272,7 @@ export function parseBlsFlat(text: string, series: string, fromYear = 0): Record
  */
 export function blsValue(levels: Record<string, number>, month: string, transform: "change_x1000" | "level" | "pct_mom_1dp"): number | null {
   const [y, m] = month.split("-").map(Number);
-  const prev = `${m === 1 ? y - 1 : y}-${String(m === 1 ? 12 : m - 1).padStart(2, "0")}`;
+  const prev = `${m === 1 ? must(y) - 1 : y}-${String(m === 1 ? 12 : must(m) - 1).padStart(2, "0")}`;
   const a = levels[month];
   if (a == null) return null;
   if (transform === "level") return a;
@@ -289,7 +290,7 @@ export const DOL_CLAIMS_FILE = "https://oui.doleta.gov/unemploy/csv/ar539.csv";
  * rows (jurisdiction code to c3) are returned beside its sum, so a report can sign them (parts.ts). */
 function recountClaims(text: string, since: string, today: string): { weeks: Map<string, number>; rows: Map<string, Map<string, number>> } {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/);
-  const header = csvFields(lines[0]).map(s => s.trim().toLowerCase());
+  const header = csvFields(must(lines[0])).map(s => s.trim().toLowerCase());
   const [state, date, claims] = ["st", "rptdate", "c3"].map(name => {
     const i = header.indexOf(name);
     if (i < 0 || header.lastIndexOf(name) !== i) throw new Error("dol_columns_invalid");
@@ -299,11 +300,11 @@ function recountClaims(text: string, since: string, today: string): { weeks: Map
   const invalid = new Set<string>();
   for (let i = 1; i < lines.length; i++) {
     if (!lines[i]) continue;
-    const fields = csvFields(lines[i]);
-    const day = fields[date]?.trim().slice(0, 10);
+    const fields = csvFields(must(lines[i]));
+    const day = fields[must(date)]?.trim().slice(0, 10);
     if (!day || day < since || day >= today || invalid.has(day) || !claimsSaturday(day)) continue;
-    const code = fields[state]?.trim().toUpperCase();
-    const value = fields[claims]?.trim();
+    const code = fields[must(state)]?.trim().toUpperCase();
+    const value = fields[must(claims)]?.trim();
     const totals = weeks.get(day) ?? new Map<string, number>();
     if (!code || !value || !/^\d+$/.test(value) || (totals.has(code) && totals.get(code) !== Number(value))) {
       invalid.add(day);

@@ -13,6 +13,7 @@ import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class OdditySourceError extends Error {
   constructor(message: string) {
@@ -120,7 +121,7 @@ export function parseLfbDataset(body: unknown): { url: string; through: string }
   const rs = Object.values((body as { resources?: Record<string, Record<string, unknown>> })?.resources ?? {});
   const hit = rs.filter((r) => LFB_TITLE.test(asText(r?.title)));
   if (hit.length !== 1) return fail("lfb_file_not_once");
-  const [url, from, to] = [asText(hit[0].url), asText(hit[0].temporal_coverage_from), asText(hit[0].temporal_coverage_to)];
+  const [url, from, to] = [asText(must(hit[0]).url), asText(must(hit[0]).temporal_coverage_from), asText(must(hit[0]).temporal_coverage_to)];
   if (!url.startsWith(LFB_DOWNLOADS)) return fail("lfb_bad_address");
   if (from !== "2009-01" || !/^\d{4}-(0[1-9]|1[0-2])$/.test(to)) return fail("lfb_bad_coverage");
   return { url, through: `${to}-01` };
@@ -137,16 +138,16 @@ export function parseLfbCalls(rows: readonly { cells: Record<string, XlsxCell> }
   const head = rows[0]?.cells ?? {};
   const col = Object.fromEntries(LFB_COLUMNS.map((name) => {
     const at = Object.keys(head).filter((c) => head[c] === name);
-    return [name, at.length === 1 ? at[0] : fail("lfb_bad_header")];
+    return [name, at.length === 1 ? must(at[0]) : fail("lfb_bad_header")];
   }));
   const seen = new Set<string>();
   const out: number[] = [];
   for (const { cells } of rows.slice(1)) {
     if (!Object.keys(cells).length) continue;
-    const [id, t] = [String(cells[col.IncidentNumber] ?? "").trim(), cells[col.DateTimeOfCall]];
-    if (!id || typeof t !== "number" || !(t > 0) || !String(cells[col.AnimalGroupParent] ?? "").trim()) return fail("lfb_bad_row");
-    if (cells[col.TypeOfIncident] !== "Special Service") return fail("lfb_other_incident");
-    if (new Date(serialMs(t)).getUTCFullYear() !== Number(cells[col.CalYear])) return fail("lfb_year_mismatch");
+    const [id, t] = [String(cells[must(col.IncidentNumber)] ?? "").trim(), cells[must(col.DateTimeOfCall)]];
+    if (!id || typeof t !== "number" || !(t > 0) || !String(cells[must(col.AnimalGroupParent)] ?? "").trim()) return fail("lfb_bad_row");
+    if (cells[must(col.TypeOfIncident)] !== "Special Service") return fail("lfb_other_incident");
+    if (new Date(serialMs(t)).getUTCFullYear() !== Number(cells[must(col.CalYear)])) return fail("lfb_year_mismatch");
     if (seen.has(id)) return fail("lfb_two_rows_for_an_incident");
     seen.add(id);
     out.push(t);
@@ -176,7 +177,7 @@ export async function readLfbAnimals(f: { from: string }, ctx: HumanCtx): Promis
   if (res.status !== 200) fail(`lfb_http_${res.status}`);
   const sheets = readXlsx(res.bytes);
   if (sheets.length !== 1) fail("lfb_sheets");
-  return finished(lfbMonths(parseLfbCalls(sheets[0].rows), through), f.from, ctx, "lfb");
+  return finished(lfbMonths(parseLfbCalls(must(sheets[0]).rows), through), f.from, ctx, "lfb");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -198,7 +199,7 @@ export function parseNesoFiles(body: unknown): Map<string, string> {
   for (const r of b.result.resources as Record<string, unknown>[]) {
     const p = /\/fnew-(\d{4})-(\d{1,2})\.(?:csv|zip)$/.exec(asText(r?.url));
     if (!p) continue;
-    const m = `${p[1]}-${p[2].padStart(2, "0")}-01`;
+    const m = `${p[1]}-${must(p[2]).padStart(2, "0")}-01`;
     if (seen.has(m)) return fail("neso_two_files_for_a_month");
     seen.add(m);
     const id = asText(r.id);
@@ -257,8 +258,8 @@ export function nesoAsk(posted: readonly string[], have: ReadonlySet<string>, sl
   if (!months.length) return null;
   const missing = months.filter((m) => !have.has(m));
   const turn = Math.floor(slot / 2);
-  if (slot % 2 === 0) return missing.length ? missing[turn % missing.length] : months[0];
-  return months[months.length - 1 - (turn % Math.max(NESO_TURN, months.length))] ?? months[0];
+  if (slot % 2 === 0) return missing.length ? must(missing[turn % missing.length]) : must(months[0]);
+  return months[months.length - 1 - (turn % Math.max(NESO_TURN, months.length))] ?? must(months[0]);
 }
 
 /** The day and the hour, so that both the next day and the next hour are the next slot. */

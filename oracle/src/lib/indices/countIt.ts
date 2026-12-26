@@ -13,7 +13,7 @@ const DAY_MS = 864e5;
 
 /** The first day of the month after `month` (YYYY-MM-01). Plain calendar arithmetic, no time zone. */
 export function nextMonth(month: string): string {
-  const [y, m] = month.split("-").map(Number);
+  const [y = NaN, m = NaN] = month.split("-").map(Number);
   return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, "0")}-01`;
 }
 
@@ -80,8 +80,9 @@ export function countSpec(
   original: Original | null | undefined,
 ): CountSpec | null {
   const city = COUNT_IT[def.ticker];
-  if (!city || !complete || def.fetch.kind !== "socrata_months" || def.fetch.sources.length !== 1 || def.fetch.sources[0].except) return null;
-  const { domain, dataset, dateField, where, sum, rows, everyDay } = def.fetch.sources[0];
+  const only = def.fetch.kind === "socrata_months" && def.fetch.sources.length === 1 ? def.fetch.sources[0] : undefined;
+  if (!city || !complete || !only || only.except) return null;
+  const { domain, dataset, dateField, where, sum, rows, everyDay } = only;
   if (sum !== undefined || rows !== undefined || everyDay !== undefined) return null;
   return {
     ticker: def.ticker,
@@ -205,8 +206,10 @@ export function verdictOf(answer: CityAnswer, spec: Pick<CountSpec, "published" 
 /** One day with more than a quarter of the month's records, said from the same counts. No cause is given. */
 export function bigDayLine(days: readonly DayCount[]): string | null {
   const total = sumDays(days);
-  const top = days.reduce((a, b) => (b.n > a.n ? b : a), days[0]);
-  if (!top || top.n * 4 <= total) return null;
+  const first = days[0];
+  if (!first) return null;
+  const top = days.reduce((a, b) => (b.n > a.n ? b : a), first);
+  if (top.n * 4 <= total) return null;
   return `${shortDay(top.day)} alone is ${Math.round((top.n / total) * 100)}% of the month.`;
 }
 
@@ -278,5 +281,8 @@ export function heightAt(t: number, landing: number): number | null {
 
 /** The sum of the days that have landed by `t`: the only figure shown while marks fall. */
 export function countedBy(t: number, days: readonly DayCount[], landings: readonly number[]): number {
-  return days.reduce((sum, d, i) => (landings[i] <= t + 1e-6 ? sum + d.n : sum), 0);
+  return days.reduce((sum, d, i) => {
+    const at = landings[i];
+    return at !== undefined && at <= t + 1e-6 ? sum + d.n : sum;
+  }, 0);
 }

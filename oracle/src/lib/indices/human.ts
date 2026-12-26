@@ -17,6 +17,7 @@ import { pdfPieces, pdfRows } from "../pdfText";
 import { excelSerialToDay, readXlsx } from "../xlsxLite";
 import { USER_AGENT, addDays, askPatiently, dayOf, type Getter, type Observation } from "./fetchers";
 import { asText } from "../asText";
+import { must } from "../must";
 
 /** A getter for files that are not text: a workbook, a PDF, a gzip. `range` asks for the first bytes only. */
 export type BytesGetter = (url: string, opts?: { timeoutMs?: number; range?: [number, number] }) => Promise<{ status: number; bytes: Uint8Array }>;
@@ -52,11 +53,11 @@ const MONTHS = ["january", "february", "march", "april", "may", "june", "july", 
 /** Run `fn` over `items`, at most `n` at a time, in order. */
 async function pooled<T, R>(items: readonly T[], n: number, fn: (item: T) => Promise<R>): Promise<R[]> {
   const out = Array.from<R>({ length: items.length });
-  let next = 0;
+  const queue = items.entries();
   await Promise.all(Array.from({ length: Math.min(n, items.length) }, async () => {
-    while (next < items.length) {
-      const i = next++;
-      out[i] = await fn(items[i]);
+    for (let r = queue.next(); !r.done; r = queue.next()) {
+      const [i, item] = r.value;
+      out[i] = await fn(item);
     }
   }));
   return out;
@@ -101,7 +102,7 @@ const DOTAI_SECOND_LEVEL = ["com", "net", "org", "off"];
 export function dotAiNameOf(host: string): string | null {
   const labels = host.toLowerCase().replace(/\.$/, "").split(".");
   if (labels.length < 2 || labels[labels.length - 1] !== "ai" || !labels[labels.length - 2]) return null;
-  const n = DOTAI_SECOND_LEVEL.includes(labels[labels.length - 2]) ? 3 : 2;
+  const n = DOTAI_SECOND_LEVEL.includes(must(labels[labels.length - 2])) ? 3 : 2;
   if (labels.length < n) return null;
   return labels.slice(-n).join(".");
 }
@@ -291,9 +292,10 @@ async function cfpbSlot<T>(fn: () => Promise<T>): Promise<T> {
  */
 export function cfpbTurns<T>(reread: readonly T[], missing: readonly T[]): T[] {
   const out: T[] = [];
-  for (let i = 0; i < Math.max(reread.length, missing.length); i++) {
-    if (i < reread.length) out.push(reread[i]);
-    if (i < missing.length) out.push(missing[i]);
+  const a = reread.values(), b = missing.values();
+  for (let x = a.next(), y = b.next(); !x.done || !y.done; x = a.next(), y = b.next()) {
+    if (!x.done) out.push(x.value);
+    if (!y.done) out.push(y.value);
   }
   return out;
 }
@@ -400,7 +402,7 @@ export const CFPB_MONTHS_PER_RUN = 24;
 /** The first of the month `n` months from `month` (YYYY-MM-01). */
 const monthPlus = (month: string, n: number) => {
   const [y, m] = month.split("-").map(Number);
-  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  const d = new Date(Date.UTC(must(y), must(m) - 1 + n, 1));
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}-01`;
 };
 
@@ -516,9 +518,9 @@ export function parseTexasReceipts(rows: Record<string, unknown>[]): Map<string,
   for (let i = 3; i < months.length; i++) {
     if (i >= months.length - TX_FILLING_MONTHS) {
       const prior = months.slice(i - 3, i).map((m) => m.n).sort((a, b) => a - b)[1];
-      if (months[i].n < TX_COMPLETE_SHARE * prior) break;
+      if (must(months[i]).n < TX_COMPLETE_SHARE * must(prior)) break;
     }
-    out.set(months[i].period, Math.round(months[i].value));
+    out.set(must(months[i]).period, Math.round(must(months[i]).value));
   }
   return out;
 }
@@ -668,7 +670,7 @@ export function parseLonely(file: Uint8Array): { lonely: number; adults: number 
 
 /** The survey cycles in a year's folder listing: "2607" is the cycle fielded in July 2026. */
 export function parseCensusCycles(html: string): string[] {
-  return [...new Set([...html.matchAll(/href="(\d{4})\/"/g)].map((m) => m[1]))].filter((c) => Number(c.slice(2)) >= 1 && Number(c.slice(2)) <= 12).sort();
+  return [...new Set([...html.matchAll(/href="(\d{4})\/"/g)].map((m) => must(m[1])))].filter((c) => Number(c.slice(2)) >= 1 && Number(c.slice(2)) <= 12).sort();
 }
 
 export async function readLonely(ctx: HumanCtx): Promise<Observation[]> {

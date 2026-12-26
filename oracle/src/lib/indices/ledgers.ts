@@ -9,6 +9,7 @@
 import { csvFields, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { fail, finished, text } from "./oddities";
+import { must } from "../must";
 
 const lines = (csv: string) => csv.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
 const pad = (m: number) => String(m).padStart(2, "0");
@@ -30,7 +31,7 @@ export function parseQldPokies(csv: string): Map<string, number> {
   let before: number | null = null;
   for (const r of rows) {
     const [name, year] = (r[0] ?? "").split(" ");
-    const m = MONTHS.indexOf(name);
+    const m = MONTHS.indexOf(must(name));
     if (r.length !== QLD_HEADER.length || m < 0 || !/^20\d\d$/.test(year ?? "")) return fail("qld_pokies_bad_row");
     const at = Number(year) * 12 + m;
     if (before !== null && at !== before + 1) return fail("qld_pokies_gap");
@@ -39,7 +40,7 @@ export function parseQldPokies(csv: string): Map<string, number> {
       if (r[4] !== "") return fail("qld_pokies_no_win");
       continue;
     }
-    if (!/^\d+(\.\d+)?$/.test(r[5]) || !(Number(r[5]) > 0)) return fail("qld_pokies_bad_value");
+    if (!/^\d+(\.\d+)?$/.test(must(r[5])) || !(Number(r[5]) > 0)) return fail("qld_pokies_bad_value");
     out.set(`${year}-${pad(m + 1)}-01`, Math.round(Number(r[5])));
   }
   return out;
@@ -73,11 +74,11 @@ export function parseInahZone(csv: string, key: string, printed: (month: string)
   const out = new Map<string, number>();
   const seen = new Set<string>();
   mine.forEach((r, i) => {
-    if (r.length !== INAH_HEADER.length || !/^\d{4}$/.test(r[0]) || Number(r[0]) !== Number(mine[0][0]) + i) return fail("inah_bad_years");
+    if (r.length !== INAH_HEADER.length || !/^\d{4}$/.test(must(r[0])) || Number(r[0]) !== Number(must(mine[0])[0]) + i) return fail("inah_bad_years");
     MESES.forEach((_, m) => {
       const pair = [r[4 + 2 * m], r[5 + 2 * m]];
       if (pair.every((v) => v === "")) return;
-      if (!pair.every((v) => /^\d+$/.test(v))) return fail("inah_bad_value");
+      if (!pair.every((v) => /^\d+$/.test(v ?? ""))) return fail("inah_bad_value");
       const month = `${r[0]}-${pad(m + 1)}-01`;
       if (!printed(month) && (pair.some((v) => Number(v) === 0) || seen.has(pair.join("|")))) return;
       seen.add(pair.join("|"));
@@ -110,11 +111,12 @@ export function parseBlood(csv: string): Map<string, number> {
     const p = /^(\d{4}-\d{2})-(\d{2}),(all|a|b|ab|o),(\d+)$/.exec(row);
     if (!p) return fail("my_blood_bad_row");
     if (p[3] !== "all") continue;
-    const m = months.get(p[1]) ?? { days: new Set<string>(), sum: 0 };
-    if (m.days.has(p[2])) return fail("my_blood_two_rows_in_a_day");
-    m.days.add(p[2]);
+    const month = must(p[1]), day = must(p[2]);
+    const m = months.get(month) ?? { days: new Set<string>(), sum: 0 };
+    if (m.days.has(day)) return fail("my_blood_two_rows_in_a_day");
+    m.days.add(day);
     m.sum += Number(p[4]);
-    months.set(p[1], m);
+    months.set(month, m);
   }
   const daysIn = (m: string) => new Date(Date.UTC(Number(m.slice(0, 4)), Number(m.slice(5, 7)), 0)).getUTCDate();
   return new Map([...months].filter(([m, v]) => v.days.size === daysIn(m)).map(([m, v]) => [`${m}-01`, v.sum]));

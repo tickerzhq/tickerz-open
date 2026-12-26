@@ -26,6 +26,7 @@
 import { addDays, dayOf, USER_AGENT, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import type { FxChain, FxPool, FxRule } from "./registry";
+import { must } from "../must";
 
 class FxSourceError extends Error {
   constructor(message: string) {
@@ -186,11 +187,11 @@ export function poolDay(address: string, swaps: readonly FxPlacedSwap[], lastBlo
   // The price in force from each block that has a swap to the next one, then to the day's last block.
   let weighted = 0;
   for (let i = 0; i < kept.length; i++) {
-    if (i + 1 < kept.length && kept[i + 1].block === kept[i].block) continue;
-    const next = kept.slice(i + 1).find((s) => s.block > kept[i].block)?.block ?? lastBlock + 1;
-    weighted += kept[i].price * (next - kept[i].block);
+    if (i + 1 < kept.length && must(kept[i + 1]).block === must(kept[i]).block) continue;
+    const next = kept.slice(i + 1).find((s) => s.block > must(kept[i]).block)?.block ?? lastBlock + 1;
+    weighted += must(kept[i]).price * (next - must(kept[i]).block);
   }
-  return { address, usd, swaps: kept.length, price: weighted / (lastBlock + 1 - kept[0].block) };
+  return { address, usd, swaps: kept.length, price: weighted / (lastBlock + 1 - must(kept[0]).block) };
 }
 
 /** The dollar-weighted median of pool prices: the lowest price at which half the dollars are at or below it. */
@@ -242,7 +243,7 @@ async function poolSwaps(post: RpcPost, pool: FxPool, from: number, to: number):
   await Promise.all(Array.from({ length: Math.min(FX_RANGES_AT_ONCE, ranges.length) }, async () => {
     while (next < ranges.length) {
       const i = next++;
-      const [a, b] = ranges[i];
+      const [a, b] = must(ranges[i]);
       const logs = await chainCall(post, pool.chain, "eth_getLogs", [{ address: pool.address, topics: [SWAP_TOPIC], fromBlock: `0x${a.toString(16)}`, toBlock: `0x${b.toString(16)}` }]);
       if (!Array.isArray(logs)) return fail("fx_bad_logs");
       const swaps: FxPlacedSwap[] = [];

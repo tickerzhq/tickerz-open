@@ -26,6 +26,7 @@
  * scripts/oracle/open-sync.mts checks the copy. It imports the registry only.
  */
 import { INDICES, type IndexDef } from "../indices/registry";
+import { must } from "../must";
 
 /** Indexes with their own recount code (recount.ts and run.ts): the four BLS series, $LAYOFFS and $MINTS. */
 export const BESPOKE: readonly string[] = ["JOBS", "UNEMP", "CPI", "CORECPI", "LAYOFFS", "MINTS"];
@@ -99,6 +100,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   STING: {},
   LEFTBEHIND: {},
   REENTRY: {},
+  DIBS: {},
 };
 
 /**
@@ -181,7 +183,7 @@ export const lateRuleChanges = (now: number, pending: Readonly<Record<string, st
  * the 25 of Dec 22 2026 together would take most of what the publisher holds. Their signed reports, recounts and
  * finals do not need the account. Take a ticker out to open its account on its next print.
  */
-export const FEED_NOT_OPENED: readonly string[] = SETTLEMENT_CHANGES[0].tickers;
+export const FEED_NOT_OPENED: readonly string[] = must(SETTLEMENT_CHANGES[0]).tickers;
 
 /**
  * How many days back the public recount goes for a Solana count ($MINTS). Older days stay provisional: they are not

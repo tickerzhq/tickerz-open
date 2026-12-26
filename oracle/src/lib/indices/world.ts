@@ -13,6 +13,7 @@
 import { dayOf, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class WorldSourceError extends Error {
   constructor(message: string) {
@@ -141,7 +142,7 @@ export function csvCells(line: string): string[] {
 export function parseEcbMonths(csv: string, key: string): Map<string, number> {
   const lines = csv.split(/\r?\n/).filter((l) => l.length);
   if (!lines.length) return fail("ecb_empty_file");
-  const head = csvCells(lines[0]);
+  const head = csvCells(must(lines[0]));
   const col = (name: string) => {
     const i = head.indexOf(name);
     return i < 0 ? fail(`ecb_no_${name.toLowerCase()}`) : i;
@@ -151,7 +152,7 @@ export function parseEcbMonths(csv: string, key: string): Map<string, number> {
   for (const line of lines.slice(1)) {
     const c = csvCells(line);
     if (c[K] !== key) return fail("ecb_wrong_series");
-    if (!/^\d{4}-\d{2}$/.test(c[T])) return fail("ecb_bad_period");
+    if (!/^\d{4}-\d{2}$/.test(c[T] ?? "")) return fail("ecb_bad_period");
     if (c[S] === "M" || c[S] === "L" || c[V] === "") continue;
     const mult = Number(c[U] || "0");
     if (!Number.isInteger(mult) || mult < 0 || mult > 9) return fail("ecb_bad_unit_mult");
@@ -198,22 +199,22 @@ export function parseJsonStatMonths(b: unknown, table: string, fixed: Record<str
   const codes = (id: string): string[] => {
     const idx = d.dimension![id]?.category?.index;
     if (Array.isArray(idx)) return idx;
-    if (idx && typeof idx === "object") return Object.keys(idx).sort((a, b2) => (idx as Record<string, number>)[a] - (idx as Record<string, number>)[b2]);
+    if (idx && typeof idx === "object") return Object.keys(idx).sort((a, b2) => must((idx as Record<string, number>)[a]) - must((idx as Record<string, number>)[b2]));
     return fail(`${code}_bad_dimension`);
   };
   if (d.size.length !== d.id.length || d.value.length !== d.size.reduce((a, n) => a * n, 1)) return fail(`${code}_bad_shape`);
-  for (let i = 0; i < d.id.length; i++) if (codes(d.id[i]).length !== d.size[i]) return fail(`${code}_bad_shape`);
+  for (let i = 0; i < d.id.length; i++) if (codes(must(d.id[i])).length !== d.size[i]) return fail(`${code}_bad_shape`);
   const strides = d.size.map((_, i) => d.size!.slice(i + 1).reduce((a, n) => a * n, 1));
   let base = 0;
   let monthAxis = -1;
   for (let i = 0; i < d.id.length; i++) {
-    const id = d.id[i];
+    const id = must(d.id[i]);
     if (id === axis.dim) { monthAxis = i; continue; }
     const want = fixed[id];
     if (want === undefined) return fail(`${code}_unfixed_${id}`);
     const at = codes(id).indexOf(want);
     if (at < 0) return fail(`${code}_no_code_${id}`);
-    base += at * strides[i];
+    base += at * must(strides[i]);
   }
   if (monthAxis < 0) return fail(`${code}_no_months`);
   for (const k of Object.keys(fixed)) if (!d.id.includes(k)) return fail(`${code}_no_dimension_${k}`);
@@ -221,7 +222,7 @@ export function parseJsonStatMonths(b: unknown, table: string, fixed: Record<str
   codes(axis.dim).forEach((c, j) => {
     const m = axis.code.exec(c);
     if (!m) return fail(`${code}_bad_month`);
-    const v = d.value![base + j * strides[monthAxis]];
+    const v = d.value![base + j * must(strides[monthAxis])];
     if (v === null || v === undefined) return;
     out.set(`${m[1]}-${m[2]}-01`, scaled(String(v), scale, decimals, code));
   });
@@ -278,7 +279,7 @@ export function parseOnsMonths(b: unknown, cdid: string, decimals: number): Map<
   const out = new Map<string, number>();
   for (const r of d.months as Record<string, unknown>[]) {
     const m = /^(\d{4}) ([A-Z]{3})$/.exec(asText(r.date));
-    const k = m ? MONTH_ABBR.indexOf(m[2]) : -1;
+    const k = m ? MONTH_ABBR.indexOf(must(m[2])) : -1;
     if (!m || k < 0) return fail("ons_bad_month");
     if (r.value === "" || r.value === null || r.value === undefined) continue;
     const key = `${m[1]}-${String(k + 1).padStart(2, "0")}-01`;

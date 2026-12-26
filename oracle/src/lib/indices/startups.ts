@@ -13,6 +13,7 @@ import { gunzipSync } from "node:zlib";
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { pace } from "./edgar";
+import { must } from "../must";
 
 class StartupsSourceError extends Error {
   constructor(message: string) {
@@ -67,7 +68,7 @@ export function parseFormIndex(text: string, quarter: [number, number], opts: { 
   const lines = text.split(/\r?\n/);
   const dash = lines.findIndex((l) => /^-{40,}\s*$/.test(l));
   if (dash < 1) return fail("edgar_no_table");
-  if (!/^Form Type\s+Company Name\s+CIK\s+Date Filed\s+File Name/.test(lines[dash - 1])) return fail("edgar_bad_header");
+  if (!/^Form Type\s+Company Name\s+CIK\s+Date Filed\s+File Name/.test(must(lines[dash - 1]))) return fail("edgar_bad_header");
   const [start, end] = quarterRange(quarter);
   const days = new Map<string, number>();
   let newest = "";
@@ -76,7 +77,7 @@ export function parseFormIndex(text: string, quarter: [number, number], opts: { 
     // The row ends "CIK  YYYY-MM-DD  edgar/data/..."; the company name can hold any text, so read from the right.
     const m = /\s(\d{1,10})\s+(\d{4}-\d{2}-\d{2})\s+(edgar\/data\/\S+)\s*$/.exec(line);
     if (!m) return fail("edgar_bad_row");
-    const day = m[2];
+    const day = must(m[2]);
     if (!isDay(day) || day < start || day >= end) return fail("edgar_bad_date");
     if (day > newest) newest = day;
     const form = line.slice(0, 17).trim();
@@ -206,18 +207,18 @@ const csvRows = (text: string) => text.split(/\r?\n/).filter((l) => l.trim()).ma
  */
 export function parseBfsDateTable(text: string): Map<string, string | null> {
   const rows = csvRows(text);
-  if (!rows.length || rows[0][0].toLowerCase() !== "year" || rows[0][1]?.toLowerCase() !== "week") return fail("bfs_bad_date_table");
+  if (!rows.length || must(must(rows[0])[0]).toLowerCase() !== "year" || must(rows[0])[1]?.toLowerCase() !== "week") return fail("bfs_bad_date_table");
   const iso = (s: string) => {
     const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(s);
     if (!m) return fail("bfs_bad_date");
-    const d = `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+    const d = `${m[3]}-${must(m[1]).padStart(2, "0")}-${must(m[2]).padStart(2, "0")}`;
     return isDay(d) ? d : fail("bfs_bad_date");
   };
   const out = new Map<string, string | null>();
   for (const r of rows.slice(1)) {
     if (r.length < 4) return fail("bfs_bad_date_row");
-    const start = iso(r[2]);
-    const end = iso(r[3]);
+    const start = iso(must(r[2]));
+    const end = iso(must(r[3]));
     if (weekday(end) !== 6) return fail("bfs_bad_week_span");
     if (addDays(start, 6) === end) out.set(`${Number(r[0])}-${Number(r[1])}`, end);
     else if (addDays(start, 13) === end) out.set(`${Number(r[0])}-${Number(r[1])}`, null);
@@ -233,7 +234,7 @@ export function parseBfsDateTable(text: string): Map<string, string | null> {
 export function parseBfsWeekly(text: string, weekEnd: ReadonlyMap<string, string | null>): Observation[] {
   const rows = csvRows(text);
   if (!rows.length) return fail("bfs_empty");
-  const head = rows[0].map((h) => h.toUpperCase());
+  const head = must(rows[0]).map((h) => h.toUpperCase());
   const iy = head.indexOf("YEAR");
   const iw = head.indexOf("WEEK");
   const ib = head.indexOf("BA_NSA");

@@ -20,6 +20,7 @@ import { nextMonth } from "./countIt";
 import { addDays, dayOf, type Getter, type Observation } from "./fetchers";
 import { firstWholeMonth, newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { must } from "../must";
 
 export type CountMonths = {
   /** The first month counted. */
@@ -59,7 +60,7 @@ export const COUNT_TRY_MS = 10_000;
 /** The question for the days from `first` up to, not including, `next`. */
 export function countUrl(template: string, first: string, next: string): string {
   const day: Record<string, string> = { first, last: addDays(next, -1), next };
-  const url = template.replace(/\{(first|last|next)(8|\/)?\}/g, (_, k: string, as?: string) => (as === "8" ? day[k].replaceAll("-", "") : as === "/" ? day[k].replaceAll("-", "/") : day[k]));
+  const url = template.replace(/\{(first|last|next)(8|\/)?\}/g, (_, k: string, as?: string) => (as === "8" ? must(day[k]).replaceAll("-", "") : as === "/" ? must(day[k]).replaceAll("-", "/") : must(day[k])));
   if (/[{}]/.test(url)) fail("count_unknown_blank");
   return url;
 }
@@ -72,7 +73,7 @@ export function parseTotal(text: string, f: Pick<CountMonths, "total" | "refuse"
   if (tag) {
     const hits = [...text.matchAll(new RegExp(`<${tag}(?:\\s[^>]*)?>([^<]*)</${tag}>`, "g"))];
     if (hits.length !== 1) return fail("count_no_total");
-    found = hits[0][1].trim();
+    found = must(must(hits[0])[1]).trim();
   } else {
     try { found = JSON.parse(text); } catch { return fail("count_bad_json"); }
     for (const key of f.total.split(".")) {

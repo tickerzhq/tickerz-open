@@ -94,8 +94,9 @@ export function count(text: string, opts: { since?: string; today?: string } = {
   if (iRow < 0 || iPeriod < 0 || iValue < 0) throw new Error("source_changed_shape");
   const periods = new Map<string, { by: Map<string, bigint>; conflict: boolean }>();
   for (let i = 1; i < lines.length; i++) {
-    if (!lines[i]) continue;
-    const f = fields(lines[i]);
+    const line = lines[i];
+    if (!line) continue;
+    const f = fields(line);
     const period = (f[iPeriod] ?? "").slice(0, 10);
     if (!/^\d{4}-\d{2}-\d{2}$/.test(period) || period < since) continue;
     if (!isDay(period)) continue;

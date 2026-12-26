@@ -18,6 +18,7 @@ import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import type { EdgarTextRule } from "./registry";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class EdgarSourceError extends Error {
   constructor(message: string) {
@@ -249,7 +250,7 @@ export function countText(hits: readonly EftsHit[], r: TextRule): number {
     if (!r.forms.includes(h.form)) continue;
     if (!docTypeOk(h.fileType, r.docTypes)) continue;
     if (h.sics.some((s) => r.excludeSic.includes(s))) continue;
-    keys.add(r.per === "company" ? h.ciks[0] : h.adsh);
+    keys.add(r.per === "company" ? must(h.ciks[0]) : h.adsh);
   }
   return keys.size;
 }

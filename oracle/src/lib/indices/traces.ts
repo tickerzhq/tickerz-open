@@ -14,6 +14,7 @@ import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class TraceSourceError extends Error {
   constructor(message: string) {
@@ -135,7 +136,7 @@ export function soundDays(days: readonly HourSum[]): HourSum[] {
   const mean = (d: HourSum) => Math.round(d.sum / d.n);
   const xs = days.map(mean).sort((a, b) => a - b);
   // Twice the median, so an even number of days needs no half.
-  const twice = xs.length ? xs[(xs.length - 1) >> 1] + xs[xs.length >> 1] : 0;
+  const twice = xs.length ? must(xs[(xs.length - 1) >> 1]) + must(xs[xs.length >> 1]) : 0;
   return days.filter((d) => 4 * mean(d) >= twice && mean(d) <= twice);
 }
 
@@ -180,9 +181,10 @@ export function parsePledges(csv: string, from: string): Map<string, number> {
   for (const row of rows) {
     const p = /^(\d{4}-\d{2}-\d{2}),(\d+)$/.exec(row);
     if (!p) return fail("my_pledges_bad_row");
-    if (out.has(p[1])) return fail("my_pledges_two_rows_in_a_day");
-    if (p[1] >= from && Number(p[2]) === 0) return fail("my_pledges_day_of_zero");
-    out.set(p[1], Number(p[2]));
+    const day = must(p[1]);
+    if (out.has(day)) return fail("my_pledges_two_rows_in_a_day");
+    if (day >= from && Number(p[2]) === 0) return fail("my_pledges_day_of_zero");
+    out.set(day, Number(p[2]));
   }
   return out;
 }
@@ -232,7 +234,7 @@ function bearRow(cells: readonly string[]): BearRow {
   const months: (number | null | undefined)[][] = Array.from({ length: JP_YEARS }, () => []);
   let at = 1;
   for (let k = 0; k < JP_MONTHS.length; k++) {
-    for (let y = 0; y < JP_YEARS; y++) months[y].push(y === JP_YEARS - 1 && k >= filled ? undefined : jpCount(cells[at++]));
+    for (let y = 0; y < JP_YEARS; y++) must(months[y]).push(y === JP_YEARS - 1 && k >= filled ? undefined : jpCount(must(cells[at++])));
   }
   const totals = cells.slice(at).map((c) => jpCount(c) ?? 0);
   if (months.some((ms, y) => ms.reduce<number>((s, v) => s + (v ?? 0), 0) !== totals[y])) return fail("jp_bears_months_do_not_add_up");
@@ -258,25 +260,25 @@ export function parseBears(rows: readonly { cells: readonly { text: string }[] }
   const width = (JP_MONTHS.length + 1) * JP_YEARS;
   const heads = cells.filter((r) => r.length === width && r.every((c) => /^R\d{2}$/.test(c)));
   if (heads.length !== 1) return fail("jp_bears_no_header");
-  const years = heads[0].slice(0, JP_YEARS).map((c) => 2018 + Number(c.slice(1)));
-  if (heads[0].some((c, i) => 2018 + Number(c.slice(1)) !== years[i % JP_YEARS]) || years.some((y, i) => i > 0 && y !== years[i - 1] + 1)) return fail("jp_bears_bad_years");
+  const years = must(heads[0]).slice(0, JP_YEARS).map((c) => 2018 + Number(c.slice(1)));
+  if (must(heads[0]).some((c, i) => 2018 + Number(c.slice(1)) !== years[i % JP_YEARS]) || years.some((y, i) => i > 0 && y !== must(years[i - 1]) + 1)) return fail("jp_bears_bad_years");
   const monthHeads = cells.filter((r) => r.length === JP_MONTHS.length + 1 && r.at(-1) === "合計");
-  if (monthHeads.length !== 1 || monthHeads[0].slice(0, -1).some((c, i) => c !== `${JP_MONTHS[i]}月`)) return fail("jp_bears_bad_months");
+  if (monthHeads.length !== 1 || must(monthHeads[0]).slice(0, -1).some((c, i) => c !== `${JP_MONTHS[i]}月`)) return fail("jp_bears_bad_months");
   const totals = cells.filter((r) => r[0] === "計");
-  if (totals.length !== 1 || totals[0].length !== width + 1) return fail("jp_bears_no_total_row");
-  const national = bearRow(totals[0]);
-  const prefectures = cells.filter((r) => r !== totals[0] && r.length > width - JP_MONTHS.length && !/^R?\d/.test(r[0])).map(bearRow);
+  if (totals.length !== 1 || must(totals[0]).length !== width + 1) return fail("jp_bears_no_total_row");
+  const national = bearRow(must(totals[0]));
+  const prefectures = cells.filter((r) => r !== totals[0] && r.length > width - JP_MONTHS.length && !/^R?\d/.test(must(r[0]))).map(bearRow);
   if (prefectures.length !== JP_PREFECTURES) return fail("jp_bears_prefectures_missing");
   // A prefecture reports in a fiscal year when it gives any figure in it, or, in the newest, in the year before.
-  const gives = (p: BearRow, y: number) => p.months[y].some((v) => typeof v === "number");
+  const gives = (p: BearRow, y: number) => must(p.months[y]).some((v) => typeof v === "number");
   const reports = (p: BearRow, y: number) => gives(p, y) || (y === JP_YEARS - 1 && gives(p, y - 1));
   const out = new Map<string, number>();
   years.forEach((year, y) => {
-    if (prefectures.reduce((s, p) => s + p.totals[y], 0) !== national.totals[y]) return fail("jp_bears_prefectures_do_not_add_up");
+    if (prefectures.reduce((s, p) => s + must(p.totals[y]), 0) !== national.totals[y]) return fail("jp_bears_prefectures_do_not_add_up");
     let open = true;
     JP_MONTHS.forEach((month, k) => {
-      const all = national.months[y][k] ?? 0;
-      const v = open ? bearMonth(all, prefectures.map((p) => p.months[y][k] ?? (reports(p, y) || p.months[y][k] === undefined ? null : 0))) : null;
+      const all = must(national.months[y])[k] ?? 0;
+      const v = open ? bearMonth(all, prefectures.map((p) => must(p.months[y])[k] ?? (reports(p, y) || must(p.months[y])[k] === undefined ? null : 0))) : null;
       if (v !== null) out.set(`${month < 4 ? year + 1 : year}-${String(month).padStart(2, "0")}-01`, v);
       else if (y < JP_YEARS - 1) return fail("jp_bears_month_not_whole");
       else open = false;

@@ -8,6 +8,7 @@
  * Server only (node:zlib).
  */
 import { inflateRawSync } from "node:zlib";
+import { must } from "./must";
 
 export type XlsxCell = string | number | null;
 /** One row: its 1-based number and its cells by column letter ("A", "B", "AA"). */
@@ -55,7 +56,7 @@ const unescapeXml = (s: string) =>
     .replace(/&amp;/g, "&");
 
 /** The text of every <t> inside a fragment, joined (a rich text cell holds several runs). */
-const textOf = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(m[1])).join("");
+const textOf = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(must(m[1]))).join("");
 
 function sharedStrings(xml: string | null): string[] {
   if (!xml) return [];
@@ -67,12 +68,12 @@ function sheetRows(xml: string, strings: string[]): XlsxRow[] {
   // An empty row may be written self-closed (<row r="3"/>). It is matched first, so it never swallows the next row.
   for (const rm of xml.matchAll(/<row\b([^>]*?)\/>|<row\b([^>]*)>([\s\S]*?)<\/row>/g)) {
     if (rm[1] != null) { rows.push({ r: Number(/\br="(\d+)"/.exec(rm[1])?.[1] ?? rows.length + 1), cells: {} }); continue; }
-    const r = Number(/\br="(\d+)"/.exec(rm[2])?.[1] ?? rows.length + 1);
+    const r = Number(/\br="(\d+)"/.exec(must(rm[2]))?.[1] ?? rows.length + 1);
     const cells: Record<string, XlsxCell> = {};
-    for (const cm of rm[3].matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
-      const ref = /\br="([A-Z]+)\d+"/.exec(cm[1])?.[1];
+    for (const cm of must(rm[3]).matchAll(/<c\b([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      const ref = /\br="([A-Z]+)\d+"/.exec(must(cm[1]))?.[1];
       if (!ref) continue;
-      const type = /\bt="(\w+)"/.exec(cm[1])?.[1] ?? "n";
+      const type = /\bt="(\w+)"/.exec(must(cm[1]))?.[1] ?? "n";
       const body = cm[2] ?? "";
       const v = /<v>([\s\S]*?)<\/v>/.exec(body)?.[1];
       if (type === "inlineStr") { cells[ref] = textOf(body); continue; }
@@ -99,15 +100,15 @@ export function readXlsx(buf: Uint8Array): XlsxSheet[] {
   const rels = text("xl/_rels/workbook.xml.rels") ?? "";
   const target = new Map<string, string>();
   for (const m of rels.matchAll(/<Relationship\b([^>]*)\/?>/g)) {
-    const id = /\bId="([^"]+)"/.exec(m[1])?.[1];
-    const t = /\bTarget="([^"]+)"/.exec(m[1])?.[1];
+    const id = /\bId="([^"]+)"/.exec(must(m[1]))?.[1];
+    const t = /\bTarget="([^"]+)"/.exec(must(m[1]))?.[1];
     if (id && t) target.set(id, t.replace(/^\/?xl\//, "").replace(/^\//, ""));
   }
   const strings = sharedStrings(text("xl/sharedStrings.xml"));
   const sheets: XlsxSheet[] = [];
   for (const m of workbook.matchAll(/<sheet\b([^>]*)\/?>/g)) {
-    const name = unescapeXml(/\bname="([^"]*)"/.exec(m[1])?.[1] ?? "");
-    const id = /\br:id="([^"]+)"/.exec(m[1])?.[1];
+    const name = unescapeXml(/\bname="([^"]*)"/.exec(must(m[1]))?.[1] ?? "");
+    const id = /\br:id="([^"]+)"/.exec(must(m[1]))?.[1];
     const path = id ? target.get(id) : null;
     const xml = path ? text(`xl/${path}`) : null;
     if (xml == null) continue;

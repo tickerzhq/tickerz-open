@@ -11,6 +11,7 @@
  * Server only (node:zlib).
  */
 import { inflateSync } from "node:zlib";
+import { must } from "./must";
 
 export type PdfPiece = { page: number; x: number; y: number; text: string };
 
@@ -54,18 +55,18 @@ function cmapOf(text: string): Map<number, string> {
     return out;
   };
   for (const block of text.matchAll(/beginbfchar([\s\S]*?)endbfchar/g)) {
-    for (const m of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) map.set(parseInt(m[1], 16), uni(m[2]));
+    for (const m of must(block[1]).matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>/g)) map.set(parseInt(must(m[1]), 16), uni(must(m[2])));
   }
   for (const block of text.matchAll(/beginbfrange([\s\S]*?)endbfrange/g)) {
-    for (const m of block[1].matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:<([0-9a-fA-F]+)>|\[([^\]]*)\])/g)) {
-      const lo = parseInt(m[1], 16);
-      const hi = parseInt(m[2], 16);
+    for (const m of must(block[1]).matchAll(/<([0-9a-fA-F]+)>\s*<([0-9a-fA-F]+)>\s*(?:<([0-9a-fA-F]+)>|\[([^\]]*)\])/g)) {
+      const lo = parseInt(must(m[1]), 16);
+      const hi = parseInt(must(m[2]), 16);
       if (m[3] != null) {
         const base = parseInt(m[3], 16);
         for (let c = lo; c <= hi && c - lo < 65_536; c++) map.set(c, String.fromCharCode(base + (c - lo)));
       } else {
-        const list = [...m[4].matchAll(/<([0-9a-fA-F]+)>/g)].map((x) => uni(x[1]));
-        for (let c = lo; c <= hi && c - lo < list.length; c++) map.set(c, list[c - lo]);
+        const list = [...must(m[4]).matchAll(/<([0-9a-fA-F]+)>/g)].map((x) => uni(must(x[1])));
+        for (let c = lo; c <= hi && c - lo < list.length; c++) map.set(c, must(list[c - lo]));
       }
     }
   }
@@ -90,9 +91,9 @@ function fontMaps(objs: Map<number, Obj>): Map<string, Map<number, string>> {
   for (const o of objs.values()) {
     // Resource dictionaries name fonts as /F7 12 0 R inside a /Font << ... >> entry.
     for (const f of o.dict.matchAll(/\/Font\s*<<([\s\S]*?)>>/g)) {
-      for (const m of f[1].matchAll(/\/([A-Za-z0-9_.+-]+)\s+(\d+)\s+\d+\s+R/g)) {
+      for (const m of must(f[1]).matchAll(/\/([A-Za-z0-9_.+-]+)\s+(\d+)\s+\d+\s+R/g)) {
         const map = byObj.get(Number(m[2]));
-        if (map) byName.set(m[1], map);
+        if (map) byName.set(must(m[1]), map);
       }
     }
   }
@@ -132,7 +133,7 @@ export function pdfPieces(input: Uint8Array): PdfPiece[] {
       let ly = 0;
       // In a TJ array a "(" or "<" always opens a string, so the catch-all for numbers and spaces leaves them out:
       // overlapping alternatives backtrack exponentially on a run of "()" with no closing "]" (CodeQL js/redos).
-      const tokens = bt[1].matchAll(/\/([A-Za-z0-9_.+-]+)\s+[\d.]+\s+Tf|(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Tm|(-?[\d.]+)\s+(-?[\d.]+)\s+T[dD]|<([0-9a-fA-F\s]*)>\s*Tj|\(((?:\\.|[^\\)])*)\)\s*Tj|\[((?:<[0-9a-fA-F\s]*>|\((?:\\.|[^\\)])*\)|[^\]<(])*)\]\s*TJ/g);
+      const tokens = must(bt[1]).matchAll(/\/([A-Za-z0-9_.+-]+)\s+[\d.]+\s+Tf|(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+(-?[\d.]+)\s+Tm|(-?[\d.]+)\s+(-?[\d.]+)\s+T[dD]|<([0-9a-fA-F\s]*)>\s*Tj|\(((?:\\.|[^\\)])*)\)\s*Tj|\[((?:<[0-9a-fA-F\s]*>|\((?:\\.|[^\\)])*\)|[^\]<(])*)\]\s*TJ/g);
       for (const t of tokens) {
         if (t[1] != null) font = fonts.get(t[1]);
         else if (t[2] != null) { lx = Number(t[6]); ly = Number(t[7]); x = lx; y = ly; }
@@ -141,7 +142,7 @@ export function pdfPieces(input: Uint8Array): PdfPiece[] {
         else if (t[11] != null) pieces.push({ page, x, y, text: decode(t[11], false, font) });
         else if (t[12] != null) {
           let text = "";
-          for (const part of t[12].matchAll(/<([0-9a-fA-F\s]*)>|\(((?:\\.|[^\\)])*)\)/g)) text += part[1] != null ? decode(part[1], true, font) : decode(part[2], false, font);
+          for (const part of t[12].matchAll(/<([0-9a-fA-F\s]*)>|\(((?:\\.|[^\\)])*)\)/g)) text += part[1] != null ? decode(part[1], true, font) : decode(must(part[2]), false, font);
           pieces.push({ page, x, y, text });
         }
       }

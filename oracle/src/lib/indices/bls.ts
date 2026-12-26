@@ -21,6 +21,7 @@ import { NOT_FIRST } from "../firstPublished";
 import type { IndexDef } from "./registry";
 import type { Observation, Poster } from "./fetchers";
 import { asText } from "../asText";
+import { must } from "../must";
 
 export const BLS_URL = "https://api.bls.gov/publicAPI/v1/timeseries/data/";
 export const BLS_USER_AGENT = "tickerz-agent/indices";
@@ -46,6 +47,10 @@ export function monthLabel(period: string): string {
   return `${MONTHS[(m ?? 1) - 1] ?? period} ${y}`;
 }
 
+/** The span a monthly number covers: "Nov 2026", or "12 months to Nov 2026" for a total of the year ending then (registry: yearTotal). */
+export const spanLabel = (def: { yearTotal?: true }, period: string): string =>
+  def.yearTotal ? `12 months to ${monthLabel(period)}` : monthLabel(period);
+
 /** The first of the month `n` months from `period` (YYYY-MM-01). */
 export function addMonths(period: string, n: number): string {
   // Counted in months, with no Date and no arrays: scoring asks this millions of times.
@@ -65,7 +70,7 @@ export function monthsBetween(later: string, earlier: string): number | null {
   if (!/^\d{4}-\d{2}-01$/.test(later) || !/^\d{4}-\d{2}-01$/.test(earlier)) return null;
   const [y1, m1] = later.split("-").map(Number);
   const [y0, m0] = earlier.split("-").map(Number);
-  return (y1 - y0) * 12 + (m1 - m0);
+  return (must(y1) - must(y0)) * 12 + (must(m1) - must(m0));
 }
 
 /** Half away from zero, one decimal: 0.25 is 0.3 and -0.25 is -0.3. For a number that is already near one decimal. */
@@ -327,7 +332,7 @@ export function tagBlsVintage(
   watch: { lastReadAt: string | null; now: number } = { lastReadAt: null, now: 0 },
 ): Observation[] {
   if (!existing.length) return obs.map((o) => ({ ...o, backfill: true }));
-  let newest = existing[0].period;
+  let newest = must(existing[0]).period;
   const rawOf = new Map<string, number | null>();
   for (const r of existing) {
     rawOf.set(r.period, r.raw);

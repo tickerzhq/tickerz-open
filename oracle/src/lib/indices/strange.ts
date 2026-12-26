@@ -11,6 +11,7 @@ import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class StrangeSourceError extends Error {
   constructor(message: string) {
@@ -62,10 +63,10 @@ export function parsePawnPledges(body: unknown): Map<string, number> {
   const rows = (b.result.records as Record<string, unknown>[]).filter((r) => asText(r.DataSeries).trim() === SG_PAWN_SERIES);
   if (rows.length !== 1) return fail("sg_pawn_series_not_once");
   const out = new Map<string, number>();
-  for (const [col, raw] of Object.entries(rows[0])) {
+  for (const [col, raw] of Object.entries(must(rows[0]))) {
     if (col === "DataSeries" || col === "_id") continue;
     const p = /^(\d{4})([A-Z][a-z]{2})$/.exec(col);
-    const k = p ? MONTH_ABBR.indexOf(p[2]) : -1;
+    const k = p ? MONTH_ABBR.indexOf(must(p[2])) : -1;
     if (!p || k < 0) return fail("sg_pawn_bad_month");
     const s = asText(raw).trim();
     // A month the registry has not filled in is no reading.
@@ -220,16 +221,16 @@ export function halfwayMinute(day: Map<number, number>): Minute | null {
     v.push(mw);
   }
   let low = 0;
-  for (let i = 1; i < 12; i++) if (v[i] < v[low]) low = i;
+  for (let i = 1; i < 12; i++) if (must(v[i]) < must(v[low])) low = i;
   let high = low + 1;
-  for (let i = low + 2; i < 24; i++) if (v[i] > v[high]) high = i;
-  if (v[high] <= v[low]) return null;
-  const sum = v[low] + v[high];
+  for (let i = low + 2; i < 24; i++) if (must(v[i]) > must(v[high])) high = i;
+  if (must(v[high]) <= must(v[low])) return null;
+  const sum = must(v[low]) + must(v[high]);
   let i = low + 1;
-  while (2 * v[i] < sum) i++;
+  while (2 * must(v[i]) < sum) i++;
   // Halfway sits (sum / 2 - v[i - 1]) / (v[i] - v[i - 1]) of the way from the middle of half hour i - 1, 30 minutes on.
-  const d = v[i] - v[i - 1];
-  return { n: (30 * i - 15) * d + 15 * (sum - 2 * v[i - 1]), d };
+  const d = must(v[i]) - must(v[i - 1]);
+  return { n: (30 * i - 15) * d + 15 * (sum - 2 * must(v[i - 1])), d };
 }
 
 /** The median of exact times, rounded to a whole minute, half up. */
@@ -238,7 +239,7 @@ export function medianMinute(times: readonly Minute[]): number {
   const k = xs.length >> 1;
   // BigInt: the mean of two days' fractions can pass 2^53 on its way.
   const big = (x: Minute): [bigint, bigint] => [BigInt(x.n), BigInt(x.d)];
-  const [an, ad] = big(xs[xs.length % 2 ? k : k - 1]), [bn, bd] = big(xs[k]);
+  const [an, ad] = big(must(xs[xs.length % 2 ? k : k - 1])), [bn, bd] = big(must(xs[k]));
   const n = an * bd + bn * ad, d = 2n * ad * bd;
   return Number((2n * n + d) / (2n * d));
 }
