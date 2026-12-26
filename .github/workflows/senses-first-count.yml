@@ -2,7 +2,7 @@ name: Senses first count
 
 # The first count of the meteors, in public: every past day read from the source by count.py, three months to a
 # machine and four machines at a time. It writes nothing here. The snow was counted the same way in run 51895554277 and
-# the whales in run 51903103093.
+# the whales in run 51903103093. The meteors were counted in run 51908345436.
 on:
   workflow_dispatch:
 
