@@ -106,6 +106,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   ROVER: {},
   WISH: {},
   STRAIT: {},
+  BURNOFF: {},
 };
 
 /**

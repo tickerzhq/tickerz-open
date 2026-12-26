@@ -186,7 +186,7 @@ export type SourceKind =
    * The senses (senses.ts, Dec 25 2026): a count Tickerz makes in its public repository, tickerz-open, from something
    * that is not a number: a satellite's files, a seismometer, cameras, a microphone. One CSV with one line a day, or one a month dated its first day.
    */
-  | { kind: "senses_day"; file: "bolt" | "hum" | "london" | "snow" | "whale-months" | "rover-months" | "meteors" | "hormuz-months"; column: string; /** Days after a period ends before the job writes its line, where the source needs them. */ settleDays?: number }
+  | { kind: "senses_day"; file: "bolt" | "hum" | "london" | "snow" | "whale-months" | "rover-months" | "meteors" | "hormuz-months" | "flares-months"; column: string; /** Days after a period ends before the job writes its line, where the source needs them. */ settleDays?: number }
   /**
    * The stablecoin FX batch (fx.ts): a stablecoin FX fix, local currency per US dollar for a UTC day, counted by Tickerz from
    * the Swap events of the listed public pools. `decimals` is the rounding of the printed number.
@@ -5274,6 +5274,41 @@ export const INDICES: IndexDef[] = [
       manipulation: "Hard: it would take moving large ships.",
       fallback: "A month stays open until every pass in it that can be read is counted. A month with fewer than eight passes is void.",
       precision: "One decimal: the average over the month's passes of the ships whose radar echo fills 25 or more squares of 20 metres, in about 3,800 square kilometres of water. A pass with a storm on the water is left out.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "BURNOFF",
+    slug: "burnoff",
+    lead: true,
+    name: "Places burning gas in southern Iraq",
+    counts: "Places where a satellite sees gas burning at oil and gas sites in southern Iraq, on the month's middle clear night. A place is a square about 5 kilometres wide. Oil wells bring up gas, and where nobody collects it, it is burned. Only sites on NOAA's list are counted. This counts places, not the oil or gas that comes up. Counted from July 2024.",
+    why: "Most of Iraq's oil comes from the south, and outside estimates of its output arrive weeks after the month. When Iraq shut fields in March 2026, about half of these flames went out within days.",
+    unit: ["place", "places"],
+    format: "count",
+    source: {
+      name: "NOAA-20 VIIRS active fire files, counted by Tickerz in tickerz-open",
+      url: "https://registry.opendata.aws/noaa-jpss/",
+      terms: "NOAA data, open to the public. The count is Tickerz's own, made from NOAA's files.",
+      termsUrl: "https://registry.opendata.aws/noaa-jpss/",
+      attribution: "Counted by Tickerz from NOAA-20 data. NOAA has not reviewed or endorsed it.",
+    },
+    fetch: { kind: "senses_day", file: "flares-months", column: "places_burning", settleDays: 2 },
+    cadence: "Monthly, two days after the month ends, or up to 12 if a night is late.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 900,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "NOAA keeps the list of known flares, and a change to it can move the count. Shown, not settled on.",
+      manipulation: "Hard: it would take lighting or putting out flares across the oil fields.",
+      fallback: "A month stays open until every night in it has been read, for up to 12 days. A month with fewer than five clear nights is void.",
+      precision: "Whole squares of 0.05 degrees in Iraq, south of 33 north and from 46 to 48.6 east, with a spot of heat NOAA marks as an oil or gas flare, on the month's middle clear night. The lower of two middle nights. A night with more than 5% of the land hidden is left out.",
       version: RULEBOOK_VERSION,
     },
   },
