@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Claude plugin 0.6.7 drops its read-only wording
+
+- The README, the manifest and the skills no longer say the plugin only reads. They say that `name_a_number` writes: it sends a request, and Tickerz stores it.
+
 ### Claude plugin 0.6.6 says what its tools can do in your name
 
 - The README and the manifest say that `name_a_number` is the only tool that sends a request, and that no tool publishes, deletes, pays or changes access.
