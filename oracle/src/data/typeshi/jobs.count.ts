@@ -13,7 +13,7 @@ function thousandths(value: unknown): bigint | null {
   if (typeof value !== "number" && typeof value !== "string") return null;
   const match = /^(-?)([0-9]{1,12})(?:\.([0-9]{1,3}))?$/.exec(String(value).trim());
   if (!match) return null;
-  return BigInt(match[1] + match[2] + (match[3] ?? "").padEnd(3, "0"));
+  return BigInt((match[1] ?? "") + (match[2] ?? "") + (match[3] ?? "").padEnd(3, "0"));
 }
 
 function rounded(n: bigint, d: bigint): bigint {

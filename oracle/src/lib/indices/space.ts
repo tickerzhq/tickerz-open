@@ -10,6 +10,7 @@
 import { addDays, dayOf, type Observation } from "./fetchers";
 import { newestClosedMonth } from "./fringe";
 import type { HumanCtx } from "./human";
+import { must } from "../must";
 
 class SpaceSourceError extends Error {
   constructor(message: string) {
@@ -119,8 +120,8 @@ export function parseCloseApproaches(body: unknown): Map<string, number> {
   for (const row of b.data as unknown[]) {
     const cd = Array.isArray(row) ? String(row[i]) : "";
     const p = /^(\d{4})-([A-Z][a-z]{2})-(\d{2}) \d{2}:\d{2}$/.exec(cd);
-    if (!p || !CAD_MONTHS[p[2]]) return fail("jpl_cad_bad_row");
-    const m = `${p[1]}-${CAD_MONTHS[p[2]]}-01`;
+    if (!p || !CAD_MONTHS[must(p[2])]) return fail("jpl_cad_bad_row");
+    const m = `${p[1]}-${CAD_MONTHS[must(p[2])]}-01`;
     out.set(m, (out.get(m) ?? 0) + 1);
   }
   return out;
@@ -171,7 +172,7 @@ export async function readQuakeMonths(f: { from: string; lagDays: number; minMag
   for (let i = 0; i < ask.length; i += 4) {
     const batch = ask.slice(i, i + 4);
     const counts = await Promise.all(batch.map(async (m) => parseQuakeCount(parseJson(await text(ctx, quakeCountUrl(m, f.minMagnitude), "usgs", 15_000), "usgs"))));
-    batch.forEach((m, j) => out.set(m, counts[j]));
+    batch.forEach((m, j) => out.set(m, must(counts[j])));
   }
   return sortByPeriod(out);
 }
@@ -192,7 +193,7 @@ export function parseCo2Monthly(csv: string): Map<string, number> {
   const out = new Map<string, number>();
   for (const line of lines.slice(1)) {
     const c = line.split(",").map((x) => x.trim());
-    const [y, mo, avg] = [c[0], c[1], Number(c[3])];
+    const [y, mo, avg] = [c[0] ?? "", c[1] ?? "", Number(c[3])];
     if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(mo) || Number(mo) < 1 || Number(mo) > 12 || !Number.isFinite(avg) || avg < 250 || avg > 1000) return fail("noaa_co2_bad_row");
     out.set(`${y}-${mo.padStart(2, "0")}-01`, Math.round(avg * 100) / 100);
   }
@@ -231,7 +232,7 @@ export function parseKpDays(txt: string): Map<string, boolean> {
   for (const line of lines) {
     if (!line.trim() || line.startsWith("#")) continue;
     const c = line.trim().split(/\s+/);
-    if (c.length < 15 || !/^\d{4}$/.test(c[0]) || !/^\d{2}$/.test(c[1]) || !/^\d{2}$/.test(c[2])) return fail("gfz_kp_bad_row");
+    if (c.length < 15 || !/^\d{4}$/.test(must(c[0])) || !/^\d{2}$/.test(must(c[1])) || !/^\d{2}$/.test(must(c[2]))) return fail("gfz_kp_bad_row");
     // Columns 7 to 14 are Kp1 to Kp8. Nothing to the right of them is read.
     const kp = c.slice(7, 15).map(Number);
     if (kp.some((k) => !Number.isFinite(k) || k > 9)) return fail("gfz_kp_bad_row");
@@ -294,13 +295,14 @@ const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "
  */
 export function parseGcat(body: string): { updated: string; launched: string; ids: Set<string>; months: Map<string, number> } {
   const lines = body.split("\n");
-  const head = lines[0].replace(/^#/, "").split("\t").map((h) => h.trim());
-  const [id, ldate, primary, ddate, status] = ["JCAT", "LDate", "Primary", "DDate", "Status"].map((name) => head.indexOf(name));
+  const head = must(lines[0]).replace(/^#/, "").split("\t").map((h) => h.trim());
+  const col = (name: string) => head.indexOf(name);
+  const [id, ldate, primary, ddate, status] = [col("JCAT"), col("LDate"), col("Primary"), col("DDate"), col("Status")] as const;
   if ([id, ldate, primary, ddate, status].some((i) => i < 0)) return fail("gcat_bad_columns");
   const mm = (name: string) => String(MONTHS.indexOf(name) + 1).padStart(2, "0");
   const dayIn = (text: string) => {
     const d = /^(\d{4}) ([A-Z][a-z]{2}) +(\d{1,2})\b/.exec(text);
-    return d && MONTHS.includes(d[2]) ? `${d[1]}-${mm(d[2])}-${d[3].padStart(2, "0")}` : null;
+    return d && MONTHS.includes(must(d[2])) ? `${must(d[1])}-${mm(must(d[2]))}-${must(d[3]).padStart(2, "0")}` : null;
   };
   const updated = dayIn((lines[1] ?? "").replace(/^# Updated /, ""));
   if (!updated) return fail("gcat_no_update_day");
@@ -310,15 +312,18 @@ export function parseGcat(body: string): { updated: string; launched: string; id
   for (const line of lines) {
     if (!line || line.startsWith("#")) continue;
     const c = line.split("\t");
-    if (c.length !== head.length || ids.has(c[id])) return fail("gcat_bad_row");
-    ids.add(c[id]);
-    const up = dayIn(c[ldate]);
+    // Every row has the header's width, so each column the header names is in it.
+    const cell = (i: number) => must(c[i], `GCAT column ${i}`);
+    if (c.length !== head.length || ids.has(cell(id))) return fail("gcat_bad_row");
+    ids.add(cell(id));
+    const up = dayIn(cell(ldate));
     if (up && up > launched) launched = up;
-    if (c[status].trim() !== "R" || c[primary].trim() !== "Earth") continue;
-    const at = /^(\d{4}) ([A-Z][a-z]{2})\b/.exec(c[ddate]);
+    if (cell(status).trim() !== "R" || cell(primary).trim() !== "Earth") continue;
+    const at = /^(\d{4}) ([A-Z][a-z]{2})\b/.exec(cell(ddate));
     if (!at) continue;
-    if (!MONTHS.includes(at[2])) return fail("gcat_bad_date");
-    const month = `${at[1]}-${mm(at[2])}-01`;
+    const year = must(at[1]), mon = must(at[2]);
+    if (!MONTHS.includes(mon)) return fail("gcat_bad_date");
+    const month = `${year}-${mm(mon)}-01`;
     months.set(month, (months.get(month) ?? 0) + 1);
   }
   return { updated, launched, ids, months };
@@ -327,11 +332,11 @@ export function parseGcat(body: string): { updated: string; launched: string; id
 export async function readGcatReentries(f: { from: string; lagDays: number }, ctx: HumanCtx): Promise<Observation[]> {
   const [first, second] = (await Promise.all(GCAT_FILES.map((url) => text(ctx, url, "gcat", 28_000)))).map(parseGcat);
   const newest = newestClosedMonth(ctx.now, f.lagDays);
-  if (first.ids.size !== GCAT_FULL) return fail("gcat_short");
-  if (second.launched < addDays(second.updated, -GCAT_LAUNCH_DAYS)) return fail("gcat_short");
-  if ([...second.ids].some((x) => first.ids.has(x))) return fail("gcat_bad_row");
-  for (const { updated } of [first, second]) if (updated < addDays(dayOf(ctx.now), -GCAT_STALE_DAYS) || updated < nextMonth(newest)) return fail("gcat_behind");
-  const months = new Map(first.months);
-  for (const [m, n] of second.months) months.set(m, (months.get(m) ?? 0) + n);
+  if (must(first).ids.size !== GCAT_FULL) return fail("gcat_short");
+  if (must(second).launched < addDays(must(second).updated, -GCAT_LAUNCH_DAYS)) return fail("gcat_short");
+  if ([...must(second).ids].some((x) => must(first).ids.has(x))) return fail("gcat_bad_row");
+  for (const { updated } of [must(first), must(second)]) if (updated < addDays(dayOf(ctx.now), -GCAT_STALE_DAYS) || updated < nextMonth(newest)) return fail("gcat_behind");
+  const months = new Map(must(first).months);
+  for (const [m, n] of must(second).months) months.set(m, (months.get(m) ?? 0) + n);
   return monthlyCounts(months, firstMonth(ctx, f.from), newest, "gcat");
 }

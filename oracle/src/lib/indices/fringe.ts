@@ -10,8 +10,10 @@
  */
 import { addDays, askPatiently, dayOf, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
+import { addMonths } from "./bls";
 import { daysOfMonth, nextMonth, socrataCountUrl } from "./countIt";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class FringeSourceError extends Error {
   constructor(message: string) {
@@ -84,7 +86,8 @@ export function parseTorOnions(csv: string): Map<string, number> {
       continue;
     }
     const v = Number(cells[1]);
-    if (/^\d{4}-\d{2}-\d{2}$/.test(cells[0]) && cells[1] !== "" && Number.isFinite(v) && v > 0) out.set(cells[0], Math.round(v));
+    const day = must(cells[0]);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && cells[1] !== "" && Number.isFinite(v) && v > 0) out.set(day, Math.round(v));
   }
   if (!header) fail("tor_bad_header");
   return out;
@@ -133,7 +136,7 @@ export async function readHibp(ctx: HumanCtx): Promise<Observation[]> {
   const since = monthOf(dayOf(ctx.now - ctx.window * 864e5));
   const first = [...months.keys()].sort()[0];
   const out = new Map<string, number>();
-  for (let m = first > since ? first : since; m <= newest; m = monthOf(addDays(m, 32))) out.set(m, months.get(m) ?? 0);
+  for (let m = first !== undefined && first > since ? first : since; m <= newest; m = monthOf(addDays(m, 32))) out.set(m, months.get(m) ?? 0);
   if (!out.size) fail("hibp_empty");
   return sortByPeriod(out);
 }
@@ -292,6 +295,25 @@ async function postedSince(s: SocrataCount, day: string, now: number, get: Gette
   return row >= day && row <= today;
 }
 
+/** Every month from `a` to the one before `b`. */
+function monthsFrom(a: string, b: string): string[] {
+  const out: string[] = [];
+  for (let m = a; m < b; m = nextMonth(m)) out.push(m);
+  return out;
+}
+
+/** The total of each month asked for and the `lead` months before it. A total missing any of them is left out, never read low. */
+export function yearTotals(months: ReadonlyMap<string, number>, ask: readonly string[], lead = 11): Observation[] {
+  const out = new Map<string, number>();
+  for (const m of ask) {
+    let sum = 0;
+    for (let k = 0; k <= lead; k++) sum += months.get(addMonths(m, -k)) ?? NaN;
+    if (Number.isFinite(sum)) out.set(m, sum);
+  }
+  if (!out.size) fail("socrata_empty");
+  return sortByPeriod(out);
+}
+
 /**
  * The sum of each source's rows per calendar month, for months that have ended at least `lagDays` ago and begin on
  * or after `from`. Every source must answer, or nothing prints. A source with no rows in the newest month has
@@ -303,13 +325,18 @@ async function postedSince(s: SocrataCount, day: string, now: number, get: Gette
  * A query over a big file (New York's 311 has tens of millions of rows) can take half a minute or more. So a run asks
  * for the newest SOCRATA_REREAD_MONTHS again (a city can post a late row into last month) and for at most
  * SOCRATA_BACKFILL_MONTHS (or the index's own backfillMonths) of history not yet on file, the newest first. A long history fills over a few daily runs.
+ * `months: 12` prints for each month the total of the 12 months ending with it, and only when all 12 are in: the months
+ * before the first one printed are read for its total and never printed. `from` is then the first month counted.
  * `recheck` is a range of old months asked for again on every run, once on file: a corrected rule reaches the record there.
  */
-export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string } }, ctx: HumanCtx): Promise<Observation[]> {
+export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string }; months?: 12 }, ctx: HumanCtx): Promise<Observation[]> {
   const next = nextMonth;
   const newest = newestClosedMonth(ctx.now, f.lagDays);
   const windowStart = firstWholeMonth(dayOf(ctx.now - ctx.window * 864e5));
-  const since = f.from && f.from > windowStart ? f.from : windowStart;
+  /** Months read before a month for its total: 11 for a year's, none for a month's own count. */
+  const lead = (f.months ?? 1) - 1;
+  const first = f.from ? addMonths(f.from, lead) : windowStart;
+  const since = first > windowStart ? first : windowStart;
   let reread = newest;
   for (let i = 1; i < SOCRATA_REREAD_MONTHS; i++) reread = monthOf(addDays(reread, -1));
   const readFrom = since > reread ? since : reread;
@@ -322,8 +349,9 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   // 10 s for the same two months as two queries side by side, and the single query ran past the 25 s limit at 06:40
   // UTC, when every daily file is read ($POTHOLE failed Dec 1 to 5, $ROADKILL and $STRAY on Dec 5).
   const ranges: [string, string][] = [];
-  if (chunk.length) ranges.push([chunk[0], next(chunk[chunk.length - 1])]);
-  for (let m = readFrom; m < end; m = next(m)) ranges.push([m, next(m)]);
+  if (chunk.length) ranges.push([addMonths(must(chunk[0]), -lead), next(must(chunk[chunk.length - 1]))]);
+  if (lead) ranges.push([addMonths(readFrom, -lead), end]);
+  else for (let m = readFrom; m < end; m = next(m)) ranges.push([m, next(m)]);
   if (f.recheck && f.recheck.from >= since && ctx.have.has(f.recheck.from)) ranges.push([f.recheck.from, f.recheck.before]);
   if (f.sources.some((s) => s.sum !== undefined && !/^[a-z0-9_]+$/.test(s.sum))) fail("socrata_bad_sum_field");
   if (f.sources.some((s) => s.everyDay && (s.sum === undefined || !/^[a-z0-9_]+$/.test(s.everyDay.key)))) fail("socrata_bad_every_day");
@@ -353,10 +381,11 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   for (const [a, b] of ranges) for (let m = a; m < b; m = next(m)) {
     // A month with no rows was not posted, and it stays open, as each index's settlement text says. It is a true zero
     // only for a count whose entry says so (emptyIsZero, or one of its zeroMonths).
-    if (f.sources.some((s, i) => !per[i].has(m) && (s.sum !== undefined || s.rows !== undefined || !(s.emptyIsZero || s.zeroMonths?.includes(m.slice(5, 7)))))) continue;
+    if (f.sources.some((s, i) => !must(per[i]).has(m) && (s.sum !== undefined || s.rows !== undefined || !(s.emptyIsZero || s.zeroMonths?.includes(m.slice(5, 7)))))) continue;
     out.set(m, per.reduce((sum, months) => sum + (months.get(m) ?? 0), 0));
   }
   if (!out.size) fail("socrata_empty");
+  if (lead) return yearTotals(out, [...chunk, ...monthsFrom(readFrom, end)], lead);
   return sortByPeriod(out).map((o) => (updated.has(o.period) ? { ...o, raw: updated.get(o.period) } : o));
 }
 
@@ -419,7 +448,7 @@ export function parseSeaIce(csv: string): Map<string, number> {
   for (const line of lines.slice(2)) {
     if (!line.trim()) continue;
     const c = line.split(",").map((x) => x.trim());
-    const [y, mo, d, extent, missing] = [c[0], c[1], c[2], Number(c[3]), Number(c[4])];
+    const [y, mo, d, extent, missing] = [c[0] ?? "", c[1] ?? "", c[2] ?? "", Number(c[3]), Number(c[4])];
     if (!/^\d{4}$/.test(y) || !/^\d{1,2}$/.test(mo) || !/^\d{1,2}$/.test(d) || !Number.isFinite(extent) || !Number.isFinite(missing)) return fail("nsidc_bad_row");
     if (missing > 0 || extent <= 0) continue;
     out.set(`${y}-${mo.padStart(2, "0")}-${d.padStart(2, "0")}`, Math.round(extent * 1e6));

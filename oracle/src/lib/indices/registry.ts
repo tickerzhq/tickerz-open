@@ -95,7 +95,7 @@ export type SourceKind =
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
   | { kind: "gcat_reentries"; from: string; lagDays: number }
-  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string } }
+  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string }; /** Each month is the total of this many months, ending with it (IndexDef.yearTotal). */ months?: 12 }
   /**
    * The eighth batch (federal.ts), two numbers Kalshi lists weekly markets on. tsa_checkpoint: TSA's daily
    * checkpoint numbers, averaged Monday to Sunday. fr_executive_orders: numbered executive orders by signing date,
@@ -450,6 +450,14 @@ export type IndexDef = {
    * Research/index-stats-2026-11-13). The number printed is never changed, only the score beside it.
    */
   seasonal?: true;
+  /**
+   * Each month is the count of the 12 months ending with it (Dec 26 2026), for a count that is zero for half the year:
+   * requests to clear dibs come only with snow. A month of its own would be 0 in July and unusual every January. A total
+   * of 12 months has every season in it once, and from spring to fall it is last winter's count. Two totals side by side
+   * share 11 months, so one is only ever compared with the same month of earlier years, which shares none: its change,
+   * its score (scoring.ts) and, with `seasonal`, its usual. Its fetch says `months: 12`.
+   */
+  yearTotal?: true;
   /** Read at most once in this many hours (a large file that changes weekly). */
   everyHours?: number;
   /** Rows to have on file before `everyHours` applies: a source read one period a run is read hourly until then. */
@@ -5045,6 +5053,43 @@ export const INDICES: IndexDef[] = [
     },
   },
   {
+    ticker: "DIBS",
+    slug: "dibs",
+    lead: true,
+    name: "Requests to clear dibs in Chicago, 12-month total",
+    counts: "Requests to Chicago's 311 service to clear dibs: chairs and other things left in the street to hold a parking spot dug out of the snow. Each month's number is the total of the 12 months ending with it, by the date each request was made. The first total is February 2020.",
+    why: "It depends on the snow. From May to October the total is last winter's count.",
+    unit: ["request", "requests"],
+    format: "count",
+    source: {
+      name: "City of Chicago, 311 Service Requests, service code SDW",
+      url: "https://data.cityofchicago.org/d/v6vf-nfxy",
+      terms: "City of Chicago Data Terms of Use: derivative use is allowed with the city's disclaimer on the page.",
+      termsUrl: "https://www.chicago.gov/city/en/narr/foia/data_disclaimer.html",
+      attribution: "This site provides applications using data that has been modified for use from its original source, www.cityofchicago.org, the official website of the City of Chicago. The City of Chicago makes no claims as to the content, accuracy, timeliness, or completeness of any of the data provided at this site. The data provided at this site is subject to change at any time. It is understood that the data provided at this site is being used at one's own risk.",
+    },
+    fetch: { kind: "socrata_months", from: "2019-03-01", lagDays: 3, backfillMonths: 24, sources: [{ domain: "data.cityofchicago.org", dataset: "v6vf-nfxy", dateField: "created_date", where: "sr_short_code='SDW'", zeroMonths: ["04", "05", "06", "07", "08", "09", "10", "11", "12"] }], months: 12 },
+    cadence: "Monthly. 311 posts requests within a day; a total prints three days after its last month ends.",
+    step: "month",
+    baseline: "monthly",
+    seasonal: true,
+    yearTotal: true,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 3300,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "Small numbers that anyone can add to with a phone call. Shown, not settled on.",
+      manipulation: "Cheap: in a mild winter a few hundred requests move the total.",
+      fallback: "If 311 posts nothing for a month from January to March, that month's total stays open. A total missing a month 311 never posts is void.",
+      precision: "Whole requests with service code SDW over 12 calendar months, duplicates included, by created date, Chicago time as the city records it.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
     // The stablecoin FX batch (fx.ts): stablecoin FX fixes counted from the chain by Tickerz.
     ticker: "NAIRA",
     slug: "naira",
@@ -5521,7 +5566,7 @@ export function isRetiredSlug(slug: string): boolean {
 export function constituentsOn(def: Pick<IndexDef, "constituents" | "fetch">, day: string): string[] {
   const f = def.fetch;
   const drop = f.kind === "defillama_fees" && f.drop && day >= f.drop.from ? f.drop.slugs : [];
-  return (def.constituents ?? []).filter((_, i) => f.kind !== "defillama_fees" || !drop.includes(f.slugs[i]));
+  return (def.constituents ?? []).filter((_, i) => { if (f.kind !== "defillama_fees") return true; const slug = f.slugs[i]; return slug === undefined || !drop.includes(slug); });
 }
 
 /** The parts an announced change drops, with the first day they are not added up, or null. */

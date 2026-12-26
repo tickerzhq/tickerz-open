@@ -8,6 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { addressBytes, base58Encode, compactU16 } from "../solanaTx";
+import { must } from "../must";
 
 /** The program's address, the same on Solana mainnet (deployed Dec 2 2026), devnet and a local validator. */
 export const ORACLE_PROGRAM_ID = "838cdWMpb2WeAT4stt7rgaBcwEcJh5ziS9P9RKLeTw7o";
@@ -47,7 +48,7 @@ function modInv(a: bigint) { return modPow(mod(a), P - 2n); }
 export function isOnCurve(bytes: Uint8Array): boolean {
   if (bytes.length !== 32) return false;
   let y = 0n;
-  for (let i = 31; i >= 0; i--) y = (y << 8n) | BigInt(i === 31 ? bytes[i] & 0x7f : bytes[i]);
+  for (let i = 31; i >= 0; i--) y = (y << 8n) | BigInt(i === 31 ? must(bytes[i]) & 0x7f : must(bytes[i]));
   if (y >= P) return false;
   const y2 = mod(y * y);
   const u = mod(y2 - 1n);
@@ -219,8 +220,8 @@ export function messageSigners(message: Uint8Array): string[] {
   const n = message[0];
   let off = 3;
   let len = 0, shift = 0;
-  for (;;) { const b = message[off++]; len |= (b & 0x7f) << shift; if (!(b & 0x80)) break; shift += 7; }
-  return Array.from({ length: Math.min(n, len) }, (_, i) => base58Encode(message.subarray(off + 32 * i, off + 32 * (i + 1))));
+  for (;;) { const b = message[off++]; len |= (must(b) & 0x7f) << shift; if (!(must(b) & 0x80)) break; shift += 7; }
+  return Array.from({ length: Math.min(must(n), len) }, (_, i) => base58Encode(message.subarray(off + 32 * i, off + 32 * (i + 1))));
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -247,16 +248,16 @@ export function decodeFeed(data: Uint8Array): FeedState {
   const end = tick.indexOf(0);
   const head = d[55], count = d[56];
   const prints: FeedPrint[] = [];
-  for (let i = 0; i < count; i++) {
-    const o = 72 + 72 * ((head + RING - i) % RING);
+  for (let i = 0; i < must(count); i++) {
+    const o = 72 + 72 * ((must(head) + RING - i) % RING);
     prints.push({
       periodStart: Number(d.readBigInt64LE(o)), value: d.readBigInt64LE(o + 8), publishedAt: Number(d.readBigInt64LE(o + 16)),
-      seq: d.readBigUInt64LE(o + 24), reportHash: d.subarray(o + 32, o + 64).toString("hex"), status: STATUS_NAME[d[o + 64]] ?? "provisional",
+      seq: d.readBigUInt64LE(o + 24), reportHash: d.subarray(o + 32, o + 64).toString("hex"), status: STATUS_NAME[must(d[o + 64])] ?? "provisional",
     });
   }
   return {
-    ticker: tick.subarray(0, end < 0 ? 20 : end).toString("ascii"), ruleHash: d.subarray(20, 52).toString("hex"), decimals: d[52],
-    cadence: CADENCE_NAME[d[53]] ?? "day", settleable: d[54] === 1, ruleVersion: d.readUInt32LE(60), seq: d.readBigUInt64LE(64), prints,
+    ticker: tick.subarray(0, end < 0 ? 20 : end).toString("ascii"), ruleHash: d.subarray(20, 52).toString("hex"), decimals: must(d[52]),
+    cadence: CADENCE_NAME[must(d[53])] ?? "day", settleable: d[54] === 1, ruleVersion: d.readUInt32LE(60), seq: d.readBigUInt64LE(64), prints,
   };
 }
 

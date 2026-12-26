@@ -12,6 +12,7 @@ import { unzip, excelSerialToDay, readXlsx, type XlsxCell } from "../xlsxLite";
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class PowerSourceError extends Error {
   constructor(message: string) {
@@ -138,13 +139,13 @@ export function parseErcotDam(csv: string, day: string, hubs: readonly string[])
   for (const line of lines.slice(1)) {
     const c = line.split(",");
     if (c.length !== 5) return fail("ercot_bad_row");
-    const hub = out.get(c[2].trim());
+    const hub = out.get(must(c[2]).trim());
     if (!hub) continue;
-    if (usDay(c[0]) !== day) return fail("ercot_wrong_day");
-    if (!/^(0[1-9]|1\d|2[0-4]):00$/.test(c[1].trim()) || !/^[YN]$/.test(c[4].trim())) return fail("ercot_bad_hour");
-    const key = `${c[1].trim()}${c[4].trim()}`;
+    if (usDay(must(c[0])) !== day) return fail("ercot_wrong_day");
+    if (!/^(0[1-9]|1\d|2[0-4]):00$/.test(must(c[1]).trim()) || !/^[YN]$/.test(must(c[4]).trim())) return fail("ercot_bad_hour");
+    const key = `${must(c[1]).trim()}${must(c[4]).trim()}`;
     if (hub.has(key)) return fail("ercot_duplicate_hour");
-    hub.set(key, price(c[3], "ercot_bad_price"));
+    hub.set(key, price(must(c[3]), "ercot_bad_price"));
   }
   for (const h of out.values()) if (h.size !== hoursIn(day)) return fail("ercot_hours");
   return out;
@@ -160,7 +161,7 @@ export function csvInZip(zip: Uint8Array, code: string): string {
   }
   const csv = [...files.keys()].filter((n) => /\.csv$/i.test(n));
   if (csv.length !== 1) return fail(`${code}_no_csv`);
-  return files.get(csv[0])!().toString("utf8");
+  return files.get(must(csv[0]))!().toString("utf8");
 }
 
 /** The OASIS query for the day-ahead LMP at one node over operating days `first` to `last`, both included. */
@@ -183,7 +184,7 @@ export function parseOasisLmp(csv: string, node: string, first: string, last: st
   const lines = csv.split(/\r?\n/).filter((l) => l.trim());
   const head = (lines[0] ?? "").split(",");
   const col = (name: string) => head.indexOf(name);
-  const [dt, hr, nd, run, type, mw] = ["OPR_DT", "OPR_HR", "NODE", "MARKET_RUN_ID", "LMP_TYPE", "MW"].map(col);
+  const dt = col("OPR_DT"), hr = col("OPR_HR"), nd = col("NODE"), run = col("MARKET_RUN_ID"), type = col("LMP_TYPE"), mw = col("MW");
   if ([dt, hr, nd, run, type, mw].some((i) => i < 0)) return fail("caiso_bad_header");
   const out = new Map<string, HubDay>();
   for (const line of lines.slice(1)) {
@@ -191,12 +192,13 @@ export function parseOasisLmp(csv: string, node: string, first: string, last: st
     if (c.length !== head.length) return fail("caiso_bad_row");
     if (c[nd] !== node || c[type] !== "LMP") continue;
     if (c[run] !== "DAM") return fail("caiso_bad_market");
-    if (!isDay(c[dt]) || !/^([1-9]|1\d|2[0-5])$/.test(c[hr])) return fail("caiso_bad_hour");
-    if (c[dt] < first || c[dt] > last) continue;
-    const day = out.get(c[dt]) ?? new Map<string, number>();
-    if (day.has(c[hr])) return fail("caiso_duplicate_hour");
-    day.set(c[hr], price(c[mw], "caiso_bad_price"));
-    out.set(c[dt], day);
+    const d = must(c[dt]), h = must(c[hr]);
+    if (!isDay(d) || !/^([1-9]|1\d|2[0-5])$/.test(h)) return fail("caiso_bad_hour");
+    if (d < first || d > last) continue;
+    const day = out.get(d) ?? new Map<string, number>();
+    if (day.has(h)) return fail("caiso_duplicate_hour");
+    day.set(h, price(must(c[mw]), "caiso_bad_price"));
+    out.set(d, day);
   }
   for (const [d, h] of out) if (h.size !== hoursIn(d)) return fail("caiso_hours");
   return out;
@@ -235,12 +237,13 @@ export async function readDamHubs(f: { ercot: readonly string[]; caiso: string }
   if (!newest || newest < addDays(today, -MWH_STALE_DAYS)) fail("ercot_behind");
 
   const candidates = [...byDay.keys()].filter((d) => d < today && d >= windowStart && !ctx.have.has(d)).sort().reverse();
-  const wanted = candidates.slice(0, MWH_DAYS_PER_RUN).filter((d, _, all) => d > addDays(all[0], -OASIS_MAX_DAYS));
+  const wanted = candidates.slice(0, MWH_DAYS_PER_RUN).filter((d, _, all) => d > addDays(must(all[0]), -OASIS_MAX_DAYS));
   if (!wanted.length) return [];
 
-  const oasis = await ctx.bytes(oasisUrl(f.caiso, wanted[wanted.length - 1], wanted[0]), { timeoutMs: 20_000 });
+  const oldest = must(wanted[wanted.length - 1]), newestWanted = must(wanted[0]);
+  const oasis = await ctx.bytes(oasisUrl(f.caiso, oldest, newestWanted), { timeoutMs: 20_000 });
   if (oasis.status !== 200) fail(`caiso_http_${oasis.status}`);
-  const caiso = parseOasisLmp(csvInZip(oasis.bytes, "caiso"), f.caiso, wanted[wanted.length - 1], wanted[0]);
+  const caiso = parseOasisLmp(csvInZip(oasis.bytes, "caiso"), f.caiso, oldest, newestWanted);
 
   const out: Observation[] = [];
   // One file at a time, oldest first, so the history fills in order.
@@ -276,7 +279,7 @@ const monthIndex = (s: string) => MONTH_NAMES.indexOf(s.slice(0, 3).toLowerCase(
 export function gisMonth(doc: ErcotDoc): string | null {
   const m = /^GIS_Report_([A-Za-z]+)_?(\d{4})(_Corrected)?$/.exec(doc.name);
   if (!m || !/\.xlsx$/i.test(doc.constructed)) return null;
-  const i = monthIndex(m[1]);
+  const i = monthIndex(must(m[1]));
   return i < 0 ? null : `${m[2]}-${String(i + 1).padStart(2, "0")}-01`;
 }
 
@@ -301,7 +304,7 @@ export function parseGisReport(file: Uint8Array): QueueMonth {
   const contents = sheets.find((s) => s.name === "Contents");
   const line = contents?.rows.flatMap((r) => Object.values(r.cells).map(text)).find((t) => /^GIM Activity:/i.test(t)) ?? "";
   const m = /to\s+([A-Za-z]{3})[a-z]*\s+(\d{1,2}),\s+(\d{4})\s*$/.exec(line);
-  const asOf = m && monthIndex(m[1]) >= 0 ? `${m[3]}-${String(monthIndex(m[1]) + 1).padStart(2, "0")}-${m[2].padStart(2, "0")}` : "";
+  const asOf = m && monthIndex(must(m[1])) >= 0 ? `${m[3]}-${String(monthIndex(must(m[1])) + 1).padStart(2, "0")}-${must(m[2]).padStart(2, "0")}` : "";
   if (!isDay(asOf)) return fail("gis_no_as_of");
 
   const sheet = sheets.find((s) => s.name === GIS_SHEET);
@@ -310,9 +313,9 @@ export function parseGisReport(file: Uint8Array): QueueMonth {
   if (!head) return fail("gis_no_header");
   const colOf = (name: string) => {
     const cols = Object.entries(head.cells).filter(([, v]) => text(v) === name).map(([c]) => c);
-    return cols.length === 1 ? cols[0] : fail("gis_no_column");
+    return cols.length === 1 ? must(cols[0]) : fail("gis_no_column");
   };
-  const [start, energized, mwCol] = ["Screening Study Started", "Approved for Energization", "Capacity (MW)"].map(colOf);
+  const start = colOf("Screening Study Started"), energized = colOf("Approved for Energization"), mwCol = colOf("Capacity (MW)");
 
   const waits: number[] = [];
   let projects = 0;
@@ -342,7 +345,7 @@ export function parseGisReport(file: Uint8Array): QueueMonth {
   if (!waits.length || (waiting - waits.length) / waiting > QUEUE_MAX_UNDATED) return fail("gis_undated");
   waits.sort((a, b) => a - b);
   const mid = waits.length >> 1;
-  const median = waits.length % 2 ? waits[mid] : Math.round((waits[mid - 1] + waits[mid]) / 2);
+  const median = waits.length % 2 ? must(waits[mid]) : Math.round((must(waits[mid - 1]) + must(waits[mid])) / 2);
   return { asOf, projects, waiting, dated: waits.length, median, mw: Math.round(mw * 10) / 10 };
 }
 
@@ -368,7 +371,7 @@ export async function readGisQueue(f: { from: string }, ctx: HumanCtx): Promise<
   const fresh = (p: string) => ctx.now - Date.parse(byMonth.get(p)!.published) < QUEUE_RECHECK_DAYS * DAY;
   const older = months.slice(1);
   const wanted = [
-    months[0],
+    must(months[0]),
     ...older.filter((p) => ctx.have.has(p) && fresh(p)),
     ...older.filter((p) => !ctx.have.has(p)).slice(0, QUEUE_MONTHS_PER_RUN),
   ];

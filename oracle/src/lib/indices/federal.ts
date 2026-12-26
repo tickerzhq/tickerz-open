@@ -11,6 +11,7 @@
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class FederalSourceError extends Error {
   constructor(message: string) {
@@ -65,22 +66,22 @@ const isDay = (d: string) => /^\d{4}-\d{2}-\d{2}$/.test(d) && new Date(`${d}T00:
  * not a whole count inside (0, TSA_MAX_DAY), or one day given two numbers. Keyed by the ISO day.
  */
 export function parseTsaPage(html: string): Map<string, number> {
-  const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => m[1]);
+  const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)].map((m) => must(m[1]));
   const rowsOf = (table: string) =>
-    [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((tr) => [...tr[1].matchAll(/<t([dh])\b[^>]*>([\s\S]*?)<\/t\1>/gi)].map((c) => cellText(c[2])));
-  const isHeader = (cells: string[]) => cells.length === 2 && cells[0].toLowerCase() === "date" && cells[1].toLowerCase() === "numbers";
+    [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((tr) => [...must(tr[1]).matchAll(/<t([dh])\b[^>]*>([\s\S]*?)<\/t\1>/gi)].map((c) => cellText(must(c[2]))));
+  const isHeader = (cells: string[]) => cells.length === 2 && must(cells[0]).toLowerCase() === "date" && must(cells[1]).toLowerCase() === "numbers";
   const ours = tables.map(rowsOf).filter((rows) => rows.some(isHeader));
   if (ours.length !== 1) return fail(ours.length ? "tsa_two_tables" : "tsa_no_table");
   const out = new Map<string, number>();
-  for (const cells of ours[0]) {
+  for (const cells of must(ours[0])) {
     if (!cells.length || isHeader(cells)) continue;
     if (cells.length !== 2) return fail("tsa_bad_row");
-    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(cells[0]);
+    const m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(must(cells[0]));
     if (!m) return fail("tsa_bad_date");
-    const day = `${m[3]}-${m[1].padStart(2, "0")}-${m[2].padStart(2, "0")}`;
+    const day = `${m[3]}-${must(m[1]).padStart(2, "0")}-${must(m[2]).padStart(2, "0")}`;
     if (!isDay(day)) return fail("tsa_bad_date");
-    if (!/^\d{1,3}(,\d{3})*$|^\d+$/.test(cells[1])) return fail("tsa_bad_number");
-    const n = Number(cells[1].replace(/,/g, ""));
+    if (!/^\d{1,3}(,\d{3})*$|^\d+$/.test(must(cells[1]))) return fail("tsa_bad_number");
+    const n = Number(must(cells[1]).replace(/,/g, ""));
     if (!(n > 0 && n < TSA_MAX_DAY)) return fail("tsa_bad_number");
     const had = out.get(day);
     if (had !== undefined && had !== n) return fail("tsa_duplicate_day");
@@ -146,9 +147,9 @@ export async function readTsaWeekly(f: { from: string }, ctx: HumanCtx): Promise
   const pages = await Promise.all(picked.map((year) => tsaPage(ctx, tsaYearPage(year))));
   for (const [i, year] of picked.entries()) {
     const res = pages[i];
-    if (res.status === 404) continue;
-    if (res.status !== 200) fail(`tsa_http_${res.status}`);
-    for (const [d, n] of parseTsaPage(res.html)) {
+    if (must(res).status === 404) continue;
+    if (must(res).status !== 200) fail(`tsa_http_${must(res).status}`);
+    for (const [d, n] of parseTsaPage(must(res).html)) {
       if (Number(d.slice(0, 4)) !== year) fail("tsa_year_mismatch");
       const had = days.get(d);
       if (had !== undefined && had !== n) fail("tsa_pages_disagree");

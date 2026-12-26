@@ -15,6 +15,7 @@
 import { dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { asText } from "../asText";
+import { must } from "../must";
 
 class ComputeSourceError extends Error {
   constructor(message: string) {
@@ -77,15 +78,15 @@ export const GOOGLE_REGION = "Iowa (us-central1)";
 export function parseGoogleH100(html: string): number {
   const tables = [...html.matchAll(/<table\b[^>]*>([\s\S]*?)<\/table>/gi)];
   const rowsOf = (table: string) =>
-    [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((tr) => [...tr[1].matchAll(/<t([dh])\b[^>]*>([\s\S]*?)<\/t\1>/gi)].map((c) => text(c[2])));
-  const hit = tables.find((t) => rowsOf(t[1]).some((cells) => cells[0] === GOOGLE_MACHINE));
+    [...table.matchAll(/<tr\b[^>]*>([\s\S]*?)<\/tr>/gi)].map((tr) => [...must(tr[1]).matchAll(/<t([dh])\b[^>]*>([\s\S]*?)<\/t\1>/gi)].map((c) => text(must(c[2]))));
+  const hit = tables.find((t) => rowsOf(must(t[1])).some((cells) => cells[0] === GOOGLE_MACHINE));
   if (!hit) return fail("google_no_row");
-  const rows = rowsOf(hit[1]);
+  const rows = rowsOf(must(hit[1]));
   const header = rows.find((cells) => cells[0] === "Machine type");
   if (!header || header[1] !== "GPU" || header[2] !== "Components" || !(header[3] ?? "").startsWith("Price (USD)")) return fail("google_bad_header");
   const ours = rows.filter((cells) => cells[0] === GOOGLE_MACHINE);
   if (ours.length !== 1) return fail("google_two_rows");
-  const [, gpu, parts, price] = ours[0];
+  const [, gpu, parts, price] = must(ours[0]);
   if (gpu !== "Nvidia H100") return fail("google_not_h100");
   if (!new RegExp(`\\bGPUs: ${GOOGLE_GPUS}\\b`).test(parts ?? "")) return fail("google_gpu_count");
   const m = /^(\$[\d.]+) ?\/ ?1 hour$/.exec(price ?? "");
@@ -93,8 +94,8 @@ export function parseGoogleH100(html: string): number {
   // The region picker after the table says which region the table is for.
   const after = html.slice(hit.index! + hit[0].length);
   const region = /jsname="Fb0Bif">([^<]*)</.exec(after);
-  if (!region || decode(region[1]).trim() !== GOOGLE_REGION) return fail("google_region");
-  return inRange(dollars(m[1], "google_bad_price") / GOOGLE_GPUS, "google_out_of_range");
+  if (!region || decode(must(region[1])).trim() !== GOOGLE_REGION) return fail("google_region");
+  return inRange(dollars(must(m[1]), "google_bad_price") / GOOGLE_GPUS, "google_out_of_range");
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -109,21 +110,21 @@ export const LAMBDA_PLAN = "NVIDIA HGX H100";
  * 80 GB a GPU. The page states the price per GPU hour already. Returns it.
  */
 export function parseLambdaH100(html: string): number {
-  const rows = [...html.matchAll(/<tr\b[^>]*\bdata-plan="([^"]*)"[^>]*>([\s\S]*?)<\/tr>/gi)].filter((m) => decode(m[1]) === LAMBDA_PLAN);
+  const rows = [...html.matchAll(/<tr\b[^>]*\bdata-plan="([^"]*)"[^>]*>([\s\S]*?)<\/tr>/gi)].filter((m) => decode(must(m[1])) === LAMBDA_PLAN);
   if (rows.length !== 1) return fail(rows.length ? "lambda_two_rows" : "lambda_no_row");
   const row = rows[0];
   const cell = (label: string) => {
-    const c = [...row[2].matchAll(/<t[dh]\b[^>]*\bdata-label="([^"]*)"[^>]*>([\s\S]*?)<\/t[dh]>/gi)].filter((x) => decode(x[1]) === label);
-    return c.length === 1 ? text(c[0][2]) : fail("lambda_bad_row");
+    const c = [...must(must(row)[2]).matchAll(/<t[dh]\b[^>]*\bdata-label="([^"]*)"[^>]*>([\s\S]*?)<\/t[dh]>/gi)].filter((x) => decode(must(x[1])) === label);
+    return c.length === 1 ? text(must(must(c[0])[2])) : fail("lambda_bad_row");
   };
   if (cell("VRAM/GPU") !== "80 GB") return fail("lambda_not_80gb");
   // The panel the row sits in, and the tab that names it.
-  const before = html.slice(0, row.index!);
+  const before = html.slice(0, must(row).index!);
   const panel = [...before.matchAll(/role="tabpanel"[^>]*\baria-labelledby="([^"]+)"/gi)].pop();
   if (!panel) return fail("lambda_no_tab");
-  const id = panel[1].replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const id = must(panel[1]).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   const tab = new RegExp(`<button\\b[^>]*\\bid="${id}"[^>]*>([\\s\\S]*?)</button>`, "i").exec(html);
-  if (!tab || text(tab[1]) !== "8x") return fail("lambda_not_8x");
+  if (!tab || text(must(tab[1])) !== "8x") return fail("lambda_not_8x");
   return inRange(dollars(cell("PRICE/GPU/HR*"), "lambda_bad_price"), "lambda_out_of_range");
 }
 
@@ -149,12 +150,12 @@ export function parseDigitalOceanH100(html: string): number {
   };
   for (const m of html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)) {
     let body: unknown;
-    try { body = JSON.parse(m[1]); } catch { return fail("digitalocean_bad_json"); }
+    try { body = JSON.parse(must(m[1])); } catch { return fail("digitalocean_bad_json"); }
     walk(body);
   }
   if (offers.length !== 1) return fail(offers.length ? "digitalocean_two_offers" : "digitalocean_no_offer");
-  const spec = offers[0].priceSpecification as { price?: unknown; priceCurrency?: unknown; unitText?: unknown } | undefined;
-  if (!/H100/.test(asText(offers[0].name))) return fail("digitalocean_not_h100");
+  const spec = must(offers[0]).priceSpecification as { price?: unknown; priceCurrency?: unknown; unitText?: unknown } | undefined;
+  if (!/H100/.test(asText(must(offers[0]).name))) return fail("digitalocean_not_h100");
   if (!spec || spec.priceCurrency !== "USD" || spec.unitText !== "GPU hour" || typeof spec.price !== "number") return fail("digitalocean_bad_price");
   return inRange(spec.price, "digitalocean_out_of_range");
 }
@@ -172,10 +173,10 @@ export const NEBIUS_ITEM = "NVIDIA HGX H100";
  */
 export function parseNebiusH100(html: string): number {
   const rows = html.split(/<div class="pc-highlight-table-block__row\b[^"]*"/).slice(1).map((r) =>
-    [...r.matchAll(/<div class="pc-highlight-table-block__cell\b[^"]*"[^>]*>([\s\S]*?)(?=<div class="pc-highlight-table-block__cell\b|$)/g)].map((c) => text(c[1])));
+    [...r.matchAll(/<div class="pc-highlight-table-block__cell\b[^"]*"[^>]*>([\s\S]*?)(?=<div class="pc-highlight-table-block__cell\b|$)/g)].map((c) => text(must(c[1]))));
   const start = rows.findIndex((cells) => cells[0] === "Item" && cells.at(-1) === "On-demand, GPU-hour");
   if (start < 0) return fail("nebius_no_table");
-  const width = rows[start].length;
+  const width = must(rows[start]).length;
   const body: string[][] = [];
   for (const cells of rows.slice(start + 1)) {
     if (cells[0] === "Item") break;
@@ -183,8 +184,8 @@ export function parseNebiusH100(html: string): number {
   }
   const ours = body.filter((cells) => cells[0] === NEBIUS_ITEM);
   if (ours.length !== 1) return fail(ours.length ? "nebius_two_rows" : "nebius_no_row");
-  if (ours[0].length !== width) return fail("nebius_bad_row");
-  return inRange(dollars(ours[0][width - 1], "nebius_bad_price"), "nebius_out_of_range");
+  if (must(ours[0]).length !== width) return fail("nebius_bad_row");
+  return inRange(dollars(must(must(ours[0])[width - 1]), "nebius_bad_price"), "nebius_out_of_range");
 }
 
 const PARSERS: Record<H100Seller["key"], (html: string) => number> = {
@@ -224,7 +225,7 @@ export function h100Print(readings: readonly H100Reading[]): { used: H100Seller[
   if (used.length < H100_MIN_SELLERS) return null;
   const sorted = used.map((r) => r.price!).sort((a, b) => a - b);
   const mid = sorted.length >> 1;
-  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const median = sorted.length % 2 ? must(sorted[mid]) : (must(sorted[mid - 1]) + must(sorted[mid])) / 2;
   return { used: used.map((r) => r.seller), value: toCents(median) };
 }
 
