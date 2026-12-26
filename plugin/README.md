@@ -33,12 +33,12 @@ The plugin adds one remote server, `https://tickerz.com/mcp`, and six text skill
 
 ## What Claude can do in your name
 
-One tool on the server sends something to Tickerz for a person to act on. Every other tool only reads and answers.
+One tool on the server writes: `name_a_number`.
 
-- `name_a_number` sends Tickerz a request to count a new number: what to count and, if you give them, a source link and a ticker. Your words are never published. Tickerz posts its own answer on a public page. The skills tell Claude to get your consent first.
-- `trading_floor` is a forecasting game with simulated money. The ranges you play are scored and returned, and nothing is stored.
+- `name_a_number` sends Tickerz a request to count a new number, and Tickerz stores it: what to count and, if you give them, a source link and a ticker. Tickerz does not publish the text of the request. It posts its own answer on a public page. The skills tell Claude to get your consent before it sends one.
+- `trading_floor` is a forecasting game with simulated money. It sends the ranges you play to Tickerz, which scores them and returns the result.
 
-No tool publishes, posts, deletes, pays, buys, sells, places an order or changes anyone's access.
+The server has no tool that deletes, pays, places an order or changes anyone's access.
 
 ## Privacy
 

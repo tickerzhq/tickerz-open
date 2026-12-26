@@ -5,7 +5,7 @@ description: Read the forecast for the next number of a Tickerz index, and the o
 
 # Forecast the next print
 
-## The engine's range (read only)
+## The engine's range
 
 Use MCP `get_index` with `ticker`. Check `engine` and `engine.next` before quoting a range. If either is null, say that no next forecast is available.
 
