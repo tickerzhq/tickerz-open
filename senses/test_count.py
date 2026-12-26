@@ -55,32 +55,54 @@ check("the call was at 43.7 hertz in 2016 and near 41.3 in late 2026", abs(c.wha
 check("a tone at the pitch stands out", c.song(c.loudness(sound(sea + 1e-2 * np.sin(2 * np.pi * (pitch + 0.5) * sec))), pitch) > 10)
 check("plain noise does not", abs(c.song(c.loudness(sound(sea)), pitch)) < 1.5)
 check("a tone beside the pitch does not", c.song(c.loudness(sound(sea + 1e-2 * np.sin(2 * np.pi * (pitch - 6.5) * sec))), pitch) < 0)
-nov = [{"day": f"2026-11-{d:02d}", "times_background": str(d)} for d in range(1, 21)]
-check("a month is its median day, a week after it ends", c.whale_months(nov, dt.date(2026, 12, 8)) == [["2026-11-01", "10.5", 20]])
-check("not before", c.whale_months(nov, dt.date(2026, 12, 7)) == [])
-check("nineteen days are not a month", c.whale_months(nov[:19], dt.date(2026, 12, 8)) == [])
+import struct
+title = b"INFOINAM" + struct.pack("<I", 50) + b"MBARI ocean audio data, start 20261105T000000 UTC\0"
+wav = b"RIFF" + struct.pack("<I", 0) + b"WAVE" + b"fmt " + struct.pack("<IHHIIHH", 16, 1, 1, 2000, 6000, 3, 24) + b"LIST" + struct.pack("<I", len(title)) + title + b"data" + struct.pack("<I", 9)
+check("the word data in a file's title is not the sound", c.sound_shape(wav + b"abc" * 3) == ((1, 2000, 24), len(wav)))
+try:
+    c.sound_shape(b"RIFF\0\0\0\0WAVE" + b"LIST" + struct.pack("<I", len(title)) + title); check("a file with no sound is refused", False)
+except RuntimeError:
+    check("a file with no sound is refused", True)
+
+nov = [{"day": f"2026-11-{d:02d}", "times_background": str(d)} for d in range(1, 31)]
+every = {r["day"] for r in nov}
+check("a month is its median day, once every day is posted and counted", c.whale_months(nov, every, dt.date(2026, 12, 3)) == [["2026-11-01", "15.5", 30]])
+check("not before it ends", c.whale_months(nov, every, dt.date(2026, 11, 30)) == [])
+check("not while a day is still to be posted", c.whale_months(nov[:29], every - {"2026-11-30"}, dt.date(2026, 12, 20)) == [])
+check("nor while a posted day is still to be counted", c.whale_months(nov[:29], every, dt.date(2027, 6, 1)) == [])
+check("a day never posted stops holding the month after the long wait", c.whale_months(nov[:29], every - {"2026-11-30"}, dt.date(2027, 3, 31)) == [["2026-11-01", "15.0", 29]])
+quiet = [{**r, "times_background": ""} if int(r["day"][8:]) > 19 else r for r in nov]
+check("nineteen days with sound are not a month", c.whale_months(quiet, every, dt.date(2027, 6, 1)) == [])
 
 # rover: metres by the month of the Mars day, both rovers together, and a month with no drive is 0.
 drive = lambda sol, m: {"properties": {"sol": sol, "dist_m": m}}
-mars = c.rover_months({"MSL": {"features": [drive(5100, 10.4), drive(5160, 5)]}, "M20": {"features": [drive(2060, 20), drive(2060, 0.0)]}}, dt.date(2027, 3, 15))
-check("drives land in their month", [r[1] for r in mars][:3] == [30, 0, 5] and mars[0][2] == 2)
+new_file = dt.date(2027, 3, 1)
+msl, m20 = {"features": [drive(5100, 10.4), drive(5160, 5)]}, {"features": [drive(2060, 20), drive(2060, 0.0)]}
+mars = c.rover_months({"MSL": (msl, new_file), "M20": (m20, new_file)}, dt.date(2027, 3, 15))
+check("drives land in their month, and a month with none is 0", [r[1] for r in mars] == [30, 0, 5] and mars[0][2] == 2)
 check("a month closes two weeks after it ends", c.closed("2026-12", dt.date(2027, 1, 15), 14) and not c.closed("2026-12", dt.date(2027, 1, 14), 14))
-try:
-    c.rover_months({"MSL": {"features": [drive(5100, -1)]}}, dt.date(2027, 3, 15)); check("a negative drive is refused", False)
-except RuntimeError:
-    check("a negative drive is refused", True)
+check("a file NASA stopped changing never prints a later month", [r[0] for r in c.rover_months({"MSL": (msl, new_file), "M20": (m20, dt.date(2027, 1, 5))}, dt.date(2027, 3, 15))] == ["2026-12-01"])
+for name, bad in (("a negative drive", {"features": [drive(5100, -1)]}), ("a file with no drives", {"features": []})):
+    try:
+        c.rover_months({"MSL": (bad, new_file)}, dt.date(2027, 3, 15)); check(name + " is refused", False)
+    except RuntimeError:
+        check(name + " is refused", True)
 
 # check: a second snow count may differ by two cameras, never by three. The others must match exactly.
 line = {"day": "2026-01-01", "per_100_cameras": "50.0", "cameras": "600", "snowy": "300"}
 check("two cameras of slack", c.same_count("snow", line, "50.3", [600, 302]) and not c.same_count("snow", line, "50.5", [600, 303]))
 check("none for sound", not c.same_count("whale", {"day": "d", "times_background": "1.00", "minutes": "96"}, "1.01", [96]))
 
-# months: a closed month keeps its first count, and a source that changed is an error, never silence.
+# months: a closed month keeps its first count. A source that moved is an error once, kept beside it, and prints nothing that run.
 c.HERE = tempfile.mkdtemp()
-check("a new month is added", c.close_months("rover-months", [["2026-11-01", 210, 5]]) == 0)
-check("the same month again is nothing", c.close_months("rover-months", [["2026-11-01", 210, 5]]) == 0)
-check("a month NASA corrected is an error", c.close_months("rover-months", [["2026-11-01", 250, 6]]) == 1)
-check("and its line stays", c.rows("rover-months") == [{"day": "2026-11-01", "metres": "210", "drives": "5"}])
+at = dt.datetime(2027, 1, 20, tzinfo=dt.timezone.utc)
+check("a new month is added", c.close_months("rover-months", [["2026-11-01", 210, 5]], at) == 0)
+check("the same month again is nothing", c.close_months("rover-months", [["2026-11-01", 210, 5]], at) == 0)
+moved = [["2026-11-01", 250, 6], ["2026-12-01", 90, 2]]
+check("a month NASA corrected is an error", c.close_months("rover-months", moved, at) == 1)
+check("its line stays and nothing new is printed", c.rows("rover-months") == [{"day": "2026-11-01", "metres": "210", "drives": "5"}])
+check("what it says now is kept", [r["now"] for r in c.rows("month-revisions")] == ["250/6"])
+check("the next run is quiet and goes on", c.close_months("rover-months", moved, at) == 0 and len(c.rows("rover-months")) == 2)
 
 # days: a day the source never posted has no line, and a day that broke fails the run.
 import urllib.error
@@ -95,15 +117,18 @@ real, c.whale = c.whale, day_of
 out = os.path.join(tempfile.mkdtemp(), "out.csv")
 check("a missing day is a gap", c.main(["days", "whale", "2026-01-01", "2026-01-02", out]) == 0 and open(out).read() == "2026-01-01,1.00,96\n")
 check("a broken day fails", c.main(["days", "whale", "2026-01-01", "2026-01-03", out]) == 1)
-jan = dt.datetime(2026, 1, 14, 12, tzinfo=dt.timezone.utc)
-def quiet(d):
-    raise urllib.error.HTTPError("u", 404, "not found", None, None)
-def changed(d):
+# whale: every day posted and not on file is counted, however late it came.
+c.HERE = tempfile.mkdtemp()
+c.sound_files = lambda: {"2026-01-01", "2026-03-30", "2026-04-01"}
+c.whale = lambda d: ("", 3) if d.month == 3 else ("2.00", 96)
+late = dt.datetime(2026, 7, 1, tzinfo=dt.timezone.utc)
+check("late days are counted", c.update_whale(late) == 0 and [r["times_background"] for r in c.rows("whale")] == ["2.00", "", "2.00"])
+def broken_day(d):
     raise RuntimeError("the sound file changed shape")
-c.whale = quiet
-check("whale days not posted yet are excused", c.update("whale", jan) == 0)
-c.whale = changed
-check("whale files that cannot be read are not", c.update("whale", jan) == 10)
+c.whale = broken_day
+check("days on file are not read again", c.update_whale(late) == 0)
+c.sound_files = lambda: {"2026-04-02"}
+check("a file that cannot be read fails the run", c.update_whale(late) == 1)
 c.whale = real
 
 # files: a line is never changed.
