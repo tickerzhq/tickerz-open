@@ -267,3 +267,71 @@ export async function readKpStorms(f: { from: string }, ctx: HumanCtx): Promise<
   if (!months.size) fail("gfz_kp_empty");
   return sortByPeriod(months);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// $REENTRY: objects that fell back to Earth from orbit, from Jonathan McDowell's General Catalog of Artificial Space Objects
+// ---------------------------------------------------------------------------------------------------------------
+
+const GCAT = "https://planet4589.org/space/gcat/tsv/cat";
+/**
+ * The standard catalog is two files: numbers up to 69999, which ran out in July 2026, and 100000 on. The second holds
+ * every launch since, so a count of the first alone falls a little lower each month.
+ */
+export const GCAT_FILES = [`${GCAT}/satcat.tsv`, `${GCAT}/satcat100k.tsv`] as const;
+/** The first file is full: it holds every number from 1 to 69999, once. */
+export const GCAT_FULL = 69_999;
+/** Each header names the day the file was last updated. Older than this and the newest month may be short. */
+export const GCAT_STALE_DAYS = 14;
+/** Something is launched every few days. A second file whose newest launch is older than this was cut short, or is full too. */
+export const GCAT_LAUNCH_DAYS = 30;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * One file: objects per month of descent, how many objects it lists, its newest launch and the day it was updated. Status
+ * R fell from its orbit into the atmosphere, whether it drifted down or its operator lowered it first and let it go. One
+ * brought down by a last burn (D), landed (L) or still attached to another object (AR) has another status. A date given
+ * only to the year is in no month and is left out. The columns are found by name, and a file without them fails.
+ */
+export function parseGcat(body: string): { updated: string; launched: string; ids: Set<string>; months: Map<string, number> } {
+  const lines = body.split("\n");
+  const head = lines[0].replace(/^#/, "").split("\t").map((h) => h.trim());
+  const [id, ldate, primary, ddate, status] = ["JCAT", "LDate", "Primary", "DDate", "Status"].map((name) => head.indexOf(name));
+  if ([id, ldate, primary, ddate, status].some((i) => i < 0)) return fail("gcat_bad_columns");
+  const mm = (name: string) => String(MONTHS.indexOf(name) + 1).padStart(2, "0");
+  const dayIn = (text: string) => {
+    const d = /^(\d{4}) ([A-Z][a-z]{2}) +(\d{1,2})\b/.exec(text);
+    return d && MONTHS.includes(d[2]) ? `${d[1]}-${mm(d[2])}-${d[3].padStart(2, "0")}` : null;
+  };
+  const updated = dayIn((lines[1] ?? "").replace(/^# Updated /, ""));
+  if (!updated) return fail("gcat_no_update_day");
+  const months = new Map<string, number>();
+  const ids = new Set<string>();
+  let launched = "";
+  for (const line of lines) {
+    if (!line || line.startsWith("#")) continue;
+    const c = line.split("\t");
+    if (c.length !== head.length || ids.has(c[id])) return fail("gcat_bad_row");
+    ids.add(c[id]);
+    const up = dayIn(c[ldate]);
+    if (up && up > launched) launched = up;
+    if (c[status].trim() !== "R" || c[primary].trim() !== "Earth") continue;
+    const at = /^(\d{4}) ([A-Z][a-z]{2})\b/.exec(c[ddate]);
+    if (!at) continue;
+    if (!MONTHS.includes(at[2])) return fail("gcat_bad_date");
+    const month = `${at[1]}-${mm(at[2])}-01`;
+    months.set(month, (months.get(month) ?? 0) + 1);
+  }
+  return { updated, launched, ids, months };
+}
+
+export async function readGcatReentries(f: { from: string; lagDays: number }, ctx: HumanCtx): Promise<Observation[]> {
+  const [first, second] = (await Promise.all(GCAT_FILES.map((url) => text(ctx, url, "gcat", 28_000)))).map(parseGcat);
+  const newest = newestClosedMonth(ctx.now, f.lagDays);
+  if (first.ids.size !== GCAT_FULL) return fail("gcat_short");
+  if (second.launched < addDays(second.updated, -GCAT_LAUNCH_DAYS)) return fail("gcat_short");
+  if ([...second.ids].some((x) => first.ids.has(x))) return fail("gcat_bad_row");
+  for (const { updated } of [first, second]) if (updated < addDays(dayOf(ctx.now), -GCAT_STALE_DAYS) || updated < nextMonth(newest)) return fail("gcat_behind");
+  const months = new Map(first.months);
+  for (const [m, n] of second.months) months.set(m, (months.get(m) ?? 0) + n);
+  return monthlyCounts(months, firstMonth(ctx, f.from), newest, "gcat");
+}

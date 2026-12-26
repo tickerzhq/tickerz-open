@@ -17,7 +17,7 @@ import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/la
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
 import { fetchBytes, readCfpbMonthly, readCfpbWeekly, readCrux, readLonely, readMentalHealthVisits, readNics, readNySports, readOverdose, readShelter, readTexasReceipts, type BytesGetter, type HumanCtx } from "./human";
-import { readCloseApproaches, readCo2Monthly, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
+import { readCloseApproaches, readCo2Monthly, readGcatReentries, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
 import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
 import { readGridWeekly } from "./energy";
 import { readBfsWeekly, readFormD } from "./startups";
@@ -424,6 +424,8 @@ export async function readSource(
       return readQuakeMonths(f, human);
     case "noaa_co2_monthly":
       return readCo2Monthly(f, human);
+    case "gcat_reentries":
+      return readGcatReentries(f, human);
     case "gfz_kp_storms":
       return readKpStorms(f, human);
     case "tsa_checkpoint":
