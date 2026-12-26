@@ -11,6 +11,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { base58Decode, canonicalJson, signatureValid } from "../cookbook/check-a-signed-report/check-report";
+import { atomic, check as checkReceipts, offerOf, BASE, USDC_ON_BASE } from "../cookbook/agent-buys-receipts/buy";
 import { settleRows } from "../cookbook/which-tickers-can-list/which-can-list";
 import { canonicalJson as oracleCanonicalJson } from "../oracle/src/lib/oracle/canonicalCore";
 import { base58Encode } from "../oracle/src/lib/solanaTx";
@@ -31,8 +32,9 @@ const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook,
 const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).sort();
 const CODE = /\.(ts|py|sh)$/;
 
-check("ten recipes, each a folder with a README and code", () => {
+check("eleven recipes, each a folder with a README and code", () => {
   assert.deepEqual(recipes, [
+    "agent-buys-receipts",
     "check-a-signed-report",
     "claude-mcp-connector",
     "openai-responses-mcp",
@@ -155,6 +157,21 @@ check("which-can-list: reads settleable indexes and their feed accounts from the
   assert.ok(rows.length > 0 && rows.every((r) => r.settleable && r.feed));
   assert.equal(settleRows(signer, true).length, Object.keys(signer.rules).length);
   assert.ok(existsSync(path.join(cookbook, "which-tickers-can-list", "which-can-list.ts")));
+});
+
+check("agent-buys-receipts: picks USDC on Base only, keeps money exact, and catches a changed receipt", () => {
+  const header = (accepts: unknown[]) => Buffer.from(JSON.stringify({ x402Version: 2, accepts })).toString("base64");
+  const good = { scheme: "exact", network: BASE, asset: USDC_ON_BASE, amount: "100000", payTo: "0x1" };
+  assert.deepEqual(offerOf(header([{ ...good, network: "solana:x" }, good])), good);
+  assert.equal(offerOf(header([{ ...good, asset: "0x2" }])), null);
+  assert.equal(offerOf(null), null);
+  assert.equal(atomic("0.10"), 100_000n);
+  assert.equal(atomic("1"), 1_000_000n);
+  for (const bad of ["", "-1", "1e3", "0.0000001", "ten"]) assert.throws(() => atomic(bad));
+  const text = '{"a":1}', digest = createHash("sha256").update(text).digest("hex");
+  const row = (canonical_json: string | null) => ({ symbol: "KAS", opened_at: "2026-09-07T13:00:00.000Z", proofs: [{ horizon: "open", digest_sha256: digest, canonical_json }] });
+  assert.deepEqual(checkReceipts({ rows: [row(text), row(null)] }), { checked: 1, wrong: [], unreadable: 1 });
+  assert.equal(checkReceipts({ rows: [row('{"a":2}')] }).wrong.length, 1);
 });
 
 console.log(`\n${passed} passed`);
