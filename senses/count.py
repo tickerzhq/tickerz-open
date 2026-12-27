@@ -1032,6 +1032,7 @@ def rover_holds(new, reach: str, now: dt.datetime) -> bool:
     was first counted. rover-holds.csv keeps what was missing and since when: the month, how many drives, and the metres
     left, so another drive gone in place of the first starts the wait again. An empty line ends the hold. `reach` is the
     month both files' drives reach. Until it is past every short month, a file may have lost its end, so the hold stays.
+    A rover that has stopped for good keeps it there, and then a person decides.
     """
     now_has = {r[0]: r[2] for r in new}
     metres = {r[0]: r[1] for r in new}
@@ -1078,7 +1079,7 @@ def update_rover(now: dt.datetime) -> int:
         # A month on file before the files' first drive has none left in them.
         if new:
             new = [[r["day"], 0, 0] for r in rows("rover-months") if r["day"] < new[0][0]] + new
-        reach = min(max(month_of(r, f["properties"]["sol"]) for f in body["features"]) for r, (body, _) in files.items())
+        reach = min(max((month_of(r, f["properties"]["sol"]) for f in body["features"] if float(f["properties"]["dist_m"]) > 0), default="") for r, (body, _) in files.items())
         if rover_holds(new, reach, now):
             return 1
         return close_months("rover-months", new, now)

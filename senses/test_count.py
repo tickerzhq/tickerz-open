@@ -199,7 +199,9 @@ c.save("rover-months", [["2026-12-01", 32, 3], ["2027-01-01", 0, 0]])
 one, two = [drive(5100, 10), drive(5220, 5)], [drive(5070, 7)]
 c.get = lambda url, *a: (json.dumps({"features": one if "MSL" in url else two}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
 check("a file that lost its end holds however long it lasts", on(1) == 1 and on(30) == 1 and len(c.rows("rover-months")) == 2 and c.rows("month-revisions") == [])
-two.append(drive(5220, 6))
+two.append(drive(5220, 0))
+check("a point it did not drive to does not end that", on(30) == 1 and c.rows("month-revisions") == [])
+two[-1] = drive(5220, 6)
 check("once that rover drives on, the gap is taken as NASA's", on(30) == 1 and [r["day"] for r in c.rows("month-revisions")] == ["2026-12-01"])
 c.get = real_get
 c.whale = real
