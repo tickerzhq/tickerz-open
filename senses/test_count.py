@@ -159,13 +159,13 @@ points = [drive(5100, 10.4), drive(5100, 20), drive(5220, 5)]
 c.get = lambda url, *a: (json.dumps({"features": points}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
 on = lambda d: c.update_rover(dt.datetime(2027, 4, d, tzinfo=dt.timezone.utc))
 held = lambda: [(r["seen"], r["missing"]) for r in c.rows("rover-holds")]
-check("one drive gone holds the count and is named", on(1) == 1 and held() == [("2027-04-01", "2026-12:1")])
+check("one drive gone holds the count and is named", on(1) == 1 and held() == [("2027-04-01", "2026-12:1:30")])
 check("the same drive gone the next day is one line", on(2) == 1 and len(held()) == 1 and len(c.rows("rover-months")) == 2)
 points.append(drive(5100, 0.05))
 check("the file whole again goes on by itself", on(3) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-02-01")
 check("and that is kept too", held()[-1] == ("2027-04-03", ""))
 points.pop()
-check("gone again starts the two weeks again", on(4) == 1 and held()[-1] == ("2027-04-04", "2026-12:1"))
+check("gone again starts the two weeks again", on(4) == 1 and held()[-1] == ("2027-04-04", "2026-12:1:30"))
 check("still held on day thirteen", on(17) == 1 and len(held()) == 3)
 c.HERE = tempfile.mkdtemp()
 c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
@@ -177,6 +177,30 @@ check("and the runs after stay quiet", on(17) == 0 and on(29) == 0)
 c.HERE = tempfile.mkdtemp()
 c.save("rover-months", [["2026-12-01", 300, 30], ["2027-01-01", 0, 0]])
 check("many drives gone is a broken file, however long it lasts", on(1) == 1 and on(30) == 1 and c.rows("month-revisions") == [])
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
+on(1)
+points[1] = drive(5100, 12)
+check("another drive gone in place of the first starts the two weeks again", on(15) == 1 and held()[-1] == ("2027-04-15", "2026-12:1:22") and c.rows("month-revisions") == [])
+check("and is accepted two weeks after that", on(29) == 1 and c.rows("month-revisions")[-1]["now"] == "22/2")
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-11-01", 8, 1], ["2026-12-01", 22, 2], ["2027-01-01", 0, 0]])
+check("the first month's only drive gone is named", on(1) == 1 and held() == [("2027-04-01", "2026-11:1:0")])
+check("after two weeks its new count is 0", on(15) == 1 and [(r["day"], r["first"], r["now"]) for r in c.rows("month-revisions")] == [("2026-11-01", "8/1", "0/0")])
+check("and the count goes on", on(16) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-03-01")
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 22, 2], ["2027-01-01", 0, 0], ["2027-02-01", 5, 1]])
+points[:] = [drive(5100, 10), drive(5100, 12)]
+c.get = lambda url, *a: (json.dumps({"features": points}).encode(), {"last-modified": "Wed, 20 Jan 2027 00:00:00 GMT"})
+check("an old file is never read as drives taken out", on(1) == 1 and on(30) == 1 and c.rows("month-revisions") == [])
+# rover: one file loses its newest drives, for good and under a fresh date. The other rover's alone never make a month.
+c.HERE, c.ROVERS = tempfile.mkdtemp(), {"MSL": c.ROVERS["MSL"], "M20": dt.datetime(2012, 8, 6, 5, 17)}
+c.save("rover-months", [["2026-12-01", 32, 3], ["2027-01-01", 0, 0]])
+one, two = [drive(5100, 10), drive(5220, 5)], [drive(5070, 7)]
+c.get = lambda url, *a: (json.dumps({"features": one if "MSL" in url else two}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
+check("a file that lost its end holds however long it lasts", on(1) == 1 and on(30) == 1 and len(c.rows("rover-months")) == 2 and c.rows("month-revisions") == [])
+two.append(drive(5220, 6))
+check("once that rover drives on, the gap is taken as NASA's", on(30) == 1 and [r["day"] for r in c.rows("month-revisions")] == ["2026-12-01"])
 c.get = real_get
 c.whale = real
 
