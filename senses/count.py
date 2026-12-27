@@ -50,6 +50,7 @@ HEADS = {
     "whale": ["day", "times_background", "minutes"],
     "whale-months": ["day", "times_background", "days"],
     "rover-months": ["day", "metres", "drives"],
+    "rover-holds": ["seen", "missing"],
     "meteors": ["day", "meteors", "cameras", "longest_quiet_minutes"],
     "hormuz": ["pass", "large_ships", "path", "satellite", "widest"],
     "hormuz-months": ["day", "large_ships_in_view", "passes"],
@@ -469,6 +470,10 @@ ROVERS = {"MSL": dt.datetime(2012, 8, 6, 5, 17), "M20": dt.datetime(2021, 2, 18,
 SOL_S = 88775.244
 #: NASA posts a drive days after it happens, and some later. A month closes this long after it ends.
 ROVER_WAIT_DAYS = 14
+#: Drives gone from NASA's files hold every new month this long. The same ones still gone after it were taken out by NASA.
+ROVER_HOLD_DAYS = 14
+#: More drives gone than this is a broken file, however long it lasts. The busiest month on file holds 31.
+ROVER_TAKEN_MAX = 20
 
 
 def month_of(rover: str, sol: float) -> str:
@@ -1019,6 +1024,45 @@ def update_whale(now: dt.datetime) -> int:
     return failed + close_months("whale-months", whale_months(rows("whale"), posted, now.date()), now)
 
 
+def rover_holds(new, reach: str, now: dt.datetime) -> bool:
+    """True while drives that were counted are gone from NASA's files: nothing is added, and each month short is named.
+
+    A file cut short comes back whole, and the count goes on. When the very same drives are still gone after
+    ROVER_HOLD_DAYS, NASA took them out: close_months then writes the new count beside the month, whose line stays as it
+    was first counted. rover-holds.csv keeps what was missing and since when: the month, how many drives, and the metres
+    left, so another drive gone in place of the first starts the wait again. An empty line ends the hold. `reach` is the
+    month both files' drives reach. Until it is past every short month, a file may have lost its end, so the hold stays.
+    A rover that has stopped for good keeps it there, and then a person decides.
+    """
+    now_has = {r[0]: r[2] for r in new}
+    metres = {r[0]: r[1] for r in new}
+    settled = {r["day"]: int(r["now"].split("/")[1]) for r in rows("month-revisions") if r["file"] == "rover-months"}
+    short = []
+    for r in rows("rover-months"):
+        want = settled.get(r["day"], int(r["drives"]))
+        if now_has.get(r["day"], 0) < want:
+            short.append(f"{r['day'][:7]}:{want - now_has.get(r['day'], 0)}:{metres.get(r['day'], '')}")
+    missing = " ".join(short)
+    last = (rows("rover-holds") or [{"seen": "", "missing": ""}])[-1]
+    if missing != last["missing"]:
+        with open(os.path.join(HERE, "rover-holds.csv"), "a", newline="") as f:
+            w = csv.writer(f, lineterminator="\n")
+            if f.tell() == 0:
+                w.writerow(HEADS["rover-holds"])
+            w.writerow([f"{now:%Y-%m-%d}", missing])
+        last = {"seen": f"{now:%Y-%m-%d}", "missing": missing}
+    if not missing:
+        return False
+    since = dt.date.fromisoformat(last["seen"])
+    few = sum(int(s.split(":")[1]) for s in short) <= ROVER_TAKEN_MAX
+    cut = reach <= short[-1][:7]
+    if few and not cut and now.date() >= since + ROVER_HOLD_DAYS * DAY:
+        print(f"::warning::the same drives have been gone from NASA's files since {since}, so NASA took them out: {missing}")
+        return False
+    print(f"::error::NASA's files have lacked drives already counted since {since}, by month: {missing}. Nothing is added")
+    return True
+
+
 def update_rover(now: dt.datetime) -> int:
     import json
     from email.utils import parsedate_to_datetime
@@ -1032,10 +1076,11 @@ def update_rover(now: dt.datetime) -> int:
         if newest < now.date() - 45 * DAY:
             print(f"::warning::NASA has not changed one of its drive files since {newest}")
         new = rover_months(files, now.date())
-        # Fewer drives than are on file already is a file cut short, whatever its date. Nothing is added until it is whole.
-        have = {r["day"]: int(r["drives"]) for r in rows("rover-months")}
-        if sum(r[2] for r in new if r[0] in have) < sum(have.values()):
-            print("::error::NASA's drive files hold fewer drives than the months on file")
+        # A month on file before the files' first drive has none left in them.
+        if new:
+            new = [[r["day"], 0, 0] for r in rows("rover-months") if r["day"] < new[0][0]] + new
+        reach = min(max((month_of(r, f["properties"]["sol"]) for f in body["features"] if float(f["properties"]["dist_m"]) > 0), default="") for r, (body, _) in files.items())
+        if rover_holds(new, reach, now):
             return 1
         return close_months("rover-months", new, now)
     except Exception as e:

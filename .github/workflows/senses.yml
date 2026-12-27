@@ -121,6 +121,7 @@ jobs:
             senses/whale.csv
             senses/whale-months.csv
             senses/rover-months.csv
+            senses/rover-holds.csv
             senses/meteors.csv
             senses/hormuz.csv
             senses/hormuz-months.csv
