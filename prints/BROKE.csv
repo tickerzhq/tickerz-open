@@ -101,4 +101,4 @@ BROKE,2026-11-07,5549,5427,true,2026-12-27,Quiet,-0.1,2026-11-29,978071,https://
 BROKE,2026-11-14,5542,5322,true,2026-12-24,Quiet,0,2026-12-06,979013,https://tickerz.com/api/indices/proof?day=2026-12-06
 BROKE,2026-11-21,5303,5150,true,2026-12-26,Quiet,-0.5,2026-12-13,979977,https://tickerz.com/api/indices/proof?day=2026-12-13
 BROKE,2026-11-28,4713,4674,true,2026-12-27,Normal,-1.6,2026-12-20,980928,https://tickerz.com/api/indices/proof?day=2026-12-20
-BROKE,2026-12-05,5629,,false,,Elevated,0.5,,,
+BROKE,2026-12-05,5629,5629,false,,Elevated,0.5,2026-12-27,981835,https://tickerz.com/api/indices/proof?day=2026-12-27
