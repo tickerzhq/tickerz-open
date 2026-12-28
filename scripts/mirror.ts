@@ -11,6 +11,8 @@
  *     revision, marked revised = true, may change value beside it, and git history shows the change), or
  *   - a period that is already in this repo is missing from inside the new file's range, or
  *   - a daily proof's digest differs from the one saved here.
+ * A saved proof with its Bitcoin block is final, with one exception: BLOCK_TIMES lists seven whose time was an earlier
+ * block's. Only that time changes, and only when tickerz.com serves the same proof with the corrected time.
  * Either one fails the run, and the difference is printed. The settlement file holds about the last 100 periods, so a
  * period older than its first one has aged out of the file, not out of the record: this repo keeps it.
  *
@@ -224,6 +226,36 @@ function checkMintsProof(proof: unknown) {
   }
 }
 
+/**
+ * Seven daily proofs named the right Bitcoin block beside an earlier block's time (found Dec 28 2026). Each entry is the
+ * height, the wrong time and the block's own time, read from blockstream.info and mempool.space.
+ */
+export const BLOCK_TIMES: Record<string, [height: number, wrong: string, right: string]> = {
+  "2026-11-15": [975967, "2026-11-15T12:47:02+00:00", "2026-11-15T13:34:59+00:00"],
+  "2026-11-23": [977206, "2026-11-23T13:02:50+00:00", "2026-11-23T13:08:11+00:00"],
+  "2026-12-05": [978891, "2026-12-05T13:53:44+00:00", "2026-12-05T14:04:03+00:00"],
+  "2026-12-07": [979161, "2026-12-07T13:04:35+00:00", "2026-12-07T13:20:56+00:00"],
+  "2026-12-12": [979816, "2026-12-12T12:46:37+00:00", "2026-12-12T12:55:48+00:00"],
+  "2026-12-14": [980138, "2026-12-14T13:18:02+00:00", "2026-12-14T13:26:51+00:00"],
+  "2026-12-24": [981438, "2026-12-24T13:33:11+00:00", "2026-12-24T13:53:07+00:00"],
+};
+
+/** The saved proof with only its block time corrected, or null while tickerz.com still serves the wrong one. */
+export function correctBlockTime(day: string, haveText: string, freshText: string): string | null {
+  const [height, wrong, right] = BLOCK_TIMES[day];
+  const have: unknown = JSON.parse(haveText), fresh: unknown = JSON.parse(freshText);
+  for (const key of ["day", "digest_sha256", "canonical_json", "ots_proof_base64", "stamped_at", "bitcoin_height"]) {
+    if (field(fresh, key) !== field(have, key)) throw new Error(`proof ${day}: ${key} is not the one saved here`);
+  }
+  if (field(have, "bitcoin_height") !== height) throw new Error(`proof ${day}: expected Bitcoin block ${height}`);
+  const served = field(fresh, "bitcoin_block_time");
+  if (served === wrong) return null;
+  if (served !== right) throw new Error(`proof ${day}: Bitcoin block ${height} is ${right}, not ${str(served)}`);
+  const parts = haveText.split(wrong);
+  if (parts.length !== 2) throw new Error(`proof ${day}: the wrong time is not there exactly once`);
+  return parts.join(right);
+}
+
 /** Read every file and check every proof before writing the first change. The tests supply saved responses. */
 export async function planMirror(read: (file: string) => string | null, download: (url: string) => Promise<string>) {
   const problems: string[] = [], changed: [string, string, string][] = [], proofDays = new Set<string>(), warnings: string[] = [];
@@ -244,13 +276,20 @@ export async function planMirror(read: (file: string) => string | null, download
     if (text !== null && text !== oldText) changed.push([file, text, `${ticker}: ${oldRows.length} to ${rowsOf(text).length} periods`]);
   }
   if (problems.length) throw new Error(problems.join("\n"));
+  for (const [day, [, wrong]] of Object.entries(BLOCK_TIMES)) {
+    const file = `daily-proofs/${day}.json`, haveText = read(file);
+    if (haveText === null || field(JSON.parse(haveText), "bitcoin_block_time") !== wrong) continue;
+    const text = correctBlockTime(day, haveText, await download(`/api/indices/proof?day=${day}`));
+    if (text === null) warnings.push(`proof ${day}: tickerz.com still serves the wrong Bitcoin block time`);
+    else changed.push([file, text, `proof ${day}: Bitcoin block time corrected`]);
+  }
   for (const day of [...proofDays].sort()) {
     const file = `daily-proofs/${day}.json`;
     const haveText = read(file);
     const have: unknown = haveText === null ? null : JSON.parse(haveText);
     if (truthy(have) && truthy(field(have, "bitcoin_height"))) {
       if (day === sealDay) checkMintsProof(have);
-      continue; // complete: a proof with its Bitcoin block is never rewritten
+      continue; // complete: only BLOCK_TIMES, above, may change a proof with its Bitcoin block
     }
     const body = await download(`/api/indices/proof?day=${day}`);
     const fresh: unknown = JSON.parse(body);
