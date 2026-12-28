@@ -34,7 +34,7 @@ const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook,
 const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).sort();
 const CODE = /\.(ts|py|sh)$/;
 
-check("eleven recipes, each a folder with a README and code", () => {
+check("twelve recipes, each a folder with a README and code", () => {
   assert.deepEqual(recipes, [
     "agent-buys-receipts",
     "check-a-signed-report",
@@ -46,6 +46,7 @@ check("eleven recipes, each a folder with a README and code", () => {
     "typescript-sdk",
     "verify-a-day",
     "verify-settlement",
+    "vintage-attribution",
     "which-tickers-can-list",
   ]);
   for (const r of recipes) {
@@ -105,6 +106,13 @@ check("every Python recipe parses", () => {
 check("the local Merkle journal survives restart and rejects divergent histories", () => {
   const file = path.join(cookbook, "check-a-signed-report", "test_merkle.py");
   const res = spawnSync("python3", ["-B", file], { encoding: "utf8", timeout: 20000 });
+  assert.ifError(res.error);
+  assert.equal(res.status, 0, res.stderr);
+});
+
+check("vintage attribution rejects future records and scores each truth separately", () => {
+  const file = path.join(cookbook, "vintage-attribution", "test_replay.py");
+  const res = spawnSync("python3", ["-B", file], { encoding: "utf8", timeout: 10000 });
   assert.ifError(res.error);
   assert.equal(res.status, 0, res.stderr);
 });
