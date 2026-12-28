@@ -1,6 +1,7 @@
 /**
- * The receipt checker (src/receipt.ts, npm run receipt) on a real $MINTS receipt and its 11 altered copies. The fixture
- * also holds the answer Tickerz's own verifier gave to each check, so the two are held to the same answers here. It is
+ * The receipt checker (src/receipt.ts, npm run receipt) on a receipt of each kind and its altered copies: a real $MINTS
+ * print, a real $MINTS forecast, and a factory count made for the tests and signed by a test key. Each fixture also
+ * holds the answer Tickerz's own verifier gave to each check, so the two are held to the same answers here. They are
  * written in Tickerz's repo (src/lib/__tests__/receiptPublicParity.test.ts) and copied by its open-sync script.
  * Plain asserts, no network: the Bitcoin explorer is a stand-in that answers with block 981835 as read on Dec 28 2026.
  * Run: node --import tsx test/receipt.test.ts
@@ -12,18 +13,17 @@ import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, verifyReceipt, type PrintReceipt, type Verdict } from "../src/receipt";
+import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, recountNow } from "../src/receiptOnline";
+import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, verifyReceipt, type FactoryReceipt, type ForecastReceipt, type PrintReceipt, type Verdict } from "../src/receipt";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file: string) => JSON.parse(readFileSync(path.join(ROOT, file), "utf8"));
 type Path = (string | number)[];
 type Answer = { ok: boolean; checks: Record<string, string> };
-const file = read("test/fixtures/receipt-mints-2026-12-26.json") as {
-  receipt: PrintReceipt;
-  altered: { name: string; set: { path: Path; value: unknown }[] }[];
-  answers: Record<string, Answer>;
-  not_refused: string[];
-};
+type Frozen<R> = { receipt: R; close_key?: string; altered: { name: string; set: { path: Path; value: unknown }[] }[]; answers: Record<string, Answer>; not_refused: string[] };
+const file = read("test/fixtures/receipt-mints-2026-12-26.json") as Frozen<PrintReceipt>;
+const forecast = read("test/fixtures/receipt-forecast-mints-2026-12-28.json") as Frozen<ForecastReceipt>;
+const factory = read("test/fixtures/receipt-factory-test-key.json") as Frozen<FactoryReceipt>;
 const genuine = file.receipt;
 
 let passed = 0;
@@ -32,8 +32,9 @@ async function check(name: string, fn: () => void | Promise<void>) {
   passed++;
   console.log(`ok ${name}`);
 }
-function change(...set: { path: Path; value: unknown }[]): PrintReceipt {
-  const r = structuredClone(genuine);
+const change = (...set: { path: Path; value: unknown }[]) => changed(genuine, set);
+function changed<R>(receipt: R, set: { path: Path; value: unknown }[]): R {
+  const r = structuredClone(receipt);
   for (const { path: p, value } of set) {
     let at = r as unknown as Record<string | number, unknown>;
     for (const k of p.slice(0, -1)) at = at[k] as typeof at;
@@ -66,6 +67,21 @@ function reseal(r: PrintReceipt, edit: (doc: Obj, row: Obj) => void) {
   r.vintage.first_recorded = r.vintage.first_published = { seal_day: String(doc.day), seal_digest_sha256: digest_sha256, value: 65240 };
 }
 
+/** Runs `fn` with the network answered from `routes`, by path. Anything else is a 404. */
+async function answering<T>(routes: Record<string, () => Response>, fn: () => Promise<T>): Promise<T> {
+  const real = globalThis.fetch;
+  globalThis.fetch = (async (input) => {
+    const { pathname } = new URL(input instanceof Request ? input.url : String(input));
+    const hit = Object.keys(routes).find((p) => pathname.startsWith(p));
+    return hit ? routes[hit]() : new Response("", { status: 404 });
+  }) as typeof fetch;
+  try {
+    return await fn();
+  } finally {
+    globalThis.fetch = real;
+  }
+}
+
 /** The explorer's two answers for block 981835. `root` stands in for another block's. */
 const explorer = (root = "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1"): typeof fetch => async (url) => {
   const id = "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b";
@@ -89,6 +105,69 @@ async function main() {
     const missed = all.filter((l) => verifyReceipt(change(l)).ok).map((l) => l.path.join("."));
     assert.deepEqual(missed, file.not_refused);
     assert.deepEqual(missed, ["anchors.seal.ots_proof_base64"], "the README names this one");
+  });
+
+  await check("a forecast and a factory count are held to the same answers, their altered copies refused, and so is every value changed one at a time but the ones named", () => {
+    for (const [f, count, open] of [[forecast, 10, ["value.unit"]], [factory, 14, []]] as const) {
+      const opts = { closeKey: f.close_key };
+      assert.equal(f.altered.length, count);
+      assert.deepEqual(answer(verifyReceipt(f.receipt, opts)), f.answers.genuine);
+      assert.equal(f.answers.genuine.ok, true);
+      for (const a of f.altered) {
+        assert.deepEqual(answer(verifyReceipt(changed<unknown>(f.receipt, a.set), opts)), f.answers[a.name], a.name);
+        assert.equal(f.answers[a.name].ok, false, a.name);
+      }
+      const missed = [...leaves(f.receipt)].filter((l) => verifyReceipt(changed<unknown>(f.receipt, [l]), opts).ok).map((l) => l.path.join("."));
+      assert.deepEqual(missed, f.not_refused);
+      assert.deepEqual(missed, open);
+    }
+    assert.equal(verifyReceipt(factory.receipt).ok, false, "a close signed by any key but Tickerz's is refused");
+  });
+
+  await check("a receipt read from tickerz.com is built as the format says", async () => {
+    await answering({ "/api/virgil/receipt/mints": () => Response.json({ ...forecast.receipt.proof.virgil, checked: { ok: true } }) }, async () => assert.deepEqual(await readForecast("MINTS"), forecast.receipt));
+    const { factory: f } = factory.receipt.proof;
+    const served = { ...f, run: { root: factory.receipt.source.run_root }, ...factory.receipt.anchors.factory_close };
+    await answering({ "/api/crawler/close": () => Response.json(served) }, async () => assert.deepEqual(await readFactoryCount("T3"), factory.receipt));
+  });
+
+  await check("the rule in words must hash to the signed rule hash", async () => {
+    const rule = { version: 1, counts: "New coins per day." };
+    const own = change({ path: ["rule", "hash"], value: createHash("sha256").update('{"counts":"New coins per day.","version":1}').digest("hex") });
+    const at = (current: unknown, r: PrintReceipt = own) => answering({ "/api/indices/mints/rule": () => Response.json({ current }) }, () => checkRuleText(r));
+    assert.deepEqual([(await at(rule)).status, (await at({ ...rule, counts: "Anything." })).status, (await at(rule, genuine)).status], ["pass", "fail", "fail"]);
+    assert.equal((await at({ ...rule, version: 2 })).status, "skip", "a newer published rule says nothing of this one");
+    assert.equal((await answering({}, () => checkRuleText(own))).status, "skip");
+    assert.equal((await checkRuleText(factory.receipt)).status, "pass");
+    assert.equal((await checkRuleText(changed(factory.receipt, [{ path: ["proof", "factory", "leaf", "rule"], value: "Anything." }]))).status, "fail");
+  });
+
+  await check("the source response behind a factory count must hash to the signed one, be that dataset's and give the count", async () => {
+    const body = '[{"d":"2026-12-08T00:00:00.000","n":"103"}]';
+    const sha256 = createHash("sha256").update(body).digest("hex");
+    const url = "https://data.example.gov/resource/abcd-0003.json?$select=date_trunc_ymd(day) as d, count(*) as n";
+    const leaf = { ...factory.receipt.proof.factory.leaf, recount: "GET https://data.example.gov/resource/abcd-0003.json?$select=count(*)&$where=day >= '{day}'", source: { url, fetched_at: "2026-12-09T03:00:00.000Z", sha256, extract: "socrata-daily-count/1" } };
+    const at = (sent: string, l: object = {}) => answering({ [`/api/crawler/source/${sha256}`]: () => new Response(sent) }, () => checkSourceBytes(changed(factory.receipt, [{ path: ["proof", "factory", "leaf"], value: { ...leaf, ...l } }])));
+    assert.equal((await at(body)).status, "pass");
+    assert.equal((await at(body.replace("103", "104"))).status, "fail", "other bytes");
+    assert.equal((await at(body, { value: 104 })).status, "fail", "another count");
+    assert.equal((await at(body, { resource: "abcd-0004" })).status, "fail", "another dataset");
+    assert.equal((await at(body, { source: { ...leaf.source, sha256: "../../rule" } })).status, "fail", "a hash that is not one is never asked for");
+    assert.equal((await answering({}, () => checkSourceBytes(changed(factory.receipt, [{ path: ["proof", "factory", "leaf"], value: leaf }])))).status, "skip");
+    assert.equal((await checkSourceBytes(factory.receipt)).status, "skip", "a leaf that names no source");
+  });
+
+  await check("a recount that differs is reported apart from a refusal, and one that cannot run is a skip", async () => {
+    // A real report for $JOBS, counted from a stand-in for the BLS API.
+    const env = read("test/fixtures/report-jobs-2026-11-01.json");
+    const jobs = changed(genuine, [{ path: ["subject", "ticker"], value: "JOBS" }, { path: ["value", "scaled"], value: env.report.value }, { path: ["proof", "envelope"], value: env }]);
+    const bls = (change: number) => () => Response.json({ status: "REQUEST_SUCCEEDED", Results: { series: [{ seriesID: "CES0000000001", data: [{ year: "2026", period: "M11", value: String(159000 + change / 1000) }, { year: "2026", period: "M10", value: "159000" }] }] } });
+    const same = await answering({ "/publicAPI/v1/timeseries/data/": bls(Number(env.report.value)) }, () => recountNow(jobs));
+    assert.deepEqual([same.check.status, same.differs], ["pass", false], same.check.detail);
+    const other = await answering({ "/publicAPI/v1/timeseries/data/": bls(12000) }, () => recountNow(jobs));
+    assert.deepEqual([other.check.status, other.differs], ["skip", true]);
+    const none = await answering({}, () => recountNow(jobs));
+    assert.deepEqual([none.check.status, none.differs], ["skip", false]);
   });
 
   await check("a changed timestamp proof passes offline and is refused once the Bitcoin block is read", async () => {
@@ -225,8 +304,8 @@ async function main() {
     assert.equal(withTls(tls, genuine).ok, false, "$MINTS has no TLS proof");
   });
 
-  await check("anything that is not a print receipt is refused and never throws", () => {
-    const junk = [null, 1, "x", [], {}, { ...genuine, schema: "tickerz-receipt/1" }, { ...genuine, kind: "forecast" }, { ...genuine, proof: {} }, { ...genuine, anchors: null }];
+  await check("anything that is not a receipt is refused and never throws", () => {
+    const junk = [null, 1, "x", [], {}, { ...genuine, schema: "tickerz-receipt/1" }, { ...genuine, kind: "forecast" }, { ...genuine, kind: "long_book" }, { ...genuine, proof: {} }, { ...genuine, anchors: null }];
     for (const r of junk) assert.deepEqual([verifyReceipt(r).ok, verifyReceipt(r).checks.length], [false, 1]);
     let deep: unknown = [];
     for (let i = 0; i < 100_000; i++) deep = [deep];
@@ -270,6 +349,9 @@ async function main() {
       const forged = structuredClone(genuine);
       reseal(forged, (doc) => { doc.day = "2020-01-01"; });
       assert.equal(run(forged).code, 1);
+      assert.equal(run(forecast.receipt).code, 0);
+      assert.match(run(forecast.receipt).out, /forecast: 57,688\.1 coins, 8 in 10 between 49,851\.1 and 67,799\.1/);
+      assert.equal(run(factory.receipt).code, 1, "a close signed by a test key");
       // --bitcoin on a receipt with no seal: nothing refused, nothing confirmed.
       const bare = change({ path: ["anchors", "seal"], value: null }, { path: ["vintage", "first_recorded"], value: null }, { path: ["vintage", "first_published"], value: null });
       assert.deepEqual([run(bare).code, run(bare, "--bitcoin").code], [0, 2]);

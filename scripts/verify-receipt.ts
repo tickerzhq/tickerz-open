@@ -1,75 +1,121 @@
 /*
- * Check one Tickerz print receipt with this repo's code and records, and refuse it if a part it checks was altered.
+ * Check one Tickerz receipt with this repo's code and records, and refuse it if a part it checks was altered.
  *
- *   npm run receipt -- MINTS 2026-12-26      fetch that receipt from tickerz.com and check it (no period: the newest)
- *   npm run receipt -- receipt.json          check a receipt someone gave you, with no network ("-" reads stdin)
- *   npm run receipt -- receipt.json --rule HASH   also hold it to the rule hash you expect
- *   npm run receipt -- receipt.json --bitcoin     also read the Bitcoin block from blockstream.info
+ *   npm run receipt -- MINTS 2026-12-26      an index's number: fetch its receipt and check it (no period: the newest)
+ *   npm run receipt -- MINTS --forecast      the forecast of the index's next number
+ *   npm run receipt -- --series EPR [day]    a found dataset's daily count, by symbol or dataset id
+ *   npm run receipt -- receipt.json          a receipt someone gave you, with no network ("-" reads stdin)
  *
- * The answer comes from src/receipt.ts. The `checked` verdict tickerz.com sends beside a receipt is never read.
- * Exit 0: nothing was refused. Exit 1: refused. Exit 2: no version 2 print receipt to check, or --bitcoin did not confirm it.
+ *   --full        also read the published rule and the Bitcoin block, and count the period again from its source
+ *   --bitcoin     only the Bitcoin block of those, from blockstream.info
+ *   --rule HASH   hold the receipt to the rule hash you expect
+ *   --save FILE   write the receipt to a file, to check later or pass on
+ *
+ * The answer comes from src/receipt.ts and src/receiptOnline.ts. The `checked` verdict tickerz.com sends beside a
+ * receipt is never read.
+ * Exit 0: nothing was refused. Exit 1: refused. Exit 2: no version 2 receipt to check, or --bitcoin or --full could not
+ * finish. Exit 3: nothing was refused, and the source now gives another number.
  * README, "Check a receipt", says what an accepted receipt proves and what it does not.
  */
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, verifyReceipt, type PrintReceipt } from "../src/receipt";
+import { confirmReceipt, COSIGNER, KINDS, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, verifyReceipt, type Check, type Receipt } from "../src/receipt";
+import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, readPrint, recountNow } from "../src/receiptOnline";
 import { isCalendarDay } from "../src/seal";
 
-const USAGE = "Usage: npm run receipt -- TICKER [YYYY-MM-DD] | FILE.json | -   [--rule HASH] [--bitcoin]";
+const USAGE = `Usage: npm run receipt -- TICKER [YYYY-MM-DD] | TICKER --forecast | --series ID [YYYY-MM-DD] | FILE.json | -
+       [--full] [--bitcoin] [--rule HASH] [--save FILE]`;
 
 function stop(message: string): never {
-  console.error(message);
+  console.error(plain(message));
   process.exit(2);
 }
 
 /** Text from a receipt without control characters, so it cannot redraw the screen or add a line. */
-const plain = (text: string) => text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, "?");
+function plain(text: string): string {
+  return text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, "?");
+}
+const line = (c: Check) => console.log(`${c.status.toUpperCase()}  ${c.id.padEnd(15)} ${plain(c.detail)}`);
+const show = (scaled: string, decimals: number, least = decimals) =>
+  (Number(scaled) / 10 ** decimals).toLocaleString("en-US", { minimumFractionDigits: least, maximumFractionDigits: decimals });
 
 async function main() {
-  const { values, positionals } = parseArgs({ allowPositionals: true, options: { rule: { type: "string" }, bitcoin: { type: "boolean" } } });
-  const [what, period] = positionals;
-  const isFile = what === "-" || !!what?.endsWith(".json");
-  if (!what || positionals.length > (isFile ? 1 : 2) || (period && !isCalendarDay(period))) stop(USAGE);
+  const { values, positionals } = parseArgs({
+    allowPositionals: true,
+    options: { rule: { type: "string" }, bitcoin: { type: "boolean" }, full: { type: "boolean" }, forecast: { type: "boolean" }, series: { type: "string" }, save: { type: "string" } },
+  });
+  const { series, forecast } = values;
+  const what = series ?? positionals.shift();
+  const isFile = series === undefined && (what === "-" || !!what?.endsWith(".json"));
+  const period = positionals.shift();
+  if (!what || positionals.length || (period && (isFile || forecast || !isCalendarDay(period))) || (forecast && (isFile || series !== undefined))) stop(USAGE);
   if (values.rule !== undefined && !/^[0-9a-f]{64}$/.test(values.rule)) stop("--rule takes a SHA-256: 64 lowercase hex characters");
-
   const ticker = what.replace(/^\$/, "").toUpperCase();
-  let body: unknown;
-  if (isFile) body = JSON.parse(readFileSync(what === "-" ? 0 : what, "utf8"));
-  else {
-    if (!/^[A-Z0-9.]{2,20}$/.test(ticker)) stop(USAGE);
-    const url = `https://tickerz.com/api/indices/${ticker.toLowerCase()}/receipt${period ? `?period=${period}` : ""}`;
-    const res = await fetch(url, { headers: { "user-agent": "tickerz-open/receipt" }, signal: AbortSignal.timeout(20_000) });
-    if (!res.ok) stop(`${url} answered ${res.status}`);
-    body = await res.json();
-  }
-  // The endpoint wraps the receipt; a saved file may hold either. A body that is a receipt itself is never unwrapped.
-  const receipt = body && typeof body === "object" && "receipt" in body && !("schema" in body) ? body.receipt : body;
-  const { schema, kind } = (receipt ?? {}) as { schema?: unknown; kind?: unknown };
-  if (schema !== RECEIPT_SCHEMA || kind !== "print") stop(`This reads print receipts of ${RECEIPT_SCHEMA}. Got schema ${JSON.stringify(schema)}, kind ${JSON.stringify(kind)}.`);
+  if (!isFile && series === undefined && !/^[A-Z0-9.]{2,20}$/.test(ticker)) stop(USAGE);
 
-  const read = shapeProblem(receipt) ? null : (receipt as PrintReceipt);
-  if (read) {
-    const { subject: s, value: v, vintage } = read;
-    if (!isFile && (s.ticker !== ticker || (period && s.period !== period))) {
-      console.log(plain(`REFUSED: asked for $${ticker}${period ? ` ${period}` : ""}, got $${s.ticker} ${s.period}`));
+  let receipt: unknown;
+  if (isFile) {
+    const body = JSON.parse(readFileSync(what === "-" ? 0 : what, "utf8")) as unknown;
+    // The endpoint wraps the receipt; a saved file may hold either. A body that is a receipt itself is never unwrapped.
+    receipt = body && typeof body === "object" && "receipt" in body && !("schema" in body) ? body.receipt : body;
+  } else receipt = series !== undefined ? await readFactoryCount(series, period) : forecast ? await readForecast(ticker) : await readPrint(ticker, period);
+  const { schema, kind } = (receipt ?? {}) as { schema?: unknown; kind?: unknown };
+  if (schema !== RECEIPT_SCHEMA || !(KINDS as readonly unknown[]).includes(kind)) stop(`This reads ${KINDS.join(", ")} receipts of ${RECEIPT_SCHEMA}. Got schema ${JSON.stringify(schema)}, kind ${JSON.stringify(kind)}.`);
+  if (values.save) writeFileSync(values.save, `${JSON.stringify(receipt, null, 1)}\n`);
+
+  const r = shapeProblem(receipt) ? null : (receipt as Receipt);
+  if (r) {
+    const { subject: s, value: v, vintage } = r;
+    // A genuine receipt for something else is not an answer to what was asked. A close signs a series' newest whole day, which can be before the close's.
+    const other = series !== undefined ? r.kind !== "factory_count" || ![r.proof.factory.leaf.id, r.proof.factory.leaf.code].includes(series)
+      : !isFile && (r.kind !== (forecast ? "forecast" : "print") || s.ticker !== ticker || (!!period && s.period !== period));
+    if (other) {
+      console.log(plain(`REFUSED: asked for ${series ?? `$${ticker}`}${period ? ` ${period}` : ""}, got ${r.kind} $${s.ticker} ${s.period}`));
       process.exit(1);
     }
-    const number = (Number(v.scaled) / 10 ** v.decimals).toLocaleString("en-US", { minimumFractionDigits: v.decimals, maximumFractionDigits: v.decimals });
-    console.log(`${plain(`The receipt says: $${s.ticker} ${s.period}, ${vintage.status}: ${number} ${v.unit}`)}\n`);
+    const range = r.kind === "forecast" ? r.proof.virgil.receipt.output : null;
+    const number = range ? `${show(v.scaled, v.decimals, 0)} ${v.unit}, 8 in 10 between ${show(String(range.p10), v.decimals, 0)} and ${show(String(range.p90), v.decimals, 0)}` : `${show(v.scaled, v.decimals)} ${v.unit}`;
+    console.log(`${plain(`The receipt says: $${s.ticker} ${s.period}, ${vintage.status}: ${number}`)}\n`);
   }
-  const seal = read?.anchors.seal;
-  const proofDays = read && seal && isCalendarDay(seal.day) ? mirrorProofDays(read.subject.ticker, seal.day) : null;
-  const opts = { cosigners: [COSIGNER], ruleHash: values.rule, proofDays, sealDigests: mirrorDigests() };
-  const verdict = values.bitcoin ? await confirmReceipt(receipt, opts) : verifyReceipt(receipt, opts);
-  for (const c of verdict.checks) console.log(`${c.status.toUpperCase()}  ${c.id.padEnd(15)} ${plain(c.detail)}`);
 
-  if (!verdict.ok) {
-    console.log(`\nREFUSED: ${verdict.checks.filter((c) => c.status === "fail").map((c) => c.id).join(", ")}`);
+  const seal = r?.anchors.seal;
+  const proofDays = r?.kind === "print" && seal && isCalendarDay(seal.day) ? mirrorProofDays(r.subject.ticker, seal.day) : null;
+  const opts = { cosigners: [COSIGNER], ruleHash: values.rule, proofDays, sealDigests: mirrorDigests() };
+  const block = !!(values.bitcoin || values.full);
+  const verdict = block ? await confirmReceipt(receipt, opts) : verifyReceipt(receipt, opts);
+  verdict.checks.forEach(line);
+
+  // What the receipt does not hold, tied to the hashes it is signed over. Only for a receipt nothing refused.
+  const more: Check[] = [];
+  let differs = false;
+  if (r && verdict.ok && (!isFile || values.full)) {
+    const note = (c: Check) => {
+      more.push(c);
+      line(c);
+    };
+    note(await checkRuleText(r));
+    if (r.kind === "factory_count") note(await checkSourceBytes(r));
+    if (r.kind === "print" && values.full) {
+      const again = await recountNow(r);
+      differs = again.differs;
+      note(again.check);
+    }
+  }
+
+  const all = [...verdict.checks, ...more];
+  const refused = all.filter((c) => c.status === "fail").map((c) => c.id);
+  if (!verdict.ok || refused.length) {
+    console.log(`\nREFUSED: ${refused.join(", ")}`);
     process.exit(1);
   }
-  const skipped = verdict.checks.filter((c) => c.status === "skip").length;
-  console.log(`\nACCEPTED: Tickerz signed this number and no check failed. ${skipped} skipped, with the reason beside each.`);
-  if (values.bitcoin && !verdict.anchored) stop("The receipt was not tied to a Bitcoin block: see the seal and bitcoin_stamp lines above.");
+  console.log(`\nACCEPTED: Tickerz signed this ${r?.kind === "forecast" ? "forecast" : "number"} and no check failed. ${all.filter((c) => c.status === "skip").length} skipped, with the reason beside each.`);
+  if (differs) {
+    console.log("The source now gives another number: see recount_now above.");
+    process.exit(3);
+  }
+  // A forecast is in no seal, so it has no block to wait for.
+  if (block && !verdict.anchored && r?.kind !== "forecast") stop("The receipt was not tied to a Bitcoin block: see the seal and bitcoin_stamp lines above.");
+  if (more.some((c) => c.status === "skip") && values.full) stop("Not everything --full asks for could be checked: see the last lines above.");
 }
 
 main().catch((e) => stop(e instanceof Error ? e.message : String(e)));
