@@ -2,7 +2,7 @@ import unittest
 
 import numpy as np
 
-from series import HIDDEN, OPEN, T, distinct, ranks, varies
+from series import HIDDEN, OPEN, T, changes, distinct, ranks, varies
 
 
 class Comparisons(unittest.TestCase):
@@ -18,6 +18,14 @@ class Comparisons(unittest.TestCase):
         a[3] = 0
         self.assertEqual(varies(a).tolist(), [True, False, False, False])
         self.assertTrue((ranks(a)[3] == 0).all())
+
+    def test_annual_cycle_leaves_no_rounding_noise(self):
+        cycle = np.tile(np.arange(1, 13), 12)[:T][None]
+        for adjust in (False, True):
+            residual, moved = changes(cycle, adjust)
+            self.assertTrue(moved[0])
+            self.assertFalse(varies(residual)[0])
+            self.assertTrue((residual == 0).all())
 
     def test_check_the_complete_row_in_both_versions(self):
         raw = np.tile(np.arange(T - 1), (5, 1)).astype("f4")

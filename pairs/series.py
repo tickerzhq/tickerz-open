@@ -48,7 +48,11 @@ def changes(x: np.ndarray, calendar_out: bool):
     c = np.diff(np.log(weekdays()))
     for m in range(1, 13):
         q = M12 == m
-        d[:, q] -= d[:, q & OPEN].mean(1, keepdims=True)
+        # Center around an observed value first. Averaging identical nonbinary floats directly
+        # can leave a month-dependent rounding residue in an exactly repeating calendar cycle.
+        base = d[:, q & OPEN]
+        anchor = base[:, :1]
+        d[:, q] -= anchor + (base - anchor).mean(1, keepdims=True)
         c[q] -= c[q & OPEN].mean()
     if calendar_out:
         d -= ((d[:, OPEN] @ c[OPEN]) / (c[OPEN] @ c[OPEN]))[:, None] * c[None]
