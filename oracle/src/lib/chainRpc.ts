@@ -209,11 +209,11 @@ export const heliusTurn = heliusPacer();
 export const bodyCalls = (body: unknown) => (Array.isArray(body) ? body.length : 1);
 
 /**
- * dRPC's free plan allows 120,000 compute units a minute for an address, 20 a call: 100 calls a second, and it says
- * 50,400 a minute at busy times, 42 a second (docs/RPC Sources 2026-10-07.md). Calls to dRPC wait their turn at 30 a
- * second, a batch counting each call in it.
+ * dRPC's free plan allows 25 requests a second (drpc.org/docs/howitworks/ratelimiting, read Dec 27 2026; at 30 a second
+ * it refused the first Robinhood run that day). Calls to dRPC wait their turn at 20 a second, a batch counting each
+ * call in it.
  */
-export const DRPC_PER_SEC = 30;
+export const DRPC_PER_SEC = 20;
 export function drpcPacer(now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))) {
   let nextFreeAt = 0;
   return async (calls: number): Promise<void> => {
