@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { agedOut, check, parseCsv, planMirror, planPrints, splitLines } from "../scripts/mirror";
+import { BLOCK_TIMES, agedOut, check, correctBlockTime, parseCsv, planMirror, planPrints, splitLines } from "../scripts/mirror";
 import { checkSeal } from "../src/seal";
 
 let passed = 0;
@@ -212,6 +212,39 @@ await scenario("the retained observation cannot mask another missing row, change
   await assert.rejects(replay(local, incoming, sealBody, HEAD + REVISED.replace("191033", "191034")), /LAYOFFS .*first print was 191033/);
   const wrong = new Map(local).set("daily-proofs/2026-12-10.json", JSON.stringify({ digest_sha256: "held" }));
   await assert.rejects(replay(wrong), /proof 2026-12-10: digest was held/);
+});
+
+await scenario("seven reviewed proofs take their own block's time and nothing else changes", async () => {
+  const file = "daily-proofs/2026-12-24.json", [height, wrong, right] = BLOCK_TIMES["2026-12-24"];
+  const live = readFileSync(file, "utf8");
+  const held = live.replace(right, wrong), served = held.replace(wrong, right);
+  assert.equal(JSON.parse(held).bitcoin_height, height);
+  assert.equal(correctBlockTime("2026-12-24", held, served), served);
+  assert.equal(correctBlockTime("2026-12-24", held, held), null); // tickerz.com is not corrected yet
+  assert.throws(() => correctBlockTime("2026-12-24", held, held.replace(wrong, "2026-12-24T14:00:00+00:00")), /is 2026-12-24T13:53:07/);
+  for (const [key, value] of [["digest_sha256", "0"], ["canonical_json", "{}"], ["ots_proof_base64", ""], ["bitcoin_height", 1], ["stamped_at", "x"]] as const) {
+    assert.throws(() => correctBlockTime("2026-12-24", held, JSON.stringify({ ...JSON.parse(served), [key]: value })), new RegExp(key));
+  }
+
+  const plan = (files: Map<string, string>, proof: string) => planMirror((f) => files.get(f) ?? null, async (url) =>
+    url === "/api/indices/proof?day=2026-12-24" ? proof : url === "/api/indices/proof?day=2026-12-09" ? sealBody
+      : url === "/api/indices/mints/history.csv" ? incoming : url === "/api/indices/layoffs/history.csv" ? HEAD + REVISED
+      : url.startsWith("/api/indices/proof?day=") ? "{}" : HEAD);
+  const have = new Map(saved).set(file, held);
+  assert.deepEqual((await plan(have, served)).changed, [[file, served, "proof 2026-12-24: Bitcoin block time corrected"]]);
+  const waiting = await plan(have, held);
+  assert.deepEqual(waiting.changed, []);
+  assert.match(waiting.warnings.at(-1) ?? "", /2026-12-24.*still serves the wrong/);
+  assert.deepEqual((await plan(new Map(have).set(file, served), "should never be read")).changed, []);
+});
+
+ok("every listed proof here names the listed block, with the wrong time or its own", () => {
+  for (const [day, [height, wrong, right]] of Object.entries(BLOCK_TIMES)) {
+    const saved = JSON.parse(readFileSync(`daily-proofs/${day}.json`, "utf8"));
+    assert.equal(saved.bitcoin_height, height);
+    assert.ok([wrong, right].includes(saved.bitcoin_block_time), `${day}: ${saved.bitcoin_block_time}`);
+    assert.ok(Date.parse(wrong) < Date.parse(right));
+  }
 });
 
 console.log(`\n${passed} passed`);
