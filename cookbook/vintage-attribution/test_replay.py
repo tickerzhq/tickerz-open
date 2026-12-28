@@ -64,6 +64,9 @@ class Controls(unittest.TestCase):
                        lambda r:r["forecasts"][0].update(label_id="wrong"),
                        lambda r:r["forecasts"][0].update(origin="wrong"),
                        lambda r:r["forecasts"][0].update(target="wrong"),
+                       lambda r:r["forecasts"][0].update(horizon="2 days"),
+                       lambda r:r["forecasts"][0].update(unit="percent"),
+                       lambda r:r["forecasts"][0].update(model="another"),
                        lambda r:r["forecasts"].__setitem__(1,r["forecasts"][0]),
                        lambda r:r["forecasts"].append(r["forecasts"][0]),
                        lambda r:r["first"].update(published=r["origin"])):

@@ -48,6 +48,7 @@ def replay(rows, as_of):
     end = clock(as_of)
     if not 1 <= len(rows) <= 128:
         raise ValueError("expected 1 to 128 origins")
+    panel = ("series", "unit", "model", "horizon")
     previous, output = [], []
     for row in rows:
         origin = clock(row["origin"])
@@ -56,13 +57,13 @@ def replay(rows, as_of):
             raise ValueError("origins and targets must increase")
         check_pair(row["inputs"], origin)
         check_pair(row["labels"], origin)
-        if row["series"] != rows[0]["series"] or row["model"] != rows[0]["model"]:
+        if any(not row[k] or row[k] != rows[0][k] for k in panel):
             raise ValueError("mixed panels")
         predictions = {}
         if len(row["forecasts"]) != 4:
             raise ValueError("incomplete quartet")
         for p in row["forecasts"]:
-            if (p["target"], p["origin"]) != (row["target"], row["origin"]):
+            if any(p[k] != row[k] for k in (*panel, "target", "origin")):
                 raise ValueError("unmatched forecast")
             cell = p["cell"]
             if cell not in CELLS or cell in predictions:
@@ -99,8 +100,8 @@ def replay(rows, as_of):
             report[name] = dict(value=truth["value"], available=when.isoformat(), absolute_error=loss,
                                 effects=effects(loss), calibration_n=len(past), intervals80=intervals)
             truths[name] = (when, loss)
-        if len(truths)==2 and (truths["first"][0] > truths["final"][0] or
-                               clock(row["first"]["published"]) > clock(row["final"]["published"])):
+        if len(truths) == 2 and (truths["first"][0] > truths["final"][0] or
+                                 clock(row["first"]["published"]) > clock(row["final"]["published"])):
             raise ValueError("final before first")
         previous.append((origin, target, truths))
         output.append(dict(origin=row["origin"], target=row["target"], scores=report))
@@ -119,9 +120,11 @@ def synthetic():
                           for kind in ("x","y")]
         target = f"2025-01-{d+1:02}"
         origin = release(d)["observed"]
-        forecasts = [dict(cell=c, origin=origin, target=target, input_id=inputs[c[0]]["id"], label_id=labels[c[1]]["id"], point=v)
-                     for c,v in zip(CELLS,(10,11,13,16))]
-        rows.append(dict(series="synthetic", model="control", origin=origin, target=target,
+        key = dict(series="synthetic", unit="count", model="control", horizon="1 day",
+                   origin=origin, target=target)
+        forecasts = [dict(**key, cell=c, input_id=inputs[c[0]]["id"], label_id=labels[c[1]]["id"], point=v)
+                     for c, v in zip(CELLS, (10, 11, 13, 16))]
+        rows.append(dict(**key,
                          inputs=inputs, labels=labels, forecasts=forecasts,
                          first=release(d+2,value=10), final=release(d+3,value=16)))
     return rows
