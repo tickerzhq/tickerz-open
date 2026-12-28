@@ -278,6 +278,24 @@
      }
     }
    ]
+  },
+  {
+   "name": "foreign_anchor",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-27",
+      "digest_sha256": "5021c4deca6406a6e5f40bc0e0ba88f14ba09876eeb9c0a760456046c4fe0dd7",
+      "canonical_json": "{}",
+      "ots_proof_base64": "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",
+      "bitcoin_height": 981835
+     }
+    }
+   ]
   }
  ],
  "answers": {
@@ -519,6 +537,23 @@
     "seal_digest": "pass",
     "bitcoin_stamp": "skip",
     "first_recorded": "fail",
+    "vintage": "pass"
+   }
+  },
+  "foreign_anchor": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "leaf_in_root": "pass",
+    "signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "recount": "pass",
+    "run_root": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "bitcoin_stamp": "skip",
+    "foreign_anchor": "fail",
     "vintage": "pass"
    }
   }

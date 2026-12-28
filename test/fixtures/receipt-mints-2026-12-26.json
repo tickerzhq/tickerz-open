@@ -274,6 +274,22 @@
      "value": "2b9G1S2HgG6JqPXaWHZSLUTVXePgy6XLT7x6wgV8vMMNZTf4TrpMifrKYUKpzfCB7ikEU3GmjTHbAZZstqjBrfjk"
     }
    ]
+  },
+  {
+   "name": "foreign_anchor",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "factory_close"
+     ],
+     "value": {
+      "digest_sha256": "da3feae13138f7715f26887e8864372bbc1b84608908b91d802ad0cdc9e0a499",
+      "opentimestamps": "AE9wZW5UaW1lc3RhbXBzAABQcm9vZgC/ieLohOiSlAEI2j/q4TE493FfJoh+iGQ3K7wbhGCJCLkdgCrQzcngpJkABYiWDXPXGQEDkNg3",
+      "bitcoin_height": 912400
+     }
+    }
+   ]
   }
  ],
  "answers": {
@@ -534,6 +550,29 @@
     "first_recorded": "pass",
     "revisions": "pass",
     "bitcoin_stamp": "skip",
+    "first_published": "skip",
+    "vintage": "pass"
+   }
+  },
+  "foreign_anchor": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "skip",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "seal_entry": "pass",
+    "first_recorded": "pass",
+    "revisions": "pass",
+    "bitcoin_stamp": "skip",
+    "foreign_anchor": "fail",
     "first_published": "skip",
     "vintage": "pass"
    }

@@ -200,18 +200,18 @@ A receipt is one JSON document that holds a number, its signatures and its times
 npm run receipt -- MINTS 2026-12-26            # an index number
 npm run receipt -- MINTS 2026-12-26 --full     # and count it again from its source
 npm run receipt -- MINTS --forecast            # the forecast of the next number
-npm run receipt -- --series EPR 2026-12-26     # a dataset's daily count, by symbol or dataset id
+npm run receipt -- --series EPR 2026-12-26     # a dataset's count in the close signed that day
 npm run receipt -- receipt.json                # a file someone gave you, no network
 ```
 
-`--full` also reads the published rule and the Bitcoin block, and counts an index number again from its source ($MINTS takes a few minutes). `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
+`--series` takes a symbol or a dataset id. A close holds each dataset's newest complete day, which can be before the day it was signed. `--full` also reads the Bitcoin block and, for most indexes, counts the number again from its source ($MINTS takes a few minutes). On a file it also reads the published rule. `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
 
-Each check prints PASS, FAIL or SKIP with its reason. The exit code is 0 when no check failed, 1 when the receipt is refused, 2 when there was no such receipt or a check you asked for could not finish, and 3 when nothing was refused but the source now gives another number. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
+Each check prints PASS, FAIL or SKIP with its reason. Exit code 0: no check failed. 1: refused. 2: no such receipt, or a check you asked for could not finish. 3: nothing refused, but the source now gives another number. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
 
-What a PASS shows, for every kind:
+What a PASS shows:
 
 - **`signature`, `fields_match`, `sources_match`:** Tickerz signed this number, its period and its rule hash, and the receipt adds no source Tickerz did not sign. For a forecast it signed the median and the range, and not the unit.
-- **`rule_text`:** the rule printed beside it is the one that was signed.
+- **`rule_text`, when the receipt is fetched or with `--full`:** the rule printed beside it is the one that was signed.
 - **`bitcoin_stamp`, with `--bitcoin` or `--full`:** the seal or close that holds the number existed by the time of that Bitcoin block. Without it, a changed timestamp proof can pass. A forecast has no timestamp.
 
 For an index number:

@@ -245,6 +245,8 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
       if (r.vintage.first_published) add("first_published", "fail", "only a print has a number as first published");
       test("vintage", r.vintage.status === (r.kind === "forecast" ? "forecast" : "counted") && r.vintage.corrects === null && r.vintage.finalizes === null, `status ${r.vintage.status}`, "the status is not one this kind of receipt has");
     }
+    // An anchor of another kind dates nothing here, so it would be a part nobody signed.
+    if ((r.anchors.seal && r.kind !== "print") || (r.anchors.factory_close && r.kind !== "factory_count")) add("foreign_anchor", "fail", "the receipt carries a timestamp that does not hold this kind of number");
     if (opts.ruleHash) test("rule_hash", opts.ruleHash === r.rule.hash, "the rule hash is the one you gave", "the rule hash is not the one you gave");
     else add("rule_hash", "skip", "no rule hash was given to compare");
   }
@@ -294,7 +296,7 @@ function checkFactory(r: FactoryReceipt, opts: ReceiptOptions, add: Add, test: T
   test("fields_match", same, "the count, day and rule are the signed ones", "a field is not what the signed close says");
   test("recount", isText(leaf.recount) && r.source.recount === leaf.recount, "the query to count it again is the signed one", "the query to count it again is not the signed one");
   const run = isObj(doc.run) && typeof doc.run.root === "string" ? doc.run.root : null;
-  if (run === null) add("run_root", "skip", "the close names no crawl run");
+  if (run === null && r.source.run_root === null) add("run_root", "skip", "the close names no crawl run");
   else test("run_root", r.source.run_root === run, "the crawl run is the signed one", "the crawl run is not the signed one");
   const stamp = r.anchors.factory_close;
   if (!stamp) add("anchor", "skip", "no timestamp of the close on this receipt");

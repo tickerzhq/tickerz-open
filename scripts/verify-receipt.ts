@@ -3,10 +3,10 @@
  *
  *   npm run receipt -- MINTS 2026-12-26      an index's number: fetch its receipt and check it (no period: the newest)
  *   npm run receipt -- MINTS --forecast      the forecast of the index's next number
- *   npm run receipt -- --series EPR [day]    a found dataset's daily count, by symbol or dataset id
+ *   npm run receipt -- --series EPR [day]    a found dataset's count in the close signed that day, by symbol or dataset id
  *   npm run receipt -- receipt.json          a receipt someone gave you, with no network ("-" reads stdin)
  *
- *   --full        also read the published rule and the Bitcoin block, and count the period again from its source
+ *   --full        also read the published rule and the Bitcoin block, and count most index numbers again
  *   --bitcoin     only the Bitcoin block of those, from blockstream.info
  *   --rule HASH   hold the receipt to the rule hash you expect
  *   --save FILE   write the receipt to a file, to check later or pass on
@@ -19,7 +19,7 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { confirmReceipt, COSIGNER, KINDS, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, verifyReceipt, type Check, type Receipt } from "../src/receipt";
+import { confirmReceipt, COSIGNER, KINDS, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, verifyReceipt, type Check, type FactoryReceipt, type Receipt } from "../src/receipt";
 import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, readPrint, recountNow } from "../src/receiptOnline";
 import { isCalendarDay } from "../src/seal";
 
@@ -38,6 +38,15 @@ function plain(text: string): string {
 const line = (c: Check) => console.log(`${c.status.toUpperCase()}  ${c.id.padEnd(15)} ${plain(c.detail)}`);
 const show = (scaled: string, decimals: number, least = decimals) =>
   (Number(scaled) / 10 ** decimals).toLocaleString("en-US", { minimumFractionDigits: least, maximumFractionDigits: decimals });
+
+/** The day a factory close was signed for, from the signed text itself. */
+function closeDay(r: FactoryReceipt): string {
+  try {
+    return String((JSON.parse(r.proof.factory.canonical) as { day?: unknown }).day);
+  } catch {
+    return "an unreadable day";
+  }
+}
 
 async function main() {
   const { values, positionals } = parseArgs({
@@ -66,8 +75,8 @@ async function main() {
   const r = shapeProblem(receipt) ? null : (receipt as Receipt);
   if (r) {
     const { subject: s, value: v, vintage } = r;
-    // A genuine receipt for something else is not an answer to what was asked. A close signs a series' newest whole day, which can be before the close's.
-    const other = series !== undefined ? r.kind !== "factory_count" || ![r.proof.factory.leaf.id, r.proof.factory.leaf.code].includes(series)
+    // A genuine receipt for something else is not an answer to what was asked. The day asked for a series is its close's.
+    const other = series !== undefined ? r.kind !== "factory_count" || ![r.proof.factory.leaf.id, r.proof.factory.leaf.code].includes(series) || (!!period && closeDay(r) !== period)
       : !isFile && (r.kind !== (forecast ? "forecast" : "print") || s.ticker !== ticker || (!!period && s.period !== period));
     if (other) {
       console.log(plain(`REFUSED: asked for ${series ?? `$${ticker}`}${period ? ` ${period}` : ""}, got ${r.kind} $${s.ticker} ${s.period}`));
@@ -75,7 +84,8 @@ async function main() {
     }
     const range = r.kind === "forecast" ? r.proof.virgil.receipt.output : null;
     const number = range ? `${show(v.scaled, v.decimals, 0)} ${v.unit}, 8 in 10 between ${show(String(range.p10), v.decimals, 0)} and ${show(String(range.p90), v.decimals, 0)}` : `${show(v.scaled, v.decimals)} ${v.unit}`;
-    console.log(`${plain(`The receipt says: $${s.ticker} ${s.period}, ${vintage.status}: ${number}`)}\n`);
+    const signed = r.kind === "factory_count" ? `, in the close of ${closeDay(r)}` : "";
+    console.log(`${plain(`The receipt says: $${s.ticker} ${s.period}, ${vintage.status}: ${number}${signed}`)}\n`);
   }
 
   const seal = r?.anchors.seal;
@@ -114,7 +124,7 @@ async function main() {
     process.exit(3);
   }
   // A forecast is in no seal, so it has no block to wait for.
-  if (block && !verdict.anchored && r?.kind !== "forecast") stop("The receipt was not tied to a Bitcoin block: see the seal and bitcoin_stamp lines above.");
+  if (block && !verdict.anchored && r?.kind !== "forecast") stop("The receipt was not tied to a Bitcoin block: see the lines above.");
   if (more.some((c) => c.status === "skip") && values.full) stop("Not everything --full asks for could be checked: see the last lines above.");
 }
 

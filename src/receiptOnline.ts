@@ -118,5 +118,6 @@ export async function recountNow(r: PrintReceipt, solanaRpc = process.env.SOLANA
   const c = await recount(r.proof.envelope.report, { solanaRpc }).catch((e: unknown) => ({ value: null, how: "", error: reason(e) }));
   if (c.value === null) return { check: skipped(id, `the source gave no count now (${c.error ?? "no answer"})`), differs: false };
   if (c.value === r.value.scaled) return { check: answer(id, true, `the same number from ${c.how}`, ""), differs: false };
-  return { check: skipped(id, `the source now gives ${Number(c.value) / 10 ** r.value.decimals}, not this number: it may have been revised since (${c.how})`), differs: true };
+  const now = (Number(c.value) / 10 ** r.value.decimals).toLocaleString("en-US", { maximumFractionDigits: r.value.decimals });
+  return { check: skipped(id, `the source now gives ${now} ${r.value.unit}: it may have been revised since (${c.how})`), differs: true };
 }

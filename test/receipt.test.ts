@@ -6,13 +6,16 @@
  * Plain asserts, no network: the Bitcoin explorer is a stand-in that answers with block 981835 as read on Dec 28 2026.
  * Run: node --import tsx test/receipt.test.ts
  */
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { createHash } from "node:crypto";
+import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { signingMessage } from "../oracle/src/lib/oracle/report";
+import { base58Encode } from "../oracle/src/lib/solanaTx";
 import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, recountNow } from "../src/receiptOnline";
 import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, verifyReceipt, type FactoryReceipt, type ForecastReceipt, type PrintReceipt, type Verdict } from "../src/receipt";
 
@@ -89,8 +92,8 @@ const explorer = (root = "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c7
 };
 
 async function main() {
-  await check("the receipt is accepted, its 11 altered copies are refused, and every check answers as Tickerz's verifier does", () => {
-    assert.equal(altered.size, 11);
+  await check("the receipt is accepted, its 12 altered copies are refused, and every check answers as Tickerz's verifier does", () => {
+    assert.equal(altered.size, 12);
     assert.deepEqual(answer(verifyReceipt(genuine)), file.answers.genuine);
     assert.equal(file.answers.genuine.ok, true);
     for (const [name, r] of altered) {
@@ -108,7 +111,7 @@ async function main() {
   });
 
   await check("a forecast and a factory count are held to the same answers, their altered copies refused, and so is every value changed one at a time but the ones named", () => {
-    for (const [f, count, open] of [[forecast, 10, ["value.unit"]], [factory, 14, []]] as const) {
+    for (const [f, count, open] of [[forecast, 11, ["value.unit"]], [factory, 15, []]] as const) {
       const opts = { closeKey: f.close_key };
       assert.equal(f.altered.length, count);
       assert.deepEqual(answer(verifyReceipt(f.receipt, opts)), f.answers.genuine);
@@ -122,6 +125,27 @@ async function main() {
       assert.deepEqual(missed, open);
     }
     assert.equal(verifyReceipt(factory.receipt).ok, false, "a close signed by any key but Tickerz's is refused");
+  });
+
+  await check("a forecast or a close signed by another key is refused, whatever key it names", () => {
+    const { virgil } = forecast.receipt.proof;
+    const at = (set: Record<string, unknown>) => status(verifyReceipt(changed(forecast.receipt, Object.entries(set).map(([k, value]) => ({ path: ["proof", "virgil", k], value })))), "signature");
+    const message = signingMessage(virgil.hash, "tickerz-virgil-receipt-v1:");
+    const ed = generateKeyPairSync("ed25519");
+    const signature = base58Encode(sign(null, message, ed.privateKey));
+    const by = base58Encode(ed.publicKey.export({ format: "der", type: "spki" }).subarray(-32));
+    assert.equal(at({}), "pass");
+    assert.equal(at({ signature: { by, signature } }), "fail", "a good signature by another key");
+    assert.equal(at({ signature: { by: virgil.signature.by, signature } }), "fail");
+    // The publisher's own signature, with a good post-quantum signature by another key beside it.
+    const pq = ml_dsa65.keygen(new Uint8Array(32).fill(7));
+    const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+    assert.equal(at({ signature_pq: { ...virgil.signature_pq, public_key: b64(pq.publicKey), signature: b64(ml_dsa65.sign(message, pq.secretKey)) } }), "fail");
+    // A close by another key that writes the pinned key's fingerprint beside it.
+    const f = factory.receipt.proof.factory;
+    const text = Buffer.from(f.canonical, "utf8");
+    const forged = { ...f.pq, public_key: b64(pq.publicKey), signature: b64(ml_dsa65.sign(text, pq.secretKey, { context: Buffer.from("tickerz-factory-close-v1") })) };
+    assert.equal(status(verifyReceipt(changed(factory.receipt, [{ path: ["proof", "factory", "pq"], value: forged }]), { closeKey: factory.close_key }), "signature"), "fail");
   });
 
   await check("a receipt read from tickerz.com is built as the format says", async () => {
@@ -178,6 +202,12 @@ async function main() {
     assert.deepEqual([bad.ok, bad.anchored, status(bad, "bitcoin_stamp")], [false, false, "fail"]);
     const other = await confirmReceipt(genuine, {}, { fetch: explorer("ab".repeat(32)) });
     assert.deepEqual([other.ok, other.anchored], [false, false]);
+    // A count is tied to the block only when it is in the close the block holds.
+    const root = Buffer.from(factory.receipt.anchors.factory_close!.digest_sha256, "hex").reverse().toString("hex");
+    const block: typeof fetch = async (url) => String(url).endsWith("/block-height/912400") ? new Response("ab".repeat(32)) : Response.json({ id: "ab".repeat(32), height: 912400, merkle_root: root, timestamp: 1 });
+    const count = (r: FactoryReceipt) => confirmReceipt(r, { closeKey: factory.close_key }, { fetch: block });
+    assert.equal((await count(factory.receipt)).anchored, true);
+    assert.equal((await count(changed(factory.receipt, [{ path: ["proof", "factory", "proof"], value: [] }]))).anchored, false);
     // An altered number is refused however good its timestamp is.
     const value = await confirmReceipt(altered.get("value"), {}, ots);
     assert.deepEqual([value.ok, value.anchored, status(value, "bitcoin_stamp")], [false, false, "pass"]);
@@ -192,6 +222,7 @@ async function main() {
     const days = mirrorProofDays("MINTS", "2026-12-27")!;
     assert.equal(days.get("2026-12-26"), "2026-12-27");
     assert.equal(status(verifyReceipt(genuine, { proofDays: days }), "first_published"), "pass");
+    assert.equal(verifyReceipt(genuine, { proofDays: new Map([["2026-12-25", "2026-12-26"], ["2026-12-26", "2026-12-28"]]) }).ok, false, "first in a later seal than the one claimed");
     // The same claim for a period another seal already held, and for one that came after a later period.
     assert.equal(verifyReceipt(genuine, { proofDays: new Map([...days, ["2026-12-26", "2026-12-26"]]) }).ok, false);
     assert.equal(verifyReceipt(genuine, { proofDays: new Map([...days, ["2026-12-27", "2026-12-26"]]) }).ok, false);
@@ -355,6 +386,50 @@ async function main() {
       // --bitcoin on a receipt with no seal: nothing refused, nothing confirmed.
       const bare = change({ path: ["anchors", "seal"], value: null }, { path: ["vintage", "first_recorded"], value: null }, { path: ["vintage", "first_published"], value: null });
       assert.deepEqual([run(bare).code, run(bare, "--bitcoin").code], [0, 2]);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
+  await check("npm run receipt over the network: it answers only what was asked, and refuses on the rule as on the receipt", () => {
+    const dir = mkdtempSync(path.join(tmpdir(), "receipt-api-"));
+    const rule = read("test/fixtures/rule-mints-v1.json");
+    const run = (routes: Record<string, unknown>, ...args: string[]) => {
+      const api = path.join(dir, "api.json");
+      writeFileSync(api, JSON.stringify(routes));
+      const r = spawnSync(process.execPath, ["--import", "tsx", "--import", "./test/fixtures/fake-receipt-api.ts", "scripts/verify-receipt.ts", ...args], { cwd: ROOT, encoding: "utf8", env: { ...process.env, FAKE_RECEIPT_API: api } });
+      return { code: r.status, out: r.stdout + r.stderr };
+    };
+    const served = (receipt: unknown, current = rule) => ({ "/api/indices/mints/receipt": { receipt }, "/api/indices/mints/rule": { current } });
+    try {
+      const good = run(served(genuine), "MINTS", "2026-12-26");
+      assert.equal(good.code, 0, good.out);
+      assert.match(good.out, /PASS +rule_text +the signed rule: New coins created/);
+      const ruled = run(served(genuine, { ...rule, counts: "Anything." }), "MINTS", "2026-12-26");
+      assert.deepEqual([ruled.code, /REFUSED: rule_text/.test(ruled.out)], [1, true]);
+      const bad = run(served(altered.get("value")), "MINTS", "2026-12-26");
+      assert.deepEqual([bad.code, /rule_text/.test(bad.out)], [1, false], "nothing more is read for a refused receipt");
+      // A genuine receipt for another day, index or kind than the one asked for.
+      assert.match(run(served(genuine), "MINTS", "2026-12-25").out, /REFUSED: asked for \$MINTS 2026-12-25, got print \$MINTS 2026-12-26/);
+      assert.equal(run({ "/api/indices/jobs/receipt": { receipt: genuine } }, "JOBS").code, 1);
+      assert.equal(run(served(forecast.receipt), "MINTS").code, 1);
+      const virgil = { "/api/virgil/receipt/": forecast.receipt.proof.virgil, "/api/indices/mints/rule": { current: rule } };
+      assert.equal(run(virgil, "MINTS", "--forecast").code, 0);
+      assert.equal(run(virgil, "JOBS", "--forecast").code, 1);
+      const { factory: f } = factory.receipt.proof;
+      const close = { "/api/crawler/close": { ...f, run: { root: factory.receipt.source.run_root }, ...factory.receipt.anchors.factory_close } };
+      assert.match(run(close, "--series", "T3", "2026-12-10").out, /REFUSED: asked for T3 2026-12-10/, "another day's close");
+      assert.match(run(close, "--series", "T4").out, /REFUSED: asked for T4/);
+      assert.match(run(close, "--series", "T3", "2026-12-09").out, /in the close of 2026-12-09[^]*REFUSED: signature/, "the right close, by a test key");
+      // --full: the block and the recount. A source that cannot be read is 2, and one that gives another number is 3.
+      const id = "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b";
+      const blocks = { "/api/block-height/981835": id, "/api/block/": { id, height: 981835, merkle_root: "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1", timestamp: 1798375698 } };
+      const none = run({ ...served(genuine), ...blocks }, "MINTS", "2026-12-26", "--full");
+      assert.deepEqual([none.code, /PASS +bitcoin_stamp/.test(none.out), /SKIP +recount_now/.test(none.out)], [2, true, true], none.out);
+      const jobs = read("pi-roam/test/jobs-receipt.json");
+      const bls = { status: "REQUEST_SUCCEEDED", Results: { series: [{ seriesID: "CES0000000001", data: [{ year: "2026", period: "M11", value: "159012" }, { year: "2026", period: "M10", value: "159000" }] }] } };
+      const differs = run({ "/api/indices/jobs/receipt": jobs, "/publicAPI/": bls }, "JOBS", "--full");
+      assert.deepEqual([differs.code, /the source now gives 12,000 jobs/.test(differs.out)], [3, true], differs.out);
     } finally {
       rmSync(dir, { recursive: true });
     }
