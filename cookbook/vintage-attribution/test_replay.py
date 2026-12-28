@@ -32,6 +32,29 @@ class Controls(unittest.TestCase):
                 with self.assertRaisesRegex(error,reason):
                     replay(rows,END)
 
+    def test_publication_order_is_independent_of_collection(self):
+        rows = synthetic()
+        pair = rows[0]["inputs"]
+        pair["F"]["observed"] = pair["R"]["observed"]
+        rows[0]["first"]["observed"] = rows[2]["origin"]
+        scores = replay(rows, END)[1]["scores"]
+        self.assertEqual(scores["first"]["calibration_n"], 0)
+        self.assertEqual(scores["final"]["calibration_n"], 1)
+        pair["F"]["observed"] = rows[0]["origin"]
+        replay(rows, END)
+        pair["F"]["observed"] = rows[1]["origin"]
+        with self.assertRaisesRegex(ValueError, "future"):
+            replay(rows, END)
+
+    def test_late_value_is_never_read(self):
+        rows = synthetic()
+        rows[-1]["final"]["value"] = float("nan")
+        scores = replay(rows, "2025-01-21T12:00:00Z")[-1]["scores"]
+        self.assertEqual(scores["first"]["value"], 10)
+        self.assertEqual(scores["final"], {"unavailable": "after scoring cutoff"})
+        with self.assertRaisesRegex(ValueError, "invalid value"):
+            replay(rows, END)
+
     def test_delayed_truth(self):
         rows = synthetic()
         rows[0]["final"]["observed"] = "2025-01-19T12:00:01Z"

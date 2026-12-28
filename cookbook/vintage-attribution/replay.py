@@ -29,9 +29,11 @@ def ready(record):
 
 def check_pair(pair, origin):
     first, revision = pair["F"], pair["R"]
-    if ready(first) >= ready(revision) or clock(first["published"]) >= clock(revision["published"]):
+    # One poll may collect both releases or retrieve the older one last.
+    available = max(ready(first), ready(revision))
+    if clock(first["published"]) >= clock(revision["published"]):
         raise ValueError("unordered releases")
-    if ready(revision) > origin:
+    if available > origin:
         raise ValueError("future vintage")
     if first["id"] == revision["id"] or not first["id"] or not revision["id"]:
         raise ValueError("invalid vintage ids")
@@ -83,11 +85,11 @@ def replay(rows, as_of):
             except Unavailable as exc:
                 report[name] = {"unavailable": str(exc)}
                 continue
-            if not isfinite(truth["value"]):
-                raise ValueError("invalid value")
             if when > end:
                 report[name] = {"unavailable": "after scoring cutoff"}
                 continue
+            if not isfinite(truth["value"]):
+                raise ValueError("invalid value")
             loss = {c: abs(truth["value"]-predictions[c]) for c in CELLS}
             past = [errors[name] for _, _, errors in previous if name in errors and errors[name][0] <= origin]
             intervals = {}
@@ -100,8 +102,7 @@ def replay(rows, as_of):
             report[name] = dict(value=truth["value"], available=when.isoformat(), absolute_error=loss,
                                 effects=effects(loss), calibration_n=len(past), intervals80=intervals)
             truths[name] = (when, loss)
-        if len(truths) == 2 and (truths["first"][0] > truths["final"][0] or
-                                 clock(row["first"]["published"]) > clock(row["final"]["published"])):
+        if len(truths) == 2 and clock(row["first"]["published"]) > clock(row["final"]["published"]):
             raise ValueError("final before first")
         previous.append((origin, target, truths))
         output.append(dict(origin=row["origin"], target=row["target"], scores=report))
