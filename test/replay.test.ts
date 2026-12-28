@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { replay, type History } from "../src/replay";
+import { comparisonOf, replay, type History } from "../src/replay";
 import type { ReportEnvelope } from "../oracle/src/lib/oracle/report";
 const read = (path: string) => JSON.parse(readFileSync(new URL(path, import.meta.url), "utf8")) as ReportEnvelope;
 const q = read("../cre/tickerz-recount/fixtures/report-bigquake-2026-11-01.json");
@@ -28,4 +28,6 @@ assert.throws(() => replay({ ...data, scope: { ...scope, as_of: "2000-01-01" } }
 assert.throws(() => replay({ scope: { ...scope, rules: { JOBS: final.report.rule.hash },
   as_of: final.report.published_at, history_at: final.report.published_at }, history: [["JOBS", final.report.period, 0, null, null]], reports: [final] }), /Invalid final link/);
 assert.throws(() => replay({ ...data, scope: { ...scope, flags: { [q.hash]: "verified_final" } } }), /Unknown review status/);
-console.log("16 passed");
+assert.deepEqual(comparisonOf(true, true, true, true), { comparison: "different_value", exception: "correction" });
+assert.deepEqual(comparisonOf(false, true, true, true), { comparison: "no_provisional", exception: "correction" });
+console.log("18 passed");

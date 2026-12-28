@@ -16,6 +16,13 @@ export function snapshot(directory: string) {
     reports: lines<ReportEnvelope>("reports.jsonl") };
 }
 
+/** A correction is signed evidence but cannot stand in for a missing provisional. */
+export function comparisonOf(hasOriginal: boolean, hasCorrection: boolean, hasProof: boolean, mismatch: boolean) {
+  const comparison = !hasOriginal ? hasCorrection ? "no_provisional" : "no_signed_report" :
+    !hasProof ? "no_first_print" : mismatch ? "different_value" : "match";
+  return { comparison, exception: hasCorrection ? "correction" : comparison === "match" ? null : comparison };
+}
+
 /** One row per observed period. Check all signatures, including any earlier report for the same period.
  * A matching value is a different question from whether the report could settle a market. */
 export function replay({ scope, history, reports }: ReturnType<typeof snapshot>) {
@@ -51,11 +58,10 @@ export function replay({ scope, history, reports }: ReturnType<typeof snapshot>)
         Date.parse(f.report.published_at) - Date.parse(p.report.published_at) < 86400000) throw Error("Invalid final link " + key);
     }
     const mismatch = first !== null && all.some(e => e.report.value !== scaled(first, e.report.decimals));
-    const comparison = !original ? "no_signed_report" : first === null || !proofDay ? "no_first_print" :
-      mismatch ? "different_value" : "match";
+    const { comparison, exception } = comparisonOf(Boolean(original), all.some(e => e.report.status === "corrected"),
+      first !== null && Boolean(proofDay), mismatch);
     const flag = all.map(e => scope.flags[e.hash]).find(Boolean);
-    const reason = comparison !== "match" ? comparison : all.some(e => e.report.status === "corrected") ? "correction" :
-      flag ?? (!final ? all.every(e => e.report.agreement === "record") ? "record_only" : "no_signed_final" :
+    const reason = exception ?? flag ?? (!final ? all.every(e => e.report.agreement === "record") ? "record_only" : "no_signed_final" :
         finals.length !== 1 ? "multiple_finals" :
         final.report.rule.hash !== scope.rules[ticker] ? "earlier_rule" :
         !final.report.settleable || final.report.agreement === "record" ? "ineligible" : "verified_final");
