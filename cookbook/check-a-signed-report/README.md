@@ -26,3 +26,29 @@ What it checks:
 It does not count the period again. For that, `npm run recount -- LAYOFFS` reads the source itself. The same report over MCP: the `get_report` tool.
 
 Which tickers have signed reports: the oracle covers the ones listed under "The oracle" in https://tickerz.com/llms.txt; any other ticker answers 404 `no_report`.
+
+## Check a table or chart offline
+
+Pass one normalized observation on stdin and the saved response of
+`GET /api/indices/jobs/receipt?period=2026-11-01` as a file. This example reads no screen and makes no request.
+
+```sh
+echo '{"source":"CES0000000001","views":{"table":["JOBS","2026-11-01","jobs","-6000","first"]}}' |
+  node --import tsx cookbook/check-a-signed-report/context.ts pi-roam/test/jobs-receipt.json
+```
+
+Each view (table, chart or accessibility) gives the ticker, month start, unit, exact decimal text and vintage.
+Include every visible view. Use null for an unreadable view. Missing, unreadable or conflicting evidence cannot pass.
+The caller supplies the source field and maps the label to a ticker. Do not guess when the label is ambiguous.
+
+- JOBS means the monthly change in BLS series CES0000000001, in jobs. Convert thousands to jobs before comparing.
+- TARIFF means Treasury `mts_table_4.current_month_gross_rcpt_amt` for Customs Duties, in USD with two decimals.
+  Refunds and net receipts are different measures.
+
+Use `signed` for a final signed report. Only JOBS for October and November 2026 also supports `first`.
+Those two checks use the matching unrevised rows in the Nov 7 and Dec 5 local seals.
+The example checks the signed rule and source read against the requested field. It trusts the local mirror
+for those release dates. It does not prove a page's origin, check Bitcoin or verify the source response itself.
+
+The JSON line gives the signed value and report, rule and source snapshot hashes when compared.
+Repeat with the same files to check it. Exit 0 means match, 1 means mismatch or refusal, 2 means an input or evidence could not be read.

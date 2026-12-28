@@ -16,6 +16,8 @@ import { settleRows } from "../cookbook/which-tickers-can-list/which-can-list";
 import { canonicalJson as oracleCanonicalJson } from "../oracle/src/lib/oracle/canonicalCore";
 import { base58Encode } from "../oracle/src/lib/solanaTx";
 import { copyProblems } from "./skill-rules";
+import { compare } from "../cookbook/check-a-signed-report/context";
+import { count as payrollChanges } from "../oracle/src/data/typeshi/jobs.count";
 import { replay, vote } from "../cookbook/transfer-forecast/replay";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -172,6 +174,51 @@ check("agent-buys-receipts: picks USDC on Base only, keeps money exact, and catc
   const row = (canonical_json: string | null) => ({ symbol: "KAS", opened_at: "2026-09-07T13:00:00.000Z", proofs: [{ horizon: "open", digest_sha256: digest, canonical_json }] });
   assert.deepEqual(checkReceipts({ rows: [row(text), row(null)] }), { checked: 1, wrong: [], unreadable: 1 });
   assert.equal(checkReceipts({ rows: [row('{"a":2}')] }).wrong.length, 1);
+});
+
+check("context: a correct number without a field identity cannot pass", () => {
+  const body = JSON.parse(readFileSync(path.join(root, "pi-roam/test/jobs-receipt.json"), "utf8"));
+  const chart = ["JOBS", "2026-11-01", "jobs", "-6000", "first"];
+  assert.equal(compare({ views: { chart } }, body).reason, "input");
+  assert.equal(compare({ source: "CES0000000001", views: { chart: ["", ...chart.slice(1)] } }, body).reason, "ticker");
+});
+
+check("context: a printed positive change differs from the negative signed change", () => {
+  const body = JSON.parse(readFileSync(path.join(root, "pi-roam/test/jobs-receipt.json"), "utf8"));
+  const table = ["JOBS", "2026-11-01", "jobs", "6000", "first"];
+  const result = compare({ source: "CES0000000001", views: { table } }, body);
+  assert.equal(result.accepted, false);
+  assert.equal(result.reason, "mismatch");
+  assert.ok("value" in result);
+  assert.equal(result.value, "-6000");
+  assert.equal(result.hash, body.receipt.proof.envelope.hash);
+});
+
+check("context: compare a saved BLS response to the signed receipt and refuse ambiguous views", () => {
+  const body = JSON.parse(readFileSync(path.join(root, "pi-roam/test/jobs-receipt.json"), "utf8"));
+  const raw = readFileSync(path.join(root, "cre/tickerz-recount/fixtures/bls-ces-read-2026-12-13.json"), "utf8");
+  const period = "2026-11-01";
+  const jobs = payrollChanges(raw, { today: "2026-12-13" }).get(period);
+  assert.equal(jobs, -6000);
+  const table = ["JOBS", period, "jobs", String(jobs), "first"];
+  const input = { source: "CES0000000001", views: { table } };
+  const match = compare(input, body);
+  assert.ok(match.accepted);
+  assert.equal(match.hash, body.receipt.proof.envelope.hash);
+  assert.equal(match.snapshot, body.receipt.proof.envelope.report.sources[0].snapshot_sha256);
+  assert.equal(match.seal, body.receipt.anchors.seal.digest_sha256);
+  for (const [i, value] of ["UNKNOWN", "2026-10-01", "thousands", "6000", "revised"].entries()) {
+    const changed = table.slice();
+    changed[i] = value;
+    assert.equal(compare({ ...input, views: { table: changed } }, body).accepted, false);
+    assert.equal(compare({ ...input, views: { table, chart: changed } }, body).reason, "conflict");
+  }
+  assert.equal(compare({ ...input, source: "other" }, body).accepted, false);
+  assert.equal(compare({ ...input, views: { table, chart: null } }, body).accepted, false);
+  body.receipt.vintage.first_published.seal_digest_sha256 = "0".repeat(64);
+  assert.equal(compare(input, body).accepted, false);
+  body.receipt.proof.envelope.report.value = "6000";
+  assert.equal(compare(input, body).reason, "bad_signature");
 });
 
 console.log(`\n${passed} passed`);
