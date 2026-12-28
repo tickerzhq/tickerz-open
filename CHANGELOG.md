@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Eurostat series reader and comparison tools
+
+- `pairs/` reads the monthly tables and tests links across series. It uses average ranks for ties and checks complete rows before dropping duplicates.
+
 ### Claude plugin 0.6.7 drops its read-only wording
 
 - The README, the manifest and the skills no longer say the plugin only reads. They say that `name_a_number` writes: it sends a request, and Tickerz stores it.
