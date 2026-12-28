@@ -22,6 +22,9 @@ function stop(message: string): never {
   process.exit(2);
 }
 
+/** Text from a receipt without control characters, so it cannot redraw the screen or add a line. */
+const plain = (text: string) => text.replace(/[\p{Cc}\p{Cf}\u2028\u2029]/gu, "?");
+
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: { rule: { type: "string" }, bitcoin: { type: "boolean" } } });
   const [what, period] = positionals;
@@ -48,17 +51,17 @@ async function main() {
   if (read) {
     const { subject: s, value: v, vintage } = read;
     if (!isFile && (s.ticker !== ticker || (period && s.period !== period))) {
-      console.log(`REFUSED: asked for $${ticker}${period ? ` ${period}` : ""}, got $${s.ticker} ${s.period}`);
+      console.log(plain(`REFUSED: asked for $${ticker}${period ? ` ${period}` : ""}, got $${s.ticker} ${s.period}`));
       process.exit(1);
     }
     const number = (Number(v.scaled) / 10 ** v.decimals).toLocaleString("en-US", { minimumFractionDigits: v.decimals, maximumFractionDigits: v.decimals });
-    console.log(`The receipt says: $${s.ticker} ${s.period}, ${vintage.status}: ${number} ${v.unit}\n`);
+    console.log(`${plain(`The receipt says: $${s.ticker} ${s.period}, ${vintage.status}: ${number} ${v.unit}`)}\n`);
   }
   const seal = read?.anchors.seal;
   const proofDays = read && seal && isCalendarDay(seal.day) ? mirrorProofDays(read.subject.ticker, seal.day) : null;
   const opts = { cosigners: [COSIGNER], ruleHash: values.rule, proofDays, sealDigests: mirrorDigests() };
   const verdict = values.bitcoin ? await confirmReceipt(receipt, opts) : verifyReceipt(receipt, opts);
-  for (const c of verdict.checks) console.log(`${c.status.toUpperCase()}  ${c.id.padEnd(15)} ${c.detail}`);
+  for (const c of verdict.checks) console.log(`${c.status.toUpperCase()}  ${c.id.padEnd(15)} ${plain(c.detail)}`);
 
   if (!verdict.ok) {
     console.log(`\nREFUSED: ${verdict.checks.filter((c) => c.status === "fail").map((c) => c.id).join(", ")}`);

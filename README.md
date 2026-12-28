@@ -221,7 +221,7 @@ What an accepted receipt does not prove:
 - **That the rule hash is the published rule,** unless you pass `--rule`.
 - **That it still stands.** A later correction is a new receipt.
 - **That nothing was left out or added.** A receipt is accepted with a part taken out, such as its seal and the claims that rest on it, or a second signature. Fields the format does not name are not read.
-- **That a seal newer than your copy of this repo is real.** `seal_mirrored` is then a SKIP.
+- **That a seal newer than your copy of this repo is real.** `seal_mirrored` and `first_recorded` are then a SKIP.
 
 ## Verify a day's proof
 

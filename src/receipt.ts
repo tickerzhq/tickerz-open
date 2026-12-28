@@ -21,7 +21,7 @@ import { INDICES, STORE_TO_TICKER, TICKER_TO_STORE } from "../oracle/src/lib/ind
 import { scaled } from "../oracle/src/lib/oracle/canonical";
 import { COSIGN_PREFIX, reportHash, verifyEnvelope, verifySigned, type ReportEnvelope, type SourceRead } from "../oracle/src/lib/oracle/report";
 import { bitcoinBlockTime, parseOts, pendingCalendars, type OtsOptions, type Timestamp } from "../oracle/src/lib/ots";
-import { sha256Hex } from "./seal";
+import { isCalendarDay, sha256Hex } from "./seal";
 
 export const RECEIPT_SCHEMA = "tickerz-receipt/2";
 /** This repo's co-signing key (cosign.yml), also in https://tickerz.com/.well-known/tickerz-signer.json. */
@@ -223,9 +223,11 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
   const seal = r.anchors.seal;
   const fr = vin.first_recorded;
   let recorded = false;
+  let unmirrored = false;
   const testRecorded = (ok: boolean, no: string) => {
     recorded = ok;
-    test("first_recorded", ok, "the number first recorded is the one in this seal, never revised", no);
+    if (ok && unmirrored) add("first_recorded", "skip", "the number first recorded is the one in this seal, but nothing here shows Tickerz made the seal");
+    else test("first_recorded", ok, "the number first recorded is the one in this seal, never revised", no);
   };
   if (!seal) {
     add("anchor", "skip", "no daily seal on this receipt");
@@ -236,10 +238,12 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
     const text = rowsOf(seal.canonical_json);
     // A seal carries no signature, so its digest alone does not show Tickerz made it. The mirror does.
     if (opts.sealDigests) {
-      const mine = opts.sealDigests.get(String(text.day));
+      const day = typeof text.day === "string" && isCalendarDay(text.day) ? text.day : "";
       const newest = [...opts.sealDigests.keys()].at(-1) ?? "";
-      if (mine === undefined && String(text.day) > newest) add("seal_mirrored", "skip", "this copy of the repo has no seal that new, so nothing here shows Tickerz made it: pull the newest and check again");
-      else test("seal_mirrored", mine === seal.digest_sha256, "the seal is the one in daily-proofs/", "the seal is not the one in daily-proofs/ for its day");
+      // Only a day between the mirror's newest and today can be a real seal this copy does not hold yet.
+      unmirrored = seal.day === day && day > newest && day <= new Date().toISOString().slice(0, 10);
+      if (unmirrored) add("seal_mirrored", "skip", "this copy of the repo has no seal that new, so nothing here shows Tickerz made it: pull the newest and check again");
+      else test("seal_mirrored", seal.day === day && opts.sealDigests.get(day) === seal.digest_sha256, "the seal is the one in daily-proofs/", "the seal is not the one in daily-proofs/ for its day");
     }
     const row = text.rows.find((x) => sealedAs(x.ticker) === r.subject.ticker.toUpperCase() && x.period === r.subject.period);
     if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");

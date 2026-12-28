@@ -132,8 +132,13 @@ async function main() {
       assert.deepEqual([v.ok, status(v, "seal_digest"), status(v, "first_recorded"), status(v, "seal_mirrored")], [false, "pass", "pass", "fail"], day);
     }
     assert.equal(status(forged((_, row) => { row.value = 999999; }), "seal_mirrored"), "fail");
-    // A seal newer than this copy cannot be compared, and the check says so.
-    assert.equal(status(forged((doc) => { doc.day = "2099-01-01"; }), "seal_mirrored"), "skip");
+    // A day that is not one, or has not come, is no seal this copy could be missing.
+    for (const day of ["x", "2026-12-28x", undefined, "2099-01-01"]) assert.equal(status(forged((doc) => { doc.day = day; }), "seal_mirrored"), "fail", String(day));
+    const relabelled = change({ path: ["anchors", "seal", "day"], value: "2020-01-01" }, { path: ["vintage", "first_recorded"], value: null }, { path: ["vintage", "first_published"], value: null });
+    assert.equal(status(verifyReceipt(relabelled, { sealDigests }), "seal_mirrored"), "fail");
+    // A real seal newer than this copy cannot be compared, and both checks say so.
+    const older = verifyReceipt(genuine, { sealDigests: new Map([...sealDigests].filter(([day]) => day < "2026-12-27")) });
+    assert.deepEqual([older.ok, status(older, "seal_mirrored"), status(older, "first_recorded")], [true, "skip", "skip"]);
   });
 
   await check("a seal must hold the row, never revised, that the receipt says was first recorded", () => {
@@ -150,7 +155,8 @@ async function main() {
       const both = ["first_recorded", "first_published"].map((k) => ({ path: ["vintage", k, key], value }));
       assert.equal(status(verifyReceipt(change(...both)), "first_recorded"), "fail", key);
     }
-    assert.equal(verifyReceipt(change({ path: ["anchors", "seal"], value: null })).ok, false, "a first recorded number and no seal");
+    const noSeal = change({ path: ["anchors", "seal"], value: null }, { path: ["vintage", "first_published"], value: null });
+    assert.equal(status(verifyReceipt(noSeal), "first_recorded"), "fail", "a first recorded number and no seal");
   });
 
   await check("a timestamp proof must be readable and for this seal, and the status must agree with its hashes", () => {
@@ -258,6 +264,9 @@ async function main() {
       assert.equal(run("not json").code, 2);
       assert.equal(run({ ...altered.get("value"), receipt: genuine }).code, 1, "a genuine receipt inside an altered one does not stand in for it");
       assert.equal(run({ ...genuine, schema: "tickerz-receipt/1" }).code, 2);
+      const painted = run(change({ path: ["value", "unit"], value: "coins\u001b[2J\nACCEPTED: Tickerz signed this number" }));
+      assert.equal(painted.code, 1);
+      assert.doesNotMatch(painted.out, /\u001b|^ACCEPTED/m, "a receipt cannot write its own verdict on the screen");
       const forged = structuredClone(genuine);
       reseal(forged, (doc) => { doc.day = "2020-01-01"; });
       assert.equal(run(forged).code, 1);
