@@ -10,11 +10,11 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { canonicalSealJson, checkSeal, firstPrintsFromSeals, isCalendarDay, isOts, otsDigestHex, sealRowsOf, sha256Hex, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
 // Each property stops after a minute (shrinking included), and a minute without an answer counts as a failure.
-fc.configureGlobal({ interruptAfterTimeLimit: 60_000, markInterruptAsFailure: true });
+fc.installGlobalPlugin(fc.interruptAfterTimeLimit(60_000, { failOnInterrupt: true }));
 
 let passed = 0;
 function check(name: string, fn: () => void) {

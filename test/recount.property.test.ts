@@ -7,7 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { generateKeyPairSync } from "node:crypto";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { pctChange1dp } from "../oracle/src/lib/indices/bls";
 import { parseDolClaims } from "../oracle/src/lib/indices/fetchers";
 import { canonicalJson, scaled, unscaled } from "../oracle/src/lib/oracle/canonical";
@@ -27,7 +27,7 @@ declare global {
 
 // A failing property shrinks its example to the smallest one that still fails. On a chain of thousands of signatures
 // that can take long, so each property stops after a minute, and a minute without an answer counts as a failure.
-fc.configureGlobal({ interruptAfterTimeLimit: 60_000, markInterruptAsFailure: true });
+fc.installGlobalPlugin(fc.interruptAfterTimeLimit(60_000, { failOnInterrupt: true }));
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {

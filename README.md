@@ -342,15 +342,15 @@ Tickerz runs as a company of AI agents, shown at [tickerz.com/proof-of-work](htt
 
 ## Run the tests
 
-Tested on Node 22.23 (package.json asks for Node 20 or later).
+The property tests use fast-check 5 and need Node 22.12 or later. The runtime still supports Node 20.
 
 ```
 npm ci
-npm test            # 17 files, 173 checks, no network
+npm test            # all test files, no network
 npx tsc --noEmit    # strict type check of src, scripts and tests
 ```
 
-The tests run the $MINTS counter against a fake chain (UTC day edges, failed and untimed transactions, a read cut short and resumed, rate limits), the x402 extraction against hand-built receipts (routers, fee proxies, several payments in one transaction, payment channel deposits), the estimate against an hour Tickerz read in full (4,044 payments; the estimate's range holds it), and every check of the verifier against a real seal, plus the ways a changed seal must fail. Two files are property tests with fast-check, each property checked on a few hundred generated inputs: `test/recount.property.test.ts` covers the recount (canonical JSON, the signed report, base58, scaled values, and each source's reader on any answer the source could send) and `test/proof.property.test.ts` covers the seal check and `npm run verify`.
+The tests run the $MINTS counter against a fake chain (UTC day edges, failed and untimed transactions, a read cut short and resumed, rate limits), the x402 extraction against hand-built receipts (routers, fee proxies, several payments in one transaction, payment channel deposits), the estimate against an hour Tickerz read in full (4,044 payments; the estimate's range holds it), and every check of the verifier against a real seal, plus the ways a changed seal must fail. The property tests use fast-check to generate inputs for the recount, the Oracle source readers and the seal check. See `test/recount.property.test.ts`, `test/oracle.property.test.ts` and `test/proof.property.test.ts`.
 
 ## Uptime
 
