@@ -194,7 +194,7 @@ The counting code is extracted from Tickerz's production code with the counting 
 
 ## Check a receipt
 
-A receipt is one JSON document that holds a number with its unit, period, rule hash, source hashes, signatures and the daily seal that recorded it ([the format](https://tickerz.com/spec)). This command checks a print receipt, the kind an index number has, and refuses it if a part below was altered.
+A receipt is one JSON document that holds a number, its signatures and its daily seal ([the format](https://tickerz.com/spec)). This command checks a version 2 print receipt, the kind an index number has.
 
 ```
 npm run receipt -- MINTS 2026-12-26            # fetch it from tickerz.com and check it
@@ -203,27 +203,25 @@ npm run receipt -- receipt.json --bitcoin      # also read the Bitcoin block fro
 npm run receipt -- receipt.json --rule HASH    # also compare the rule hash with the one you expect
 ```
 
-Each check prints PASS, FAIL or SKIP with its reason. A check that could not run is a SKIP. The exit code is 0 when no check failed, 1 when the receipt is refused, and 2 when there was nothing to check or `--bitcoin` could not confirm the block.
+Each check prints PASS, FAIL or SKIP with its reason. The exit code is 0 when no check failed, 1 when the receipt is refused, and 2 when there was no such receipt to check or `--bitcoin` did not confirm it. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
 
-What an accepted receipt proves:
+What each PASS shows:
 
-- **Signature:** Tickerz's publisher key signed this number, unit, period, rule hash and version, status and list of source hashes. When the receipt carries a post-quantum signature or a co-signature, that one is valid too.
-- **Seal:** the seal on the receipt hashes to its digest. `seal_entry` says whether it holds this number, and `first_recorded` that this is the number Tickerz first recorded.
-- **First published:** when the receipt claims it, the seals in `daily-proofs/` show the period was recorded as it came out. This is a SKIP if your copy of the repo is older than the seal.
-- **Time, only with `--bitcoin`:** the seal existed by the time of that Bitcoin block.
+- **`signature`, `fields_match`, `sources_match`:** Tickerz's publisher key signed this number, unit, period, rule hash and version, status and list of source hashes. `pq_signature` is its second, post-quantum signature.
+- **`cosignatures`:** this repo's recount counted the number again and signed it.
+- **`seal_mirrored`, `seal_entry`:** the daily seal is the one in `daily-proofs/`, and it holds this number.
+- **`first_recorded`, `first_published`:** this is the number Tickerz first recorded, and the period was recorded as it came out.
+- **`source_tls`:** the TLS proof is the one this repo's notary workflow made, for this number. Few receipts have one.
+- **`bitcoin_stamp`, only with `--bitcoin`:** the seal existed by the time of that Bitcoin block. Without it, a changed timestamp proof can pass.
 
-What it does not prove:
+What an accepted receipt does not prove:
 
-- **That the number is right.** A signature shows who said it and a Bitcoin timestamp shows when. To count it again from the source, use `npm run recount`.
-- **What the source sent.** The receipt holds the hashes of the responses, not the responses. Only a receipt with a TLS proof shows this: that proof must be the one in `tls-proofs/`, made by this repo's notary workflow.
+- **That the number is right.** A signature shows who said it and a Bitcoin timestamp shows when. `npm run recount` counts some indexes again from the source.
+- **What the source sent,** unless `source_tls` passes. The receipt holds hashes of the responses, not the responses.
 - **That the rule hash is the published rule,** unless you pass `--rule`.
-- **That anyone recounted it,** unless `cosignatures` passes.
 - **That it still stands.** A later correction is a new receipt.
-- **That nothing was left out.** A receipt with its seal, a co-signature or the post-quantum signature removed is accepted, with a SKIP in that place.
-
-Without `--bitcoin`, a changed timestamp proof can pass, because only the block can refuse it.
-
-`test/receipt.test.ts` holds this checker to the answers of the verifier tickerz.com runs, on one real receipt and 8 altered copies. It also changes each of that receipt's 70 values, one at a time. All are refused offline except the timestamp proof, which `--bitcoin` refuses.
+- **That nothing was left out or added.** A receipt is accepted with a part taken out, such as its seal and the claims that rest on it, or a second signature. Fields the format does not name are not read.
+- **That a seal newer than your copy of this repo is real.** `seal_mirrored` is then a SKIP.
 
 ## Verify a day's proof
 
@@ -428,7 +426,7 @@ scripts/
 test/               Plain-assert tests, no network. Most are copied from Tickerz's own suite.
   *.property.test.ts   Property tests (fast-check) for the recount and the seal check.
   fixtures/seal-2026-10-03.json   The public proof for 2026-10-03, unchanged.
-  fixtures/receipt-mints-2026-12-26.json   A real receipt, 8 altered copies and the answer to each. Copied from Tickerz.
+  fixtures/receipt-mints-2026-12-26.json   A real receipt, 11 altered copies and the answer to each. Copied from Tickerz.
   fixtures/fake-proof-api.ts      A stand-in for the proof endpoint, so the test can run npm run verify offline.
 models/             forecast.py (Tickerz Forecast v1, writes forecasts/) and bandit.py (the decision model over experiments).
 skills/             Agent Skills (one SKILL.md each). The source of plugin/skills/: npx tsx scripts/sync-plugin-skills.ts copies them.

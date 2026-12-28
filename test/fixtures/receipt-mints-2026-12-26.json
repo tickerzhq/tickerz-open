@@ -127,7 +127,106 @@
       "value",
       "scaled"
      ],
-     "value": "65241"
+     "value": "99999"
+    }
+   ]
+  },
+  {
+   "name": "rule",
+   "set": [
+    {
+     "path": [
+      "rule",
+      "hash"
+     ],
+     "value": "0000000000000000000000000000000000000000000000000000000000000000"
+    }
+   ]
+  },
+  {
+   "name": "snapshot",
+   "set": [
+    {
+     "path": [
+      "source",
+      "reads",
+      0,
+      "snapshot_sha256"
+     ],
+     "value": "ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"
+    }
+   ]
+  },
+  {
+   "name": "first_recorded",
+   "set": [
+    {
+     "path": [
+      "vintage",
+      "first_recorded",
+      "value"
+     ],
+     "value": 1
+    },
+    {
+     "path": [
+      "vintage",
+      "first_published",
+      "value"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "revisions",
+   "set": [
+    {
+     "path": [
+      "vintage",
+      "revisions"
+     ],
+     "value": 5
+    }
+   ]
+  },
+  {
+   "name": "seal_row",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal",
+      "canonical_json"
+     ],
+     "value": "{\"kind\":\"index_seal\",\"day\":\"2026-12-27\",\"since\":\"2026-12-26T12:40:54.053Z\",\"rows\":[{\"ticker\":\"AIFIRED\",\"period\":\"2025-07-05\",\"value\":2,\"revisions\":0},{\"ticker\":\"AIFIRED\",\"period\":\"2025-07-12\",\"value\":1,\"revisions\":0},{\"ticker\":\"BARF\",\"period\":\"2024-10-01\",\"value\":273,\"revisions\":0},{\"ticker\":\"BARF\",\"period\":\"2024-11-01\",\"value\":286,\"revisions\":0},{\"ticker\":\"BARF\",\"period\":\"2024-12-01\",\"value\":370,\"revisions\":0},{\"ticker\":\"BARF\",\"period\":\"2025-01-01\",\"value\":270,\"revisions\":0},{\"ticker\":\"BARF\",\"period\":\"2025-02-01\",\"value\":256,\"revisions\":0},{\"ticker\":\"BARF\",\"period\":\"2025-03-01\",\"value\":270,\"revisions\":0},{\"ticker\":\"BARKING\",\"period\":\"2024-10-01\",\"value\":825,\"revisions\":0},{\"ticker\":\"BARKING\",\"period\":\"2024-11-01\",\"value\":687,\"revisions\":0},{\"ticker\":\"BARKING\",\"period\":\"2024-12-01\",\"value\":610,\"revisions\":0},{\"ticker\":\"BARKING\",\"period\":\"2025-01-01\",\"value\":673,\"revisions\":0},{\"ticker\":\"BARKING\",\"period\":\"2025-02-01\",\"value\":669,\"revisions\":0},{\"ticker\":\"BARKING\",\"period\":\"2025-03-01\",\"value\":789,\"revisions\":0},{\"ticker\":\"BIKELANE\",\"period\":\"2024-10-01\",\"value\":2341,\"revisions\":0},{\"ticker\":\"BIKELANE\",\"period\":\"2024-11-01\",\"value\":1582,\"revisions\":0},{\"ticker\":\"BIKELANE\",\"period\":\"2024-12-01\",\"value\":1347,\"revisions\":0},{\"ticker\":\"BIKELANE\",\"period\":\"2025-01-01\",\"value\":1517,\"revisions\":0},{\"ticker\":\"BIKELANE\",\"period\":\"2025-02-01\",\"value\":1155,\"revisions\":0},{\"ticker\":\"BIKELANE\",\"period\":\"2025-03-01\",\"value\":1766,\"revisions\":0},{\"ticker\":\"BOLT\",\"period\":\"2026-12-26\",\"value\":1721967,\"revisions\":0},{\"ticker\":\"BOTS\",\"period\":\"2026-12-25\",\"value\":338205,\"revisions\":0},{\"ticker\":\"BROKE\",\"period\":\"2026-10-17\",\"value\":5619,\"revisions\":30},{\"ticker\":\"BROKE\",\"period\":\"2026-11-07\",\"value\":5549,\"revisions\":20},{\"ticker\":\"BROKE\",\"period\":\"2026-11-28\",\"value\":4713,\"revisions\":6},{\"ticker\":\"BROKE\",\"period\":\"2026-12-05\",\"value\":5629,\"revisions\":0},{\"ticker\":\"DARKWEB\",\"period\":\"2026-12-24\",\"value\":493145,\"revisions\":0},{\"ticker\":\"DESAL\",\"period\":\"2025-04-01\",\"value\":4.79,\"revisions\":0},{\"ticker\":\"DESAL\",\"period\":\"2025-05-01\",\"value\":2.64,\"revisions\":0},{\"ticker\":\"DESAL\",\"period\":\"2025-06-01\",\"value\":5.92,\"revisions\":0},{\"ticker\":\"DESAL\",\"period\":\"2025-07-01\",\"value\":5.74,\"revisions\":0},{\"ticker\":\"DESAL\",\"period\":\"2025-08-01\",\"value\":5.82,\"revisions\":0},{\"ticker\":\"DESAL\",\"period\":\"2025-09-01\",\"value\":5.48,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2020-10-01\",\"value\":370,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2020-11-01\",\"value\":337,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2020-12-01\",\"value\":355,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-01-01\",\"value\":538,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-02-01\",\"value\":4316,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-03-01\",\"value\":4627,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-04-01\",\"value\":4629,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-05-01\",\"value\":4625,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-06-01\",\"value\":4626,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-07-01\",\"value\":4627,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-08-01\",\"value\":4623,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-09-01\",\"value\":4623,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-10-01\",\"value\":4623,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-11-01\",\"value\":4625,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2021-12-01\",\"value\":4620,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-01-01\",\"value\":5679,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-02-01\",\"value\":6180,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-03-01\",\"value\":6068,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-04-01\",\"value\":6053,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-05-01\",\"value\":6054,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-06-01\",\"value\":6053,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-07-01\",\"value\":6052,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-08-01\",\"value\":6052,\"revisions\":0},{\"ticker\":\"DIBS\",\"period\":\"2022-09-01\",\"value\":6052,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-01-01\",\"value\":131.5,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-02-01\",\"value\":133.4,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-03-01\",\"value\":134.1,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-04-01\",\"value\":134.8,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-05-01\",\"value\":138,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-06-01\",\"value\":143.1,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-07-01\",\"value\":147.2,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-08-01\",\"value\":145.1,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-09-01\",\"value\":146.2,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-10-01\",\"value\":146.2,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-11-01\",\"value\":147.3,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2021-12-01\",\"value\":146.3,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-01-01\",\"value\":146.5,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-02-01\",\"value\":146.9,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-03-01\",\"value\":146.6,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-04-01\",\"value\":147.1,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-05-01\",\"value\":149.2,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-06-01\",\"value\":152.2,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-07-01\",\"value\":153.5,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-08-01\",\"value\":157.9,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-09-01\",\"value\":152.6,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-10-01\",\"value\":150.8,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-11-01\",\"value\":151.1,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2022-12-01\",\"value\":150.1,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2023-01-01\",\"value\":149.7,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2023-02-01\",\"value\":149.7,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2023-03-01\",\"value\":148.5,\"revisions\":0},{\"ticker\":\"DKTECH\",\"period\":\"2023-04-01\",\"value\":148,\"revisions\":0},{\"ticker\":\"DRAGRACE\",\"period\":\"2024-10-01\",\"value\":132,\"revisions\":0},{\"ticker\":\"DRAGRACE\",\"period\":\"2024-11-01\",\"value\":82,\"revisions\":0},{\"ticker\":\"DRAGRACE\",\"period\":\"2024-12-01\",\"value\":76,\"revisions\":0},{\"ticker\":\"DRAGRACE\",\"period\":\"2025-01-01\",\"value\":62,\"revisions\":0},{\"ticker\":\"DRAGRACE\",\"period\":\"2025-02-01\",\"value\":67,\"revisions\":0},{\"ticker\":\"DRAGRACE\",\"period\":\"2025-03-01\",\"value\":106,\"revisions\":0},{\"ticker\":\"DRIVEWAY\",\"period\":\"2024-10-01\",\"value\":14635,\"revisions\":0},{\"ticker\":\"DRIVEWAY\",\"period\":\"2024-11-01\",\"value\":15239,\"revisions\":0},{\"ticker\":\"DRIVEWAY\",\"period\":\"2024-12-01\",\"value\":15256,\"revisions\":0},{\"ticker\":\"DRIVEWAY\",\"period\":\"2025-01-01\",\"value\":14661,\"revisions\":0},{\"ticker\":\"DRIVEWAY\",\"period\":\"2025-02-01\",\"value\":12516,\"revisions\":0},{\"ticker\":\"DRIVEWAY\",\"period\":\"2025-03-01\",\"value\":14150,\"revisions\":0},{\"ticker\":\"EO\",\"period\":\"2026-12-12\",\"value\":4,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2023-01-01\",\"value\":2337,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2023-02-01\",\"value\":2122,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2023-03-01\",\"value\":2516,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2023-04-01\",\"value\":2330,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2023-05-01\",\"value\":2418,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2023-09-01\",\"value\":2148,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2024-01-01\",\"value\":2594,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2024-02-01\",\"value\":2778,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2024-09-01\",\"value\":2514,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2024-12-01\",\"value\":3431,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2025-05-01\",\"value\":3980,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2025-07-01\",\"value\":3776,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2025-11-01\",\"value\":3020,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2026-04-01\",\"value\":5809,\"revisions\":0},{\"ticker\":\"FLAWS\",\"period\":\"2026-10-01\",\"value\":17042,\"revisions\":0},{\"ticker\":\"GOINGCONCERN\",\"period\":\"2025-09-13\",\"value\":32,\"revisions\":0},{\"ticker\":\"GOINGCONCERN\",\"period\":\"2025-09-20\",\"value\":23,\"revisions\":0},{\"ticker\":\"GOINGCONCERN\",\"period\":\"2025-09-27\",\"value\":19,\"revisions\":0},{\"ticker\":\"GRID\",\"period\":\"2026-12-19\",\"value\":12052,\"revisions\":7},{\"ticker\":\"GRID\",\"period\":\"2026-12-26\",\"value\":11659,\"revisions\":0},{\"ticker\":\"H100\",\"period\":\"2026-12-27\",\"value\":4.59,\"revisions\":0},{\"ticker\":\"HONK\",\"period\":\"2024-10-01\",\"value\":669,\"revisions\":0},{\"ticker\":\"HONK\",\"period\":\"2024-11-01\",\"value\":636,\"revisions\":0},{\"ticker\":\"HONK\",\"period\":\"2024-12-01\",\"value\":698,\"revisions\":0},{\"ticker\":\"HONK\",\"period\":\"2025-01-01\",\"value\":457,\"revisions\":0},{\"ticker\":\"HONK\",\"period\":\"2025-02-01\",\"value\":463,\"revisions\":0},{\"ticker\":\"HONK\",\"period\":\"2025-03-01\",\"value\":751,\"revisions\":0},{\"ticker\":\"HYDRANT\",\"period\":\"2024-10-01\",\"value\":11397,\"revisions\":0},{\"ticker\":\"HYDRANT\",\"period\":\"2024-11-01\",\"value\":10947,\"revisions\":0},{\"ticker\":\"HYDRANT\",\"period\":\"2024-12-01\",\"value\":10887,\"revisions\":0},{\"ticker\":\"HYDRANT\",\"period\":\"2025-01-01\",\"value\":11805,\"revisions\":0},{\"ticker\":\"HYDRANT\",\"period\":\"2025-02-01\",\"value\":14132,\"revisions\":0},{\"ticker\":\"HYDRANT\",\"period\":\"2025-03-01\",\"value\":17344,\"revisions\":0},{\"ticker\":\"JAM\",\"period\":\"2026-12-26\",\"value\":807.4,\"revisions\":0},{\"ticker\":\"JETNOISE\",\"period\":\"2025-04-01\",\"value\":33707,\"revisions\":0},{\"ticker\":\"JETNOISE\",\"period\":\"2025-05-01\",\"value\":39122,\"revisions\":0},{\"ticker\":\"JETNOISE\",\"period\":\"2025-06-01\",\"value\":32634,\"revisions\":0},{\"ticker\":\"JETNOISE\",\"period\":\"2025-07-01\",\"value\":29272,\"revisions\":0},{\"ticker\":\"JETNOISE\",\"period\":\"2025-08-01\",\"value\":29925,\"revisions\":0},{\"ticker\":\"JETNOISE\",\"period\":\"2025-09-01\",\"value\":30873,\"revisions\":0},{\"ticker\":\"JINGLE\",\"period\":\"2024-12-01\",\"value\":6,\"revisions\":0},{\"ticker\":\"JINGLE\",\"period\":\"2025-01-01\",\"value\":8,\"revisions\":0},{\"ticker\":\"JINGLE\",\"period\":\"2025-02-01\",\"value\":10,\"revisions\":0},{\"ticker\":\"JINGLE\",\"period\":\"2025-03-01\",\"value\":124,\"revisions\":0},{\"ticker\":\"JINGLE\",\"period\":\"2025-04-01\",\"value\":185,\"revisions\":0},{\"ticker\":\"JINGLE\",\"period\":\"2025-05-01\",\"value\":216,\"revisions\":0},{\"ticker\":\"LATER\",\"period\":\"2025-04-05\",\"value\":85,\"revisions\":0},{\"ticker\":\"LATER\",\"period\":\"2025-04-12\",\"value\":95,\"revisions\":0},{\"ticker\":\"LATER\",\"period\":\"2025-04-19\",\"value\":108,\"revisions\":0},{\"ticker\":\"LATER\",\"period\":\"2025-04-26\",\"value\":97,\"revisions\":0},{\"ticker\":\"LATER\",\"period\":\"2025-05-03\",\"value\":101,\"revisions\":0},{\"ticker\":\"LATER\",\"period\":\"2026-11-28\",\"value\":282,\"revisions\":3},{\"ticker\":\"LATER\",\"period\":\"2026-12-05\",\"value\":392,\"revisions\":0},{\"ticker\":\"LEFTBEHIND\",\"period\":\"2025-04-01\",\"value\":365,\"revisions\":0},{\"ticker\":\"LEFTBEHIND\",\"period\":\"2025-05-01\",\"value\":387,\"revisions\":0},{\"ticker\":\"LEFTBEHIND\",\"period\":\"2025-06-01\",\"value\":415,\"revisions\":0},{\"ticker\":\"LEFTBEHIND\",\"period\":\"2025-07-01\",\"value\":379,\"revisions\":0},{\"ticker\":\"LEFTBEHIND\",\"period\":\"2025-08-01\",\"value\":298,\"revisions\":0},{\"ticker\":\"LEFTBEHIND\",\"period\":\"2025-09-01\",\"value\":471,\"revisions\":0},{\"ticker\":\"LOST\",\"period\":\"2024-10-01\",\"value\":600,\"revisions\":0},{\"ticker\":\"LOST\",\"period\":\"2024-11-01\",\"value\":490,\"revisions\":0},{\"ticker\":\"LOST\",\"period\":\"2024-12-01\",\"value\":632,\"revisions\":0},{\"ticker\":\"LOST\",\"period\":\"2025-01-01\",\"value\":515,\"revisions\":0},{\"ticker\":\"LOST\",\"period\":\"2025-02-01\",\"value\":470,\"revisions\":0},{\"ticker\":\"LOST\",\"period\":\"2025-03-01\",\"value\":502,\"revisions\":0},{\"ticker\":\"MINTS\",\"period\":\"2026-12-26\",\"value\":11111,\"revisions\":0},{\"ticker\":\"MINTS.GRADS\",\"period\":\"2026-12-26\",\"value\":1236,\"revisions\":0},{\"ticker\":\"MOLD\",\"period\":\"2024-10-01\",\"value\":2964,\"revisions\":0},{\"ticker\":\"MOLD\",\"period\":\"2024-11-01\",\"value\":2577,\"revisions\":0},{\"ticker\":\"MOLD\",\"period\":\"2024-12-01\",\"value\":2788,\"revisions\":0},{\"ticker\":\"MOLD\",\"period\":\"2025-01-01\",\"value\":3081,\"revisions\":0},{\"ticker\":\"MOLD\",\"period\":\"2025-02-01\",\"value\":2267,\"revisions\":0},{\"ticker\":\"MOLD\",\"period\":\"2025-03-01\",\"value\":2442,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2018-10-01\",\"value\":391,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2018-11-01\",\"value\":391,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2018-12-01\",\"value\":398,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-01-01\",\"value\":396,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-02-01\",\"value\":390,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-03-01\",\"value\":382,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-04-01\",\"value\":390,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-05-01\",\"value\":390,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-06-01\",\"value\":397,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-07-01\",\"value\":397,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-08-01\",\"value\":400,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-09-01\",\"value\":389,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-10-01\",\"value\":391,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-11-01\",\"value\":390,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2019-12-01\",\"value\":401,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-01-01\",\"value\":396,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-02-01\",\"value\":390,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-03-01\",\"value\":381,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-04-01\",\"value\":401,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-05-01\",\"value\":404,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-06-01\",\"value\":415,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-07-01\",\"value\":416,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-08-01\",\"value\":414,\"revisions\":0},{\"ticker\":\"MORNING\",\"period\":\"2020-09-01\",\"value\":395,\"revisions\":0},{\"ticker\":\"MWH\",\"period\":\"2026-12-26\",\"value\":22.1,\"revisions\":0},{\"ticker\":\"NAIRA\",\"period\":\"2026-12-26\",\"value\":1475.91,\"revisions\":0},{\"ticker\":\"NOHEAT\",\"period\":\"2020-04-01\",\"value\":12021,\"revisions\":0},{\"ticker\":\"NOHEAT\",\"period\":\"2020-05-01\",\"value\":6571,\"revisions\":0},{\"ticker\":\"NOHEAT\",\"period\":\"2020-06-01\",\"value\":2284,\"revisions\":0},{\"ticker\":\"NOHEAT\",\"period\":\"2020-07-01\",\"value\":2050,\"revisions\":0},{\"ticker\":\"NOHEAT\",\"period\":\"2020-08-01\",\"value\":1943,\"revisions\":0},{\"ticker\":\"NOHEAT\",\"period\":\"2020-09-01\",\"value\":1932,\"revisions\":0},{\"ticker\":\"PARTY\",\"period\":\"2020-04-01\",\"value\":20400,\"revisions\":0},{\"ticker\":\"PARTY\",\"period\":\"2020-05-01\",\"value\":48739,\"revisions\":0},{\"ticker\":\"PARTY\",\"period\":\"2020-06-01\",\"value\":74603,\"revisions\":0},{\"ticker\":\"PARTY\",\"period\":\"2020-07-01\",\"value\":68335,\"revisions\":0},{\"ticker\":\"PARTY\",\"period\":\"2020-08-01\",\"value\":77076,\"revisions\":0},{\"ticker\":\"PARTY\",\"period\":\"2020-09-01\",\"value\":71020,\"revisions\":0},{\"ticker\":\"PASSUP\",\"period\":\"2025-04-01\",\"value\":426,\"revisions\":0},{\"ticker\":\"PASSUP\",\"period\":\"2025-05-01\",\"value\":700,\"revisions\":0},{\"ticker\":\"PASSUP\",\"period\":\"2025-06-01\",\"value\":462,\"revisions\":0},{\"ticker\":\"PASSUP\",\"period\":\"2025-07-01\",\"value\":697,\"revisions\":0},{\"ticker\":\"PASSUP\",\"period\":\"2025-08-01\",\"value\":517,\"revisions\":0},{\"ticker\":\"PASSUP\",\"period\":\"2025-09-01\",\"value\":3286,\"revisions\":0},{\"ticker\":\"PERM\",\"period\":\"2026-12-10\",\"value\":27,\"revisions\":8},{\"ticker\":\"PLATES\",\"period\":\"2024-10-01\",\"value\":1137,\"revisions\":0},{\"ticker\":\"PLATES\",\"period\":\"2024-11-01\",\"value\":1078,\"revisions\":0},{\"ticker\":\"PLATES\",\"period\":\"2024-12-01\",\"value\":858,\"revisions\":0},{\"ticker\":\"PLATES\",\"period\":\"2025-01-01\",\"value\":1088,\"revisions\":0},{\"ticker\":\"PLATES\",\"period\":\"2025-02-01\",\"value\":821,\"revisions\":0},{\"ticker\":\"PLATES\",\"period\":\"2025-03-01\",\"value\":1115,\"revisions\":0},{\"ticker\":\"QFEAR\",\"period\":\"2025-01-11\",\"value\":0,\"revisions\":0},{\"ticker\":\"QFEAR\",\"period\":\"2025-01-18\",\"value\":0,\"revisions\":0},{\"ticker\":\"QFEAR\",\"period\":\"2025-01-25\",\"value\":0,\"revisions\":0},{\"ticker\":\"REAIS\",\"period\":\"2026-12-26\",\"value\":5.7272,\"revisions\":0},{\"ticker\":\"ROBOCALL\",\"period\":\"2024-10-01\",\"value\":13826,\"revisions\":0},{\"ticker\":\"ROBOCALL\",\"period\":\"2024-11-01\",\"value\":11808,\"revisions\":0},{\"ticker\":\"ROBOCALL\",\"period\":\"2024-12-01\",\"value\":8444,\"revisions\":0},{\"ticker\":\"ROBOCALL\",\"period\":\"2025-01-01\",\"value\":10561,\"revisions\":0},{\"ticker\":\"ROBOCALL\",\"period\":\"2025-02-01\",\"value\":11538,\"revisions\":0},{\"ticker\":\"ROBOCALL\",\"period\":\"2025-03-01\",\"value\":11474,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-06-01\",\"value\":127,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-07-01\",\"value\":122,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-08-01\",\"value\":125,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-09-01\",\"value\":94,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-10-01\",\"value\":127,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-11-01\",\"value\":113,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2018-12-01\",\"value\":130,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2019-01-01\",\"value\":135,\"revisions\":0},{\"ticker\":\"SCAMMED\",\"period\":\"2026-10-01\",\"value\":1067,\"revisions\":5},{\"ticker\":\"SCOOTER\",\"period\":\"2024-10-01\",\"value\":487,\"revisions\":0},{\"ticker\":\"SCOOTER\",\"period\":\"2024-11-01\",\"value\":470,\"revisions\":0},{\"ticker\":\"SCOOTER\",\"period\":\"2024-12-01\",\"value\":252,\"revisions\":0},{\"ticker\":\"SCOOTER\",\"period\":\"2025-01-01\",\"value\":140,\"revisions\":0},{\"ticker\":\"SCOOTER\",\"period\":\"2025-02-01\",\"value\":94,\"revisions\":0},{\"ticker\":\"SCOOTER\",\"period\":\"2025-03-01\",\"value\":278,\"revisions\":0},{\"ticker\":\"SHAFT\",\"period\":\"2024-10-01\",\"value\":1820,\"revisions\":0},{\"ticker\":\"SHAFT\",\"period\":\"2024-11-01\",\"value\":1810,\"revisions\":0},{\"ticker\":\"SHAFT\",\"period\":\"2024-12-01\",\"value\":1948,\"revisions\":0},{\"ticker\":\"SHAFT\",\"period\":\"2025-01-01\",\"value\":1723,\"revisions\":0},{\"ticker\":\"SHAFT\",\"period\":\"2025-02-01\",\"value\":1623,\"revisions\":0},{\"ticker\":\"SHAFT\",\"period\":\"2025-03-01\",\"value\":1744,\"revisions\":0},{\"ticker\":\"SHARK\",\"period\":\"2025-06-14\",\"value\":72,\"revisions\":0},{\"ticker\":\"SHARK\",\"period\":\"2025-06-21\",\"value\":53,\"revisions\":0},{\"ticker\":\"SHARK\",\"period\":\"2025-06-28\",\"value\":61,\"revisions\":0},{\"ticker\":\"SHARK\",\"period\":\"2025-07-05\",\"value\":81,\"revisions\":0},{\"ticker\":\"SHARK\",\"period\":\"2025-07-12\",\"value\":76,\"revisions\":0},{\"ticker\":\"SHARK\",\"period\":\"2026-12-05\",\"value\":109,\"revisions\":0},{\"ticker\":\"SHELTER\",\"period\":\"2026-12-24\",\"value\":81736,\"revisions\":0},{\"ticker\":\"SHELTER\",\"period\":\"2026-12-25\",\"value\":81703,\"revisions\":0},{\"ticker\":\"SIGHTING\",\"period\":\"2025-04-01\",\"value\":203,\"revisions\":0},{\"ticker\":\"SIGHTING\",\"period\":\"2025-05-01\",\"value\":260,\"revisions\":0},{\"ticker\":\"SIGHTING\",\"period\":\"2025-06-01\",\"value\":383,\"revisions\":0},{\"ticker\":\"SIGHTING\",\"period\":\"2025-07-01\",\"value\":340,\"revisions\":0},{\"ticker\":\"SIGHTING\",\"period\":\"2025-08-01\",\"value\":361,\"revisions\":0},{\"ticker\":\"SIGHTING\",\"period\":\"2025-09-01\",\"value\":304,\"revisions\":0},{\"ticker\":\"SNOWED\",\"period\":\"2026-12-26\",\"value\":22.9,\"revisions\":0},{\"ticker\":\"SPLINT\",\"period\":\"2024-10-01\",\"value\":893,\"revisions\":0},{\"ticker\":\"SPLINT\",\"period\":\"2024-11-01\",\"value\":618,\"revisions\":0},{\"ticker\":\"SPLINT\",\"period\":\"2024-12-01\",\"value\":500,\"revisions\":0},{\"ticker\":\"SPLINT\",\"period\":\"2025-01-01\",\"value\":467,\"revisions\":0},{\"ticker\":\"SPLINT\",\"period\":\"2025-02-01\",\"value\":521,\"revisions\":0},{\"ticker\":\"SPLINT\",\"period\":\"2025-03-01\",\"value\":607,\"revisions\":0},{\"ticker\":\"STING\",\"period\":\"2025-04-01\",\"value\":35,\"revisions\":0},{\"ticker\":\"STING\",\"period\":\"2025-05-01\",\"value\":15,\"revisions\":0},{\"ticker\":\"STING\",\"period\":\"2025-06-01\",\"value\":40,\"revisions\":0},{\"ticker\":\"STING\",\"period\":\"2025-07-01\",\"value\":90,\"revisions\":0},{\"ticker\":\"STING\",\"period\":\"2025-08-01\",\"value\":143,\"revisions\":0},{\"ticker\":\"STING\",\"period\":\"2025-09-01\",\"value\":149,\"revisions\":0},{\"ticker\":\"STRPA\",\"period\":\"2026-12-21\",\"value\":2,\"revisions\":0},{\"ticker\":\"SURRENDER\",\"period\":\"2026-11-01\",\"value\":645,\"revisions\":13},{\"ticker\":\"THRUM\",\"period\":\"2026-12-23\",\"value\":1928,\"revisions\":0},{\"ticker\":\"THRUM\",\"period\":\"2026-12-26\",\"value\":1574,\"revisions\":0},{\"ticker\":\"TIMBER\",\"period\":\"2024-10-01\",\"value\":242,\"revisions\":0},{\"ticker\":\"TIMBER\",\"period\":\"2024-11-01\",\"value\":276,\"revisions\":0},{\"ticker\":\"TIMBER\",\"period\":\"2024-12-01\",\"value\":179,\"revisions\":0},{\"ticker\":\"TIMBER\",\"period\":\"2025-01-01\",\"value\":125,\"revisions\":0},{\"ticker\":\"TIMBER\",\"period\":\"2025-02-01\",\"value\":266,\"revisions\":0},{\"ticker\":\"TIMBER\",\"period\":\"2025-03-01\",\"value\":253,\"revisions\":0},{\"ticker\":\"TOLL\",\"period\":\"2025-02-01\",\"value\":13365906,\"revisions\":0},{\"ticker\":\"TOLL\",\"period\":\"2025-03-01\",\"value\":15284451,\"revisions\":0},{\"ticker\":\"TRENCHES\",\"period\":\"2026-12-26\",\"value\":1656034,\"revisions\":0},{\"ticker\":\"WISH\",\"period\":\"2026-12-10\",\"value\":4344,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2023-04-01\",\"value\":2912,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2023-09-01\",\"value\":4974,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2024-01-01\",\"value\":2109,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2024-03-01\",\"value\":3475,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2024-10-01\",\"value\":6077,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2025-02-01\",\"value\":491,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2025-05-01\",\"value\":1543,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2025-08-01\",\"value\":991,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2025-10-01\",\"value\":248,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2026-02-01\",\"value\":329,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2026-04-01\",\"value\":2693,\"revisions\":0},{\"ticker\":\"WOBBLE\",\"period\":\"2026-06-01\",\"value\":5669,\"revisions\":0},{\"ticker\":\"YAP\",\"period\":\"2024-10-01\",\"value\":7227,\"revisions\":0},{\"ticker\":\"YAP\",\"period\":\"2024-11-01\",\"value\":5008,\"revisions\":0},{\"ticker\":\"YAP\",\"period\":\"2024-12-01\",\"value\":4164,\"revisions\":0},{\"ticker\":\"YAP\",\"period\":\"2025-01-01\",\"value\":3782,\"revisions\":0},{\"ticker\":\"YAP\",\"period\":\"2025-02-01\",\"value\":3758,\"revisions\":0},{\"ticker\":\"YAP\",\"period\":\"2025-03-01\",\"value\":5738,\"revisions\":0},{\"ticker\":\"YESNO\",\"period\":\"2026-12-24\",\"value\":772971415,\"revisions\":1}],\"files\":[{\"name\":\"tickerz-index-history.parquet\",\"sha256\":\"076b55b10904ccb5ad1f83ffcddc08e61dc8fd9872d5a064a1c7c93367b5af49\",\"bytes\":201589}]}"
+    }
+   ]
+  },
+  {
+   "name": "bitcoin_height",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal",
+      "bitcoin_height"
+     ],
+     "value": 1
+    }
+   ]
+  },
+  {
+   "name": "signed_value",
+   "set": [
+    {
+     "path": [
+      "proof",
+      "envelope",
+      "report",
+      "value"
+     ],
+     "value": "99999"
     }
    ]
   },
@@ -144,33 +243,7 @@
    ]
   },
   {
-   "name": "rule",
-   "set": [
-    {
-     "path": [
-      "rule",
-      "hash"
-     ],
-     "value": "30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe050"
-    }
-   ]
-  },
-  {
-   "name": "snapshot",
-   "set": [
-    {
-     "path": [
-      "source",
-      "reads",
-      0,
-      "snapshot_sha256"
-     ],
-     "value": "6736774ac92cf2912970f7a6949fa38d0707a020dc9588c5ab0998bf863b0281"
-    }
-   ]
-  },
-  {
-   "name": "finality",
+   "name": "status",
    "set": [
     {
      "path": [
@@ -185,41 +258,6 @@
       "finalizes"
      ],
      "value": null
-    }
-   ]
-  },
-  {
-   "name": "vintage",
-   "set": [
-    {
-     "path": [
-      "vintage",
-      "first_recorded",
-      "value"
-     ],
-     "value": 65241
-    },
-    {
-     "path": [
-      "vintage",
-      "first_published",
-      "value"
-     ],
-     "value": 65241
-    }
-   ]
-  },
-  {
-   "name": "signed_value",
-   "set": [
-    {
-     "path": [
-      "proof",
-      "envelope",
-      "report",
-      "value"
-     ],
-     "value": "65241"
     }
    ]
   },
@@ -262,28 +300,6 @@
    }
   },
   "value": {
-   "ok": false,
-   "checks": {
-    "shape": "pass",
-    "report_hash": "pass",
-    "signature": "pass",
-    "pq_signature": "pass",
-    "cosignatures": "skip",
-    "fields_match": "fail",
-    "sources_match": "pass",
-    "source_tls": "skip",
-    "snapshots": "skip",
-    "rule_hash": "skip",
-    "seal_digest": "pass",
-    "seal_entry": "skip",
-    "first_recorded": "fail",
-    "revisions": "pass",
-    "bitcoin_stamp": "skip",
-    "first_published": "fail",
-    "vintage": "pass"
-   }
-  },
-  "unit": {
    "ok": false,
    "checks": {
     "shape": "pass",
@@ -349,29 +365,7 @@
     "vintage": "pass"
    }
   },
-  "finality": {
-   "ok": false,
-   "checks": {
-    "shape": "pass",
-    "report_hash": "pass",
-    "signature": "pass",
-    "pq_signature": "pass",
-    "cosignatures": "skip",
-    "fields_match": "fail",
-    "sources_match": "pass",
-    "source_tls": "skip",
-    "snapshots": "skip",
-    "rule_hash": "skip",
-    "seal_digest": "pass",
-    "seal_entry": "skip",
-    "first_recorded": "fail",
-    "revisions": "pass",
-    "bitcoin_stamp": "skip",
-    "first_published": "fail",
-    "vintage": "pass"
-   }
-  },
-  "vintage": {
+  "first_recorded": {
    "ok": false,
    "checks": {
     "shape": "pass",
@@ -393,6 +387,70 @@
     "vintage": "pass"
    }
   },
+  "revisions": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "skip",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "seal_entry": "pass",
+    "first_recorded": "pass",
+    "revisions": "fail",
+    "bitcoin_stamp": "skip",
+    "first_published": "skip",
+    "vintage": "pass"
+   }
+  },
+  "seal_row": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "skip",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "fail",
+    "seal_entry": "fail",
+    "bitcoin_stamp": "skip",
+    "first_published": "fail",
+    "vintage": "pass"
+   }
+  },
+  "bitcoin_height": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "skip",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "seal_entry": "pass",
+    "first_recorded": "pass",
+    "revisions": "pass",
+    "bitcoin_stamp": "fail",
+    "first_published": "skip",
+    "vintage": "pass"
+   }
+  },
   "signed_value": {
    "ok": false,
    "checks": {
@@ -404,6 +462,50 @@
     "fields_match": "fail",
     "sources_match": "pass",
     "source_tls": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "seal_entry": "skip",
+    "first_recorded": "fail",
+    "revisions": "pass",
+    "bitcoin_stamp": "skip",
+    "first_published": "fail",
+    "vintage": "pass"
+   }
+  },
+  "unit": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "skip",
+    "fields_match": "fail",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "seal_entry": "skip",
+    "first_recorded": "fail",
+    "revisions": "pass",
+    "bitcoin_stamp": "skip",
+    "first_published": "fail",
+    "vintage": "pass"
+   }
+  },
+  "status": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "skip",
+    "fields_match": "fail",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
     "rule_hash": "skip",
     "seal_digest": "pass",
     "seal_entry": "skip",

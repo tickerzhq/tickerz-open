@@ -8,8 +8,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### `npm run receipt` checks a print receipt
 
-- `npm run receipt -- MINTS 2026-12-26`, or a file, checks a receipt's signatures, fields, source hashes, daily seal, timestamp proof and TLS proof, and refuses an altered one. The README lists what an accepted receipt proves and what it does not.
-- Before this, the tools here checked the signed report or the seal inside a receipt, never the fields around them. They refused 2 of the 8 altered copies in `test/receipt.test.ts`.
+- `npm run receipt -- MINTS 2026-12-26`, or a file, checks a receipt's signatures, fields, source hashes, daily seal, timestamp proof and TLS proof.
+- Before this, the tools here checked the signed report or the seal inside a receipt, never the fields around them.
 
 ### Eurostat series reader and comparison tools
 

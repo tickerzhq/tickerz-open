@@ -60,6 +60,8 @@ export type ReceiptOptions = {
   ruleHash?: string;
   /** The day of the first seal that holds each period of this index (mirrorProofDays). */
   proofDays?: ProofDays | null;
+  /** The digest of each mirrored seal by its day (mirrorDigests). Without it a seal is compared only with itself. */
+  sealDigests?: ReadonlyMap<string, string>;
   /** The folder of the notary's proofs. */
   tlsDir?: string;
 };
@@ -75,11 +77,11 @@ const textOrNull = (v: unknown) => v === null || typeof v === "string";
 const intOrNull = (v: unknown) => v === null || Number.isInteger(v);
 const isSealed = (v: unknown) => isObj(v) && isText(v.seal_day) && typeof v.seal_digest_sha256 === "string" && typeof v.value === "number";
 
-/** Equal as JSON, whatever order the keys come in. */
+/** Equal as JSON, whatever order the keys come in. Nesting too deep to read is not equal. */
 function sameJson(a: unknown, b: unknown): boolean {
   const sort = (v: unknown): unknown =>
     Array.isArray(v) ? v.map(sort) : isObj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sort(v[k])])) : v;
-  return JSON.stringify(sort(a)) === JSON.stringify(sort(b));
+  return safe(() => JSON.stringify(sort(a)) === JSON.stringify(sort(b))) === true;
 }
 
 /** The first part that is missing or malformed, or null. Nothing else is read before this passes. */
@@ -164,6 +166,16 @@ export function mirrorProofDays(ticker: string, through: string, dir = path.join
   return out;
 }
 
+/** The digest of every seal mirrored in daily-proofs/, by day. A file whose text is not its digest holds "". */
+export function mirrorDigests(dir = path.join(ROOT, "daily-proofs")): ReadonlyMap<string, string> {
+  const files = existsSync(dir) ? readdirSync(dir).filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort() : [];
+  return new Map(files.map((f) => {
+    const seal = safe(() => JSON.parse(readFileSync(path.join(dir, f), "utf8")) as Obj);
+    const good = typeof seal?.canonical_json === "string" && sha256Hex(seal.canonical_json) === seal.digest_sha256;
+    return [f.slice(0, 10), good ? String(seal.digest_sha256) : ""];
+  }));
+}
+
 /** Every check that needs no network. Never throws, whatever the receipt holds. */
 export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdict {
   const checks: Check[] = [];
@@ -199,8 +211,9 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
   test("sources_match", sameJson(rep.sources, r.source.reads) && r.source.run_root === null && r.source.recount === null, "the source reads and their hashes are the signed ones", "the source reads are not the signed ones, or the receipt adds a claim nobody signed");
   if (r.source.tls === undefined) add("source_tls", "skip", "no TLS proof of the source on this receipt");
   else {
-    const no = same ? tlsProblem(r, opts.tlsDir ?? path.join(ROOT, "tls-proofs")) : "the receipt is not the signed report's, so its TLS proof is not compared";
-    test("source_tls", !no, "the TLS proof is the one this repo's notary made for this number", no ?? "");
+    const no = same ? tlsProblem(r, opts.tlsDir ?? path.join(ROOT, "tls-proofs")) : "a field is not the signed report's, so the TLS proof is not compared";
+    if (no === STALE) add("source_tls", "skip", no);
+    else test("source_tls", !no, "the TLS proof is the one this repo's notary made for this number", no ?? "");
   }
   if (hashOk) add("snapshots", "skip", "the raw source responses are not in the receipt, only their hashes");
   if (opts.ruleHash) test("rule_hash", opts.ruleHash === r.rule.hash, "the rule hash is the one you gave", "the rule hash is not the one you gave");
@@ -221,6 +234,13 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
     const digestOk = HEX64.test(seal.digest_sha256) && sha256Hex(seal.canonical_json) === seal.digest_sha256;
     test("seal_digest", digestOk, "the seal hashes to its digest", "the seal does not hash to its digest");
     const text = rowsOf(seal.canonical_json);
+    // A seal carries no signature, so its digest alone does not show Tickerz made it. The mirror does.
+    if (opts.sealDigests) {
+      const mine = opts.sealDigests.get(String(text.day));
+      const newest = [...opts.sealDigests.keys()].at(-1) ?? "";
+      if (mine === undefined && String(text.day) > newest) add("seal_mirrored", "skip", "this copy of the repo has no seal that new, so nothing here shows Tickerz made it: pull the newest and check again");
+      else test("seal_mirrored", mine === seal.digest_sha256, "the seal is the one in daily-proofs/", "the seal is not the one in daily-proofs/ for its day");
+    }
     const row = text.rows.find((x) => sealedAs(x.ticker) === r.subject.ticker.toUpperCase() && x.period === r.subject.period);
     if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
     else {
@@ -250,7 +270,7 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
   }
 
   const chain = (vin.status === "corrected" ? HEX64.test(vin.corrects ?? "") : vin.corrects === null) && (vin.status === "final" ? HEX64.test(vin.finalizes ?? "") : vin.finalizes === null);
-  test("vintage", chain && vin.status !== "forecast" && vin.status !== "counted", `status ${vin.status}, with the report hash it needs`, "the status and the report it finalizes or corrects do not agree");
+  test("vintage", chain && vin.status !== "forecast" && vin.status !== "counted", `status ${vin.status} agrees with its report hashes`, "the status and the report it finalizes or corrects do not agree");
   return verdict();
 }
 
@@ -268,11 +288,13 @@ function checkStamp(seal: NonNullable<PrintReceipt["anchors"]["seal"]>, add: (id
   say("skip", pendingCalendars(file.timestamp).length ? "the proof waits for a Bitcoin block" : "the proof names no Bitcoin block");
 }
 
-/** Why a TLS proof is refused, or null. This repo made the proof, so it must be the file in tls-proofs/ and hold the receipt's number. */
+const STALE = "this copy of the repo has no TLS proof for that period: pull the newest and check again";
+/** Why a TLS proof is refused, STALE when it cannot be compared, or null. This repo made the proof, so it must be the file in tls-proofs/ and hold the receipt's number. */
 function tlsProblem(r: PrintReceipt, dir: string): string | null {
   const { ticker, period } = r.subject;
   const name = `${ticker}/${period}.json`;
-  if (!/^[A-Z0-9.]+\/\d{4}-\d{2}-\d{2}\.json$/.test(name) || !existsSync(path.join(dir, name))) return `this copy of the repo has no tls-proofs/${name}: pull the newest and check again`;
+  if (!/^[A-Z0-9]+\/\d{4}-\d{2}-\d{2}\.json$/.test(name) || !existsSync(path.join(dir, ticker))) return `this repo's notary makes no TLS proof for $${ticker}`;
+  if (!existsSync(path.join(dir, name))) return STALE;
   const mine = safe(() => JSON.parse(readFileSync(path.join(dir, name), "utf8")) as { statement: { value: string } });
   if (!mine || !sameJson(mine, r.source.tls)) return `the TLS proof is not the one in tls-proofs/${name}`;
   const m = /^(-?\d+)(?:\.(\d+))?$/.exec(mine.statement.value);

@@ -11,7 +11,7 @@ npm ci
 npm test                       # every test/*.test.ts via scripts/test-all.ts, no network
 npm run typecheck              # tsc --noEmit over src, scripts and test
 npm run recount -- JOBS        # check one signed report end to end, no key, needs network
-npm run receipt -- MINTS 2026-12-26   # check one print receipt, or a file: refuses an altered one
+npm run receipt -- MINTS 2026-12-26   # check one print receipt, fetched or from a file
 npm run verify -- 2026-10-03   # check one day's seal, writes proofs/ (ignored by git)
 npm run mints -- 2026-11-17    # recount $MINTS from the Solana chain, takes minutes
 npm run gigs -- 2026-10-03     # the retired $GIGS and $WAGE math, kept as history

@@ -7,12 +7,12 @@
  *   npm run receipt -- receipt.json --bitcoin     also read the Bitcoin block from blockstream.info
  *
  * The answer comes from src/receipt.ts. The `checked` verdict tickerz.com sends beside a receipt is never read.
- * Exit 0: nothing was refused. Exit 1: refused. Exit 2: there was no receipt to check, or --bitcoin could not finish.
+ * Exit 0: nothing was refused. Exit 1: refused. Exit 2: no version 2 print receipt to check, or --bitcoin did not confirm it.
  * README, "Check a receipt", says what an accepted receipt proves and what it does not.
  */
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { confirmReceipt, COSIGNER, mirrorProofDays, shapeProblem, verifyReceipt, type PrintReceipt } from "../src/receipt";
+import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, verifyReceipt, type PrintReceipt } from "../src/receipt";
 import { isCalendarDay } from "../src/seal";
 
 const USAGE = "Usage: npm run receipt -- TICKER [YYYY-MM-DD] | FILE.json | -   [--rule HASH] [--bitcoin]";
@@ -39,8 +39,10 @@ async function main() {
     if (!res.ok) stop(`${url} answered ${res.status}`);
     body = await res.json();
   }
-  // The endpoint wraps the receipt; a saved file may hold either.
-  const receipt = body && typeof body === "object" && "receipt" in body ? body.receipt : body;
+  // The endpoint wraps the receipt; a saved file may hold either. A body that is a receipt itself is never unwrapped.
+  const receipt = body && typeof body === "object" && "receipt" in body && !("schema" in body) ? body.receipt : body;
+  const { schema, kind } = (receipt ?? {}) as { schema?: unknown; kind?: unknown };
+  if (schema !== RECEIPT_SCHEMA || kind !== "print") stop(`This reads print receipts of ${RECEIPT_SCHEMA}. Got schema ${JSON.stringify(schema)}, kind ${JSON.stringify(kind)}.`);
 
   const read = shapeProblem(receipt) ? null : (receipt as PrintReceipt);
   if (read) {
@@ -54,7 +56,7 @@ async function main() {
   }
   const seal = read?.anchors.seal;
   const proofDays = read && seal && isCalendarDay(seal.day) ? mirrorProofDays(read.subject.ticker, seal.day) : null;
-  const opts = { cosigners: [COSIGNER], ruleHash: values.rule, proofDays };
+  const opts = { cosigners: [COSIGNER], ruleHash: values.rule, proofDays, sealDigests: mirrorDigests() };
   const verdict = values.bitcoin ? await confirmReceipt(receipt, opts) : verifyReceipt(receipt, opts);
   for (const c of verdict.checks) console.log(`${c.status.toUpperCase()}  ${c.id.padEnd(15)} ${c.detail}`);
 
@@ -63,8 +65,8 @@ async function main() {
     process.exit(1);
   }
   const skipped = verdict.checks.filter((c) => c.status === "skip").length;
-  console.log(`\nACCEPTED: Tickerz signed this number and no check failed. ${skipped} did not run, for the reason beside each.`);
-  if (values.bitcoin && !verdict.anchored) stop("Not shown to be in a Bitcoin block: see bitcoin_stamp above.");
+  console.log(`\nACCEPTED: Tickerz signed this number and no check failed. ${skipped} skipped, with the reason beside each.`);
+  if (values.bitcoin && !verdict.anchored) stop("The receipt was not tied to a Bitcoin block: see the seal and bitcoin_stamp lines above.");
 }
 
 main().catch((e) => stop(e instanceof Error ? e.message : String(e)));
