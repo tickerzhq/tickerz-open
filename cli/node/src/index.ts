@@ -10,6 +10,8 @@
  */
 import { OPERATIONS, Operations, type OperationId, type Problem, type Transport } from "./client.js";
 import { VERSION } from "./core.js";
+import { validateResponse } from "./response.js";
+export { ResponseValidationError } from "./response.js";
 
 export * from "./client.js";
 export { VERSION } from "./core.js";
@@ -148,6 +150,11 @@ export class Tickerz extends Operations {
       const text = new TextDecoder().decode(buf);
       if (r.ok) {
         if (kind === "text") return text as T;
+        if (op === "getIndex" || op === "getIndexReceipt") {
+          const result: unknown = text ? JSON.parse(text) : null;
+          validateResponse(op, result, args.path?.ticker ?? "", args.query?.period);
+          return result as T;
+        }
         if (/ndjson|jsonl/i.test(r.headers.get("content-type") ?? "")) {
           return text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) as T;
         }

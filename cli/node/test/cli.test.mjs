@@ -243,5 +243,9 @@ checks++;
   ok(() => assert.deepEqual(chunks, [bytes]));
 }
 
+const invalidIndex = await cli(["mints"], { [`${B}/indices/mints`]: { status: 200, body: { ticker: 42 } } });
+ok(() => assert.equal(invalidIndex.code, 2));
+ok(() => assert.match(invalidIndex.err, /getIndex: invalid response at ticker/));
+await import("./responses.mjs");
 console.log(`${checks} passed`);
 

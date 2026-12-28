@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { ANSI, HELP, PLAIN, USER_AGENT, VERSION, num, periodWords, renderIndex, renderList, slugOf, type Index, type ListEntry, type Paint } from "./core.js";
-import { OPERATIONS, PaymentRequiredError, responseKind, Tickerz, TickerzError, type FetchLike, type OperationId } from "./index.js";
+import { OPERATIONS, PaymentRequiredError, ResponseValidationError, responseKind, Tickerz, TickerzError, type FetchLike, type OperationId } from "./index.js";
 
 /** The fetch the CLI uses; the tests pass their own, so no test reaches tickerz.com. */
 export type Fetcher = FetchLike;
@@ -165,6 +165,7 @@ export async function run(argv: string[], io: IO): Promise<number> {
       }
     }
   } catch (e) {
+    if (e instanceof ResponseValidationError) { io.err(`tickerz: ${e.message}`); return 2; }
     if (e instanceof PaymentRequiredError) { io.err(`tickerz: ${e.message}`); return 4; }
     if (e instanceof TickerzError) {
       if (e.status === 404 && cmd !== "api") { io.err(`tickerz: not found (${e.problem?.detail ?? "HTTP 404"}).`); return 1; }
