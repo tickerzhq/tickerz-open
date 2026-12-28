@@ -161,6 +161,26 @@ const spec = JSON.parse(readFileSync(new URL("../../openapi.json", import.meta.u
 const ids = Object.values(spec.paths).flatMap((path) => Object.values(path).map((op) => op.operationId).filter(Boolean));
 ok(() => assert.deepEqual(Object.keys(OPERATIONS).sort(), ids.sort()));
 ok(() => assert.equal(API_VERSION, spec.info.version));
+// A historical answer keeps the later revision separate. An unknown reading is a successful response.
+const past = spec.paths["/number-at"].get.responses[200].content["application/json"].examples.sample.value;
+const unknown = { kind: "observed", series: { key: "inhmfyjsau" }, as_of: "2026-12-20", known: false, reason: "not_on_record" };
+const history = fake({
+  [`${B}/number-at?as_of=2026-11-20&ticker=%24JOBS&period=2026-10`]: { status: 200, body: past },
+  [`${B}/number-at?as_of=2026-12-20&series=inhmfyjsau`]: { status: 200, body: unknown },
+  [`${B}/observe/at?series=inhmfyjsau&as_of=2026-12-20`]: { status: 200, body: unknown },
+  [`${B}/observe/at?series=inhmfyjsau&as_of=2026-12-21`]: { status: 503, body: { error: "unavailable" } },
+});
+const historical = new Tickerz({ fetch: history.fetcher, apiKey: "", maxRetries: 0 });
+const recorded = await historical.getNumberAt({ as_of: "2026-11-20", ticker: "$JOBS", period: "2026-10" });
+ok(() => assert.deepEqual(recorded, past));
+const viaSeries = await historical.getNumberAt({ as_of: unknown.as_of, series: unknown.series.key });
+ok(() => assert.deepEqual(viaSeries, unknown));
+const observed = await historical.getObservedAt({ series: unknown.series.key, as_of: unknown.as_of });
+ok(() => assert.deepEqual(observed, unknown));
+await assert.rejects(historical.getObservedAt({ series: unknown.series.key, as_of: "2026-12-21" }),
+  e => e instanceof TickerzError && e.status === 503);
+ok(() => assert.ok(history.calls.every(({ init }) => init.method === "GET" && !init.body && !init.headers.Authorization)));
+
 const candidates = { ok: true, q: "food permits", state: "quiet", count: 0, series: [] };
 const crawler = fake({ [`${B}/crawler/series?q=food+permits&state=quiet`]: { status: 200, body: candidates } });
 const found = await new Tickerz({ fetch: crawler.fetcher }).listCrawlerSeries({ q: candidates.q, state: candidates.state });

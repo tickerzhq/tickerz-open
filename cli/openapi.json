@@ -182,6 +182,489 @@
         "security": []
       }
     },
+    "/number-at": {
+      "get": {
+        "x-mcp-tool": "number_at",
+        "tags": [
+          "Index"
+        ],
+        "summary": "What a number said on a past day",
+        "operationId": "getNumberAt",
+        "description": "The number on record for an index on a past day, before any later change, as the MCP tool number_at answers it. With no period, the newest period on record that day. When the number cannot be known the answer is known false with the reason, never an estimate. as_of means the record when that day's proof was made, most often at 12:40 UTC and later on some days. In a backtest, use the number from proof.stamped_at on and leave out since. A record that cannot be read is a 503. Read from a stored copy; read_at says when.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 32
+            },
+            "example": "JOBS",
+            "description": "Index ticker, with or without the dollar sign. Send this or series"
+          },
+          {
+            "name": "series",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "example": "inhmfyjsau",
+            "description": "An observed series key or its page address, in place of ticker"
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-11-20",
+            "description": "The past day, YYYY-MM-DD in UTC"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 10
+            },
+            "example": "2026-10",
+            "description": "The period: YYYY-MM for a monthly index, the day a week ends or the day as YYYY-MM-DD otherwise. Left out, the newest one on record that day"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The number on record that day, or why it is not known",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "ticker": {
+                          "type": "string"
+                        },
+                        "name": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "known": {
+                          "type": "boolean",
+                          "description": "Whether the number that day is on record. False comes with reason and why, and no value"
+                        },
+                        "reason": {
+                          "type": "string",
+                          "enum": [
+                            "day_not_over",
+                            "before_recording",
+                            "no_proof_that_day",
+                            "not_recorded_yet",
+                            "loaded_later",
+                            "not_on_record"
+                          ],
+                          "description": "Only when known is false. day_not_over: as_of has not ended in UTC. before_recording: before the first daily proof with the index. no_proof_that_day: no daily proof was made or read for as_of. not_recorded_yet: the period came out later, or on as_of after that day's proof was made: the first proof that holds it is from a later day. loaded_later: the first proof that holds it is from a later day, when it was loaded as history or recorded late. not_on_record: no daily proof holds it yet"
+                        },
+                        "why": {
+                          "type": "string",
+                          "description": "The reason in a sentence. Only when known is false"
+                        },
+                        "period": {
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "description": "The first day of a month, the last day of a week, or the day"
+                        },
+                        "period_words": {
+                          "type": "string"
+                        },
+                        "value": {
+                          "type": "number"
+                        },
+                        "text": {
+                          "type": "string",
+                          "description": "The number as the site prints it"
+                        },
+                        "recorded_on": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "The day of the daily proof that first holds this number. Never after as_of"
+                        },
+                        "as_first_published": {
+                          "type": "boolean",
+                          "description": "Whether the number that day was still the one first published"
+                        },
+                        "numbers_not_kept": {
+                          "type": "integer",
+                          "description": "Earlier numbers of the period, up to as_of, written over between two daily proofs and not on record"
+                        },
+                        "proof": {
+                          "type": "object",
+                          "properties": {
+                            "day": {
+                              "type": "string",
+                              "format": "date"
+                            },
+                            "stamped_at": {
+                              "type": "string",
+                              "format": "date-time",
+                              "description": "When the proof was made. The number was on record from then on"
+                            },
+                            "digest_sha256": {
+                              "type": "string"
+                            },
+                            "bitcoin_height": {
+                              "type": [
+                                "integer",
+                                "null"
+                              ]
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "day",
+                            "stamped_at",
+                            "digest_sha256",
+                            "bitcoin_height",
+                            "url"
+                          ]
+                        },
+                        "since": {
+                          "type": "object",
+                          "description": "Learned after the daily proof of as_of was made, so it can hold a change made later that same day. Leave it out of a backtest",
+                          "properties": {
+                            "changed": {
+                              "type": "boolean",
+                              "description": "Whether the number now prints differently"
+                            },
+                            "now": {
+                              "type": "object",
+                              "properties": {
+                                "value": {
+                                  "type": "number"
+                                },
+                                "text": {
+                                  "type": "string"
+                                },
+                                "day": {
+                                  "type": "string",
+                                  "format": "date",
+                                  "description": "The day it was last written"
+                                }
+                              },
+                              "required": [
+                                "value",
+                                "text",
+                                "day"
+                              ]
+                            },
+                            "changes": {
+                              "type": "array",
+                              "description": "Each later number a daily proof holds, oldest first",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "value": {
+                                    "type": "number"
+                                  },
+                                  "text": {
+                                    "type": "string"
+                                  },
+                                  "recorded_on": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "numbers_not_kept": {
+                                    "type": "integer"
+                                  }
+                                },
+                                "required": [
+                                  "value",
+                                  "text",
+                                  "recorded_on",
+                                  "numbers_not_kept"
+                                ]
+                              }
+                            }
+                          },
+                          "required": [
+                            "changed",
+                            "now",
+                            "changes"
+                          ]
+                        },
+                        "source": {
+                          "type": "object",
+                          "properties": {
+                            "name": {
+                              "type": "string"
+                            },
+                            "url": {
+                              "type": "string",
+                              "format": "uri"
+                            }
+                          },
+                          "required": [
+                            "name",
+                            "url"
+                          ]
+                        },
+                        "page": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "read_at": {
+                          "type": "string",
+                          "format": "date-time"
+                        },
+                        "note": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "ticker",
+                        "name",
+                        "as_of",
+                        "known",
+                        "period",
+                        "source",
+                        "page",
+                        "read_at",
+                        "note"
+                      ]
+                    },
+                    {
+                      "$ref": "#/components/schemas/ObservedAt"
+                    }
+                  ]
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ticker": "JOBS",
+                      "name": "US jobs added",
+                      "as_of": "2026-11-20",
+                      "known": true,
+                      "period": "2026-10-01",
+                      "period_words": "Oct 2026",
+                      "value": 165000,
+                      "text": "165,000 jobs",
+                      "recorded_on": "2026-11-07",
+                      "as_first_published": true,
+                      "numbers_not_kept": 0,
+                      "proof": {
+                        "day": "2026-11-07",
+                        "stamped_at": "2026-11-07T12:40:34.137+00:00",
+                        "digest_sha256": "c9b2577003afdf299814d0714812e0c0fceb8822c59649013b79519e5fa10b84",
+                        "bitcoin_height": 974942,
+                        "url": "https://tickerz.com/api/indices/proof?day=2026-11-07"
+                      },
+                      "since": {
+                        "changed": true,
+                        "now": {
+                          "value": 144000,
+                          "text": "144,000 jobs",
+                          "day": "2026-12-04"
+                        },
+                        "changes": [
+                          {
+                            "value": 144000,
+                            "text": "144,000 jobs",
+                            "recorded_on": "2026-12-05",
+                            "numbers_not_kept": 0
+                          }
+                        ]
+                      },
+                      "source": {
+                        "name": "US Bureau of Labor Statistics, Current Employment Statistics, series CES0000000001",
+                        "url": "https://data.bls.gov/timeseries/CES0000000001"
+                      },
+                      "page": "https://tickerz.com/x/jobs",
+                      "read_at": "2026-12-12T12:40:00.000Z",
+                      "note": "as_of means the record when that day's proof was made, once a day, most often at 12:40 UTC and later on some days. proof.stamped_at is when the proof that holds this number was made: a backtest can use the number from then on, not before. A change made after the proof of as_of shows from the next day. Everything in since was learned after that proof: leave it out of a backtest."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: no ticker, or as_of or period is not a date the index can have",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "withheld: the source's terms keep the index's numbers on its page",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no index has that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record could not be read just now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
+    "/observe/at": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "What an observed number was on a past day",
+        "operationId": "getObservedAt",
+        "security": [],
+        "description": "The reading of an observed series in force at the end of a past day (the newest published reading read before then), its signed bytes, ML-DSA-65 signature and OpenTimestamps proof, its leaf and inclusion proof in that day's batch, and every change since with silent edits flagged under revision_rule. Same answer as GET /number-at with series. A day is answered from 00:15 UTC the next day.",
+        "parameters": [
+          {
+            "name": "series",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "maxLength": 300
+            },
+            "example": "inhmfyjsau",
+            "description": "An observed series key or its page address"
+          },
+          {
+            "name": "as_of",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-12-20",
+            "description": "The past day, YYYY-MM-DD in UTC"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The reading in force that day, or why it is not known",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ObservedAt"
+                },
+                "example": {
+                  "kind": "observed",
+                  "series": {
+                    "key": "inhmfyjsau",
+                    "describes": "Confirmed exoplanets on NASA's Discoveries Dashboard",
+                    "page": "https://tickerz.com/crawler/watch/inhmfyjsau"
+                  },
+                  "as_of": "2026-12-20",
+                  "known": true,
+                  "reading": {
+                    "read_at": "2026-12-20T23:23:07.512Z",
+                    "value": "6488"
+                  },
+                  "shown_since": "2026-12-18T09:23:07.400Z",
+                  "silent_edit": false,
+                  "batch": {
+                    "made": true,
+                    "day": "2026-12-20"
+                  },
+                  "since": {
+                    "changed": false,
+                    "changes": []
+                  },
+                  "revision_rule": {
+                    "sha256": "09d7c51d5bdbea71ab77d5f023789b2e76d110a93274a8ccb91b9d1fd1a8e450"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "A missing or malformed series or as_of, or several series on one page",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No observed series with a published reading has that key or page",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "The record could not be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/number": {
       "get": {
         "x-mcp-tool": "number",
@@ -9226,6 +9709,73 @@
             "description": "True only for a complete period with a final or corrected report whose rule permits settlement."
           }
         }
+      },
+      "ObservedAt": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "observed"
+            ]
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date"
+          },
+          "known": {
+            "type": "boolean"
+          },
+          "reason": {
+            "type": "string",
+            "enum": [
+              "day_not_over",
+              "before_recording",
+              "not_on_record"
+            ]
+          },
+          "reading": {
+            "type": "object"
+          },
+          "shown_since": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "silent_edit": {
+            "type": "boolean"
+          },
+          "batch": {
+            "type": "object"
+          },
+          "since": {
+            "type": "object"
+          },
+          "revision_rule": {
+            "type": "object"
+          },
+          "series": {
+            "type": "object",
+            "properties": {
+              "key": {
+                "type": "string"
+              },
+              "describes": {
+                "type": "string"
+              },
+              "page": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          }
+        },
+        "description": "The answer for an observed series (series in place of ticker): the reading in force at the end of as_of, its proofs, and every change since.",
+        "required": [
+          "kind",
+          "series",
+          "as_of",
+          "known"
+        ]
       },
       "NumberAnswer": {
         "type": "object",
