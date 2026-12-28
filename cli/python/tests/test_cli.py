@@ -189,7 +189,7 @@ class NewCommands(unittest.TestCase):
 
     def test_api(self):
         _, out, _, seen = call(["ops"], {})
-        self.assertRegex(out, r"(?m)^getHistory\s+GET\s+/history/\{symbol\}\s+\$0\.02 a call$")
+        self.assertRegex(out, r"(?m)^getHistory\s+GET\s+/history/\{symbol\}\s+\$0\.1 a call$")
         self.assertEqual(seen, [])
         _, out, _, _ = call(["api", "getIndexHistoryCsv", "ticker=jobs"], {f"{B}/indices/jobs/history.csv": (200, "ticker,period,value\nJOBS,2026-11-01,64000\n")})
         self.assertEqual(out, "ticker,period,value\nJOBS,2026-11-01,64000")
@@ -199,7 +199,7 @@ class NewCommands(unittest.TestCase):
         self.assertEqual(seen[0]["body"], b'{"q": "how many robins"}')
         code, _, err, _ = call(["api", "getHistory", "symbol=BTC"], {f"{B}/history/BTC": (402, {"x402Version": 2})})
         self.assertEqual(code, 4)
-        self.assertIn("payment required ($0.02 a call over x402 or MPP", err)
+        self.assertIn("payment required ($0.1 a call over x402 or MPP", err)
         self.assertEqual(call(["api", "nope"], {})[0], 1)
 
 
@@ -260,6 +260,32 @@ class Transports(unittest.TestCase):
 
 
 class Client(unittest.TestCase):
+    def test_new_public_reads(self):
+        from tickerz import OPERATIONS, Tickerz
+
+        spec = json.loads((FIX.parents[2] / "openapi.json").read_text(encoding="utf-8"))
+        sample = spec["paths"]["/gym/sample"]["get"]["responses"]["200"]["content"]["application/json"]["examples"]["answer"]["value"]
+        send, seen = fake({
+            f"{B}/launch/usdcb": (200, {"ticker": "USDCB"}),
+            f"{B}/cite/jobs/2026-10/165000": (200, {"ticker": "JOBS"}),
+            f"{B}/cite/jobs/2026-10/165000/badge": (200, b"<svg/>"),
+            f"{B}/observe/batch?day=2026-12-20": (200, {"count": 0}),
+            f"{B}/sheet?since=2026-12-25T02%3A40%3A45Z": (200, "sheet\n"),
+            f"{B}/revised?ticker=JOBS": (200, {"indexes": []}),
+            f"{B}/gym/sample": (200, sample),
+        })
+        tz = Tickerz(send=send, api_key="", max_retries=0)
+        self.assertEqual(tz.get_launched_ticker("usdcb")["ticker"], "USDCB")
+        self.assertEqual(tz.get_cite("jobs", "2026-10", "165000")["ticker"], "JOBS")
+        self.assertEqual(tz.get_cite_badge("jobs", "2026-10", "165000"), b"<svg/>")
+        self.assertEqual(tz.get_observed_batch("2026-12-20")["count"], 0)
+        self.assertEqual(tz.get_sheet(since="2026-12-25T02:40:45Z"), "sheet\n")
+        self.assertEqual(tz.list_revised_numbers(ticker="JOBS"), {"indexes": []})
+        self.assertEqual(tz.get_gym_sample(), sample)
+        self.assertEqual([call["method"] for call in seen], ["GET"] * 7)
+        self.assertEqual(sorted(key for key, op in OPERATIONS.items() if op["paid"]),
+                         ["getBoardAt", "getGym", "getHistory", "getReceiptsFull"])
+
     def test_historical_reads(self):
         from tickerz import Tickerz, TickerzError
 
@@ -307,7 +333,7 @@ class Client(unittest.TestCase):
         send, _ = fake({f"{B}/board/at?ts=2026-12-01T00%3A00%3A00Z": (402, {})})
         with self.assertRaises(PaymentRequiredError) as p:
             Tickerz(send=send).get_board_at(ts="2026-12-01T00:00:00Z")
-        self.assertEqual(p.exception.price, "0.01")
+        self.assertEqual(p.exception.price, "0.05")
         send, seen = fake({f"{B}/status": (200, {"state": "ok"})})
         Tickerz(send=send, api_key="tk_test", headers={"PAYMENT-SIGNATURE": "sig"}).get_status()
         self.assertEqual(seen[0]["headers"]["Authorization"], "Bearer tk_test")
