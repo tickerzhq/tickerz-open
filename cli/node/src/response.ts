@@ -9,7 +9,7 @@ export class ResponseValidationError extends Error {
 }
 
 // Historical slugs accepted by indexBySlug.
-const aliases = new Map([["ONLYFANS", "GOON"], ["PORNTRAFFIC", "GOON"]]);
+const aliases = new Map([["PREDICT", "YESNO"], ["ONLYFANS", "GOON"], ["PORNTRAFFIC", "GOON"]]);
 type Test = (value: unknown, path: string) => boolean;
 const text: Test = v => typeof v === "string" && v.trim() !== "";
 const numeric: Test = v => Number.isFinite(v);

@@ -58,6 +58,8 @@ const pending = structuredClone(jobs);
 pending.receipt.anchors.seal.ots_proof_base64 = pending.receipt.anchors.seal.bitcoin_height = null;
 pending.sealed.ots_url = null;
 assert.deepEqual(await receipt(pending), pending);
+const prediction = {ticker:"YESNO",name:"Prediction markets"};
+assert.deepEqual(await client(prediction).getIndex("predict"), prediction);
 const alias = {ticker:"GOON",name:"Historical alias"};
 assert.deepEqual(await client(alias).getIndex("porntraffic"), alias);
 await invalid(client(null).getIndex("MINTS"), "getIndex", "$");
