@@ -123,8 +123,6 @@ export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
   BITE: "Dallas's terms are a contract with the city and name no licence; needs the city's word",
   ROCKS: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
   FLYBY: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
-  YESNO: "DefiLlama, Kalshi and Polymarket terms require written consent for this index",
-  TRENCHES: "DefiLlama bars commercial use without written consent, and no launchpad was found to publish its own daily fees",
   H100: "Four sellers' pricing pages grant no licence to reuse their prices, and DigitalOcean's policy bars scraping; needs their word",
   JAM: "TfL replaces each picture within minutes, so a look cannot be taken again, and its licence starts with a registration Tickerz has not made yet",
 };

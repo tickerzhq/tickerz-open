@@ -12,13 +12,15 @@
  * SEC fair access: every request names Tickerz and a contact in its User-Agent (EDGAR_UA), and requests leave at most
  * one every EDGAR_GAP_MS across every EDGAR index in the process, five a second where the SEC allows ten. Nothing
  * here writes. Every parser fails closed: a page that does not look like the one the rule describes throws, and the
- * week stays open.
+ * week stays open. Every answer repeats the search it ran, and a page counts only when that is the search asked for
+ * (checkEcho).
  */
 import { addDays, dayOf, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import type { EdgarTextRule } from "./registry";
 import { asText } from "../asText";
 import { must } from "../must";
+import { codeUnits } from "../order";
 
 class EdgarSourceError extends Error {
   constructor(message: string) {
@@ -130,15 +132,65 @@ export function parseEftsPage(body: unknown): { total: number; hits: EftsHit[] }
   return { total, hits };
 }
 
-/** The URL of one page: `forms` filed from `start` to `end`, both included, matching `q` when there is one. */
-export function eftsUrl(p: { q?: string; forms: readonly string[]; start: string; end: string; from: number }): string {
+/** One page of a search: `forms` filed from `start` to `end`, both included, matching `q` when there is one. */
+export type EftsAsk = { q?: string; forms: readonly string[]; start: string; end: string; from: number };
+
+/** The phrases of a query by how EDGAR must match them: every one of `must`, one of `should`, none of `must_not`. */
+function phrasesOf(q: string): { must: string[]; should: string[]; must_not: string[] } {
+  const out = { must: [] as string[], should: [] as string[], must_not: [] as string[] };
+  const tokens = [...q.matchAll(/(-?)"([^"]*)"|(OR)(?=\s)/g)];
+  tokens.forEach((t, i) => {
+    if (t[3]) return;
+    if (t[1]) out.must_not.push(t[2] ?? "");
+    else (tokens[i - 1]?.[3] || tokens[i + 1]?.[3] ? out.should : out.must).push(t[2] ?? "");
+  });
+  return out;
+}
+
+/** Any JSON value as text, keys in order, so two are the same value when their texts are. */
+const canon = (v: unknown): string => {
+  if (Array.isArray(v)) return `[${v.map(canon).join(",")}]`;
+  if (v && typeof v === "object") return `{${Object.entries(v).sort(([a], [b]) => codeUnits(a, b)).map(([k, x]) => `${JSON.stringify(k)}:${canon(x)}`).join(",")}}`;
+  return JSON.stringify(v) ?? "";
+};
+const sameClauses = (got: unknown, want: readonly unknown[]): boolean =>
+  Array.isArray(got) && canon(got.map(canon).sort(codeUnits)) === canon(want.map(canon).sort(codeUnits));
+
+/**
+ * EDGAR repeats the search it ran in the answer (`query`). The page is refused unless that is the search asked for: the
+ * same forms, days, phrases and page, and no filter nobody asked for. On Dec 28 2026 the week ending Dec 26 came back
+ * under its right address with a filter for Item 1.05 added and a total of 0, twice, while the same search with
+ * `from=0` spelled out returned 664 filings. Every shape check passed, and $DELIST, $CHAPTER11 and $RESTATED printed 0.
+ */
+export function checkEcho(body: unknown, ask: EftsAsk): void {
+  const echo = (body as { query?: { query?: { bool?: Record<string, unknown> }; from?: unknown; size?: unknown; post_filter?: unknown } } | null)?.query;
+  const bool = echo?.query?.bool;
+  if (!echo || !bool || typeof bool !== "object") return fail("edgar_no_echo");
+  const phrases = phrasesOf(ask.q ?? "");
+  const match = (list: string[]) => list.map((t) => ({ match_phrase: { doc_text: t } }));
+  const filter: unknown[] = [{ terms: { root_forms: [...ask.forms] } }, { range: { file_date: { gte: ask.start, lte: ask.end } } }];
+  // Asked with no phrase, EDGAR keeps each filing's first document only: one hit per filing.
+  if (!ask.q) filter.push({ term: { sequence: { value: 1 } } });
+  const { must: all, should, must_not: none, filter: filters, minimum_should_match: least, ...rest } = bool;
+  const same = sameClauses(all, match(phrases.must)) && sameClauses(should, match(phrases.should)) && sameClauses(none, match(phrases.must_not))
+    && sameClauses(filters, filter) && least === (phrases.should.length ? 1 : undefined) && !Object.keys(rest).length
+    && echo.from === ask.from && echo.size === EFTS_PAGE && echo.post_filter === undefined;
+  if (!same) fail("edgar_other_search");
+}
+
+/**
+ * The URL of one page. `spelled` writes the same search another way, its page number first and always given: EDGAR can
+ * keep a wrong answer under one spelling of an address and hold the right one under another.
+ */
+export function eftsUrl(p: EftsAsk, spelled = false): string {
   const params = new URLSearchParams();
+  if (spelled) params.set("from", String(p.from));
   if (p.q) params.set("q", p.q);
   params.set("forms", p.forms.join(","));
   params.set("dateRange", "custom");
   params.set("startdt", p.start);
   params.set("enddt", p.end);
-  if (p.from) params.set("from", String(p.from));
+  if (p.from && !spelled) params.set("from", String(p.from));
   return `${EFTS}?${params.toString()}`;
 }
 
@@ -156,7 +208,9 @@ function checkHalt(ctx: HumanCtx): void {
   if (reason) fail(reason);
 }
 
-async function eftsPage(ctx: HumanCtx, url: string): Promise<{ total: number; hits: EftsHit[] }> {
+async function eftsPage(ctx: HumanCtx, ask: EftsAsk): Promise<{ total: number; hits: EftsHit[] }> {
+  // The answer to another search is asked for once more under another spelling, then the week stays open.
+  let spelled = false;
   // EDGAR full-text search answers a few requests in a thousand with a 500; two tries more, a second apart.
   for (let attempt = 0; ; attempt++) {
     checkHalt(ctx);
@@ -165,7 +219,7 @@ async function eftsPage(ctx: HumanCtx, url: string): Promise<{ total: number; hi
     try {
       // Checked again after the wait: a page queued behind one that drew a 429 must not be sent.
       checkHalt(ctx);
-      const answer = ctx.get(url, { "user-agent": EDGAR_UA, accept: "application/json" }, { timeoutMs: 12_000 });
+      const answer = ctx.get(eftsUrl(ask, spelled), { "user-agent": EDGAR_UA, accept: "application/json" }, { timeoutMs: 12_000 });
       // The gap to the next request runs from here, once the send has returned.
       turn(true);
       res = await answer;
@@ -177,7 +231,15 @@ async function eftsPage(ctx: HumanCtx, url: string): Promise<{ total: number; hi
     if (res && res.status === 200) {
       let body: unknown;
       try { body = JSON.parse(res.text); } catch { return fail("edgar_bad_json"); }
-      return parseEftsPage(body);
+      const page = parseEftsPage(body);
+      try {
+        checkEcho(body, ask);
+      } catch (e) {
+        if (spelled || (e as Error).message !== "edgar_other_search") throw e;
+        spelled = true;
+        continue;
+      }
+      return page;
     }
     // 403 and 429 are the SEC asking a reader to slow down: stop for this run rather than ask again.
     if (res && (res.status === 403 || res.status === 429)) return halt(ctx, `edgar_http_${res.status}`);
@@ -193,10 +255,10 @@ async function eftsPage(ctx: HumanCtx, url: string): Promise<{ total: number; hi
  */
 export async function eftsScan(ctx: HumanCtx, p: { q?: string; forms: readonly string[]; start: string; end: string }): Promise<EftsHit[]> {
   for (let attempt = 0; ; attempt++) {
-    const first = await eftsPage(ctx, eftsUrl({ ...p, from: 0 }));
+    const first = await eftsPage(ctx, { ...p, from: 0 });
     const pages = Math.ceil(first.total / EFTS_PAGE);
     if (pages > EDGAR_MAX_PAGES) return fail("edgar_too_many_pages");
-    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => eftsPage(ctx, eftsUrl({ ...p, from: (i + 1) * EFTS_PAGE }))));
+    const rest = await Promise.all(Array.from({ length: Math.max(0, pages - 1) }, (_, i) => eftsPage(ctx, { ...p, from: (i + 1) * EFTS_PAGE })));
     if (rest.some((r) => r.total !== first.total)) {
       if (attempt >= 1) return fail("edgar_total_moved");
       continue;
@@ -321,6 +383,12 @@ export function edgarMissing(f: { from: string; settleDays: number }, ctx: Pick<
   return edgarWeeks(f.from, f.settleDays, ctx).filter((w) => !ctx.have.has(w));
 }
 
+/** Every 8-K of the week ending `sat`. Hundreds are filed in the quietest week, so none at all is a bad answer, not a 0. */
+async function weekOf8ks(ctx: HumanCtx, sat: string): Promise<EftsHit[]> {
+  const hits = await eftsScan(ctx, { forms: ["8-K"], start: addDays(sat, -6), end: sat });
+  return hits.length ? hits : fail("edgar_empty_week");
+}
+
 // The three item indexes run side by side on the same 8-Ks: one scan a week serves all three in a run.
 const itemScans = new Map<string, Promise<EftsHit[]>>();
 let itemScansRun = -1;
@@ -331,7 +399,7 @@ function scan8k(ctx: HumanCtx, sat: string): Promise<EftsHit[]> {
   }
   let p = itemScans.get(sat);
   if (!p) {
-    p = eftsScan(ctx, { forms: ["8-K"], start: addDays(sat, -6), end: sat });
+    p = weekOf8ks(ctx, sat);
     // A failed scan is not kept: the next index in the run asks again.
     p.catch(() => itemScans.delete(sat));
     itemScans.set(sat, p);
@@ -347,7 +415,7 @@ export async function readEdgarItem(f: { item: string; from: string; settleDays:
   // records bytes only for the first caller and includes no later corrections.
   if (period !== undefined) {
     if (!weeks.includes(period)) return [];
-    const hits = await eftsScan(ctx, { forms: ["8-K"], start: addDays(period, -6), end: period });
+    const hits = await weekOf8ks(ctx, period);
     return [{ period, value: countItem(hits, f.item) }];
   }
   const done = refreshedIn(ctx, `item:${f.item}`);

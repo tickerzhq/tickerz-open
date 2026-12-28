@@ -178,36 +178,6 @@ export function parseHfTrending(body: unknown, limit: number): number {
   return scores.reduce((s, x) => s + x, 0);
 }
 
-/** DefiLlama per-protocol daily fees or volume: { totalDataChart: [[unixSeconds, dollars], ...] } to UTC day and dollars. */
-export function parseDefillamaFees(body: unknown): Map<string, number> {
-  const chart = (body as { totalDataChart?: unknown })?.totalDataChart;
-  if (!Array.isArray(chart)) throw new SourceError("defillama_no_chart");
-  const out = new Map<string, number>();
-  for (const pt of chart) {
-    if (!Array.isArray(pt)) continue;
-    const ts = Number(pt[0]);
-    // A null or non-numeric fee is a missing day, not a zero: Number(null) would read as $0 and pass as complete.
-    const v = typeof pt[1] === "number" ? pt[1] : typeof pt[1] === "string" && pt[1].trim() !== "" ? Number(pt[1]) : NaN;
-    if (!Number.isFinite(ts) || !Number.isFinite(v)) continue;
-    out.set(dayOf(ts * 1000), v);
-  }
-  return out;
-}
-
-/**
- * Several protocols' fees added together: a day counts only when every protocol has it (the rule of sumArticles),
- * never the current UTC day (DefiLlama serves a running figure for it) or anything after, never before `since`.
- * Rounded to cents.
- */
-export function sumFees(series: Map<string, number>[], today: string, since: string): Map<string, number> {
-  const out = new Map<string, number>();
-  for (const [day, v] of sumArticles(series)) {
-    if (day >= today || day < since) continue;
-    out.set(day, Math.round(v * 100) / 100);
-  }
-  return out;
-}
-
 /**
  * The Department of Labor's ETA 539 file: one row per state per week. Columns are found by the header (st, rptdate,
  * c3), never by position. rptdate is the week ending Saturday; c3 is the state's initial claims. A national week is
@@ -326,39 +296,13 @@ export async function readSource(
       const url = `https://huggingface.co/api/models?sort=trendingScore&limit=${f.limit}`;
       return [{ period: today, value: parseHfTrending(json(await ctx.get(url), "hf"), f.limit) }];
     }
-    case "defillama_fees": {
-      // Every protocol or none: a total missing one protocol would read as a drop.
-      const read = async (slug: string) =>
-        parseDefillamaFees(json(await ctx.get(`https://api.llama.fi/summary/fees/${encodeURIComponent(slug)}?dataType=dailyFees`), "defillama"));
-      const { drop } = f;
-      if (!drop) return completeDays(sumFees(await Promise.all(f.slugs.map(read)), today, since), today, def.trailingPartial);
-      // An announced change drops some protocols from a date: each day adds up the protocols its own rule names, however
-      // late it is read. A dropped one is not asked for once no day in the window needs it, and after the date its
-      // failure holds back only the days that need it.
-      const leaves = (slug: string) => drop.slugs.includes(slug);
-      const series = await Promise.all(f.slugs.filter((slug) => !leaves(slug) || since < drop.from).map(async (slug) => ({
-        slug,
-        days: await read(slug).catch((e: unknown) => {
-          if (!leaves(slug) || today <= drop.from) throw e;
-          console.error(`defillama_dropped_unread ${slug}: ${e instanceof Error ? e.message : "failed"}`);
-          return new Map<string, number>();
-        }),
-      })));
-      const before = sumFees(series.map((x) => x.days), today, since);
-      const after = sumFees(series.filter((x) => !leaves(x.slug)).map((x) => x.days), today, since);
-      const days = new Map([...[...before].filter(([day]) => day < drop.from), ...[...after].filter(([day]) => day >= drop.from)]);
-      return completeDays(days, today, def.trailingPartial);
-    }
-    case "defillama_volume": {
-      // Both venues or neither: a total missing one would read as a drop.
-      const series = await Promise.all(f.slugs.map(async (slug) =>
-        parseDefillamaFees(json(await ctx.get(`https://api.llama.fi/summary/dexs/${encodeURIComponent(slug)}?dataType=dailyVolume`), "defillama")),
-      ));
-      return completeDays(sumFees(series, today, since), today, def.trailingPartial);
-    }
     case "solana_sigs":
       // A running count needs its cursor: the cron reads it through advanceChain, never here.
       throw new SourceError("solana_sigs_reads_through_the_cursor");
+    case "defillama_fees":
+    case "defillama_volume":
+      // $TRENCHES and $YESNO, retired Dec 27 2026 with their reader: DefiLlama's terms bar commercial use.
+      throw new SourceError("defillama_retired");
     case "base_x402":
       // $GIGS and $WAGE, retired: their reader was removed on Nov 18 2026, so nothing reads this kind.
       throw new SourceError("base_x402_retired");
