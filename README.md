@@ -194,31 +194,43 @@ The counting code is extracted from Tickerz's production code with the counting 
 
 ## Check a receipt
 
-A receipt is one JSON document that holds a number, its signatures and its daily seal ([the format](https://tickerz.com/spec)). This command checks a version 2 print receipt, the kind an index number has.
+A receipt is one JSON document that holds a number, its signatures and its timestamps ([the format](https://tickerz.com/spec)). This command checks a version 2 receipt of each kind Tickerz issues.
 
 ```
-npm run receipt -- MINTS 2026-12-26            # fetch it from tickerz.com and check it
-npm run receipt -- receipt.json                # check a file someone gave you, no network
-npm run receipt -- receipt.json --bitcoin      # also read the Bitcoin block from blockstream.info
-npm run receipt -- receipt.json --rule HASH    # also compare the rule hash with the one you expect
+npm run receipt -- MINTS 2026-12-26            # an index number
+npm run receipt -- MINTS 2026-12-26 --full     # and count it again from its source
+npm run receipt -- MINTS --forecast            # the forecast of the next number
+npm run receipt -- --series EPR 2026-12-26     # a dataset's count in the close signed that day
+npm run receipt -- receipt.json                # a file someone gave you, no network
 ```
 
-Each check prints PASS, FAIL or SKIP with its reason. The exit code is 0 when no check failed, 1 when the receipt is refused, and 2 when there was no such receipt to check or `--bitcoin` did not confirm it. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
+`--series` takes a symbol or a dataset id. A close holds each dataset's newest complete day, which can be before the day it was signed. `--full` also reads the Bitcoin block and, for most indexes, counts the number again from its source ($MINTS takes a few minutes). On a file it also reads the published rule. `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
 
-What each PASS shows:
+Each check prints PASS, FAIL or SKIP with its reason. Exit code 0: no check failed. 1: refused. 2: no such receipt, or a check you asked for could not finish. 3: nothing refused, but the source now gives another number. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
 
-- **`signature`, `fields_match`, `sources_match`:** Tickerz's publisher key signed this number, unit, period, rule hash and version, status and list of source hashes. `pq_signature` is its second, post-quantum signature.
+What a PASS shows:
+
+- **`signature`, `fields_match`, `sources_match`:** Tickerz signed this number, its period and its rule hash, and the receipt adds no source Tickerz did not sign. For a forecast it signed the median and the range, and not the unit.
+- **`rule_text`, when the receipt is fetched or with `--full`:** the rule printed beside it is the one that was signed.
+- **`bitcoin_stamp`, with `--bitcoin` or `--full`:** the seal or close that holds the number existed by the time of that Bitcoin block. Without it, a changed timestamp proof can pass. A forecast has no timestamp.
+
+For an index number:
+
 - **`cosignatures`:** this repo's recount counted the number again and signed it.
 - **`seal_mirrored`, `seal_entry`:** the daily seal is the one in `daily-proofs/`, and it holds this number.
 - **`first_recorded`, `first_published`:** this is the number Tickerz first recorded, and the period was recorded as it came out.
 - **`source_tls`:** the TLS proof is the one this repo's notary workflow made, for this number. Few receipts have one.
-- **`bitcoin_stamp`, only with `--bitcoin`:** the seal existed by the time of that Bitcoin block. Without it, a changed timestamp proof can pass.
+- **`recount_now`, with `--full`:** the source gives the same number today.
+
+For a dataset's daily count:
+
+- **`leaf_in_root`:** the count is in the day's signed close.
+- **`source_bytes`:** the response Tickerz kept from the publisher hashes to the signed hash and gives this count.
 
 What an accepted receipt does not prove:
 
-- **That the number is right.** A signature shows who said it and a Bitcoin timestamp shows when. `npm run recount` counts some indexes again from the source.
-- **What the source sent,** unless `source_tls` passes. The receipt holds hashes of the responses, not the responses.
-- **That the rule hash is the published rule,** unless you pass `--rule`.
+- **That the number is right.** A signature shows who said it and a Bitcoin timestamp shows when. `recount_now` compares it with the source, and the source can be wrong too.
+- **What the publisher sent,** unless `source_tls` passes. `source_bytes` checks the copy Tickerz kept.
 - **That it still stands.** A later correction is a new receipt.
 - **That nothing was left out or added.** A receipt is accepted with a part taken out, such as its seal and the claims that rest on it, or a second signature. Fields the format does not name are not read.
 - **That a seal newer than your copy of this repo is real.** `seal_mirrored` and `first_recorded` are then a SKIP.
@@ -411,12 +423,13 @@ src/
                     payer-balanced median, and readHour over public Base nodes.
   facilitators.ts   The 128 x402 facilitator wallets on Base whose payments count (from x402scan, MIT).
   gigsRange.ts      The 95% range printed beside $GIGS (retired): parsing, and a reader for the public API.
-  receipt.ts        Checks a print receipt: its signatures, fields, seal, timestamp and TLS proof.
+  receipt.ts        Checks a receipt offline: its signatures, fields, seal or close, timestamp and TLS proof.
+  receiptOnline.ts  Reads a receipt from tickerz.com, its rule and source response, and counts a number again.
   seal.ts           The daily seal: its canonical JSON, the numbers as first published, the .ots header, and checkSeal.
   rulebook.ts       The published rulebook lines for the three indexes, as data.
   publicApi.ts      Reads what Tickerz printed from https://tickerz.com/api/v1 (no key).
 scripts/
-  verify-receipt.ts npm run receipt: check one print receipt, fetched or from a file.
+  verify-receipt.ts npm run receipt: check one receipt, fetched or from a file.
   verify-proof.ts   npm run verify: check one day's seal and write the files for `ots verify`.
   count-mints.ts    npm run mints: recount $MINTS from the chain and set it beside the print.
   recompute-gigs-wage.ts  npm run gigs: recompute $GIGS and $WAGE for a day from the chain.
@@ -426,7 +439,7 @@ scripts/
 test/               Plain-assert tests, no network. Most are copied from Tickerz's own suite.
   *.property.test.ts   Property tests (fast-check) for the recount and the seal check.
   fixtures/seal-2026-10-03.json   The public proof for 2026-10-03, unchanged.
-  fixtures/receipt-mints-2026-12-26.json   A real receipt, 11 altered copies and the answer to each. Copied from Tickerz.
+  fixtures/receipt-*.json         A receipt of each kind, its altered copies and the answer to each. Copied from Tickerz.
   fixtures/fake-proof-api.ts      A stand-in for the proof endpoint, so the test can run npm run verify offline.
 models/             forecast.py (Tickerz Forecast v1, writes forecasts/) and bandit.py (the decision model over experiments).
 skills/             Agent Skills (one SKILL.md each). The source of plugin/skills/: npx tsx scripts/sync-plugin-skills.ts copies them.

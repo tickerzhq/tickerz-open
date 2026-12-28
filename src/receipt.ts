@@ -1,25 +1,28 @@
 /**
- * Check a Tickerz print receipt (schema tickerz-receipt/2, kind print; the format: https://tickerz.com/spec) with the
- * code and the records in this repo, and refuse one that was altered.
+ * Check a Tickerz receipt (schema tickerz-receipt/2; the format: https://tickerz.com/spec) with the code and the records
+ * in this repo, and refuse one that was altered. It reads the three kinds Tickerz issues: a print (an index number), a
+ * forecast (Virgil's next number) and a factory count (one dataset's rows in a day).
  *
  * It is written for this repo, apart from the verifier tickerz.com runs. The two must give the same answer on every
- * check: test/receipt.test.ts holds this one to the answers tickerz.com's verifier gave, frozen in
- * test/fixtures/receipt-mints-2026-12-26.json, and Tickerz's own tests hold that verifier to the same file.
+ * check: test/receipt.test.ts holds this one to the answers tickerz.com's verifier gave, frozen in the receipt-*.json
+ * files in test/fixtures/, and Tickerz's own tests hold that verifier to the same files.
  *
  * What it reuses: the report's hash and signatures (oracle/src/lib/oracle/report.ts), the OpenTimestamps reader
  * (oracle/src/lib/ots.ts), the rule for a number as first published (oracle/src/lib/firstPublished.ts), the seals
  * mirrored in daily-proofs/ and the notary's proofs in tls-proofs/.
  *
- * Nothing around the signed report is trusted: each field must equal what the report or the seal says. A check that
+ * Nothing around the signed record is trusted: each field must equal what the record or the seal says. A check that
  * cannot run is "skip" with its reason, never "pass".
  */
+import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { firstIn, type ProofDays } from "../oracle/src/lib/firstPublished";
 import { INDICES, STORE_TO_TICKER, TICKER_TO_STORE } from "../oracle/src/lib/indices/registry";
-import { scaled } from "../oracle/src/lib/oracle/canonical";
-import { COSIGN_PREFIX, reportHash, verifyEnvelope, verifySigned, type ReportEnvelope, type SourceRead } from "../oracle/src/lib/oracle/report";
+import { canonicalHash, scaled } from "../oracle/src/lib/oracle/canonical";
+import { b64decode, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, type PqSigned } from "../oracle/src/lib/oracle/pq";
+import { COSIGN_PREFIX, pqFingerprint, reportHash, signingMessage, SOLANA_PUBLISHER, verifyEnvelope, verifySigned, type ReportEnvelope, type Signed, type SourceRead } from "../oracle/src/lib/oracle/report";
 import { bitcoinBlockTime, parseOts, pendingCalendars, type OtsOptions, type Timestamp } from "../oracle/src/lib/ots";
 import { isCalendarDay, sha256Hex } from "./seal";
 
@@ -27,10 +30,16 @@ export const RECEIPT_SCHEMA = "tickerz-receipt/2";
 /** This repo's co-signing key (cosign.yml), also in https://tickerz.com/.well-known/tickerz-signer.json. */
 export const COSIGNER = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
 
+/** What a forecast is signed under, apart from a report's prefix, so neither signature can be read as the other. */
+const FORECAST_PREFIX = "tickerz-virgil-receipt-v1:";
+/** The FIPS 204 context of a factory close's signature, and the SHA-256 of the key that signs it (https://tickerz.com/trust). */
+const CLOSE_CONTEXT = "tickerz-factory-close-v1";
+const CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
+
 export type SealedNumber = { seal_day: string; seal_digest_sha256: string; value: number };
-export type PrintReceipt = {
+type ReceiptOf<Kind extends string, Proof> = {
   schema: typeof RECEIPT_SCHEMA;
-  kind: "print";
+  kind: Kind;
   subject: { ticker: string; period: string; cadence: string };
   value: { scaled: string; decimals: number; unit: string };
   rule: { version: number; hash: string };
@@ -43,12 +52,34 @@ export type PrintReceipt = {
     finalizes: string | null;
   };
   source: { reads: SourceRead[]; run_root: string | null; recount: string | null; tls?: unknown };
-  proof: { envelope: ReportEnvelope };
+  proof: Proof;
   anchors: {
     seal: { day: string; digest_sha256: string; canonical_json: string; ots_proof_base64: string | null; bitcoin_height: number | null } | null;
-    factory_close: unknown;
+    factory_close: { digest_sha256: string; opentimestamps: string | null; bitcoin_height: number | null } | null;
   };
 };
+export type PrintReceipt = ReceiptOf<"print", { envelope: ReportEnvelope }>;
+/** A forecast as Virgil signs it: the median and the 8 in 10 range, the rule, and the hash of the readings it saw. */
+export type SignedForecast = {
+  receipt: {
+    ticker: string; period: string; period_kind: string; publisher: string;
+    inputs: { rule: { version: number; hash: string } };
+    output: { decimals: number; p10: string; p50: string; p90: string };
+  };
+  hash: string;
+  signature: Signed;
+  signature_pq?: PqSigned;
+};
+export type ForecastReceipt = ReceiptOf<"forecast", { virgil: SignedForecast }>;
+/** One series' count inside the day's factory close. */
+export type Leaf = {
+  id: string; code: string | null; domain: string; resource: string; period: string; value: number; rule_sha256: string; rule?: string; recount: string; no_calls: boolean; rights: string | null;
+  source?: { url: string; fetched_at: string; sha256: string; extract: string } | null;
+};
+export type CloseSignature = { alg: string; context: string; message_sha256: string; public_key: string; public_key_sha256: string; signature: string };
+export type FactoryReceipt = ReceiptOf<"factory_count", { factory: { canonical: string; pq: CloseSignature | null; leaf: Leaf; proof: { sibling: string; side: "left" | "right" }[] } }>;
+export type Receipt = PrintReceipt | ForecastReceipt | FactoryReceipt;
+export const KINDS = ["print", "forecast", "factory_count"] as const;
 
 export type Check = { id: string; status: "pass" | "fail" | "skip"; detail: string };
 /** `ok`: no check failed and the publisher's signature checks. `anchored`: only confirmReceipt sets it. */
@@ -62,6 +93,8 @@ export type ReceiptOptions = {
   proofDays?: ProofDays | null;
   /** The digest of each mirrored seal by its day (mirrorDigests). Without it a seal is compared only with itself. */
   sealDigests?: ReadonlyMap<string, string>;
+  /** The SHA-256 of the key a factory close must be signed by. Default: Tickerz's. */
+  closeKey?: string;
   /** The folder of the notary's proofs. */
   tlsDir?: string;
 };
@@ -88,7 +121,7 @@ function sameJson(a: unknown, b: unknown): boolean {
 export function shapeProblem(r: unknown): string | null {
   if (!isObj(r)) return "the receipt";
   if (r.schema !== RECEIPT_SCHEMA) return `schema (this reads ${RECEIPT_SCHEMA})`;
-  if (r.kind !== "print") return "kind (this reads print receipts)";
+  if (!(KINDS as readonly unknown[]).includes(r.kind)) return `kind (this reads ${KINDS.join(", ")})`;
   const { subject: s, value: v, rule, vintage: vin, source: src, proof, anchors: a } = r;
   if (!isObj(s) || !isText(s.ticker) || !isText(s.period) || !isText(s.cadence)) return "subject";
   if (!isObj(v) || typeof v.scaled !== "string" || !/^-?\d{1,19}$/.test(v.scaled) || typeof v.unit !== "string") return "value";
@@ -100,18 +133,30 @@ export function shapeProblem(r: unknown): string | null {
   if (vin.first_recorded !== null && !isSealed(vin.first_recorded)) return "vintage.first_recorded";
   if (!isObj(src) || !Array.isArray(src.reads) || !textOrNull(src.run_root) || !textOrNull(src.recount)) return "source";
   if (!src.reads.every((x) => isObj(x) && isText(x.provider) && typeof x.snapshot_sha256 === "string")) return "source.reads";
-  if (src.tls !== undefined && !isObj(src.tls)) return "source.tls";
-  const env = isObj(proof) ? proof.envelope : null;
-  if (!isObj(env) || !isObj(env.report) || typeof env.hash !== "string" || !isObj(env.signature) || !Array.isArray(env.cosignatures)) return "proof.envelope";
-  if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
-  if (!env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
-  if (!Array.isArray(env.report.sources) || !env.report.sources.every((x) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
+  if (src.tls !== undefined && (r.kind !== "print" || !isObj(src.tls))) return "source.tls";
+  if (!isObj(proof)) return "proof";
+  const bad = r.kind === "print" ? envelopeProblem(proof.envelope) : r.kind === "forecast" ? forecastProblem(proof.virgil) : factoryProblem(proof.factory);
+  if (bad) return bad;
   if (!isObj(a)) return "anchors";
   const { seal, factory_close: fc } = a;
   if (seal !== null && (!isObj(seal) || !isText(seal.day) || typeof seal.digest_sha256 !== "string" || typeof seal.canonical_json !== "string" || !textOrNull(seal.ots_proof_base64) || !intOrNull(seal.bitcoin_height))) return "anchors.seal";
   if (fc !== null && (!isObj(fc) || typeof fc.digest_sha256 !== "string" || !textOrNull(fc.opentimestamps) || !intOrNull(fc.bitcoin_height))) return "anchors.factory_close";
   return null;
 }
+
+function envelopeProblem(env: unknown): string | null {
+  if (!isObj(env) || !isObj(env.report) || typeof env.hash !== "string" || !isObj(env.signature) || !Array.isArray(env.cosignatures)) return "proof.envelope";
+  if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
+  if (!env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
+  if (!Array.isArray(env.report.sources) || !env.report.sources.every((x) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
+  return null;
+}
+
+const forecastProblem = (v: unknown) =>
+  isObj(v) && isObj(v.receipt) && typeof v.hash === "string" && isObj(v.signature) && isObj(v.receipt.output) && isObj(v.receipt.inputs) ? null : "proof.virgil";
+
+const factoryProblem = (f: unknown) =>
+  isObj(f) && typeof f.canonical === "string" && (f.pq === null || isObj(f.pq)) && isObj(f.leaf) && Array.isArray(f.proof) && f.proof.every((x) => isObj(x) && typeof x.sibling === "string" && (x.side === "left" || x.side === "right")) ? null : "proof.factory";
 
 /** The public ticker a seal row's ticker means: some indexes are sealed under a storage key, and the bare ticker there is a retired index. */
 function sealedAs(ticker: string): string {
@@ -176,17 +221,92 @@ export function mirrorDigests(dir = path.join(ROOT, "daily-proofs")): ReadonlyMa
   }));
 }
 
+type Add = (id: string, status: Check["status"], detail: string) => void;
+type Test = (id: string, ok: boolean, yes: string, no: string) => void;
+
 /** Every check that needs no network. Never throws, whatever the receipt holds. */
 export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdict {
   const checks: Check[] = [];
-  const add = (id: string, status: Check["status"], detail: string) => void checks.push({ id, status, detail });
-  const test = (id: string, ok: boolean, yes: string, no: string) => add(id, ok ? "pass" : "fail", ok ? yes : no);
-  const verdict = (): Verdict => ({ ok: checks.every((c) => c.status !== "fail") && checks.some((c) => c.id === "signature" && c.status === "pass"), anchored: false, checks });
+  const add: Add = (id, status, detail) => void checks.push({ id, status, detail });
+  const test: Test = (id, ok, yes, no) => add(id, ok ? "pass" : "fail", ok ? yes : no);
 
   const bad = shapeProblem(input);
-  test("shape", !bad, "every part of a print receipt is there", `${bad} is missing or malformed`);
-  if (bad) return verdict();
-  const r = input as PrintReceipt;
+  test("shape", !bad, "every part of the receipt is there", `${bad} is missing or malformed`);
+  if (!bad) {
+    const r = input as Receipt;
+    if (r.kind === "print") checkPrint(r, opts, add, test);
+    else {
+      if (r.kind === "forecast") checkForecast(r, add, test);
+      else checkFactory(r, opts, add, test);
+      // Neither kind signs a source read, and a forecast signs no run root or recount query: each would be an unsigned claim.
+      const claims = r.source.reads.length > 0 || (r.kind === "forecast" && (r.source.run_root !== null || r.source.recount !== null));
+      test("sources_match", !claims, "the receipt claims no source its record does not sign", "the receipt claims a source its record does not sign");
+      if (r.vintage.first_recorded) add("first_recorded", "fail", "only a print has a number first recorded in a seal");
+      if (r.vintage.first_published) add("first_published", "fail", "only a print has a number as first published");
+      test("vintage", r.vintage.status === (r.kind === "forecast" ? "forecast" : "counted") && r.vintage.corrects === null && r.vintage.finalizes === null, `status ${r.vintage.status}`, "the status is not one this kind of receipt has");
+    }
+    // An anchor of another kind dates nothing here, so it would be a part nobody signed.
+    if ((r.anchors.seal && r.kind !== "print") || (r.anchors.factory_close && r.kind !== "factory_count")) add("foreign_anchor", "fail", "the receipt carries a timestamp that does not hold this kind of number");
+    if (opts.ruleHash) test("rule_hash", opts.ruleHash === r.rule.hash, "the rule hash is the one you gave", "the rule hash is not the one you gave");
+    else add("rule_hash", "skip", "no rule hash was given to compare");
+  }
+  return { ok: checks.every((c) => c.status !== "fail") && checks.some((c) => c.id === "signature" && c.status === "pass"), anchored: false, checks };
+}
+
+/** A forecast is signed by the publisher's two keys, as a report is, under its own prefix. */
+function checkForecast(r: ForecastReceipt, add: Add, test: Test) {
+  const { receipt: f, hash, signature: sig, signature_pq: pq } = r.proof.virgil;
+  const hashOk = safe(() => canonicalHash(f) === hash) === true;
+  test("report_hash", hashOk, "the forecast hashes to its stated SHA-256", "the forecast does not hash to its stated SHA-256");
+  const pqOk = !pq ? null : safe(() => {
+    const key = b64decode(pq.public_key);
+    return pq.scheme === PQ_SCHEME && PQ_PUBLISHER_FINGERPRINTS.includes(pqFingerprint(key)) && pqVerify(b64decode(pq.signature), signingMessage(hash, FORECAST_PREFIX), key);
+  }) === true;
+  // A post-quantum signature that is there must be valid, as on a report.
+  const signed = hashOk && f.publisher === SOLANA_PUBLISHER && sig.by === SOLANA_PUBLISHER && verifySigned(hash, sig, FORECAST_PREFIX) && pqOk !== false;
+  test("signature", signed, "the Tickerz publisher key signed the forecast (Ed25519)", "the forecast is not signed by the Tickerz publisher keys");
+  add("pq_signature", signed && pqOk ? "pass" : "skip", signed && pqOk ? "the publisher's ML-DSA-65 key signed it too" : "no ML-DSA-65 signature was checked");
+  const v = r.vintage;
+  const same = f.ticker === r.subject.ticker && f.period === r.subject.period && f.period_kind === r.subject.cadence &&
+    f.output.p50 === r.value.scaled && f.output.decimals === r.value.decimals && f.inputs.rule?.hash === r.rule.hash && f.inputs.rule?.version === r.rule.version &&
+    v.status === "forecast" && v.first_recorded === null && v.first_published === null && v.revisions === 0 && v.corrects === null && v.finalizes === null;
+  test("fields_match", same, "the median, period and rule are the signed ones; the unit is not part of what was signed", "a field is not what the signed forecast says");
+  add("anchor", "skip", "a forecast is in no seal, so nothing here dates it");
+}
+
+/** A factory count is one leaf of a signed daily close: the leaf folds into the close's root, and the close is signed and stamped. */
+function checkFactory(r: FactoryReceipt, opts: ReceiptOptions, add: Add, test: Test) {
+  const { canonical, pq, leaf, proof } = r.proof.factory;
+  const close = safe(() => JSON.parse(canonical) as unknown);
+  const doc = isObj(close) ? close : {};
+  const root = safe(() => proof.reduce((h, s) => sha256Hex(s.side === "right" ? h + s.sibling : s.sibling + h), canonicalHash(leaf)));
+  test("leaf_in_root", root !== null && root === doc.series_root, "the count is in the signed close, by its inclusion proof", "the count is not in the signed close");
+  const signed = safe(() => {
+    if (!pq || pq.alg !== "ML-DSA-65" || pq.context !== CLOSE_CONTEXT || pq.message_sha256 !== sha256Hex(canonical)) return false;
+    const key = Buffer.from(pq.public_key, "base64");
+    const pin = opts.closeKey ?? CLOSE_KEY;
+    return HEX64.test(pin) && pqFingerprint(key) === pin && pq.public_key_sha256 === pin &&
+      ml_dsa65.verify(Buffer.from(pq.signature, "base64"), Buffer.from(canonical, "utf8"), key, { context: Buffer.from(CLOSE_CONTEXT) });
+  }) === true;
+  test("signature", signed, "the Tickerz company key signed the close (ML-DSA-65)", "the close is not signed by the Tickerz company key");
+  const v = r.vintage;
+  const same = (leaf.code ?? leaf.id) === r.subject.ticker && leaf.period === r.subject.period && r.subject.cadence === "day" &&
+    String(leaf.value) === r.value.scaled && r.value.decimals === 0 && r.value.unit === "rows" && leaf.rule_sha256 === r.rule.hash && r.rule.version === 1 &&
+    v.status === "counted" && v.revisions === 0 && v.corrects === null && v.finalizes === null;
+  test("fields_match", same, "the count, day and rule are the signed ones", "a field is not what the signed close says");
+  test("recount", isText(leaf.recount) && r.source.recount === leaf.recount, "the query to count it again is the signed one", "the query to count it again is not the signed one");
+  const run = isObj(doc.run) && typeof doc.run.root === "string" ? doc.run.root : null;
+  if (run === null && r.source.run_root === null) add("run_root", "skip", "the close names no crawl run");
+  else test("run_root", r.source.run_root === run, "the crawl run is the signed one", "the crawl run is not the signed one");
+  const stamp = r.anchors.factory_close;
+  if (!stamp) add("anchor", "skip", "no timestamp of the close on this receipt");
+  else {
+    test("seal_digest", sha256Hex(canonical) === stamp.digest_sha256, "the timestamped digest is the signed close's", "the timestamped digest is not the signed close's");
+    checkStamp(stamp.digest_sha256, stamp.opentimestamps, stamp.bitcoin_height, add);
+  }
+}
+
+function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test) {
   const { vintage: vin } = r;
 
   // The signed report.
@@ -216,8 +336,6 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
     else test("source_tls", !no, "the TLS proof is the one this repo's notary made for this number", no ?? "");
   }
   if (hashOk) add("snapshots", "skip", "the raw source responses are not in the receipt, only their hashes");
-  if (opts.ruleHash) test("rule_hash", opts.ruleHash === r.rule.hash, "the rule hash is the one you gave", "the rule hash is not the one you gave");
-  else add("rule_hash", "skip", "no rule hash was given to compare");
 
   // The daily seal.
   const seal = r.anchors.seal;
@@ -260,7 +378,7 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
       }
       test("revisions", row.revisions === vin.revisions, "the number of revisions is the seal's", "the number of revisions is not the seal's");
     }
-    checkStamp(seal, add);
+    checkStamp(seal.digest_sha256, seal.ots_proof_base64, seal.bitcoin_height, add);
   }
 
   // The number as first published: the one first recorded, for a period recorded as it came out.
@@ -275,19 +393,17 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
 
   const chain = (vin.status === "corrected" ? HEX64.test(vin.corrects ?? "") : vin.corrects === null) && (vin.status === "final" ? HEX64.test(vin.finalizes ?? "") : vin.finalizes === null);
   test("vintage", chain && vin.status !== "forecast" && vin.status !== "counted", `status ${vin.status} agrees with its report hashes`, "the status and the report it finalizes or corrects do not agree");
-  return verdict();
 }
 
-/** The proof must start from the seal's digest and name the block the receipt names. The block itself is read by confirmReceipt. */
-function checkStamp(seal: NonNullable<PrintReceipt["anchors"]["seal"]>, add: (id: string, s: Check["status"], d: string) => void) {
+/** The proof must start from the digest and name the block the receipt names. The block itself is read by confirmReceipt. */
+function checkStamp(digest: string, base64: string | null, height: number | null, add: Add) {
   const say = (s: Check["status"], d: string) => add("bitcoin_stamp", s, d);
-  if (!seal.ots_proof_base64) return say("skip", "no OpenTimestamps proof on this receipt");
-  const base64 = seal.ots_proof_base64;
+  if (!base64) return say("skip", "no OpenTimestamps proof on this receipt");
   const file = safe(() => readOts(base64));
   if (!file) return say("fail", "the OpenTimestamps proof cannot be read");
-  if (Buffer.from(file.timestamp.msg).toString("hex") !== seal.digest_sha256) return say("fail", "the OpenTimestamps proof is for another digest");
+  if (Buffer.from(file.timestamp.msg).toString("hex") !== digest) return say("fail", "the OpenTimestamps proof is for another digest");
   const blocks = [...blocksNamed(file.timestamp)].sort((a, b) => a - b);
-  if (seal.bitcoin_height !== null && !blocks.includes(seal.bitcoin_height)) return say("fail", `the receipt names Bitcoin block ${seal.bitcoin_height} and the proof does not`);
+  if (height !== null && !blocks.includes(height)) return say("fail", `the receipt names Bitcoin block ${height} and the proof does not`);
   if (blocks.length) return say("skip", `the proof names Bitcoin block ${blocks.join(" and ")}, which was not read`);
   say("skip", pendingCalendars(file.timestamp).length ? "the proof waits for a Bitcoin block" : "the proof names no Bitcoin block");
 }
@@ -312,21 +428,23 @@ function tlsProblem(r: PrintReceipt, dir: string): string | null {
 export async function confirmReceipt(input: unknown, opts: ReceiptOptions = {}, ots: OtsOptions = {}): Promise<Verdict> {
   const v = verifyReceipt(input, opts);
   const stamp = v.checks.find((c) => c.id === "bitcoin_stamp");
-  const base64 = stamp && stamp.status !== "fail" ? (input as PrintReceipt).anchors.seal?.ots_proof_base64 : null;
-  if (!stamp || !base64) return v;
+  if (!stamp || stamp.status === "fail") return v;
+  const { kind, anchors } = input as Receipt;
+  const base64 = kind === "print" ? anchors.seal?.ots_proof_base64 : anchors.factory_close?.opentimestamps;
+  if (!base64) return v;
   try {
     const at = await bitcoinBlockTime(readOts(base64), ots);
     if (at == null) return v;
     stamp.status = "pass";
-    stamp.detail = `a Bitcoin block timed ${new Date(at * 1000).toISOString()} holds the seal's digest`;
+    stamp.detail = `a Bitcoin block timed ${new Date(at * 1000).toISOString()} holds the digest`;
   } catch (e) {
     // Only a block that was read can refuse the proof. An explorer that does not answer shows nothing either way.
     const reason = e instanceof Error ? e.message : "no answer";
     const refused = reason === "ots_merkle_root_mismatch";
     stamp.status = refused ? "fail" : "skip";
-    stamp.detail = refused ? "the Bitcoin block does not hold the seal's digest" : `the Bitcoin block could not be read (${reason})`;
+    stamp.detail = refused ? "the Bitcoin block does not hold the digest" : `the Bitcoin block could not be read (${reason})`;
   }
   const pass = (id: string) => v.checks.some((c) => c.id === id && c.status === "pass");
   const ok = v.ok && stamp.status !== "fail";
-  return { ok, checks: v.checks, anchored: ok && pass("bitcoin_stamp") && pass("seal_digest") && pass("seal_entry") };
+  return { ok, checks: v.checks, anchored: ok && pass("bitcoin_stamp") && pass("seal_digest") && pass(kind === "print" ? "seal_entry" : "leaf_in_root") };
 }

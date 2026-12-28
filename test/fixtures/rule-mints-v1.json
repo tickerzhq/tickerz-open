@@ -1,0 +1,34 @@
+{
+ "schema": "tickerz-rule/1",
+ "ticker": "MINTS",
+ "version": 1,
+ "rulebook": "Rulebook v0.2, 2026-10-04",
+ "counts": "New coins created on the pump.fun program per UTC day, counted by Tickerz from the Solana chain: one per successful create transaction on the program's mint authority. Graduations (curves that completed and moved to pump.fun's own exchange) print as a second line. Rulebook v0.1: finalized transactions only, each counted on the UTC day of its block time.",
+ "source": {
+  "name": "Solana mainnet, the pump.fun program",
+  "url": "https://github.com/pump-fun/pump-public-docs",
+  "terms": "Public chain data read by Tickerz over the Solana JSON RPC. No vendor dataset. The count is Tickerz's own and is licensed by Tickerz."
+ },
+ "query": {
+  "method": "getSignaturesForAddress",
+  "account": "TSLvdd1pWpHVjahSpsvCXUbgwsL3JAcvokwaKt1eokM",
+  "commitment": "finalized",
+  "companion": "39azUYFWPz3VHgKCf3VChUwbpURdCHRxjWVowf5jUJjg"
+ },
+ "transform": "keep signatures with err null",
+ "aggregation": "count per UTC day of blockTime",
+ "cadence": "day",
+ "trailing_partial": 0,
+ "unit": "coins",
+ "decimals": 0,
+ "precision": "Whole coins, one per successful create transaction, counted on the UTC day of its block time.",
+ "revision_policy": "If the RPC is down the hour is retried on the next run and the day stays open, marked provisional, and nothing settles. A day is complete at 00:00 UTC; a day that cannot be read is void. A print is never edited: a correction is a new signed report that names the one it corrects.",
+ "grade": "candidate",
+ "rights": {
+  "status": "consent_needed",
+  "url": "https://www.alchemy.com/terms-conditions",
+  "clause": "Read through Alchemy, whose terms have not confirmed in writing that derived counts may be published for settlement. Clean once two providers whose terms allow it are wired (tickerz-kit Research/oracle-sources-2026-10-07).",
+  "checked": "2026-10-07"
+ },
+ "settleable": false
+}
