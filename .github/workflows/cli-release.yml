@@ -101,11 +101,13 @@ jobs:
           else
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
+      # The ./ matters: npm reads dist-npm/x.tgz as the GitHub repository dist-npm/x.tgz and fails.
       - if: steps.exists.outputs.exists != 'true'
-        run: npm publish dist-npm/*.tgz --access public --provenance --ignore-scripts
+        run: npm publish ./dist-npm/*.tgz --access public --provenance --ignore-scripts
 
+  # After npm, so a failed npm release never leaves the Python package a version ahead.
   pypi:
-    needs: build
+    needs: [build, npm]
     if: startsWith(github.ref, 'refs/tags/') || inputs.dry_run == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
