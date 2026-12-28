@@ -39,7 +39,7 @@
   "scripts": {
     "gen": "node ../codegen/gen.mjs",
     "build": "tsc -p .",
-    "test": "node ../codegen/gen.mjs --check && node ../codegen/specdiff.test.mjs && tsc -p . && node test/cli.test.mjs",
+    "test": "node ../codegen/gen.mjs --check && node ../codegen/specdiff.test.mjs && tsc -p . && tsc --strict --noEmit --target ES2022 --module NodeNext test/number-contract.ts && node test/cli.test.mjs",
     "prepublishOnly": "npm test"
   },
   "devDependencies": {

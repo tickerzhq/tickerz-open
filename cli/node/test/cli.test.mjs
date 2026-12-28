@@ -135,7 +135,7 @@ ok(() => assert.match(st.out, /^ok  checked 2026-12-08/));
 const rule = await cli(["rule", "jobs"], { [`${B}/indices/jobs/rule`]: { status: 200, body: { version: 3, hash: "abc" } } });
 ok(() => assert.equal(JSON.parse(rule.out).hash, "abc"));
 const ops = await cli(["ops"], {});
-ok(() => assert.match(ops.out, /^getHistory\s+GET\s+\/history\/\{symbol\}\s+\$0\.02 a call$/m));
+ok(() => assert.match(ops.out, /^getHistory\s+GET\s+\/history\/\{symbol\}\s+\$0\.1 a call$/m));
 ok(() => assert.equal(ops.calls.length, 0));
 const raw = await cli(["api", "getIndexHistoryCsv", "ticker=jobs"], { [`${B}/indices/jobs/history.csv`]: { status: 200, body: "ticker,period,value\nJOBS,2026-11-01,64000\n" } });
 ok(() => assert.equal(raw.out, "ticker,period,value\nJOBS,2026-11-01,64000"));
@@ -144,7 +144,7 @@ ok(() => assert.equal(post.calls[0].init.method, "POST"));
 ok(() => assert.equal(post.calls[0].init.body, '{"q":"how many robins"}'));
 const paid = await cli(["api", "getHistory", "symbol=BTC"], { [`${B}/history/BTC`]: { status: 402, headers: { "www-authenticate": "Payment x" }, body: { x402Version: 2 } } });
 ok(() => assert.equal(paid.code, 4));
-ok(() => assert.match(paid.err, /payment required \(\$0\.02 a call over x402 or MPP/));
+ok(() => assert.match(paid.err, /payment required \(\$0\.1 a call over x402 or MPP/));
 const badOp = await cli(["api", "nope"], {});
 ok(() => assert.equal(badOp.code, 1));
 
@@ -161,6 +161,44 @@ const spec = JSON.parse(readFileSync(new URL("../../openapi.json", import.meta.u
 const ids = Object.values(spec.paths).flatMap((path) => Object.values(path).map((op) => op.operationId).filter(Boolean));
 ok(() => assert.deepEqual(Object.keys(OPERATIONS).sort(), ids.sort()));
 ok(() => assert.equal(API_VERSION, spec.info.version));
+// The seven new reads need no payment and never call either POST.
+const sample = spec.paths["/gym/sample"].get.responses[200].content["application/json"].examples.answer.value;
+const reads = fake({
+  [`${B}/launch/usdcb`]: { status: 200, body: { ticker: "USDCB" } },
+  [`${B}/cite/jobs/2026-10/165000`]: { status: 200, body: { ticker: "JOBS" } },
+  [`${B}/cite/jobs/2026-10/165000/badge`]: { status: 200, body: "<svg/>" },
+  [`${B}/observe/batch?day=2026-12-20`]: { status: 200, body: { count: 0 } },
+  [`${B}/sheet?since=2026-12-25T02%3A40%3A45Z`]: { status: 200, body: "sheet\n" },
+  [`${B}/revised?ticker=JOBS`]: { status: 200, body: { indexes: [] } },
+  [`${B}/gym/sample`]: { status: 200, body: sample },
+});
+const reader = new Tickerz({ fetch: reads.fetcher, apiKey: "", maxRetries: 0 });
+assert.equal((await reader.getLaunchedTicker("usdcb")).ticker, "USDCB");
+assert.equal((await reader.getCite("jobs", "2026-10", "165000")).ticker, "JOBS");
+assert.deepEqual(await reader.getCiteBadge("jobs", "2026-10", "165000"), new TextEncoder().encode("<svg/>"));
+assert.equal((await reader.getObservedBatch({ day: "2026-12-20" })).count, 0);
+assert.equal(await reader.getSheet({ since: "2026-12-25T02:40:45Z" }), "sheet\n");
+assert.deepEqual(await reader.listRevisedNumbers({ ticker: "JOBS" }), { indexes: [] });
+assert.deepEqual(await reader.getGymSample(), sample);
+ok(() => assert.deepEqual(reads.calls.map(({ init }) => init.method), Array(7).fill("GET")));
+ok(() => assert.deepEqual(Object.keys(OPERATIONS).filter(id => OPERATIONS[id].paid).sort(),
+  ["getBoardAt", "getGym", "getHistory", "getReceiptsFull"]));
+
+// Keep ambiguity, explicit nulls and late recounts distinct on the wire.
+const ambiguous = { status: "which_index", candidates: [{ ticker: "JOBS" }] };
+const variants = fake({
+  [`${B}/number?q=jobs`]: { status: 200, body: { ...ambiguous, value: null } },
+  [`${B}/check?q=jobs&claim=10`]: { status: 200, body: { ...ambiguous, verdict: null } },
+  [`${B}/oracle/signed`]: { status: 200, body: { numbers: [{ recount_status: "late" }] } },
+});
+const numbers = new Tickerz({ fetch: variants.fetcher, apiKey: "", maxRetries: 0 });
+const unsure = await numbers.getNumber({ q: "jobs" });
+const unchecked = await numbers.checkNumber({ q: "jobs", claim: "10" });
+const signed = await numbers.listSignedNumbers();
+ok(() => assert.deepEqual(unsure, { ...ambiguous, value: null }));
+ok(() => assert.deepEqual(unchecked, { ...ambiguous, verdict: null }));
+ok(() => assert.equal(signed.numbers[0].recount_status, "late"));
+
 // A historical answer keeps the later revision separate. An unknown reading is a successful response.
 const past = spec.paths["/number-at"].get.responses[200].content["application/json"].examples.sample.value;
 const unknown = { kind: "observed", series: { key: "inhmfyjsau" }, as_of: "2026-12-20", known: false, reason: "not_on_record" };
@@ -198,7 +236,7 @@ ok(() => assert.ok(thrown instanceof TickerzError && thrown.status === 404 && th
 const f2 = fake({ [`${B}/board/at?ts=2026-12-01T00%3A00%3A00Z`]: { status: 402, body: {} } });
 let p402;
 try { await new Tickerz({ fetch: f2.fetcher }).getBoardAt({ ts: "2026-12-01T00:00:00Z" }); } catch (e) { p402 = e; }
-ok(() => assert.ok(p402 instanceof PaymentRequiredError && p402.price === "0.01"));
+ok(() => assert.ok(p402 instanceof PaymentRequiredError && p402.price === "0.05"));
 const keyed = fake({ [`${B}/status`]: { status: 200, body: { state: "ok" } } });
 await new Tickerz({ fetch: keyed.fetcher, apiKey: "tk_test", headers: { "PAYMENT-SIGNATURE": "sig" } }).getStatus();
 ok(() => assert.equal(keyed.calls[0].init.headers.Authorization, "Bearer tk_test"));

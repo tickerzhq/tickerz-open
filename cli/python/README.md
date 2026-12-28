@@ -26,7 +26,7 @@ Methods return typed JSON, CSV text, or proof bytes according to the operation a
 
 Options: `Tickerz(base_url=None, api_key=None, headers=None, timeout=30.0, max_retries=2, send=None)`. `base_url` reads `TICKERZ_BASE_URL` and `api_key` reads `TICKERZ_API_KEY` when set; no free route needs a key today. `send` replaces the transport (tests, proxies). 429 and 5xx answers are retried twice, honouring `Retry-After`.
 
-Errors: a 4xx or 5xx raises `TickerzError` with `status` and `problem`, the RFC 9457 body. Four deeper reads are paid per call (`get_history` $0.02, `get_board_at` $0.01, `get_receipts_full` $0.05, `get_gym` $0.05); called without payment they raise `PaymentRequiredError` with `price` and the 402 `challenge`. To pay, put an x402 client's header in `headers`. Terms: https://tickerz.com/.well-known/x402
+Errors: a 4xx or 5xx raises `TickerzError` with `status` and `problem`, the RFC 9457 body. Four deeper reads are paid per call (`get_history` $0.10, `get_board_at` $0.05, `get_receipts_full` $0.10, `get_gym` $0.10); called without payment they raise `PaymentRequiredError` with `price` and the 402 `challenge`. To pay, put an x402 client's header in `headers`. Terms: https://tickerz.com/.well-known/x402
 
 ## The command
 
