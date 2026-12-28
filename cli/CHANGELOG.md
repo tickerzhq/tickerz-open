@@ -5,7 +5,11 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
 ## Unreleased
 
 - Regenerated both clients from the updated OpenAPI 1.6.1 document. The 63 operations include seven new reads and two explicit POST methods for checking a draft and scoring a Gym sample. The citation badge returns bytes and the sheet returns text.
-- TypeScript callers with exhaustive checks should handle `which_index` in number answers, a null verdict in `checkNumber`, and `late` in recount status. `getGym` now describes the full JSON page.
+- TypeScript source compatibility. Four methods now return wider types. Assignments to their previous exhaustive response types fail under strict checking. Arguments and operation IDs stay the same. See [the migration fixture](node/test/number-contract.ts).
+  - For `getNumber` and `startNumber`, handle `which_index` by asking the caller to choose from the candidates before using a value.
+  - For `checkNumber`, a null verdict means the index is ambiguous. Resolve it before comparing the claim. Keep the existing branch for an omitted verdict.
+  - Handle `late` separately in `listSignedNumbers` and in number and check verification. A late recount cannot establish agreement or a dispute.
+- The JSON page returned by `getGym` now has required fields matching the spec. Typed mocks need a complete page, including `license` and `set`.
 - Updated the listed prices for the same four paid reads. The spec lists $0.05 for board snapshots and $0.10 each for history, full receipts and Gym.
 
 - Regenerated from openapi.json 1.6.1: the same 52 operations. New field: `first_period` on each oracle feed, the first period a market can settle on.

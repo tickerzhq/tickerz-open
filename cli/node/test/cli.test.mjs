@@ -184,6 +184,21 @@ ok(() => assert.deepEqual(reads.calls.map(({ init }) => init.method), Array(7).f
 ok(() => assert.deepEqual(Object.keys(OPERATIONS).filter(id => OPERATIONS[id].paid).sort(),
   ["getBoardAt", "getGym", "getHistory", "getReceiptsFull"]));
 
+// Keep ambiguity, explicit nulls and late recounts distinct on the wire.
+const ambiguous = { status: "which_index", candidates: [{ ticker: "JOBS" }] };
+const variants = fake({
+  [`${B}/number?q=jobs`]: { status: 200, body: { ...ambiguous, value: null } },
+  [`${B}/check?q=jobs&claim=10`]: { status: 200, body: { ...ambiguous, verdict: null } },
+  [`${B}/oracle/signed`]: { status: 200, body: { numbers: [{ recount_status: "late" }] } },
+});
+const numbers = new Tickerz({ fetch: variants.fetcher, apiKey: "", maxRetries: 0 });
+const unsure = await numbers.getNumber({ q: "jobs" });
+const unchecked = await numbers.checkNumber({ q: "jobs", claim: "10" });
+const signed = await numbers.listSignedNumbers();
+ok(() => assert.deepEqual(unsure, { ...ambiguous, value: null }));
+ok(() => assert.deepEqual(unchecked, { ...ambiguous, verdict: null }));
+ok(() => assert.equal(signed.numbers[0].recount_status, "late"));
+
 // A historical answer keeps the later revision separate. An unknown reading is a successful response.
 const past = spec.paths["/number-at"].get.responses[200].content["application/json"].examples.sample.value;
 const unknown = { kind: "observed", series: { key: "inhmfyjsau" }, as_of: "2026-12-20", known: false, reason: "not_on_record" };
