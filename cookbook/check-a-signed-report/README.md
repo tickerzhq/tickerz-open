@@ -52,3 +52,26 @@ for those release dates. It does not prove a page's origin, check Bitcoin or ver
 
 The JSON line gives the signed value and report, rule and source snapshot hashes when compared.
 Repeat with the same files to check it. Exit 0 means match, 1 means mismatch or refusal, 2 means an input or evidence could not be read.
+
+## Keep a local receipt history
+
+After verifying a report, keep its original bytes. The optional Python 3.10+ example stores them in SQLite and caches each complete Merkle subtree. No extra packages or requests are needed.
+
+```sh
+cd cookbook/check-a-signed-report
+python3 -B merkle.py
+python3 -B test_merkle.py
+python3 -B test_merkle.py --bench
+```
+
+The example prints the size and root for the saved JOBS report in memory. The benchmark compares the last append and both paths on generated records in temporary databases. It reports elapsed time and database bytes. The cache trades disk space for fewer reads.
+
+For persistence, pass a dedicated SQLite connection to `Journal`. Use one writer. Call `append([raw], previous)` with `None` at creation, then retain the returned size and root after every batch in two independent places. The old checkpoint must match before another append. The transaction commits bytes, cache and checkpoint together.
+
+The leaf input is the SHA-256 digest of the exact file. Tree hashing and bottom-up paths follow RFC 9162 section 2.1. Call `inclusion(index, size)` with a zero-based index and `consistency(old_size, size)` for a prefix. Both return lists of sibling hashes. Historical sizes within a batch are valid. A proof alone does not establish trust in its root.
+
+Run `audit(east, west)` after reopening. This full audit requires both independently saved histories to match every checkpoint and replays the entire journal. Append checks only the current frontier, so damage elsewhere can go unnoticed until audit.
+
+A crash after commit or between the two external saves can leave an unconfirmed tail. Stop appending if the full audit fails. Keep both original histories. Never fill a missing checkpoint from the journal itself. To recover older receipts, call `restore(index, path, east, west)`. Each history must be a nonempty prefix of the journal's checkpoints. Restore replays only the shorter confirmed history and writes a new file only for an index it covers. A conflict or an absent history blocks restore. Reconcile any newer entries using independent evidence before resuming.
+
+Keep both copies separate from the journal. A shared rollback of all copies is undetectable. This local example provides no signatures, timestamp service or independent witness infrastructure.

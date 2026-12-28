@@ -102,6 +102,13 @@ check("every Python recipe parses", () => {
   assert.equal(res.status, 0, res.stderr);
 });
 
+check("the local Merkle journal survives restart and rejects divergent histories", () => {
+  const file = path.join(cookbook, "check-a-signed-report", "test_merkle.py");
+  const res = spawnSync("python3", ["-B", file], { encoding: "utf8", timeout: 20000 });
+  assert.ifError(res.error);
+  assert.equal(res.status, 0, res.stderr);
+});
+
 check("every shell recipe passes bash -n", () => {
   const sh = recipes.flatMap((r) => filesOf(r).filter((f) => f.endsWith(".sh")).map((f) => path.join(cookbook, r, f)));
   assert.ok(sh.length >= 2);
