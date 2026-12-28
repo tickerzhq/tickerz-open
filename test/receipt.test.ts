@@ -127,6 +127,26 @@ async function main() {
     assert.equal(verifyReceipt(factory.receipt).ok, false, "a close signed by any key but Tickerz's is refused");
   });
 
+  await check("a TLS proof on a forecast or a count is refused, and so is a crawl run the signed close does not name", () => {
+    const tls = read("tls-proofs/TARIFF/2026-11-01.json");
+    assert.equal(verifyReceipt(changed(forecast.receipt, [{ path: ["source", "tls"], value: tls }])).ok, false);
+    assert.equal(verifyReceipt(changed(factory.receipt, [{ path: ["source", "tls"], value: tls }]), { closeKey: factory.close_key }).ok, false);
+    // A close that names no run, signed by a key made here.
+    const f = factory.receipt.proof.factory;
+    const canonical = JSON.stringify({ ...JSON.parse(f.canonical), run: null });
+    const hash = (b: string | Uint8Array) => createHash("sha256").update(b).digest("hex");
+    const key = ml_dsa65.keygen(new Uint8Array(32).fill(9));
+    const b64 = (b: Uint8Array) => Buffer.from(b).toString("base64");
+    const closeKey = hash(key.publicKey);
+    const signature = b64(ml_dsa65.sign(Buffer.from(canonical, "utf8"), key.secretKey, { context: Buffer.from("tickerz-factory-close-v1") }));
+    const pq = { ...f.pq, message_sha256: hash(canonical), public_key: b64(key.publicKey), public_key_sha256: closeKey, signature };
+    const at = (run_root: string | null) => verifyReceipt(changed(factory.receipt, [
+      { path: ["proof", "factory", "canonical"], value: canonical }, { path: ["proof", "factory", "pq"], value: pq },
+      { path: ["anchors", "factory_close"], value: null }, { path: ["source", "run_root"], value: run_root }]), { closeKey });
+    assert.deepEqual([at(null).ok, status(at(null), "run_root")], [true, "skip"]);
+    assert.deepEqual([at("a".repeat(64)).ok, status(at("a".repeat(64)), "run_root")], [false, "fail"]);
+  });
+
   await check("a forecast or a close signed by another key is refused, whatever key it names", () => {
     const { virgil } = forecast.receipt.proof;
     const at = (set: Record<string, unknown>) => status(verifyReceipt(changed(forecast.receipt, Object.entries(set).map(([k, value]) => ({ path: ["proof", "virgil", k], value })))), "signature");
@@ -192,6 +212,8 @@ async function main() {
     assert.deepEqual([other.check.status, other.differs], ["skip", true]);
     const none = await answering({}, () => recountNow(jobs));
     assert.deepEqual([none.check.status, none.differs], ["skip", false]);
+    const closed = await answering({}, () => recountNow(changed(jobs, [{ path: ["subject", "ticker"], value: "NOTANINDEX" }])));
+    assert.match(closed.check.detail, /is not recounted in public/);
   });
 
   await check("a changed timestamp proof passes offline and is refused once the Bitcoin block is read", async () => {
