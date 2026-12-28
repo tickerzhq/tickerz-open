@@ -77,50 +77,83 @@ class Journal:
             db.execute("COMMIT")
             return head
         except BaseException:
-            db.rollback()
+            if db.in_transaction:
+                db.execute("ROLLBACK")
             raise
 
-    def inclusion(self, i, n, start=0):
-        if not 0 <= i < n:
+    def _size(self):
+        return self.db.execute(
+            "SELECT min(coalesce((SELECT max(n) FROM heads),0),"
+            " coalesce((SELECT max(i)+1 FROM entries),0))"
+        ).fetchone()[0]
+
+    def inclusion(self, i, n):
+        if type(i) is not int or type(n) is not int or not 0 <= i < n <= self._size():
             raise ValueError("invalid leaf")
+        return self._inclusion(i, n)
+
+    def consistency(self, m, n):
+        if type(m) is not int or type(n) is not int or not 0 < m <= n <= self._size():
+            raise ValueError("invalid prefix")
+        return self._consistency(m, n)
+
+    def _inclusion(self, i, n, start=0):
         if n == 1:
             return []
         k = split(n)
         if i < k:
-            return self.inclusion(i, k, start) + [self.root(start + k, n - k)]
-        return self.inclusion(i - k, n - k, start + k) + [self.root(start, k)]
+            return self._inclusion(i, k, start) + [self.root(start + k, n - k)]
+        return self._inclusion(i - k, n - k, start + k) + [self.root(start, k)]
 
-    def consistency(self, m, n, start=0, known=True):
-        if not 0 < m <= n:
-            raise ValueError("invalid prefix")
+    def _consistency(self, m, n, start=0, known=True):
         if m == n:
             return [] if known else [self.root(start, n)]
         k = split(n)
         if m <= k:
-            return self.consistency(m, k, start, known) + [self.root(start + k, n - k)]
-        return self.consistency(m - k, n - k, start + k, False) + [self.root(start, k)]
+            return self._consistency(m, k, start, known) + [self.root(start + k, n - k)]
+        return self._consistency(m - k, n - k, start + k, False) + [self.root(start, k)]
 
     def restore(self, index, destination, east, west):
         """Hold a consistent read snapshot through audit and byte selection."""
         self.db.execute("BEGIN")
         try:
-            self.audit(east, west)
+            # A commit may outlive one or both external saves. Never extend either
+            # trusted history from local state, even when the local bytes replay.
+            self._checked_heads(east, west)
+            trusted = min(east, west, key=len)
+            if type(index) is not int or not 0 <= index < trusted[-1][0]:
+                raise ValueError("outside trusted prefix")
+            self._replay(trusted)
             row = self.db.execute("SELECT raw FROM entries WHERE i=?", (index,)).fetchone()
             if row is None:
                 raise ValueError("missing entry")
         finally:
-            self.db.rollback()
+            if self.db.in_transaction:
+                self.db.execute("ROLLBACK")
         with Path(destination).open("xb") as output:
             output.write(row[0])
 
     def audit(self, east, west):
         """Compare two saved checkpoint sequences and replay every byte and cache node."""
+        heads = self._checked_heads(east, west)
+        if heads != east or heads != west:
+            raise ValueError("incomplete history")
+        if self.db.execute("SELECT max(i)+1 FROM entries").fetchone()[0] != heads[-1][0]:
+            raise ValueError("unexpected tail")
+        self._replay(heads)
+
+    def _checked_heads(self, east, west):
         heads = list(self.db.execute("SELECT n,root FROM heads ORDER BY n"))
-        if not heads or heads != east or heads != west:
+        if any(not saved or saved != heads[: len(saved)] for saved in (east, west)):
             raise ValueError("missing checkpoint or split view")
+        return heads
+
+    def _replay(self, heads):
         expected = dict(heads)
         count = 0
-        for i, raw in self.db.execute("SELECT i,raw FROM entries ORDER BY i"):
+        for i, raw in self.db.execute(
+            "SELECT i,raw FROM entries WHERE i < ? ORDER BY i", (heads[-1][0],)
+        ):
             if i != count:
                 raise ValueError("missing entry")
             count += 1

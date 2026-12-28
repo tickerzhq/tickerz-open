@@ -30,8 +30,10 @@ class Rebuild:
             k *= 2
         return parent(self.root(start, k), self.root(start + k, n - k))
 
-    inclusion = Journal.inclusion
-    consistency = Journal.consistency
+    inclusion = Journal._inclusion
+    _inclusion = Journal._inclusion
+    consistency = Journal._consistency
+    _consistency = Journal._consistency
 
 
 def paths(tree, m, n):
@@ -73,24 +75,78 @@ log = Journal(db)
 def crash():
     os._exit(55)
 db.create_function("crash",0,crash)
-if sys.argv[2] != "commit":
+if sys.argv[2] not in ("commit", "east"):
     db.execute("CREATE TEMP TRIGGER stop AFTER INSERT ON "+sys.argv[2]+" BEGIN SELECT crash(); END")
-log.append([b"two",b"three"],log.head())
+first = (1, bytes.fromhex(sys.argv[3]))
+head = log.append([b"two",b"three"], first)
+if sys.argv[2] == "east":
+    with open(sys.argv[1]+".east","xb") as f:
+        f.write(head[1])
+        f.flush()
+        os.fsync(f.fileno())
 crash()
 """
-        for stage in ("entries", "nodes", "heads", "commit"):
+        for stage in ("entries", "nodes", "heads", "commit", "east"):
+            path = self.path.with_name(stage + ".db")
+            path.write_bytes(self.path.read_bytes())
             p = subprocess.run(
-                [sys.executable, "-B", "-c", cmd, self.path, stage],
+                [sys.executable, "-B", "-c", cmd, path, stage, self.first[1].hex()],
                 cwd=Path(__file__).parent,
                 timeout=10,
             )
             self.assertEqual(p.returncode, 55)
-            with closing(sqlite3.connect(self.path)) as db:
+            with closing(sqlite3.connect(path)) as db:
                 log = Journal(db)
-                committed = stage == "commit"
+                committed = stage in ("commit", "east")
                 self.assertEqual(log.head()[0], 3 if committed else 1)
-                heads = [self.first, log.head()] if committed else [self.first]
-                log.audit(heads, heads)
+                east, west = [self.first], [self.first]
+                if stage == "east":
+                    east.append((3, Path(str(path) + ".east").read_bytes()))
+                if committed:
+                    with self.assertRaises(ValueError):
+                        log.audit(east, west)
+                    with self.assertRaises(ValueError):
+                        log.restore(1, path.with_suffix(".blocked"), east, west)
+                else:
+                    log.audit(east, west)
+                out = path.with_suffix(".json")
+                log.restore(0, out, east, west)
+                self.assertEqual(out.read_bytes(), self.raw)
+
+    @unittest.skipUnless(sys.version_info >= (3, 12), "autocommit added in Python 3.12")
+    def test_autocommit_retry(self):
+        with closing(sqlite3.connect(self.path, autocommit=True)) as db:
+            log = Journal(db)
+            saved = [self.first]
+            out = self.path.with_suffix(".json")
+            with self.assertRaises(ValueError):
+                log.restore(1, out, saved, saved)
+            self.assertFalse(db.in_transaction)
+            log.restore(0, out, saved, saved)
+            self.assertFalse(db.in_transaction)
+            with self.assertRaises(TypeError):
+                log.append([b"partial", None], self.first)
+            self.assertFalse(db.in_transaction)
+            saved.append(log.append([b"retry"], self.first))
+            retry = self.path.with_suffix(".retry")
+            log.restore(1, retry, saved, saved)
+            self.assertEqual(retry.read_bytes(), b"retry")
+            self.assertFalse(db.in_transaction)
+
+    def test_proof_bounds(self):
+        with closing(sqlite3.connect(self.path)) as db:
+            log = Journal(db)
+            log.append([b"two", b"three", b"four"], self.first)
+            self.assertEqual(log.inclusion(1, 2), [leaf(self.raw)])
+            self.assertEqual(log.consistency(3, 3), [])
+            for call in (
+                lambda: log.inclusion(4, 5),
+                lambda: log.consistency(5, 5),
+                lambda: log.consistency(1, 5),
+                lambda: log.inclusion(-1, 1),
+            ):
+                with self.assertRaises(ValueError):
+                    call()
 
     def test_fork_and_restore(self):
         with closing(sqlite3.connect(self.path)) as db:
@@ -99,7 +155,7 @@ crash()
             east = [self.first, head]
             fork = [self.first, (2, parent(self.first[1], leaf(b"other")))]
             destination = self.path.with_name("report.json")
-            for west in (fork, [self.first]):
+            for west in (fork, []):
                 with self.assertRaises(ValueError):
                     log.restore(0, destination, east, west)
                 self.assertFalse(destination.exists())
