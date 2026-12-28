@@ -55,8 +55,41 @@ def changes(x: np.ndarray, calendar_out: bool):
     return d, ok
 
 
+def varies(d: np.ndarray) -> np.ndarray:
+    """The comparison and next-month windows must each contain information."""
+    ok = np.isfinite(d).all(1)
+    for window in (OPEN, HIDDEN):
+        ok &= np.ptp(d[:, window], axis=1) > 0
+        mask = window[:-1] & window[1:]
+        ok &= np.ptp(d[:, :-1][:, mask], axis=1) > 0
+    return ok
+
+
+def distinct(raw: np.ndarray, adjusted: np.ndarray) -> np.ndarray:
+    """Keep the first copy, comparing the complete rows in both analyses, including held-out months."""
+    both = np.ascontiguousarray(np.column_stack((raw, adjusted)))
+    both[both == 0] = 0  # canonicalize negative zero before byte comparison
+    keys = both.view(np.dtype((np.void, both.dtype.itemsize * both.shape[1]))).ravel()
+    return np.sort(np.unique(keys, return_index=True)[1])
+
+
 def ranks(d: np.ndarray) -> np.ndarray:
-    """Ranks scaled so a dot product of two rows is their rank correlation: one freak month cannot make a link."""
-    r = d.argsort(1).argsort(1).astype("f4")
-    r -= r.mean(1, keepdims=True)
-    return r / np.sqrt((r * r).sum(1, keepdims=True))
+    """Centered, unit-length midranks. A constant subwindow contributes no correlation."""
+    result = np.zeros_like(d, dtype="f4")
+    # Bound scratch space when ranking the full matrix. Runs never cross a row boundary.
+    for start in range(0, len(d), 8192):
+        block = d[start:start + 8192]
+        order = block.argsort(axis=1)
+        values = np.take_along_axis(block, order, axis=1)
+        beginnings = np.ones(values.shape, dtype=bool)
+        beginnings[:, 1:] = values[:, 1:] != values[:, :-1]
+        starts = np.flatnonzero(beginnings)
+        lengths = np.diff(np.append(starts, values.size))
+        mid = starts % d.shape[1] + (lengths - 1) / 2
+        sorted_ranks = np.repeat(mid, lengths).reshape(values.shape)
+        r = result[start:start + len(block)]
+        np.put_along_axis(r, order, sorted_ranks, axis=1)
+        r -= r.mean(1, keepdims=True)
+        norm = np.sqrt((r * r).sum(1, keepdims=True))
+        np.divide(r, norm, out=r, where=norm > 0)
+    return result

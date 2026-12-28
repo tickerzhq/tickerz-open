@@ -1,0 +1,10 @@
+{
+  "report_hash": "24aaf10950cd93e61a277bbaecd43056611aab023636dd2b2b8217b9b55cbb51",
+  "ticker": "BURNOFF",
+  "period": "2026-11-01",
+  "value": "41",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "4QCLcnRiPgpnRcjBoaddRYpqR2D5Q6Fz4KZC99n7gJYfosaCaTEp1zZnqMgvFmdecV9tsgeEpUQEr2NhTUqN73k3",
+  "how": "NOAA-20 VIIRS active fire files, counted by Tickerz in tickerz-open, read again (senses_day)",
+  "at": "2026-12-26T16:53:29.519Z"
+}

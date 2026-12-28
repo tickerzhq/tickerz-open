@@ -7,7 +7,7 @@ import numba as nb
 import numpy as np
 from numba import njit, prange
 
-from series import HIDDEN, OPEN, T, YM, changes, ranks
+from series import HIDDEN, OPEN, T, YM, changes, ranks, distinct, varies
 
 WORK, OUT = sys.argv[1], sys.argv[2]
 FLOOR = 0.45  # a number "seems to predict" at this rank correlation or more; it holds with the same sign and size again
@@ -21,13 +21,14 @@ def load():
     for a in range(0, len(keys), 40000):
         d, ok = changes(x[a : a + 40000], False)
         e, _ = changes(x[a : a + 40000], True)
-        raw.append(d[ok].astype("f4"))
-        out.append(e[ok].astype("f4"))
+        d, e = d.astype("f4"), e.astype("f4")
+        ok &= varies(d) & varies(e)
+        raw.append(d[ok])
+        out.append(e[ok])
         names += [keys[a + i] for i in np.where(ok)[0]]
     raw, out = np.vstack(raw), np.vstack(out)
     # The same numbers under two names count once.
-    _, first = np.unique(np.round(ranks(raw[:, OPEN])[:, :40] * 1e4).astype("i4"), axis=0, return_index=True)
-    first.sort()
+    first = distinct(raw, out)
     return len(keys), len(names), raw[first], out[first], [names[i] for i in first]
 
 

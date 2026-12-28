@@ -18,7 +18,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/tickerzhq/tickerz-open"></a>
 </p>
 
-[Tickerz](https://tickerz.com) turns data into numbers that markets can be built on: everything gets a ticker. Each number is kept as first published, with a Bitcoin timestamp, and the ones a market may settle on are signed. Tickerz publishes the number; it never runs a market.
+[Tickerz](https://tickerz.com) turns data into numbers that markets can be built on: everything gets a ticker. Each number is kept as first published, with a Bitcoin timestamp. Every index is signed, and the recount here co-signs the ones it can count again. Tickerz publishes the number; it never runs a market.
 
 <p align="center"><img alt="A terminal running npx tickerz mints: $MINTS, memecoin launches, 43,336 coins on Dec 1 2026, up 4.7% on the day before, a sparkline of the last 30 days, and the likely next number, 43,799 coins, 8 in 10 between 39,363 and 48,206" src="cli/demo/tickerz.svg" width="600"></p>
 

@@ -21,6 +21,9 @@ struct Table {
 fn column(header: &str) -> Option<usize> {
     let (year, month) = header.trim().split_once('-')?;
     let (year, month): (i32, i32) = (year.parse().ok()?, month.parse().ok()?);
+    if !(1..=12).contains(&month) || !(FIRST_YEAR..=FIRST_YEAR + (MONTHS as i32 - 1) / 12).contains(&year) {
+        return None;
+    }
     let at = (year - FIRST_YEAR) * 12 + month - 1;
     usize::try_from(at).ok().filter(|&i| i < MONTHS)
 }
@@ -32,11 +35,13 @@ fn row<'a>(line: &'a str, columns: &[Option<usize>]) -> (&'a str, [f32; MONTHS],
     let (mut months, mut have, mut numbers) = ([f32::NAN; MONTHS], 0, 0);
     for (cell, column) in cells.zip(columns) {
         // "12.3 p" is 12.3 with a flag; ":" is missing.
-        let Some(value) = cell.split_whitespace().next().and_then(|v| v.parse::<f32>().ok()) else { continue };
+        let Some(value) = cell.split_whitespace().next().and_then(|v| v.parse::<f32>().ok()).filter(|v| v.is_finite()) else { continue };
         numbers += 1;
         if let Some(i) = column {
+            if months[*i].is_nan() {
+                have += 1;
+            }
             months[*i] = value;
-            have += 1;
         }
     }
     (key, months, have, numbers)
@@ -92,4 +97,28 @@ fn main() -> Result<(), Box<dyn Error>> {
         start.elapsed().as_secs_f32()
     );
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn calendar_boundaries() {
+        assert_eq!(column("2015-01"), Some(0));
+        assert_eq!(column("2026-09"), Some(MONTHS - 1));
+        for bad in ["2026-10", "2015-13", "2016-00", "2014-12", "2019-Q1"] {
+            assert_eq!(column(bad), None);
+        }
+    }
+
+    #[test]
+    fn count_distinct_months_and_ignore_nonfinite_values() {
+        let (key, values, have, numbers) = row("id\t12.3 p\t13\t:\tNaN\tinf", &[Some(0), Some(0), Some(1), Some(2), Some(3)]);
+        assert_eq!(key, "id");
+        assert_eq!(have, 1);
+        assert_eq!(numbers, 2);
+        assert_eq!(values[0], 13.0);
+        assert!(values[1..].iter().all(|v| v.is_nan()));
+    }
 }

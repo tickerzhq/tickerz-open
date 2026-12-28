@@ -11,7 +11,7 @@ Use MCP `number` with `question` in plain words. If an index or a live factory s
 
 ## Then name it
 
-`name_a_number` sends a private request to Tickerz. Get explicit consent before sending the proposed count, ticker and source URL. Send only the fields the person approved.
+`name_a_number` sends a request to Tickerz, which stores it and does not publish its text. Get explicit consent before sending the proposed count, ticker and source URL. Send only the fields the person approved.
 
 Then use MCP `name_a_number`. Its fields:
 

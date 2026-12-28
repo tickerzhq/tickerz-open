@@ -1,0 +1,10 @@
+{
+  "report_hash": "5b906299be8aa64b9a7e4eae88670ce8fce8201398991906e7ee263c96509e4f",
+  "ticker": "FLAWS",
+  "period": "2026-11-01",
+  "value": "17226",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "366EKPT7EuqceqdaPwvYhHYyRUtgSBNPgmPq7KxaJ9x3VoX7yKEBpee1ZMEypJiTFh57TcDsdiYnKv7nV2Yii6HV",
+  "how": "National Vulnerability Database, National Institute of Standards and Technology, CVE API 2.0, read again (count_months)",
+  "at": "2026-12-26T16:54:06.672Z"
+}

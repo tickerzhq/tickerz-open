@@ -152,6 +152,57 @@ real_get, c.ROVERS = c.get, {"MSL": c.ROVERS["MSL"]}
 c.get = lambda url, *a: (json.dumps({"features": [drive(5100, 10.4), drive(5220, 5)]}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
 for run in (1, 2):
     check(f"a short file adds nothing, run {run}", c.update_rover(dt.datetime(2027, 4, 21, tzinfo=dt.timezone.utc)) == 1 and len(c.rows("rover-months")) == 2)
+# rover: a drive NASA takes out holds the count for two weeks, by name, then its month keeps its line and the count goes on.
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
+points = [drive(5100, 10.4), drive(5100, 20), drive(5220, 5)]
+c.get = lambda url, *a: (json.dumps({"features": points}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
+on = lambda d: c.update_rover(dt.datetime(2027, 4, d, tzinfo=dt.timezone.utc))
+held = lambda: [(r["seen"], r["missing"]) for r in c.rows("rover-holds")]
+check("one drive gone holds the count and is named", on(1) == 1 and held() == [("2027-04-01", "2026-12:1:30")])
+check("the same drive gone the next day is one line", on(2) == 1 and len(held()) == 1 and len(c.rows("rover-months")) == 2)
+points.append(drive(5100, 0.05))
+check("the file whole again goes on by itself", on(3) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-02-01")
+check("and that is kept too", held()[-1] == ("2027-04-03", ""))
+points.pop()
+check("gone again starts the two weeks again", on(4) == 1 and held()[-1] == ("2027-04-04", "2026-12:1:30"))
+check("still held on day thirteen", on(17) == 1 and len(held()) == 3)
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
+on(1)
+check("after two weeks NASA's count is written beside the month", on(15) == 1 and [(r["day"], r["first"], r["now"]) for r in c.rows("month-revisions")] == [("2026-12-01", "30/3", "30/2")])
+check("the next run is quiet and adds the new months", on(16) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-03-01")
+check("the month keeps the number it was published with", c.rows("rover-months")[0] == {"day": "2026-12-01", "metres": "30", "drives": "3"})
+check("and the runs after stay quiet", on(17) == 0 and on(29) == 0)
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 300, 30], ["2027-01-01", 0, 0]])
+check("many drives gone is a broken file, however long it lasts", on(1) == 1 and on(30) == 1 and c.rows("month-revisions") == [])
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 30, 3], ["2027-01-01", 0, 0]])
+on(1)
+points[1] = drive(5100, 12)
+check("another drive gone in place of the first starts the two weeks again", on(15) == 1 and held()[-1] == ("2027-04-15", "2026-12:1:22") and c.rows("month-revisions") == [])
+check("and is accepted two weeks after that", on(29) == 1 and c.rows("month-revisions")[-1]["now"] == "22/2")
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-11-01", 8, 1], ["2026-12-01", 22, 2], ["2027-01-01", 0, 0]])
+check("the first month's only drive gone is named", on(1) == 1 and held() == [("2027-04-01", "2026-11:1:0")])
+check("after two weeks its new count is 0", on(15) == 1 and [(r["day"], r["first"], r["now"]) for r in c.rows("month-revisions")] == [("2026-11-01", "8/1", "0/0")])
+check("and the count goes on", on(16) == 0 and [r["day"] for r in c.rows("rover-months")][-1] == "2027-03-01")
+c.HERE = tempfile.mkdtemp()
+c.save("rover-months", [["2026-12-01", 22, 2], ["2027-01-01", 0, 0], ["2027-02-01", 5, 1]])
+points[:] = [drive(5100, 10), drive(5100, 12)]
+c.get = lambda url, *a: (json.dumps({"features": points}).encode(), {"last-modified": "Wed, 20 Jan 2027 00:00:00 GMT"})
+check("an old file is never read as drives taken out", on(1) == 1 and on(30) == 1 and c.rows("month-revisions") == [])
+# rover: one file loses its newest drives, for good and under a fresh date. The other rover's alone never make a month.
+c.HERE, c.ROVERS = tempfile.mkdtemp(), {"MSL": c.ROVERS["MSL"], "M20": dt.datetime(2012, 8, 6, 5, 17)}
+c.save("rover-months", [["2026-12-01", 32, 3], ["2027-01-01", 0, 0]])
+one, two = [drive(5100, 10), drive(5220, 5)], [drive(5070, 7)]
+c.get = lambda url, *a: (json.dumps({"features": one if "MSL" in url else two}).encode(), {"last-modified": "Tue, 20 Apr 2027 00:00:00 GMT"})
+check("a file that lost its end holds however long it lasts", on(1) == 1 and on(30) == 1 and len(c.rows("rover-months")) == 2 and c.rows("month-revisions") == [])
+two.append(drive(5220, 0))
+check("a point it did not drive to does not end that", on(30) == 1 and c.rows("month-revisions") == [])
+two[-1] = drive(5220, 6)
+check("once that rover drives on, the gap is taken as NASA's", on(30) == 1 and [r["day"] for r in c.rows("month-revisions")] == ["2026-12-01"])
 c.get = real_get
 c.whale = real
 
@@ -263,7 +314,33 @@ check("a month is the average of its passes, storms left out", c.hormuz_months(l
 check("a month waits five days", c.hormuz_months(lines, D(2026, 12, 5)) == [])
 check("a month with too few passes has no line", c.hormuz_months(lines[:7], D(2026, 12, 9)) == [])
 
-for name in ("bolt", "hum", "london", "london-looks", "meteors", "hormuz"):
+# -- flares
+held, c.HERE = c.HERE, os.path.dirname(os.path.abspath(c.__file__))
+land = c.iraq_south()
+c.HERE = held
+check("Rumaila is on the map; Kuwait, Iran and Baghdad are not", [bool(v) for v in c.squares(np.array([30.40, 29.05, 31.0, 33.3]), np.array([47.30, 47.6, 48.55, 44.4]), land)[0]] == [True, False, False, False])
+same_place = c.squares(np.array([30.401, 30.404, 30.451]), np.array([47.301, 47.304, 47.301]), land)[1]
+check("two flames in one square are one place, and the next square is another", len(set(same_place.tolist())) == 2)
+first, again = (0, 40, 0, [(1, 5.0)]), (85, 60, 5, [(1, 4.0), (2, 3.0)])
+joined = [85, 100, 5, [(1, 5.0), (1, 4.0), (2, 3.0)]]
+check("pictures taken one after the other are one pass", c.clearest([first, again]) == joined)
+check("of two clear passes, the one that saw more land counts", c.clearest([first, again, (6100, 80, 0, [(3, 1.0)])]) == joined)
+check("a pass under cloud gives way to a clear one", c.clearest([(0, 100, 6, []), (6100, 80, 0, [(3, 1.0)])]) == [6100, 80, 0, [(3, 1.0)]])
+check("with no clear pass, the clearest", c.clearest([(0, 100, 60, []), (6100, 80, 8, [])])[2] == 8)
+check("points NOAA never processed are not clear land", 0 in c.HIDDEN and 1 in c.HIDDEN and 5 not in c.HIDDEN)
+check("a pass that saw only an edge is not", c.clearest([(0, 40, 0, [])]) is None)
+nights = [{"day": f"2026-11-{d:02}", "places": str(n)} for d, n in zip(range(1, 31), [40, 42, "", 41, 14, "", 44, 40, *[""] * 22])]
+check("a month is its middle clear night, whatever one foggy night says", c.flare_months(nights, D(2026, 12, 3)) == [["2026-11-01", 40, 6]])
+check("a month with a night still to come waits for it", c.flare_months(nights[:-1], D(2026, 12, 12)) == [])
+check("a night that never came is given up", c.flare_months(nights[:-1], D(2026, 12, 13)) == [["2026-11-01", 40, 6]])
+check("a month with too few clear nights has no line", c.flare_months([{**n, "places": ""} if i > 4 else n for i, n in enumerate(nights)], D(2026, 12, 13)) == [])
+real, c.flares = c.flares, lambda day: ("", 31, 4, 9)
+check("a cloudy night is on file without a number", c.update_flares(dt.datetime(2026, 12, 26, 10, 20, tzinfo=dt.timezone.utc)) == 0 and c.rows("flares")[-1] == {"day": "2026-12-25", "places": "", "clear_pct": "31", "fire_pixels": "4", "megawatts": "9"})
+c.flares = lambda day: (None, 12, 0, 0)
+check("a night still being posted has no line", c.update("flares", dt.datetime(2026, 12, 27, 10, 20, tzinfo=dt.timezone.utc)) == 0 and c.rows("flares")[-1]["day"] == "2026-12-25")
+c.flares = real
+
+for name in ("bolt", "hum", "london", "london-looks", "meteors", "hormuz", "flares"):
     c.HERE = os.path.dirname(os.path.abspath(c.__file__))
     got = c.rows(name)
     keys = [r[c.HEADS[name][0]] for r in got]

@@ -6,9 +6,13 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
-### Every pair: 24.3 billion comparisons on four cores
+### Eurostat series reader and comparison tools
 
-- `pairs/` reads every monthly Eurostat table that starts by 2015 and is still updated, tests every series that moves against every other, and against next month's currencies, euro yields and crude. The study: https://tickerz.com/research/all-pairs.
+- `pairs/` reads the monthly tables and tests links across series. It uses average ranks for ties and checks complete rows before dropping duplicates.
+
+### Claude plugin 0.6.7 drops its read-only wording
+
+- The README, the manifest and the skills no longer say the plugin only reads. They say that `name_a_number` writes: it sends a request, and Tickerz stores it.
 
 ### Claude plugin 0.6.6 says what its tools can do in your name
 

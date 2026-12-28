@@ -1,0 +1,10 @@
+{
+  "report_hash": "d5c779e6215f0833b36c459e68a334282fe4794ee927b6efee616514183910ef",
+  "ticker": "BIKELANE",
+  "period": "2026-11-01",
+  "value": "1687",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5GTgqkuT6TTqWsdMq3SzngSVFH8VT8dbScfddZEXQ737cdpjNNKYCh32iX7aPbZBCpCk7xPMDgoVzTNLoJb93eGY",
+  "how": "NYC Open Data, 311 Service Requests from 2020 to present, descriptor Blocked Bike Lane, read again (socrata_months)",
+  "at": "2026-12-26T16:53:45.513Z"
+}

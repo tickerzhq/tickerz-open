@@ -1,0 +1,10 @@
+{
+  "report_hash": "3ad395cd53782ee3217100f306dee23f8afbbd1ff61f0ee25209a7b521ae7115",
+  "ticker": "AIAGENTS",
+  "period": "2026-11-01",
+  "value": "786",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "4RHKUPJJkXCryyjt7uMrDHpAbunfgTKKFZgzC3rhR8uwXeRFFEBdd25NWK6th1Ls5E7Rkz8vdXhKTa2mdCTuXKVv",
+  "how": "arXiv, abstracts that name an AI agent or an LLM agent, read again (count_months)",
+  "at": "2026-12-26T16:53:18.986Z"
+}

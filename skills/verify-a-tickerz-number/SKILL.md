@@ -38,7 +38,7 @@ Use MCP `signed_numbers` with `ticker` and optional `limit`. It covers recent re
 
 ## If someone wants to check it without Tickerz
 
-The signature rules, the public keys and the recounts are open. Link https://tickerz.com/methodology and https://github.com/tickerzhq/tickerz-open for the person to read. This skill only reads the Tickerz tools.
+The signature rules, the public keys and the recounts are open. Link https://tickerz.com/methodology and https://github.com/tickerzhq/tickerz-open for the person to read.
 
 ## How to report it
 

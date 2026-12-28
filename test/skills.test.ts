@@ -169,13 +169,16 @@ check("no shipped file has Claude run a package, install a plugin or call an add
   assert.deepEqual(JSON.parse(readFileSync(path.join(root, "plugin", ".mcp.json"), "utf8")), { mcpServers: { tickerz: { type: "http", url: "https://tickerz.com/mcp" } } });
 });
 
-check("the README and the manifest say what the server's one sending tool does (the directory refused 0.6.5 for this)", () => {
+check("the README and the manifest say what the server's one sending tool does (the directory refused 0.6.5 and 0.6.6 over this)", () => {
   const readme = readFileSync(path.join(root, "plugin", "README.md"), "utf8");
   const section = readme.split("## What Claude can do in your name\n")[1]?.split("\n## ")[0] ?? "";
-  assert.match(section, /`name_a_number` sends Tickerz a request/);
-  assert.match(section, /No tool publishes, posts, deletes, pays, buys, sells, places an order or changes anyone's access\./);
+  assert.match(section, /`name_a_number` sends Tickerz a request to count a new number, and Tickerz stores it/);
+  assert.match(section, /no tool that deletes, pays, places an order or changes anyone's access\./);
   const manifest = JSON.parse(readFileSync(path.join(root, "plugin", ".claude-plugin", "plugin.json"), "utf8"));
-  assert.match(manifest.description, /except name_a_number, which sends Tickerz a request/);
+  assert.match(manifest.description, /One tool writes: name_a_number sends Tickerz a request/);
+  for (const file of shipped.filter((p) => !p.endsWith(".png"))) {
+    assert.doesNotMatch(readFileSync(path.join(root, "plugin", file), "utf8"), /read[- ]only|\bonly reads?\b|every tool reads|private request/i, file);
+  }
 });
 
 check("a draft is sent only when someone asks to check it", () => {

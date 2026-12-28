@@ -1,8 +1,9 @@
 name: Senses first count
 
-# The first count of the ships in the Strait of Hormuz, in public: every past radar pass read by count.py, a month to a
+# The first count of the gas burning at southern Iraq's oil fields, in public: every past night read by count.py, a month to a
 # machine. It writes nothing here. Before it: the snow in run 51895554277, the whales in run 51903103093 and the meteors
-# in run 51910207781. The ships were counted in run 51917809336.
+# in run 51910207781. The ships were counted in run 51917809336 and
+# the flares in run 51939400516.
 on:
   workflow_dispatch:
 
@@ -18,6 +19,21 @@ jobs:
       max-parallel: 5
       matrix:
         part:
+          - "2024-07-01 2024-07-31"
+          - "2024-08-01 2024-08-31"
+          - "2024-09-01 2024-09-30"
+          - "2024-10-01 2024-10-31"
+          - "2024-11-01 2024-11-30"
+          - "2024-12-01 2024-12-31"
+          - "2025-01-01 2025-01-31"
+          - "2025-02-01 2025-02-28"
+          - "2025-03-01 2025-03-31"
+          - "2025-04-01 2025-04-30"
+          - "2025-05-01 2025-05-31"
+          - "2025-06-01 2025-06-30"
+          - "2025-07-01 2025-07-31"
+          - "2025-08-01 2025-08-31"
+          - "2025-09-01 2025-09-30"
           - "2025-10-01 2025-10-31"
           - "2025-11-01 2025-11-30"
           - "2025-12-01 2025-12-31"
@@ -32,7 +48,7 @@ jobs:
           - "2026-09-01 2026-09-30"
           - "2026-10-01 2026-10-31"
           - "2026-11-01 2026-11-30"
-          - "2026-12-01 2026-12-23"
+          - "2026-12-01 2026-12-24"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,7 +59,7 @@ jobs:
           cache: pip
           cache-dependency-path: senses/requirements.txt
       - run: pip install --require-hashes -r senses/requirements.txt
-      - run: python senses/count.py passes $PART "$(echo $PART | tr ' ' '-').csv"
+      - run: python senses/count.py days flares $PART "$(echo $PART | tr ' ' '-').csv"
         env:
           PART: ${{ matrix.part }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

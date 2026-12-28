@@ -155,6 +155,7 @@ export const ALCHEMY_CU: Readonly<Record<string, number>> = {
   eth_call: 26,
   eth_getLogs: 60,
   getSignaturesForAddress: 40,
+  getTransactions: 50, // Stellar
 };
 /** A pacer: each call waits until Alchemy has room for its compute units under cuPerSec, the free plan's unless given. */
 export function alchemyPacer(now: () => number = Date.now, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms)), cuPerSec: number = ALCHEMY_CU_PER_SEC) {
