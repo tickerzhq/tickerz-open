@@ -5,7 +5,7 @@
  * come from a fake fetch, so there is no network. Run: node --import tsx test/oracle.property.test.ts
  */
 import assert from "node:assert/strict";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { recount } from "../oracle/src/lib/oracle/cosign";
 import { BLS_FLAT_FILE, countSolanaDay, readBlsSeries, READ_ATTEMPTS } from "../oracle/src/lib/oracle/recount";
 import { pctChange1dp } from "../oracle/src/lib/indices/bls";
@@ -21,7 +21,7 @@ declare global {
 }
 
 // Each property stops after a minute (shrinking included), and a minute without an answer counts as a failure.
-fc.configureGlobal({ interruptAfterTimeLimit: 60_000, markInterruptAsFailure: true });
+fc.installGlobalPlugin(fc.interruptAfterTimeLimit(60_000, { failOnInterrupt: true }));
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {

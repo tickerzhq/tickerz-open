@@ -4,7 +4,7 @@ Thank you for checking the numbers. The most useful thing anyone can do here is 
 
 ## Run it
 
-Node 20 or later (tested on 22) and, for the models, Python 3.12.
+Use Node 22.12 or later to install and run the development tests. The property tests use fast-check 5. For the models, use Python 3.12.
 
 ```
 npm ci

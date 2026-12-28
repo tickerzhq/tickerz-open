@@ -4,7 +4,7 @@ tickerz-open is the public, recountable part of Tickerz: the daily recount that 
 
 ## Commands
 
-Node 20 or later (tested on 22). Python 3.12 for `models/`.
+Node 20 or later for the runtime. Use Node 22.12 or later for development and tests, as required by fast-check 5. Python 3.12 for `models/`.
 
 ```
 npm ci
@@ -17,7 +17,7 @@ npm run gigs -- 2026-10-03     # the retired $GIGS and $WAGE math, kept as histo
 node --import tsx test/floor.test.ts   # one test file
 ```
 
-Each test file must print `N passed` as its last line; `scripts/test-all.ts` reads that line to count checks. The two `test/*.property.test.ts` files are property tests with fast-check: they run on generated inputs, and a failure prints the seed and the smallest input that fails.
+Each test file must print `N passed` as its last line; `scripts/test-all.ts` reads that line to count checks. The `test/*.property.test.ts` files use fast-check to generate inputs. A failure prints the seed and the smallest input that fails. Each property has one minute to finish. An interruption fails the test.
 
 ```
 pip install -r models/requirements.txt
