@@ -260,6 +260,31 @@ class Transports(unittest.TestCase):
 
 
 class Client(unittest.TestCase):
+    def test_historical_reads(self):
+        from tickerz import Tickerz, TickerzError
+
+        spec = json.loads((FIX.parents[2] / "openapi.json").read_text(encoding="utf-8"))
+        past = spec["paths"]["/number-at"]["get"]["responses"]["200"]["content"]["application/json"]["examples"]["sample"]["value"]
+        unknown = {"kind": "observed", "series": {"key": "inhmfyjsau"}, "as_of": "2026-12-20",
+                   "known": False, "reason": "not_on_record"}
+        send, seen = fake({
+            f"{B}/number-at?as_of=2026-11-20&ticker=%24JOBS&period=2026-10": (200, past),
+            f"{B}/number-at?as_of=2026-12-20&series=inhmfyjsau": (200, unknown),
+            f"{B}/observe/at?series=inhmfyjsau&as_of=2026-12-20": (200, unknown),
+            f"{B}/observe/at?series=inhmfyjsau&as_of=2026-12-21": (503, {"error": "unavailable"}),
+        })
+        tz = Tickerz(send=send, api_key="", max_retries=0)
+        self.assertEqual(tz.get_number_at("2026-11-20", ticker="$JOBS", period="2026-10"), past)
+        self.assertEqual(tz.get_number_at("2026-12-20", series="inhmfyjsau"), unknown)
+        self.assertEqual(tz.get_observed_at("inhmfyjsau", "2026-12-20"), unknown)
+        with self.assertRaises(TickerzError) as caught:
+            tz.get_observed_at("inhmfyjsau", "2026-12-21")
+        self.assertEqual(caught.exception.status, 503)
+        for call in seen:
+            self.assertEqual(call["method"], "GET")
+            self.assertIsNone(call["body"])
+            self.assertNotIn("Authorization", call["headers"])
+
     def test_client(self):
         from tickerz import OPERATIONS, API_VERSION, PaymentRequiredError, Tickerz, TickerzError
 
