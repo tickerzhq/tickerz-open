@@ -26,6 +26,7 @@ type Answer = { ok: boolean; checks: Record<string, string> };
 type Frozen<R> = { receipt: R; close_key?: string; altered: { name: string; set: { path: Path; value: unknown }[] }[]; answers: Record<string, Answer>; not_refused: string[] };
 const file = read("test/fixtures/receipt-mints-2026-12-26.json") as Frozen<PrintReceipt>;
 const forecast = read("test/fixtures/receipt-forecast-mints-2026-12-28.json") as Frozen<ForecastReceipt>;
+const sealed = read("test/fixtures/receipt-forecast-test-seal.json") as Frozen<ForecastReceipt>;
 const factory = read("test/fixtures/receipt-factory-test-key.json") as Frozen<FactoryReceipt>;
 const genuine = file.receipt;
 
@@ -111,7 +112,7 @@ async function main() {
   });
 
   await check("a forecast and a factory count are held to the same answers, their altered copies refused, and so is every value changed one at a time but the ones named", () => {
-    for (const [f, count, open] of [[forecast, 11, ["value.unit"]], [factory, 15, []]] as const) {
+    for (const [f, count, open] of [[forecast, 11, ["value.unit"]], [sealed, 16, ["value.unit"]], [factory, 15, []]] as const) {
       const opts = { closeKey: f.close_key };
       assert.equal(f.altered.length, count);
       assert.deepEqual(answer(verifyReceipt(f.receipt, opts)), f.answers.genuine);
@@ -173,6 +174,52 @@ async function main() {
     const { factory: f } = factory.receipt.proof;
     const served = { ...f, run: { root: factory.receipt.source.run_root }, ...factory.receipt.anchors.factory_close };
     await answering({ "/api/crawler/close": () => Response.json(served) }, async () => assert.deepEqual(await readFactoryCount("T3"), factory.receipt));
+  });
+
+  await check("a forecast is read with the seal that stamps it, and never with one that stamps another", async () => {
+    const seal = sealed.receipt.anchors.seal!;
+    const { forecasts, ...proof } = seal;
+    const { virgil } = sealed.receipt.proof;
+    const from = (served: object, text: string | null, day?: string) => answering({
+      "/api/virgil/receipt/mints": () => Response.json(virgil),
+      "/api/indices/proof": () => Response.json({ ...served, stamped_at: "x" }),
+      ...(text === null ? {} : { "/api/virgil/sealed": () => new Response(text) }),
+    }, () => readForecast("MINTS", day));
+    assert.deepEqual(await from(proof, forecasts!), sealed.receipt);
+    assert.deepEqual(await from(proof, forecasts!, seal.day), sealed.receipt);
+    // The next forecast: a seal that stamps none, one that stamps another, or a file that cannot be read leaves it undated.
+    const none = { ...proof, canonical_json: '{"day":"2026-12-28","rows":[]}' };
+    for (const [served, text] of [[none, forecasts!], [proof, forecasts!.replace("57688100000", "57688100001")], [proof, null]] as const) assert.equal((await from(served, text)).anchors.seal, null);
+    // One day's: what does not match is handed to the verifier, which refuses it, and what cannot be read is an error.
+    const other = await from(proof, forecasts!.replace("57688100000", "57688100001"), seal.day);
+    assert.equal(status(verifyReceipt(other), "forecast_sealed"), "fail");
+    await assert.rejects(from(proof, null, seal.day), /answered 404/);
+  });
+
+  await check("a forecast counts as made first only when no seal up to its own holds the number", async () => {
+    const at = (days?: [string, string][]) => {
+      const v = verifyReceipt(sealed.receipt, days ? { proofDays: new Map(days) } : {});
+      return [v.ok, status(v, "before_number")];
+    };
+    assert.deepEqual(at(), [true, "skip"]);
+    assert.deepEqual(at([["2026-12-27", "2026-12-28"]]), [true, "pass"]);
+    assert.deepEqual(at([["2026-12-28", "2026-12-29"]]), [true, "pass"], "the number came in the next seal");
+    assert.deepEqual(at([["2026-12-28", "2026-12-28"]]), [false, "fail"]);
+    assert.deepEqual(at([["2026-12-28", "2026-12-20"]]), [false, "fail"]);
+    // The seal here is a test's, so the mirror of the real ones refuses it.
+    assert.equal(status(verifyReceipt(sealed.receipt, { sealDigests: mirrorDigests() }), "seal_mirrored"), "fail");
+    // Tied to a block only through the file the seal stamps.
+    const { digest_sha256 } = sealed.receipt.anchors.seal!;
+    const root = Buffer.from(digest_sha256, "hex").reverse().toString("hex");
+    const block: typeof fetch = async (url) => String(url).endsWith("/block-height/912400") ? new Response("ab".repeat(32)) : Response.json({ id: "ab".repeat(32), height: 912400, merkle_root: root, timestamp: 1 });
+    const ots = Buffer.from(factory.receipt.anchors.factory_close!.opentimestamps!, "base64");
+    const mine = Buffer.from(factory.receipt.anchors.factory_close!.digest_sha256, "hex");
+    const stamp = Buffer.concat([ots.subarray(0, ots.indexOf(mine)), Buffer.from(digest_sha256, "hex"), ots.subarray(ots.indexOf(mine) + 32)]).toString("base64");
+    const stamped = changed(sealed.receipt, [{ path: ["anchors", "seal", "ots_proof_base64"], value: stamp }]);
+    const good = await confirmReceipt(stamped, {}, { fetch: block });
+    assert.deepEqual([good.ok, good.anchored, status(good, "bitcoin_stamp")], [true, true, "pass"]);
+    const forged = changed(stamped, [{ path: ["anchors", "seal", "forecasts"], value: "{}" }]);
+    assert.equal((await confirmReceipt(forged, {}, { fetch: block })).anchored, false);
   });
 
   await check("the rule in words must hash to the signed rule hash", async () => {
@@ -438,6 +485,12 @@ async function main() {
       const virgil = { "/api/virgil/receipt/": forecast.receipt.proof.virgil, "/api/indices/mints/rule": { current: rule } };
       assert.equal(run(virgil, "MINTS", "--forecast").code, 0);
       assert.equal(run(virgil, "JOBS", "--forecast").code, 1);
+      // One day's forecast, as its seal holds it. The seal is a test's, so the mirror refuses it, after saying what it is.
+      const { forecasts, ...proof } = sealed.receipt.anchors.seal!;
+      const dated = { ...virgil, "/api/indices/proof": proof, "/api/virgil/sealed": forecasts };
+      const day = run(dated, "MINTS", "2026-12-28", "--forecast");
+      assert.match(day.out, /in the seal of 2026-12-28[^]*PASS +forecast_sealed[^]*REFUSED: seal_mirrored/);
+      assert.match(run(dated, "MINTS", "2026-12-27", "--forecast").out, /REFUSED: asked for \$MINTS 2026-12-27/, "another day's seal");
       const { factory: f } = factory.receipt.proof;
       const close = { "/api/crawler/close": { ...f, run: { root: factory.receipt.source.run_root }, ...factory.receipt.anchors.factory_close } };
       assert.match(run(close, "--series", "T3", "2026-12-10").out, /REFUSED: asked for T3 2026-12-10/, "another day's close");

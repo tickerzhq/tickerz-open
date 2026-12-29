@@ -20,7 +20,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { firstIn, type ProofDays } from "../oracle/src/lib/firstPublished";
 import { INDICES, STORE_TO_TICKER, TICKER_TO_STORE } from "../oracle/src/lib/indices/registry";
-import { canonicalHash, scaled } from "../oracle/src/lib/oracle/canonical";
+import { canonicalHash, canonicalJson, scaled } from "../oracle/src/lib/oracle/canonical";
 import { b64decode, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, type PqSigned } from "../oracle/src/lib/oracle/pq";
 import { COSIGN_PREFIX, pqFingerprint, reportHash, signingMessage, SOLANA_PUBLISHER, verifyEnvelope, verifySigned, type ReportEnvelope, type Signed, type SourceRead } from "../oracle/src/lib/oracle/report";
 import { bitcoinBlockTime, parseOts, pendingCalendars, type OtsOptions, type Timestamp } from "../oracle/src/lib/ots";
@@ -34,6 +34,9 @@ export const COSIGNER = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
 const FORECAST_PREFIX = "tickerz-virgil-receipt-v1:";
 /** The FIPS 204 context of a factory close's signature, and the SHA-256 of the key that signs it (https://tickerz.com/trust). */
 const CLOSE_CONTEXT = "tickerz-factory-close-v1";
+/** The file of the day's forecasts that a daily seal stamps, and the format of its text. */
+const FORECASTS_FILE = "virgil-forecasts.json";
+const FORECASTS_SCHEMA = "tickerz-virgil-forecasts/1";
 const CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
 
 export type SealedNumber = { seal_day: string; seal_digest_sha256: string; value: number };
@@ -54,7 +57,7 @@ type ReceiptOf<Kind extends string, Proof> = {
   source: { reads: SourceRead[]; run_root: string | null; recount: string | null; tls?: unknown };
   proof: Proof;
   anchors: {
-    seal: { day: string; digest_sha256: string; canonical_json: string; ots_proof_base64: string | null; bitcoin_height: number | null } | null;
+    seal: { day: string; digest_sha256: string; canonical_json: string; ots_proof_base64: string | null; bitcoin_height: number | null; forecasts?: string } | null;
     factory_close: { digest_sha256: string; opentimestamps: string | null; bitcoin_height: number | null } | null;
   };
 };
@@ -62,7 +65,7 @@ export type PrintReceipt = ReceiptOf<"print", { envelope: ReportEnvelope }>;
 /** A forecast as Virgil signs it: the median and the 8 in 10 range, the rule, and the hash of the readings it saw. */
 export type SignedForecast = {
   receipt: {
-    ticker: string; period: string; period_kind: string; publisher: string;
+    ticker: string; period: string; period_kind: string; publisher: string; model: string; model_version: string; made_at: string;
     inputs: { rule: { version: number; hash: string } };
     output: { decimals: number; p10: string; p50: string; p90: string };
   };
@@ -140,6 +143,8 @@ export function shapeProblem(r: unknown): string | null {
   if (!isObj(a)) return "anchors";
   const { seal, factory_close: fc } = a;
   if (seal !== null && (!isObj(seal) || !isText(seal.day) || typeof seal.digest_sha256 !== "string" || typeof seal.canonical_json !== "string" || !textOrNull(seal.ots_proof_base64) || !intOrNull(seal.bitcoin_height))) return "anchors.seal";
+  // The forecasts file goes with a forecast's seal. On any other receipt it would be a part nobody signed.
+  if (isObj(seal) && seal.forecasts !== undefined && (r.kind !== "forecast" || typeof seal.forecasts !== "string")) return "anchors.seal.forecasts";
   if (fc !== null && (!isObj(fc) || typeof fc.digest_sha256 !== "string" || !textOrNull(fc.opentimestamps) || !intOrNull(fc.bitcoin_height))) return "anchors.factory_close";
   return null;
 }
@@ -236,7 +241,7 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
     const r = input as Receipt;
     if (r.kind === "print") checkPrint(r, opts, add, test);
     else {
-      if (r.kind === "forecast") checkForecast(r, add, test);
+      if (r.kind === "forecast") checkForecast(r, opts, add, test);
       else checkFactory(r, opts, add, test);
       // Neither kind signs a source read, and a forecast signs no run root or recount query: each would be an unsigned claim.
       const claims = r.source.reads.length > 0 || (r.kind === "forecast" && (r.source.run_root !== null || r.source.recount !== null));
@@ -246,7 +251,8 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
       test("vintage", r.vintage.status === (r.kind === "forecast" ? "forecast" : "counted") && r.vintage.corrects === null && r.vintage.finalizes === null, `status ${r.vintage.status}`, "the status is not one this kind of receipt has");
     }
     // An anchor of another kind dates nothing here, so it would be a part nobody signed.
-    if ((r.anchors.seal && r.kind !== "print") || (r.anchors.factory_close && r.kind !== "factory_count")) add("foreign_anchor", "fail", "the receipt carries a timestamp that does not hold this kind of number");
+    const dated = r.kind === "print" || (r.kind === "forecast" && r.anchors.seal?.forecasts !== undefined);
+    if ((r.anchors.seal && !dated) || (r.anchors.factory_close && r.kind !== "factory_count")) add("foreign_anchor", "fail", "the receipt carries a timestamp that does not hold this kind of number");
     if (opts.ruleHash) test("rule_hash", opts.ruleHash === r.rule.hash, "the rule hash is the one you gave", "the rule hash is not the one you gave");
     else add("rule_hash", "skip", "no rule hash was given to compare");
   }
@@ -254,7 +260,7 @@ export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdic
 }
 
 /** A forecast is signed by the publisher's two keys, as a report is, under its own prefix. */
-function checkForecast(r: ForecastReceipt, add: Add, test: Test) {
+function checkForecast(r: ForecastReceipt, opts: ReceiptOptions, add: Add, test: Test) {
   const { receipt: f, hash, signature: sig, signature_pq: pq } = r.proof.virgil;
   const hashOk = safe(() => canonicalHash(f) === hash) === true;
   test("report_hash", hashOk, "the forecast hashes to its stated SHA-256", "the forecast does not hash to its stated SHA-256");
@@ -271,7 +277,56 @@ function checkForecast(r: ForecastReceipt, add: Add, test: Test) {
     f.output.p50 === r.value.scaled && f.output.decimals === r.value.decimals && f.inputs.rule?.hash === r.rule.hash && f.inputs.rule?.version === r.rule.version &&
     v.status === "forecast" && v.first_recorded === null && v.first_published === null && v.revisions === 0 && v.corrects === null && v.finalizes === null;
   test("fields_match", same, "the median, period and rule are the signed ones; the unit is not part of what was signed", "a field is not what the signed forecast says");
-  add("anchor", "skip", "a forecast is in no seal, so nothing here dates it");
+  const seal = r.anchors.seal;
+  if (seal?.forecasts === undefined) return add("anchor", "skip", "no daily seal on this receipt, so nothing here dates the forecast");
+  const { digestOk } = checkSeal(seal, opts, add, test);
+  const text = rowsOf(seal.canonical_json);
+  const held = digestOk && seal.day === text.day && holdsForecast(seal, f);
+  test("forecast_sealed", held, "the file this seal stamps holds this forecast", "the seal does not stamp a file that holds this forecast");
+  const first = opts.proofDays?.get(r.subject.period);
+  const known = text.rows.some((x) => sealedAs(x.ticker) === r.subject.ticker.toUpperCase() && x.period === r.subject.period) || (first !== undefined && first <= seal.day);
+  if (!held) add("before_number", "skip", "no seal here holds the forecast, so nothing dates it");
+  else if (!known && !opts.proofDays) add("before_number", "skip", "the seals up to this one were not read, so one of them may hold the number");
+  else test("before_number", !known, "no seal up to this one holds the number, so Tickerz recorded the forecast first", "a seal up to this one already holds the number");
+  checkStamp(seal.digest_sha256, seal.ots_proof_base64, seal.bitcoin_height, add);
+}
+
+/** The entries of a seal's exact text that name the forecasts file: one, or none for a seal from before Dec 29 2026. */
+export function forecastStamps(canonical: string): { sha256?: unknown; bytes?: unknown }[] {
+  const doc = safe(() => JSON.parse(canonical) as unknown);
+  return isObj(doc) && Array.isArray(doc.files) ? doc.files.filter((x): x is Obj => isObj(x) && x.name === FORECASTS_FILE) : [];
+}
+
+/** Whether a seal stamps this exact text, once, and the text gives this forecast, once: its range, readings, rule, model and time. */
+function fileHolds(canonical: string, text: string, f: SignedForecast["receipt"]): boolean {
+  const stamps = forecastStamps(canonical);
+  if (stamps.length !== 1 || stamps[0].sha256 !== sha256Hex(text) || stamps[0].bytes !== Buffer.byteLength(text)) return false;
+  const file = JSON.parse(text) as Obj;
+  // One text per set of forecasts: anything JSON.parse forgives (a key twice, a space) is another text.
+  if (file.schema !== FORECASTS_SCHEMA || !Array.isArray(file.forecasts) || canonicalJson(file) !== text) return false;
+  const mine = file.forecasts.filter((x): x is Obj => isObj(x) && x.ticker === f.ticker);
+  const { ticker, period, period_kind, inputs, output } = f;
+  return mine.length === 1 && sameJson(mine[0], { ticker, period, period_kind, inputs, output }) &&
+    file.model === f.model && file.model_version === f.model_version && file.made_at === f.made_at;
+}
+
+/** Whether a seal with its forecasts file holds this forecast. */
+export const holdsForecast = (seal: NonNullable<Receipt["anchors"]["seal"]>, f: SignedForecast["receipt"]): boolean =>
+  safe(() => fileHolds(seal.canonical_json, seal.forecasts ?? "", f)) === true;
+
+/** A seal's digest, and whether it is the one mirrored in daily-proofs/. A seal carries no signature, so its digest alone does not show Tickerz made it. */
+function checkSeal(seal: NonNullable<Receipt["anchors"]["seal"]>, opts: ReceiptOptions, add: Add, test: Test): { digestOk: boolean; unmirrored: boolean } {
+  const digestOk = HEX64.test(seal.digest_sha256) && sha256Hex(seal.canonical_json) === seal.digest_sha256;
+  test("seal_digest", digestOk, "the seal hashes to its digest", "the seal does not hash to its digest");
+  if (!opts.sealDigests) return { digestOk, unmirrored: false };
+  const text = rowsOf(seal.canonical_json);
+  const day = typeof text.day === "string" && isCalendarDay(text.day) ? text.day : "";
+  const newest = [...opts.sealDigests.keys()].at(-1) ?? "";
+  // Only a day between the mirror's newest and today can be a real seal this copy does not hold yet.
+  const unmirrored = seal.day === day && day > newest && day <= new Date().toISOString().slice(0, 10);
+  if (unmirrored) add("seal_mirrored", "skip", "this copy of the repo has no seal that new, so nothing here shows Tickerz made it: pull the newest and check again");
+  else test("seal_mirrored", seal.day === day && opts.sealDigests.get(day) === seal.digest_sha256, "the seal is the one in daily-proofs/", "the seal is not the one in daily-proofs/ for its day");
+  return { digestOk, unmirrored };
 }
 
 /** A factory count is one leaf of a signed daily close: the leaf folds into the close's root, and the close is signed and stamped. */
@@ -351,18 +406,10 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
     add("anchor", "skip", "no daily seal on this receipt");
     if (fr) testRecorded(false, "the receipt says a number was first recorded but holds no seal to show it");
   } else {
-    const digestOk = HEX64.test(seal.digest_sha256) && sha256Hex(seal.canonical_json) === seal.digest_sha256;
-    test("seal_digest", digestOk, "the seal hashes to its digest", "the seal does not hash to its digest");
+    const mirrored = checkSeal(seal, opts, add, test);
+    const { digestOk } = mirrored;
+    unmirrored = mirrored.unmirrored;
     const text = rowsOf(seal.canonical_json);
-    // A seal carries no signature, so its digest alone does not show Tickerz made it. The mirror does.
-    if (opts.sealDigests) {
-      const day = typeof text.day === "string" && isCalendarDay(text.day) ? text.day : "";
-      const newest = [...opts.sealDigests.keys()].at(-1) ?? "";
-      // Only a day between the mirror's newest and today can be a real seal this copy does not hold yet.
-      unmirrored = seal.day === day && day > newest && day <= new Date().toISOString().slice(0, 10);
-      if (unmirrored) add("seal_mirrored", "skip", "this copy of the repo has no seal that new, so nothing here shows Tickerz made it: pull the newest and check again");
-      else test("seal_mirrored", seal.day === day && opts.sealDigests.get(day) === seal.digest_sha256, "the seal is the one in daily-proofs/", "the seal is not the one in daily-proofs/ for its day");
-    }
     const row = text.rows.find((x) => sealedAs(x.ticker) === r.subject.ticker.toUpperCase() && x.period === r.subject.period);
     if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
     else {
@@ -430,7 +477,7 @@ export async function confirmReceipt(input: unknown, opts: ReceiptOptions = {}, 
   const stamp = v.checks.find((c) => c.id === "bitcoin_stamp");
   if (!stamp || stamp.status === "fail") return v;
   const { kind, anchors } = input as Receipt;
-  const base64 = kind === "print" ? anchors.seal?.ots_proof_base64 : anchors.factory_close?.opentimestamps;
+  const base64 = kind === "factory_count" ? anchors.factory_close?.opentimestamps : anchors.seal?.ots_proof_base64;
   if (!base64) return v;
   try {
     const at = await bitcoinBlockTime(readOts(base64), ots);
@@ -446,5 +493,5 @@ export async function confirmReceipt(input: unknown, opts: ReceiptOptions = {}, 
   }
   const pass = (id: string) => v.checks.some((c) => c.id === id && c.status === "pass");
   const ok = v.ok && stamp.status !== "fail";
-  return { ok, checks: v.checks, anchored: ok && pass("bitcoin_stamp") && pass("seal_digest") && pass(kind === "print" ? "seal_entry" : "leaf_in_root") };
+  return { ok, checks: v.checks, anchored: ok && pass("bitcoin_stamp") && pass("seal_digest") && pass({ print: "seal_entry", forecast: "forecast_sealed", factory_count: "leaf_in_root" }[kind]) };
 }

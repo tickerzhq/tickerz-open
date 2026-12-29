@@ -11,6 +11,7 @@ on:
       - "prints/**"
       - "daily-proofs/**"
       - "forecasts/**"
+      - "sealed-forecasts/**"
       - "cosigns/**"
       - "disputes/**"
       - "floor/*.json"

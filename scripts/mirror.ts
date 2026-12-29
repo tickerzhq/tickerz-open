@@ -3,8 +3,8 @@
  *
  * For each index below it downloads the public settlement file (one row per complete period: the first print, the value
  * a contract settles on, any later revision, and the Bitcoin proof day) and writes it to prints/<TICKER>.csv. It also
- * saves each daily proof to daily-proofs/<day>.json, and fills in the Bitcoin block once when it confirms. Git history
- * then shows every change anyone ever made. New $MINTS days wait for both a settlement value and a proof day.
+ * saves each daily proof to daily-proofs/<day>.json, and fills in the Bitcoin block once when it confirms, and Virgil's
+ * forecasts as that proof stamps them to sealed-forecasts/<day>.json. Git history then shows every change anyone ever made. New $MINTS days wait for both a settlement value and a proof day.
  *
  * It refuses to write when the new file would break the record:
  *   - a first print that is already in this repo has a different value (the first print is settlement_value; a
@@ -47,7 +47,7 @@ function fail(message: string): never {
 
 async function get(urlPath: string): Promise<string> {
   const res = await fetch(BASE + urlPath, { headers: UA, signal: AbortSignal.timeout(60_000) });
-  if (res.status !== 200) fail(`${urlPath}: HTTP ${res.status}`);
+  if (res.status !== 200) throw new Error(`${urlPath}: HTTP ${res.status}`);
   return new TextDecoder("utf-8", { fatal: true }).decode(await res.arrayBuffer());
 }
 
@@ -256,6 +256,14 @@ export function correctBlockTime(day: string, haveText: string, freshText: strin
   return parts.join(right);
 }
 
+/** The SHA-256 of the forecasts file a daily proof stamps (virgil-forecasts.json in its `files`), or null when it stamps none. */
+export function stampedForecasts(proof: string): string | null {
+  const canonical = field(JSON.parse(proof), "canonical_json");
+  const { files } = JSON.parse(typeof canonical === "string" ? canonical : "{}") as { files?: { name?: unknown; sha256?: unknown }[] };
+  const stamps = (Array.isArray(files) ? files : []).filter((f) => f.name === "virgil-forecasts.json");
+  return stamps.length === 1 && typeof stamps[0].sha256 === "string" ? stamps[0].sha256 : null;
+}
+
 /** Read every file and check every proof before writing the first change. The tests supply saved responses. */
 export async function planMirror(read: (file: string) => string | null, download: (url: string) => Promise<string>) {
   const problems: string[] = [], changed: [string, string, string][] = [], proofDays = new Set<string>(), warnings: string[] = [];
@@ -300,6 +308,21 @@ export async function planMirror(read: (file: string) => string | null, download
     if (truthy(have) && !truthy(field(fresh, "bitcoin_height"))) continue; // still waiting for its Bitcoin block
     changed.push([file, body.endsWith("\n") ? body : body + "\n", `proof ${day}` + (truthy(field(fresh, "bitcoin_height")) ? "" : " (Bitcoin block pending)")]);
   }
+  // Virgil's forecasts as each of those proofs stamped them, once, byte for byte. A file that cannot be read now is asked
+  // for on the next run and never holds up the prints; one that is not the stamped bytes is never saved.
+  for (const day of [...proofDays].sort()) {
+    const file = `sealed-forecasts/${day}.json`;
+    const proof = changed.find(([name]) => name === `daily-proofs/${day}.json`)?.[1] ?? read(`daily-proofs/${day}.json`);
+    const want = proof === null || read(file) !== null ? null : stampedForecasts(proof);
+    if (!want) continue;
+    try {
+      const body = await download(`/api/virgil/sealed?day=${day}`);
+      if (sha256(body) !== want) throw new Error("not the file the proof stamps");
+      changed.push([file, body, `forecasts ${day}`]);
+    } catch (e) {
+      warnings.push(`forecasts ${day}: ${(e as Error).message}`);
+    }
+  }
   return { changed, warnings };
 }
 
@@ -307,7 +330,7 @@ async function main() {
   const { changed, warnings } = await planMirror((file) => readIfThere(path.join(ROOT, file)), get)
     .catch((e: Error) => fail(`Nothing was written.\n${e.message}`));
   for (const warning of warnings) console.log(`::warning::${warning}`);
-  for (const folder of ["prints", "daily-proofs"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
+  for (const folder of ["prints", "daily-proofs", "sealed-forecasts"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
   for (const [file, text, note] of changed) {
     writeFileSync(path.join(ROOT, file), text);
     console.log(note);
