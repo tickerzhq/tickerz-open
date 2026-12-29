@@ -1,7 +1,7 @@
 /**
  * The agent skills in skills/ (installed with `npx skills add tickerzhq/tickerz-open` and shipped in the Claude Code
  * plugin): each SKILL.md has valid frontmatter, follows the copy rules, and plugin/skills/ is an exact copy of
- * skills/. Plain asserts, no network. Run: node --import tsx test/skills.test.ts
+ * skills/, as is skills.json, which tickerz.com/mcp serves. Plain asserts, no network. Run: node --import tsx test/skills.test.ts
  */
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
@@ -185,7 +185,7 @@ check("a draft is sent only when someone asks to check it", () => {
   assert.match(skill("tickerz-index"), /Never send text they did not ask to check/);
 });
 
-check("plugin/skills is an exact copy of skills (npx tsx scripts/sync-plugin-skills.ts)", () => {
+check("plugin/skills and skills.json are exact copies of skills (npx tsx scripts/sync-plugin-skills.ts)", () => {
   assert.deepEqual(skillCopyDiffs(root), []);
 });
 

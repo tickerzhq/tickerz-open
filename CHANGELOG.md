@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### tickerz.com/mcp serves the skills from here
+
+- `skills.json` holds every skill in one file. The MCP server reads it from main, so a skill changed here reaches AI apps by itself.
+
 ### The SDKs update and release themselves
 
 - Once a day `sdk-drift.yml` compares the SDKs with tickerz.com/openapi.json. When the API has changed it regenerates both clients, tests them, gives them a version and releases them. A breaking change stops it and opens an issue. Before, it only opened an issue.
