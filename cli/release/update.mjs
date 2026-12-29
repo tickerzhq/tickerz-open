@@ -1,10 +1,11 @@
 /**
- * Brings both clients in step with cli/openapi.json after `gen.mjs --fetch`, and gives the change a version.
+ * Reads the live openapi.json, brings both clients in step with it, and gives the change a version.
  *
- *   node cli/release/update.mjs <the openapi.json from before> <is the current version released: true or false> <date>
+ *   node cli/release/update.mjs <is the current version released: true or false> <date> [an openapi.json, for a test]
  *
  * The version only moves when the current one is already on npm and PyPI and the client's code changed: a new
  * operation is a minor version, any other change a patch. A change in wording alone waits for the next release.
+ * A method or a type that is gone stops it: oasdiff calls a renamed operationId harmless, but here it is a method people call.
  */
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
@@ -36,6 +37,12 @@ export function describe(before, after, date) {
   return { added, line: `- From the API on ${date}. ${parts.join(" ") || "Wording only."}` };
 }
 
+/** Methods and types the clients would lose. */
+export function gone(before, after) {
+  const types = (s) => Object.keys(s.components?.schemas ?? {});
+  return [...[...operations(before).keys()].filter((k) => !operations(after).has(k)), ...types(before).filter((k) => !types(after).includes(k))].sort();
+}
+
 /** A generated client without its comments: what a program that uses it can notice. */
 export const code = (client) => client.split("\n").filter((l) => !/^\s*(\/\/|\/\*\*|#|""")/.test(l)).join("\n");
 
@@ -56,14 +63,20 @@ export function changelog(text, version, next, line, date) {
   return `${text.slice(0, at)}${section.trimEnd()}\n${line}\n${end < 0 ? "" : `\n${rest.slice(end + 3)}`}`;
 }
 
-function main([beforePath, released, date]) {
-  if (!beforePath || !["true", "false"].includes(released) || !/^\d{4}-\d\d-\d\d$/.test(date ?? "")) throw new Error("update.mjs <openapi.json from before> <true|false> <YYYY-MM-DD>");
+function main([released, date, spec]) {
+  if (!["true", "false"].includes(released) || !/^\d{4}-\d\d-\d\d$/.test(date ?? "")) throw new Error("update.mjs <true|false> <YYYY-MM-DD> [openapi.json]");
   const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
   const read = (p) => readFileSync(at(p), "utf8");
   const clients = ["node/src/client.ts", "python/src/tickerz/client.py"];
+  // Read before the generator runs: it writes over all three.
   const old = clients.map(read);
-  execFileSync("node", [at("codegen/gen.mjs")], { stdio: "inherit" });
-  const { added, line } = describe(JSON.parse(readFileSync(beforePath, "utf8")), JSON.parse(read("openapi.json")), date);
+  const before = JSON.parse(read("openapi.json"));
+  if (spec) writeFileSync(at("openapi.json"), readFileSync(spec));
+  execFileSync("node", [at("codegen/gen.mjs"), ...(spec ? [] : ["--fetch"])], { stdio: "inherit" });
+  const after = JSON.parse(read("openapi.json"));
+  const lost = gone(before, after);
+  if (lost.length) throw new Error(`the SDKs would lose ${lost.join(", ")}`);
+  const { added, line } = describe(before, after, date);
   const codeChanged = clients.some((p, i) => code(read(p)) !== code(old[i]));
   const version = JSON.parse(read("node/package.json")).version;
   const next = nextVersion(version, { released: released === "true", added, codeChanged });

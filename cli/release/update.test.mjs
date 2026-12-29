@@ -5,7 +5,7 @@ import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:f
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { changelog, code, describe, nextVersion } from "./update.mjs";
+import { changelog, code, describe, gone, nextVersion } from "./update.mjs";
 
 // The version moves only when the current one is out and the code changed.
 const v = (released, added, codeChanged) => nextVersion("1.4.2", { released, added, codeChanged });
@@ -30,33 +30,51 @@ const log = "# Changelog\n\nBoth.\n\n## 1.4.2\n\n- One.\n\n## 1.4.1 (2026-01-01)
 assert.equal(changelog(log, "1.4.2", "1.4.2", "- Two.", "2026-12-30"), log.replace("- One.\n", "- One.\n- Two.\n"));
 assert.equal(changelog(log, "1.4.2", "1.5.0", "- Two.", "2026-12-30"), log.replace("## 1.4.2\n", "## 1.5.0 (2026-12-30)\n\n- Two.\n\n## 1.4.2\n"));
 
+// oasdiff lets these through, and each takes something away from a program that uses the SDK.
+assert.deepEqual(gone(before, after), []);
+assert.deepEqual(gone(after, before), ["getC"]);
+assert.deepEqual(gone(before, spec({ "/a": { get: { operationId: "readA" } }, "/b": { get: { operationId: "getB" } } }, { U: {} })), ["T", "getA"]);
+
 // The whole update, on a copy: a new operation after a release gives one new version in every file, and both clients have it.
 const cli = fileURLToPath(new URL("..", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "sdk-"));
 cpSync(cli, join(dir, "cli"), { recursive: true, filter: (p) => !["node_modules", "__pycache__", "dist", "tickerz.egg-info"].includes(basename(p)) });
 const at = (p) => join(dir, "cli", p);
-const run = (...args) => spawnSync("node", [at("release/update.mjs"), ...args], { encoding: "utf8" });
+const live = join(dir, "live.json");
+const run = (spec, released = "true") => {
+  writeFileSync(live, JSON.stringify(spec));
+  return spawnSync("node", [at("release/update.mjs"), released, "2026-12-30", live], { encoding: "utf8" });
+};
+const versionNow = () => execFileSync("bash", [at("release/version.sh")], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+const was = versionNow();
+const [major, minor] = was.split(".").map(Number);
 const grown = JSON.parse(readFileSync(at("openapi.json"), "utf8"));
-writeFileSync(join(dir, "before.json"), JSON.stringify(grown));
+const first = Object.values(Object.values(grown.paths)[0]).find((o) => o.operationId);
+first.summary = "Other words";
+assert.equal(run(grown).status, 0);
+assert.equal(versionNow(), was, "wording alone does not move the version");
 grown.paths["/brand-new"] = { get: { operationId: "getBrandNew", summary: "A new read", responses: { 200: { description: "ok", content: { "application/json": { schema: { type: "object" } } } } } } };
-writeFileSync(at("openapi.json"), JSON.stringify(grown));
-const [major, minor] = JSON.parse(readFileSync(at("node/package.json"), "utf8")).version.split(".").map(Number);
 const want = `${major}.${minor + 1}.0`;
-const done = run(join(dir, "before.json"), "true", "2026-12-30");
+const done = run(grown);
 assert.equal(done.status, 0, done.stderr);
-assert.equal(execFileSync("bash", [at("release/version.sh")], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(), want);
+assert.equal(versionNow(), want);
 const lock = JSON.parse(readFileSync(at("node/package-lock.json"), "utf8"));
 assert.deepEqual([lock.version, lock.packages[""].version, /VERSION = "(.+?)"/.exec(readFileSync(at("node/src/core.ts"), "utf8"))[1]], [want, want, want]);
 assert.match(readFileSync(at("node/src/client.ts"), "utf8"), /getBrandNew\(\)/);
 assert.match(readFileSync(at("python/src/tickerz/client.py"), "utf8"), /def get_brand_new\(self\)/);
 assert.match(readFileSync(at("CHANGELOG.md"), "utf8"), new RegExp(`## ${want.replaceAll(".", "\\.")} \\(2026-12-30\\)\n\n- From the API on 2026-12-30\\. New: \`getBrandNew\`\\.`));
 
-// A spec with code in a name stops the update before a client is written.
+// A spec with code in a name stops the update before a client is written, and a renamed method stops it too.
 const good = readFileSync(at("node/src/client.ts"), "utf8");
-grown.paths["/bad"] = { get: { operationId: "a() {} evil", responses: {} } };
-writeFileSync(at("openapi.json"), JSON.stringify(grown));
-assert.notEqual(run(join(dir, "before.json"), "true", "2026-12-30").status, 0);
+assert.notEqual(run({ ...grown, paths: { ...grown.paths, "/bad": { get: { operationId: "a() {} evil", responses: {} } } } }).status, 0);
 assert.equal(readFileSync(at("node/src/client.ts"), "utf8"), good);
+writeFileSync(at("openapi.json"), JSON.stringify(grown));
+const name = first.operationId;
+first.operationId = "someOtherName";
+const renamed = run(grown);
+assert.notEqual(renamed.status, 0);
+assert.match(renamed.stderr, new RegExp(`the SDKs would lose ${name}`));
+assert.equal(versionNow(), want);
 rmSync(dir, { recursive: true });
 
 // The job that can write runs no installed code, and the files it commits leave the first job before any is installed.
@@ -70,4 +88,6 @@ for (const name of ["commit", "release", "report"]) {
 }
 assert.match(jobs.update, /breaking "\$RUNNER_TEMP\/before\.json" cli\/openapi\.json --fail-on ERR/);
 assert.doesNotMatch(jobs.update, /update\.mjs[^\n]*\|/, "a pipe hides a failure");
+assert.doesNotMatch(jobs.update, /--fetch/, "the generator would write over the clients before update.mjs has read them");
+assert.match(jobs.commit, /ref: \$\{\{ github\.sha \}\}/, "the files go on the commit they were made from");
 console.log("update: ok");
