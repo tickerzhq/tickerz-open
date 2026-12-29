@@ -9,7 +9,7 @@ These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and nei
 ## How it works
 
 1. Tickerz signs each number with Ed25519. When the public recount in this repo counts the same number, it signs too.
-2. Anyone sends the signed text and its signatures to `TickerzNumbers`. It checks them against two keys fixed in its code and keeps the number. A number without the recount's signature is kept too, and marked so: `recounted` is false.
+2. Anyone sends the signed text and its signatures to `TickerzNumbers`. It checks them against two keys fixed in its code and keeps the number. A number without the recount's signature is kept too, and marked so: `recountedAt` is 0.
 3. Any contract reads it.
 
 There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. A key that leaks cannot be replaced here: new contracts would be deployed with a new key.
@@ -41,7 +41,7 @@ require(monthStart == 1793491200, "another month");
 
 `TickerzResolver` is the oracle address of a Conditional Tokens condition with two outcomes, yes then no. Its question names the number, the period, the threshold and a deadline. Anyone can call `resolve` with the Conditional Tokens contract and the question.
 
-It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, a day after that number reached the chain. The day is for anyone to carry a correction. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came, or one whose correction was carried in time.
+It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the chain with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came or came late, or one whose correction was carried before anyone resolved.
 
 Carry the final number together with its recount before the deadline. One that was signed but never carried counts as one that never came, and the market is void.
 
@@ -60,7 +60,7 @@ npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain,
 
 The first two print transactions for your own wallet. Nothing here holds a key.
 
-Gas on the simulated chains: 6,909,483 to deploy the four shared contracts, 1,763,291 to carry a final number with its recount, 712,397 to deploy one feed. The fee a rollup adds for data is not in these.
+Gas on the simulated chains: 6,965,511 to deploy the four shared contracts, 1,761,286 to carry a final number with its recount, 715,688 to deploy one feed. The fee a rollup adds for data is not in these.
 
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 

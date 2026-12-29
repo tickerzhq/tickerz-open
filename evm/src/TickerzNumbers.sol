@@ -7,7 +7,7 @@ import {TickerzKeys} from "./TickerzKeys.sol";
 /// Every number Tickerz signs, on any EVM chain, carried by anyone.
 ///
 /// Tickerz signs each number with Ed25519. For the numbers a separate public recount covers, the recount counts again
-/// and signs too: `recounted` says whether that signature was checked here. This contract has no owner, no
+/// and signs too: `recountedAt` says when that signature was checked here, 0 while it has not been. This contract has no owner, no
 /// admin, no fee and no upgrade. Whoever wants a number here sends the signed report. The contract checks the
 /// signatures against two pinned keys, reads the number out of the signed text and keeps it. Tickerz cannot stop a
 /// number from being carried, and nobody, Tickerz included, can write one that was not signed.
@@ -37,7 +37,7 @@ contract TickerzNumbers {
         uint40 carriedAt; // when it reached this chain
         uint8 decimals;
         uint8 status; // 0 provisional, 1 final, 2 corrected
-        bool recounted; // the recount key signed the same number
+        uint40 recountedAt; // when the recount key's signature on the same number reached this chain, 0 before
         bool settleable; // the report says a market may settle on it
         bytes32 reportHash; // sha256 of the signed report
     }
@@ -109,8 +109,8 @@ contract TickerzNumbers {
         while (i < n && held[i].reportHash != h) i++;
         if (i < n) {
             // Already here. A final report can still gain its recount, even after a correction has followed it.
-            if (!recounted || held[i].recounted) revert AlreadyCarried();
-            held[i].recounted = true;
+            if (!recounted || held[i].recountedAt != 0) revert AlreadyCarried();
+            held[i].recountedAt = uint40(block.timestamp);
         } else {
             if (f.status == SignedReport.CORRECTED) {
                 if (n == 0 || held[n - 1].reportHash != f.replaces) revert NotTheOneItCorrects();
@@ -119,7 +119,7 @@ contract TickerzNumbers {
                 // changed by a correction that names it, and by nothing else.
                 if (held[n - 1].status != SignedReport.PROVISIONAL || f.publishedAt <= held[n - 1].publishedAt) revert NotNewer();
             }
-            held.push(Number(f.value, f.periodStart, f.publishedAt, uint40(block.timestamp), f.decimals, f.status, recounted, f.settleable, h));
+            held.push(Number(f.value, f.periodStart, f.publishedAt, uint40(block.timestamp), f.decimals, f.status, recounted ? uint40(block.timestamp) : 0, f.settleable, h));
         }
         if (f.periodStart > newestPeriod[id]) newestPeriod[id] = f.periodStart;
         if (recounted && f.periodStart > newestRecounted[id]) newestRecounted[id] = f.periodStart;
@@ -139,7 +139,7 @@ contract TickerzNumbers {
     }
 
     /// The newest period's number. With `recounted`, the newest period the recount signed: when that number was
-    /// corrected since, this returns the correction, whose `recounted` is false.
+    /// corrected since, this returns the correction, whose `recountedAt` is 0.
     function newest(bytes32 id, bool recounted) external view returns (Number memory n, uint256 count) {
         return numberFor(id, recounted ? newestRecounted[id] : newestPeriod[id]);
     }

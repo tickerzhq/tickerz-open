@@ -117,4 +117,16 @@ test("a display number and a corrected one never settle a market", async () => {
   assert.equal((await resolver.call("answer", [q(1796083200)])).slice(0, 2).join(), "1,1");
   clock.now += 86_400n;
   assert.equal((await resolver.call("answer", [q(1798761600)])).slice(0, 2).join(), "1,0");
+  // Too late is too late, whoever asks and whenever: a number that arrives after the deadline, and one that was here
+  // before it but whose recount was not.
+  const after = seal(report({ period_start: 1801440000 }));
+  await numbers.call("carry", [signed(finalOf(after), address(2), after)]);
+  const bare = seal(report({ period_start: 1803859200 })), edge = { ...q(1803859200), deadline: Number(clock.now) + 10 };
+  await numbers.call("carry", [signed(finalOf(bare), address(2))]);
+  clock.now += 10n;
+  await numbers.call("carry", [signed(finalOf(bare), address(2), bare)]);
+  for (const wait of [0n, 86_400n]) {
+    clock.now += wait;
+    for (const x of [q(1801440000), edge]) assert.equal((await resolver.call("answer", [x])).slice(0, 2).join(), "1,1");
+  }
 });

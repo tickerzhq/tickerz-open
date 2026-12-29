@@ -30,7 +30,7 @@ contract TickerzPull is IPyth {
 
     function getPriceUnsafe(bytes32 id) public view returns (PythStructs.Price memory) {
         try numbers.newest(id, recountedOnly) returns (TickerzNumbers.Number memory n, uint256) {
-            if (recountedOnly && !n.recounted) revert Corrected();
+            if (recountedOnly && n.recountedAt == 0) revert Corrected();
             return _price(n.value, n.decimals, n.publishedAt);
         } catch {
             revert PythErrors.PriceFeedNotFound();

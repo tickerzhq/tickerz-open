@@ -12,8 +12,8 @@ interface IConditionalTokens {
 /// Conditional Tokens names this contract as its oracle and `questionId(q)` as its question, with two outcomes: yes,
 /// then no. When the number is final, anyone can call `resolve`.
 ///
-/// It resolves only on a number that is final, marked settleable by its rule and signed by the public recount, and only
-/// a day after that number reached this chain. The day is there so that anyone can carry a correction first. This
+/// It resolves only on a number that is final, marked settleable by its rule and signed by the public recount, that
+/// reached this chain with the recount's signature before the deadline, and only a day after it did. The day is there so that anyone can carry a correction first. This
 /// contract knows only what has been carried: a correction nobody brings within the day is not seen, and neither is a
 /// doubt Tickerz has raised about a number without signing a correction.
 ///
@@ -31,11 +31,11 @@ contract TickerzResolver {
         uint40 periodEnd; // a number signed before this moment is not used
         int64 above; // yes when the number is above this, no when equal or below
         uint8 decimals; // of `above`
-        uint40 deadline; // from here a question with no usable number is void
+        uint40 deadline; // the number and its recount must be here before this moment, or the question is void
     }
 
     TickerzNumbers public immutable numbers;
-    /// How long a number has been on this chain before a market can resolve on it.
+    /// How long a number has been here with its recount before a market can resolve on it.
     uint256 public constant WAIT = 1 days;
 
     event Resolved(bytes32 indexed questionId, address indexed market, uint256 yes, uint256 no, bytes32 reportHash);
@@ -65,9 +65,10 @@ contract TickerzResolver {
         TickerzNumbers.Number[] memory all = numbers.history(q.id, q.periodStart);
         if (all.length > 0) {
             TickerzNumbers.Number memory n = all[all.length - 1];
-            if (n.recounted && n.settleable && n.decimals == q.decimals && n.publishedAt >= q.periodEnd) {
+            bool inTime = n.recountedAt != 0 && n.recountedAt < q.deadline;
+            if (inTime && n.settleable && n.decimals == q.decimals && n.publishedAt >= q.periodEnd) {
                 // A number that came in time is waited for, even past the deadline.
-                if (block.timestamp < n.carriedAt + WAIT) revert NotReady();
+                if (block.timestamp < n.recountedAt + WAIT) revert NotReady();
                 return n.value > q.above ? (1, 0, n.reportHash) : (0, 1, n.reportHash);
             }
         }

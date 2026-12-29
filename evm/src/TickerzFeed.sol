@@ -53,14 +53,14 @@ contract TickerzFeed is AggregatorV3Interface {
 
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80) {
         (TickerzNumbers.Number memory n, uint256 count) = numbers.newest(id, recountedOnly);
-        if (recountedOnly && !n.recounted) revert Corrected();
+        if (recountedOnly && n.recountedAt == 0) revert Corrected();
         return _round(n, count);
     }
 
     function getRoundData(uint80 roundId) external view returns (uint80, int256, uint256, uint256, uint80) {
         TickerzNumbers.Number[] memory all = numbers.history(id, uint40(roundId >> 16));
         uint256 place = roundId & 0xffff;
-        if (roundId >> 56 != 0 || place == 0 || place > all.length || (recountedOnly && !all[place - 1].recounted)) revert NoRound();
+        if (roundId >> 56 != 0 || place == 0 || place > all.length || (recountedOnly && all[place - 1].recountedAt == 0)) revert NoRound();
         return _round(all[place - 1], place);
     }
 

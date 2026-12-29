@@ -11,7 +11,7 @@ test("the real $JOBS report: signed, recounted, and read through all three inter
   assert.ok(numbers.gas() < 1_800_000n, `gas ${numbers.gas()}`);
   assert.equal(id, await numbers.call("idOf", [tickerBytes("JOBS"), rule]));
   const [n, count] = await numbers.call("newest", [id, true]);
-  assert.deepEqual([n.value, n.decimals, n.status, n.recounted, n.settleable, n.periodStart, n.publishedAt, n.reportHash, count],
+  assert.deepEqual([n.value, n.decimals, n.status, n.recountedAt > 0n, n.settleable, n.periodStart, n.publishedAt, n.reportHash, count],
     [-6000n, 0, 1, true, true, 1793491200, Date.parse(jobs.final.report.published_at as string) / 1000 | 0, `0x${jobs.final.hash}`, 1n]);
 
   const feed = await deploy("TickerzFeed", [numbers.address, tickerBytes("JOBS"), rule, true]);
@@ -36,7 +36,7 @@ test("other real reports: a provisional one, a daily chain count and one with a 
   for (const [f, pick] of [["oracle-report-layoffs-2026-12-12.json", (x: any) => x.envelope], ["receipt-mints-2026-12-26.json", (x: any) => x.receipt.proof.envelope], ["receipt-tariff-2026-11.json", (x: any) => x.proof.envelope], ["report-layoffs-2026-11-21.json", (x: any) => x]] as const) {
     const e = pick(read(f)) as Envelope;
     const [n] = await numbers.call("numberFor", [await numbers.call("carry", [signed(e, RECOUNT)]), e.report.period_start]);
-    assert.deepEqual([n.value, n.decimals, n.periodStart, n.recounted], [BigInt(e.report.value as string), e.report.decimals, e.report.period_start, false], f);
+    assert.deepEqual([n.value, n.decimals, n.periodStart, n.recountedAt > 0n], [BigInt(e.report.value as string), e.report.decimals, e.report.period_start, false], f);
   }
 });
 
@@ -60,7 +60,7 @@ test("numbers are kept in order: provisional, final, correction, and nothing is 
   await fails(numbers.call("carry", [signed(seal(report({ value: "7", status: "corrected", corrects: p.hash })), address(2))]), "NotTheOneItCorrects");
   await numbers.call("carry", [signed(fix, address(2))]);
   const all = await numbers.call("history", [id, 1793491200]);
-  assert.deepEqual(all.map((n: any) => [n.value, n.status, n.recounted]), [[5n, 0, false], [6n, 0, false], [6n, 1, true], [7n, 2, false]]);
+  assert.deepEqual(all.map((n: any) => [n.value, n.status, n.recountedAt > 0n]), [[5n, 0, false], [6n, 0, false], [6n, 1, true], [7n, 2, false]]);
   // An older period arriving late is kept and does not become the newest.
   await numbers.call("carry", [signed(seal(report({ period_start: 1790812800, value: "1" })), address(2))]);
   assert.equal((await numbers.call("newest", [id, false]))[0].value, 7n);
