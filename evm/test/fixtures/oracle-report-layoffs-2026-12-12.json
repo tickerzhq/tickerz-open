@@ -1,0 +1,41 @@
+{
+  "note": "The signed report of $LAYOFFS for the week ending 2026-12-12, as tickerz.com/api/indices/layoffs/report?period=2026-12-12 served it on 2026-12-24, without its post-quantum signature. Signed 2026-12-19, before reports carried their rows.",
+  "envelope": {
+    "report": {
+      "kind": "index",
+      "rule": {
+        "hash": "366fbd018f1631f043a6a21e4145e4ec60296b35de6c89c6f43bbf34f429018f",
+        "version": 1
+      },
+      "unit": "claims",
+      "value": "207570",
+      "period": "2026-12-12",
+      "schema": "tickerz-report/1",
+      "status": "provisional",
+      "ticker": "LAYOFFS",
+      "cadence": "week",
+      "sources": [
+        {
+          "value": "207570",
+          "provider": "dol-ar539",
+          "fetched_at": "2026-12-19T15:10:12.421Z",
+          "snapshot_sha256": "a725518a57e21b1fb527f7efcd2dad49bed478dd920460794e6c92addd32b481"
+        }
+      ],
+      "corrects": null,
+      "decimals": 0,
+      "agreement": "official",
+      "finalizes": null,
+      "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+      "settleable": true,
+      "period_start": 1796515200,
+      "published_at": "2026-12-19T15:10:12.291Z"
+    },
+    "hash": "6285151e4e84899859a9757721da99e22e22ccd1679f1e26b196596e403d85f8",
+    "signature": {
+      "by": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+      "signature": "VKUWbm8defdcCWrhGWSETFEvp4wTmxAp72sJZYKp1fQ4iQgJr3MLHKUiUFKQhaMYyAE3rzk11cZ5z2uT8pHJ2r5"
+    },
+    "cosignatures": []
+  }
+}

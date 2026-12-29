@@ -1,6 +1,6 @@
 # The same market through Pyth or UMA
 
-Checked Dec 14 2026 against each project's current docs. Pyth and Chainlink pages show no dates; UMA's show relative dates only, given here as written. What a source does not say is marked "not confirmed".
+Checked Dec 14 2026, and the Pyth part again Dec 29 2026, against each project's current docs. Pyth and Chainlink pages show no dates; UMA's show relative dates only, given here as written. What a source does not say is marked "not confirmed".
 
 ## Pyth
 
@@ -10,10 +10,10 @@ What the docs say:
 - Pyth Core takes its prices from Pro. The same page says this started Aug 26 2026.
 - `pyth-agent`, the open publishing tool, says "only permissioned publishers can publish data to the network." https://github.com/pyth-network/pyth-agent
 - A new publisher starts at the Data Marketplace "Publish Data" form, which is a contact form. https://www.pyth.network/marketplace
-- Pyth already lists US economic feeds, including Nonfarm Payrolls, Unemployment and CPI, added Sep 4 2025. https://www.pyth.network/blog/a-new-wave-of-economic-data-is-now-onchain
+- Pyth announced US economic feeds, including Nonfarm Payrolls, Unemployment and CPI, on Sep 4 2025. None of them was in the feed lists of Pyth Core (https://hermes.pyth.network/v2/price_feeds, 2,070 feeds) or Pyth Pro (4,138 feeds) read Dec 29 2026. https://www.pyth.network/blog/a-new-wave-of-economic-data-is-now-onchain
 - Its prediction markets page offers feeds "for pricing, risk, and market resolution" and points to a contact form. https://www.pyth.network/prediction-markets
 
-What it means for Tickerz: Tickerz could only reach a Pyth venue as a permissioned publisher. Its Ed25519 key fits the optional signature Pro checks. The terms are set by contract with Pyth and Douro Labs (not confirmed; no public page states them). Pyth already carries its own payrolls and CPI feeds, so a Tickerz feed would sit beside them, not fill a gap.
+What it means for Tickerz: `evm/` answers Pyth's price calls with no sign up, from Tickerz's own contract. It is not deployed yet, has its own feed ids and leaves out Pyth's averages. To be in Pyth's own network, Tickerz would have to be a permissioned publisher. Its Ed25519 key fits the optional signature Pro checks. The terms are set by contract with Pyth and Douro Labs (not confirmed; no public page states them). With no payrolls or CPI feed there on Dec 29 2026, Tickerz numbers would fill a gap.
 
 Steps: submit the "Publish Data" form, agree terms, get credentials and feed permissions, push each final report's value with its Ed25519 signature, and the venue settles on the Pyth value at release.
 
@@ -41,6 +41,7 @@ Steps: deploy a market contract that calls `assertTruth` with `ASSERT_TRUTH2`, a
 
 | | Who checks the signature | Needs Tickerz to sign up | Time to settle |
 |---|---|---|---|
+| Own contracts (`../evm`, not deployed yet) | The contract, on both keys | No, but settling a market takes a Tickerz license | Two transactions once the number is final and recounted |
 | Own CRE workflow (`README.md`) | Every node in the DON, in code | No | One workflow run |
 | Chainlink Market Engine | Chainlink Labs, if it accepts the source | Yes, a source review | Set by Chainlink Labs |
 | Pyth | The Pyth relayer, on the publisher's key | Yes, a publisher contract | At each push |
