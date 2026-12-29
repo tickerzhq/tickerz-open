@@ -247,8 +247,8 @@ export async function readDsa(f: { from: string; historyBefore: string }, ctx: H
   // Two months at a time: a month is a small file and one page, and the site is asked gently.
   for (let i = 0; i < months.length; i += 2) days.push(...(await Promise.all(months.slice(i, i + 2).map((m, j) => (i + j < DSA_REREAD_MONTHS ? readMonth : olderMonth)(m, f.from, ctx)))).flat());
   if (!days.length) return fail("dsa_empty");
-  // A day that comes in after a later one is on file was held back until the Commission changed it. What it says now is
-  // not the number as first published, so it is marked as history is.
+  // A day that comes in after a later one is on file was held back until the Commission changed it, or missed in an
+  // outage. What it says now may not be the number as first published, so it is marked as history is.
   const newest = [...ctx.have].reduce((a, b) => (a > b ? a : b), "");
   return days.sort((a, b) => (a.period < b.period ? -1 : 1)).map((d) => ({
     period: d.period, value: d.value, platforms: d.platforms,
