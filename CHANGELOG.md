@@ -39,6 +39,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - The daily proof now stamps a file of Virgil's forecasts, `virgil-forecasts.json`. `sealed-forecasts/` keeps each day's file.
 - `npm run receipt -- MINTS YYYY-MM-DD --forecast` checks that the file holds the forecast and that no proof up to that day holds the number.
+- The file holds each index's forecast for the first number Tickerz did not have: the next one or the one after. `MWH` and `H100` are left out, because their prices are public before the proof.
 
 ### `npm run receipt` checks forecasts and dataset counts, the rule and the source
 

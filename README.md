@@ -228,7 +228,7 @@ For an index number:
 For a forecast:
 
 - **`seal_mirrored`, `forecast_sealed`:** the daily proof is the one in `daily-proofs/`, and the file of forecasts it stamps holds this one: the same range, rule, readings hash, model version and time made.
-- **`before_number`:** no daily proof up to that one holds the number, so Tickerz recorded the forecast first. It does not show that the publisher had not released the number yet.
+- **`before_number`:** no daily proof up to that one holds the number, so Tickerz recorded the forecast first. It does not show that the publisher had not released the number yet, and a daily index's day can be partly over by then.
 
 For a dataset's daily count:
 
