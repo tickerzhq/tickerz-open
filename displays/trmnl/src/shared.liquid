@@ -48,7 +48,8 @@ percent to one decimal. Periods follow src/lib/periodWords.ts: "Oct 8", "Week to
 {%- assign tz_n = 0 -%}
 {%- if rows and rows.size > 0 -%}
   {%- assign tz_mode = "close" -%}
-  {%- assign tz_n = rows.size -%}
+  {%- comment -%} The Close holds more numbers than a screen: the first six are shown. {%- endcomment -%}
+  {%- assign tz_n = rows.size -%}{%- if tz_n > 6 -%}{%- assign tz_n = 6 -%}{%- endif -%}
 {%- elsif ticker -%}
   {%- assign tz_mode = "index" -%}
   {%- assign tz_n = 1 -%}
@@ -68,11 +69,11 @@ results are kept as lists in the same order: tz_tickers, tz_values, tz_periods.
     {%- assign ft = r.ticker -%}
     {%- assign fv = r.value -%}
     {%- assign fp = r.period -%}
-    {%- assign fs = 1 -%}
-    {%- if ft == "LAYOFFS" -%}{%- assign fs = 7 -%}{%- endif -%}
+    {%- assign fs = 7 -%}
     {%- assign fu = "count" -%}
     {%- case ft -%}
-      {%- when "YESNO", "TRENCHES", "WAGE" -%}{%- assign fu = "dollars" -%}
+      {%- when "TILT" -%}{%- assign fu = "dollars" -%}
+      {%- when "SHELTER", "DARKWEB", "ICE", "MINTS" -%}{%- assign fs = 1 -%}
       {%- when "UNEMP", "CPI", "CORECPI" -%}{%- assign fu = "percent" -%}{%- assign fs = "month" -%}
       {%- when "JOBS" -%}{%- assign fs = "month" -%}
     {%- endcase -%}

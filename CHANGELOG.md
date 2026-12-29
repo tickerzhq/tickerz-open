@@ -6,6 +6,12 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The README, the skills and the desk displays name only live indexes
+
+- The TRMNL and Tidbyt apps offered $GIGS, $WAGE, $TRENCHES and $YESNO, which are retired. They now offer $SHELTER, $TILT, $ICE and $TSA instead, and write weekly numbers, prices and exchange rates the way the site does.
+- The README says the oracle's Solana program is live on mainnet, and no longer gives a count of indexes that goes out of date.
+- `test/live-words.test.ts` fails when one of these texts offers a retired index again.
+
 ### tickerz.com/mcp serves the skills from here
 
 - `skills.json` holds every skill in one file. The MCP server reads it from main, so a skill changed here reaches AI apps by itself.

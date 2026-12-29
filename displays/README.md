@@ -4,12 +4,12 @@ A Tickerz number on the desk displays people already own: a plugin for TRMNL e-p
 
 Each one shows either:
 
-- **The Tickerz Close**, the day's six daily numbers ($MINTS, $GIGS, $LAYOFFS, $WAGE, $TRENCHES, $YESNO), or
-- **one index** you pick: $LAYOFFS, $MINTS, $GIGS, $WAGE, $TRENCHES, $YESNO, $JOBS, $UNEMP, $CPI or $CORECPI.
+- **The Tickerz Close**, the numbers Tickerz records together each day (the LED app shows each in turn, TRMNL the first six), or
+- **one index** you pick: $LAYOFFS, $MINTS, $SHELTER, $TILT, $ICE, $TSA, $JOBS, $UNEMP, $CPI or $CORECPI.
 
-The number is always the newest complete reading (`latest_complete` in the API), never a day still being counted. Numbers are written as on tickerz.com: 170,732; $584.41M; $0.0100; 4.2%. Periods too: "Oct 8", "Week to Oct 3", "Sep 2026".
+The number is always the newest complete reading (`latest_complete` in the API), never a day still being counted. Numbers are written as on tickerz.com: 170,732; $584.41M; $2.49; 4.2%. Periods too: "Oct 8", "Week to Oct 3", "Sep 2026".
 
-The Close is the record of what Tickerz printed that day and does not change. One index shows its current reading, which can differ for the same day when its source revises it: on Oct 9 the Close had $YESNO for Oct 7 at $571.43M and the $YESNO index had $584.41M.
+The Close is the record of what Tickerz printed that day and does not change. One index shows its current reading, which can differ for the same day when its source revises it: on Oct 9 2026 the Close had $YESNO (since retired) for Oct 7 at $571.43M and the index had $584.41M.
 
 | TRMNL, one index | TRMNL, the Close |
 |---|---|
@@ -79,7 +79,7 @@ Notes:
 
 ## Tidbyt and Tronbyt
 
-`pixlet/tickerz.star` draws the ticker in plum, the number, and its period. A line wider than the panel scrolls. With the Close it shows each of the six numbers in turn, 2.5 seconds each.
+`pixlet/tickerz.star` draws the ticker in plum, the number, and its period. A line wider than the panel scrolls. With the Close it shows each of its numbers in turn, 2.5 seconds each.
 
 **On a Tronbyt server** (https://github.com/tronbyt/server): open your device, **Add app**, **Upload app**, choose `tickerz.star`. Then add it, pick an index (the Close is the default) and save.
 
@@ -100,7 +100,7 @@ writes a GIF. The app caches each answer for 15 minutes.
 ## Tested
 
 - TRMNL: trmnlp 0.26.0 (framework 3.4.0) against the live API on Oct 9 2026: every layout for the Close and for $LAYOFFS, $MINTS, $YESNO, $WAGE, $JOBS and $UNEMP; `trmnlp lint` passes.
-- Pixlet: v0.54.0 (Tronbyt), `pixlet check` passes; rendered for the Close and seven indexes.
+- Pixlet: v0.54.0 (Tronbyt), `pixlet check` passes; rendered for the Close and seven indexes on Oct 9 2026. The Close's numbers and the index picker changed on Dec 29 2026; the new formats were not rendered again.
 - Not yet run on a physical TRMNL or Tidbyt.
 
 The data and its sources: https://tickerz.com/methodology. The API: https://tickerz.com/docs. License: MIT, as the rest of this repository.
