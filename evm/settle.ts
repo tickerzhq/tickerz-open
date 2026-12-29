@@ -98,6 +98,8 @@ export function read({ report: e, provisional: p }: Seen, keys: Keys): { f: Fiel
 /** Checks a report and its recount, as TickerzNumbers.check does. */
 function check(s: Seen, keys: Keys): { f: Fields; recounted: boolean } {
   const { f, g } = read(s, keys);
+  // It says it was signed later than it came, or before its own period began.
+  if (f.publishedAt > s.at || f.periodStart > f.publishedAt) refuse("wrong_time");
   if (!g) return { f, recounted: false };
   if (f.status !== "final" || g.status !== "provisional" || f.replaces !== s.provisional!.hash) refuse("recount_is_of_another_number");
   // A dispute can be raised for 24 hours after the provisional report, or 2 for an hourly number.
@@ -119,15 +121,18 @@ function file(seen: readonly Seen[], keys: Keys, now: number): { kept: Map<strin
       // A correction is filed with the number it corrects, which can be under an earlier rule.
       const under = f.status === "corrected" ? ruleOf.get(f.replaces!) : undefined, rule = under && !/^0+$/.test(under) ? under : f.rule;
       const at = place(f.ticker, rule, f.periodStart), held = kept.get(at) ?? [], old = held.find((k) => k.hash === hash), last = held.at(-1);
+      // A period takes one recounted final number, and takes it whatever came before it.
+      const taken = held.some((k) => k.recountedAt !== null);
       if (old) {
         // Already here. A final report can still gain its recount.
         if (!recounted || old.recountedAt !== null) refuse("already_here");
+        if (taken) refuse("not_newer");
         old.recountedAt = s.at;
         continue;
       }
       if (f.status === "corrected") {
         if (last?.hash !== f.replaces) refuse("not_the_one_it_corrects");
-      } else if (last && (last.f.status !== "provisional" || f.publishedAt <= last.f.publishedAt)) refuse("not_newer");
+      } else if (last && !(recounted && !taken) && (last.f.status !== "provisional" || f.publishedAt <= last.f.publishedAt)) refuse("not_newer");
       ruleOf.set(hash, rule);
       kept.set(at, [...held, { hash, f, at: s.at, recountedAt: recounted ? s.at : null }]);
     } catch (e) {
@@ -178,7 +183,7 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
     else if (!n.f.settleable) bad = "not_settleable";
     else if (n.f.decimals !== q.decimals) bad = "other_decimals";
     else if (n.f.publishedAt < q.periodEnd) bad = "signed_before_the_period_ended";
-    // Only corrections come after a final number. One that came once the day was over changes nothing.
+    // Only corrections come after a recounted number. One that came once the day was over changes nothing.
     else if (next && next.at < fixed) bad = "corrected_in_time";
     else {
       // A number that came in time is waited for, even past the deadline.

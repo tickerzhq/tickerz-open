@@ -369,7 +369,7 @@ function events(seen: readonly Seen[], now: number): string {
 }
 
 /** Every reason a report made at random can be refused. If one is never reached, the test says nothing about that rule. */
-const REFUSED = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"];
+const REFUSED = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "wrong_time", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"];
 
 function settleCases(cases: number): number {
   const r = lcg(7), all = Array.from({ length: cases }, () => { const { q, seen, moments } = made(r); return { q, seen, now: moments[Math.floor(r() * moments.length)]! }; });

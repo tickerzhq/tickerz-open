@@ -42,10 +42,12 @@ contract TickerzFeed is AggregatorV3Interface {
         ruleHash = ruleHash_;
         recountedOnly = recountedOnly_;
         id = numbers_.idOf(ticker, ruleHash_);
-        // The rule fixes the decimals. The first number of a period is never a correction, so it is under this rule and
-        // says them for all. The newest one can be a correction under another rule.
+        // The rule fixes the decimals. The newest number can be a correction under another rule, so they come from the
+        // recounted number, or on a feed of every number from the period's first, which is never a correction.
         (TickerzNumbers.Number memory n,) = numbers_.newest(id, recountedOnly_);
-        decimals = numbers_.history(id, n.periodStart)[0].decimals;
+        if (recountedOnly_) (, n,) = numbers_.settling(id, n.periodStart);
+        else n = numbers_.numberAt(id, n.periodStart, 1);
+        decimals = n.decimals;
         uint256 len;
         while (len < 20 && ticker[len] != 0) len++;
         bytes memory t = new bytes(len);
@@ -60,10 +62,14 @@ contract TickerzFeed is AggregatorV3Interface {
     }
 
     function getRoundData(uint80 roundId) external view returns (uint80, int256, uint256, uint256, uint80) {
-        TickerzNumbers.Number[] memory all = numbers.history(id, uint40(roundId >> 16));
         uint256 place = roundId & 0xffff;
-        if (roundId >> 56 != 0 || place == 0 || place > all.length || (recountedOnly && all[place - 1].recountedAt == 0)) revert NoRound();
-        return _round(all[place - 1], place);
+        if (roundId >> 56 != 0) revert NoRound();
+        try numbers.numberAt(id, uint40(roundId >> 16), place) returns (TickerzNumbers.Number memory n) {
+            if (recountedOnly && n.recountedAt == 0) revert NoRound();
+            return _round(n, place);
+        } catch {
+            revert NoRound();
+        }
     }
 
     function _round(TickerzNumbers.Number memory n, uint256 place) private view returns (uint80 roundId, int256, uint256, uint256, uint80) {

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type Hex } from "viem";
 import { signed, tickerBytes, updateData, type Envelope } from "../carry";
-import { PUBLISHER, RECOUNT, address, contracts, fails, finalOf, jobs, read, report, seal, sign, testing } from "./help";
+import { PUBLISHER, RECOUNT, RULE, address, contracts, fails, finalOf, jobs, read, report, seal, sign, testing } from "./help";
 
 test("the real $JOBS report: signed, recounted, and read through all three interfaces", async () => {
   const { numbers, deploy, clock } = await contracts(PUBLISHER, RECOUNT);
@@ -103,4 +103,46 @@ test("one key is not enough for a recounted number, and a recount of another num
   await fails(numbers.call("carry", [signed(p, address(2), p)]), "RecountIsOfAnotherNumber");
   await fails(numbers.call("carry", [signed(finalOf(p, { published_at: "2026-12-05T15:10:11.999Z" }), address(2), p)]), "DisputeWindowOpen");
   await numbers.call("carry", [signed(f, address(2), p)]);
+});
+
+test("the publisher's key alone keeps no recounted number out, and makes nothing dearer", async () => {
+  /** What the real number and its answer cost, with this many false numbers there first. */
+  const after = async (junk: number) => {
+    const { numbers, deploy, clock } = await testing(), resolver = await deploy("TickerzResolver", [numbers.address]);
+    let last = seal(report({ value: "1", status: "final", finalizes: "cd".repeat(32), published_at: "2026-12-06T00:00:00.000Z" }));
+    for (let i = 0; i < junk; i++) {
+      await numbers.call("carry", [signed(last, address(2))]);
+      last = seal(report({ value: String(i), status: "corrected", corrects: last.hash, published_at: "2026-12-06T00:00:00.000Z" }));
+    }
+    const p = seal(report()), f = finalOf(p), id = await numbers.call("carry", [signed(f, address(2), p)]), carried = numbers.gas();
+    const q = { id, periodStart: 1793491200, periodEnd: 0, above: 4n, decimals: 0, deadline: Number(clock.now) + 100 };
+    clock.now += 86_400n;
+    assert.deepEqual(await resolver.call("answer", [q]), [1n, 0n, `0x${f.hash}`], `${junk} false numbers first`);
+    assert.equal((await numbers.call("newest", [id, true]))[0].value, 5n);
+    // The period has its recounted number. It takes no second one, and only corrections follow.
+    const other = seal(report({ value: "9", published_at: "2026-12-07T00:00:00.000Z" }));
+    await fails(numbers.call("carry", [signed(finalOf(other, { published_at: "2026-12-08T00:00:00.000Z" }), address(2), other)]), "NotNewer");
+    return { carried, answered: (await resolver.call("answer", [q]), resolver.gas()) };
+  };
+  const [few, many] = [await after(2), await after(40)];
+  assert.ok(many.carried - few.carried < 1_000n && few.carried - many.carried < 1_000n, `carry ${few.carried} then ${many.carried}`);
+  assert.ok(many.answered - few.answered < 1_000n && few.answered - many.answered < 1_000n, `answer ${few.answered} then ${many.answered}`);
+});
+
+test("a false number carried first does not set a recounted feed's decimals", async () => {
+  const { numbers, deploy } = await testing(), p = seal(report({ decimals: 2 }));
+  await numbers.call("carry", [signed(seal(report({ decimals: 9, status: "final", finalizes: "cd".repeat(32) })), address(2))]);
+  await numbers.call("carry", [signed(finalOf(p), address(2), p)]);
+  const feed = await deploy("TickerzFeed", [numbers.address, tickerBytes("TEST"), `0x${RULE}`, true]);
+  assert.equal(await feed.call("decimals"), 2);
+  assert.equal((await feed.call("latestRoundData"))[1], 5n);
+});
+
+test("a report signed later than now, or before its period began, is refused", async () => {
+  const { numbers, clock } = await testing(), p = seal(report()), at = BigInt(Date.parse(String(p.report.published_at)) / 1000 | 0);
+  clock.now = at - 1n;
+  await fails(numbers.call("carry", [signed(p, address(2))]), "WrongTime");
+  clock.now = at;
+  await numbers.call("carry", [signed(p, address(2))]);
+  await fails(numbers.call("carry", [signed(seal(report({ period_start: Number(at) + 1 })), address(2))]), "WrongTime");
 });

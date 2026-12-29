@@ -95,13 +95,16 @@ Removing the sort by day, or letting a later seal overwrite a first print, makes
 | `paid_never_changes` | Once a question pays yes, no or void, reports that come from that moment on never change what it pays, nor the report behind a yes or a no. |
 | `always_answered` | A day after its deadline, a question is never open. |
 | `paid_means` | A yes or a no comes from one final report about the question's own number, rule and period. It came before the deadline and has stood for a day. It may settle a market, has the question's decimals and was signed once the period was over. The provisional report the recount signed gives the same number, rule and version, period, value, decimals, cadence, unit and publisher, and was open to dispute for its whole window. Yes is a value above the line. No is a value at the line or below it. |
-| `a_good_number_pays` | One final report and its recount, about the question's own number, rule and period, that came before the deadline and fit the question, pay a yes above the line and a no at or below it once the day is over. |
-| `corrected_in_time_never_pays` | When a correction of the final report comes before its recount, or less than a day after it, the question never pays a yes or a no, whatever comes later. It assumes no two reports share a hash. |
-| `one_final` | Once a final report kept for a number, rule and period has its recount, no other final report kept there is still waiting for one. |
-| `Cases.*` | What eighteen ordinary questions pay, checked by Lean itself: a correction in time, a recount that comes later, a report sent again, a recount of another value. |
+| `nothing_keeps_a_recounted_number_out` | One final report and its recount, about the question's own number, rule and period, that came before the deadline and fit the question, pay a yes above the line and a no at or below it once the day is over. That holds whatever came before them, false reports under the publisher's key included, as long as the period had no recounted number yet. |
+| `corrected_in_time_never_pays` | When the final report is the last one kept for the question, and a correction of it comes before its recount or less than a day after it, that report never decides the question, whatever comes later. It assumes no two reports share a hash. |
+| `a_recounted_number_corrected_in_time_is_void` | When that report had its recount, the question then pays neither a yes nor a no. |
+| `one_recounted` | A number, rule and period takes one recounted final report. Only corrections come after it, and none has a recount. |
+| `check_when` | A report that is kept was signed by the time it came, and once its period had begun. |
+| `Cases.*` | What twenty three ordinary questions pay, checked by Lean itself: a correction in time, a recount that comes later, a report sent again, a recount of another value, a false final report. |
 
 What the proofs leave out:
 
+- What a stolen publisher's key can still do. It can sign a correction within the day, which makes a waiting question void: the recount does not sign corrections.
 - The signatures, SHA-256 and the reading of a report or a question. The tests in `evm/test` cover them.
 - The reason, the list of refused reports and the moment that `settle.ts` prints beside the answer. After a void, the reason can still change when a report comes late. The void does not.
 - When a report came. The model reads reports in the order they came, as a chain does. `npm run settle` goes by the time each one was signed, so a report missing from its file can change its answer.

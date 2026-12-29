@@ -269,6 +269,178 @@
     }
    ]
   },
+  "corrected_before_the_recount": {
+   "report": {
+    "agreement": "official",
+    "cadence": "month",
+    "corrects": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "decimals": 0,
+    "finalizes": null,
+    "kind": "index",
+    "period": "2026-11-01",
+    "period_start": 1793491200,
+    "published_at": "2026-12-05T18:00:00.000Z",
+    "publisher": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "rule": {
+     "hash": "abababababababababababababababababababababababababababababababab",
+     "version": 1
+    },
+    "schema": "tickerz-report/1",
+    "settleable": true,
+    "sources": [
+     {
+      "fetched_at": "2026-12-04T15:10:12.246Z",
+      "provider": "x",
+      "snapshot_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "value": "5"
+     }
+    ],
+    "status": "corrected",
+    "ticker": "TEST",
+    "unit": "things",
+    "value": "1"
+   },
+   "hash": "0134bb445d250da89613dc0469f8bdf197aed9b5f644809ba29b3d2d1ddd0f4c",
+   "signature": {
+    "by": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "signature": "CVMB5M3v7mFR4nDxhFXcb8ZPwnESmdxkMEUqdfiALFfCy35ea2MdeFxnng3e3DsCB6zLoGgQKayFCEZPx4ibqWp"
+   },
+   "cosignatures": [
+    {
+     "by": "BksNi41p8fwamjRjzbU42WWrUFViTf39wQ4fDyWBpEvT",
+     "signature": "2Q9zfzHGABZyK3D74f2s8mgkY5SjxLqL2wEQkLENvV7GQrbrbQNKhWBVauQvUEYHa6bEDRpdiJsppsw3SYppGdcb"
+    }
+   ]
+  },
+  "false_final": {
+   "report": {
+    "agreement": "official",
+    "cadence": "month",
+    "corrects": null,
+    "decimals": 0,
+    "finalizes": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "kind": "index",
+    "period": "2026-11-01",
+    "period_start": 1793491200,
+    "published_at": "2026-12-05T15:10:12.000Z",
+    "publisher": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "rule": {
+     "hash": "abababababababababababababababababababababababababababababababab",
+     "version": 1
+    },
+    "schema": "tickerz-report/1",
+    "settleable": true,
+    "sources": [
+     {
+      "fetched_at": "2026-12-04T15:10:12.246Z",
+      "provider": "x",
+      "snapshot_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "value": "5"
+     }
+    ],
+    "status": "final",
+    "ticker": "TEST",
+    "unit": "things",
+    "value": "1"
+   },
+   "hash": "2722eecb2681665fecfe5fed27291b6ca0a43e0e431a83a80c83bdcc6788e3e8",
+   "signature": {
+    "by": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "signature": "3tbecB8hzJVKGtbVCCNq1WA96DVA8j9FPVCnW3McKFxS2vcF1Mav1qtWinW6E9rFCx5DA793ecG2AnneNV1zyY9B"
+   },
+   "cosignatures": [
+    {
+     "by": "BksNi41p8fwamjRjzbU42WWrUFViTf39wQ4fDyWBpEvT",
+     "signature": "zNgZcavvCMWHkeQ2SLT1TmV9uFuBTTS3sxN7ZF1cHTP7GPnrzXm16ic5gFSap1xj25tUWy5mMjRm8d2oDUX6L4Y"
+    }
+   ]
+  },
+  "provisional_corrected": {
+   "report": {
+    "agreement": "official",
+    "cadence": "month",
+    "corrects": "0c1bb9fd2c582f7ca6e3980fdb9a40d30202bb88829fda5443f7eead48cc1f28",
+    "decimals": 0,
+    "finalizes": null,
+    "kind": "index",
+    "period": "2026-11-01",
+    "period_start": 1793491200,
+    "published_at": "2026-12-04T18:00:00.000Z",
+    "publisher": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "rule": {
+     "hash": "abababababababababababababababababababababababababababababababab",
+     "version": 1
+    },
+    "schema": "tickerz-report/1",
+    "settleable": true,
+    "sources": [
+     {
+      "fetched_at": "2026-12-04T15:10:12.246Z",
+      "provider": "x",
+      "snapshot_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "value": "5"
+     }
+    ],
+    "status": "corrected",
+    "ticker": "TEST",
+    "unit": "things",
+    "value": "1"
+   },
+   "hash": "9385d0756a0bd2d10c91f17a862260639e203825ce309e24d4738c64de124486",
+   "signature": {
+    "by": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "signature": "3cyRqa8TJZEimFFgbkpHenMRa1hoCHPYmtQknBgxJdL6FMz9deaJXGfSU2UJfJUNNYD7yzPGQq2UBhued3PSFHu1"
+   },
+   "cosignatures": [
+    {
+     "by": "BksNi41p8fwamjRjzbU42WWrUFViTf39wQ4fDyWBpEvT",
+     "signature": "55HY45c9MtWzvk5TTme5JKVttGMAHWdHAhFZr8dWVYYyHMdVMDEKEFPHV9dFwB2HnEbi7uqN7hcbtJJbFzaAL93F"
+    }
+   ]
+  },
+  "before_its_period": {
+   "report": {
+    "agreement": "official",
+    "cadence": "month",
+    "corrects": null,
+    "decimals": 0,
+    "finalizes": null,
+    "kind": "index",
+    "period": "2026-11-01",
+    "period_start": 1793491200,
+    "published_at": "2026-10-31T00:00:00.000Z",
+    "publisher": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "rule": {
+     "hash": "abababababababababababababababababababababababababababababababab",
+     "version": 1
+    },
+    "schema": "tickerz-report/1",
+    "settleable": true,
+    "sources": [
+     {
+      "fetched_at": "2026-12-04T15:10:12.246Z",
+      "provider": "x",
+      "snapshot_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "value": "5"
+     }
+    ],
+    "status": "provisional",
+    "ticker": "TEST",
+    "unit": "things",
+    "value": "5"
+   },
+   "hash": "81a305d0833d5fbb47c2cbc619c7223329f1228e12bb15153439d20c1822def1",
+   "signature": {
+    "by": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "signature": "2yomHDXfwb5QZa2WQtHs8e1j1Ur683jJH3bAe3rQ75mjS7pgxUYGgc86E87zAFvFtkiLMUCEywaXxqPrMz65xACL"
+   },
+   "cosignatures": [
+    {
+     "by": "BksNi41p8fwamjRjzbU42WWrUFViTf39wQ4fDyWBpEvT",
+     "signature": "3NeiGvHac3HkpQsyC4vBYVncGweziprSW9TenL7WLgu1mEbr3wCZemqwjteMauRwA7tWFQJLUF27osjanqUPv9J4"
+    }
+   ]
+  },
   "corrected_a_day_later": {
    "report": {
     "agreement": "official",
@@ -1763,6 +1935,76 @@
    "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
   },
   {
+   "name": "yes: a false final number the recount never signed keeps nothing out",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "provisional",
+     "at": 1796397012
+    },
+    {
+     "report": "false_final",
+     "at": 1796483412
+    },
+    {
+     "report": "final",
+     "provisional": "provisional",
+     "at": 1796500800
+    }
+   ],
+   "now": 1796587200,
+   "pays": {
+    "answer": "yes",
+    "why": "above",
+    "report": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "fixed_at": 1796587200
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
+   "name": "yes: a correction of the provisional number keeps nothing out",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "provisional",
+     "at": 1796397012
+    },
+    {
+     "report": "provisional_corrected",
+     "at": 1796407200
+    },
+    {
+     "report": "final",
+     "provisional": "provisional",
+     "at": 1796483412
+    }
+   ],
+   "now": 1796569812,
+   "pays": {
+    "answer": "yes",
+    "why": "above",
+    "report": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "fixed_at": 1796569812
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
    "name": "open: a number corrected within the day never decides",
    "question": {
     "ticker": "TEST",
@@ -1872,7 +2114,7 @@
      "at": 1796483412
     },
     {
-     "report": "corrected",
+     "report": "corrected_before_the_recount",
      "at": 1796493600
     },
     {
@@ -2160,6 +2402,131 @@
     "why": "no_recounted_number",
     "report": null,
     "fixed_at": 1797724800
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
+   "name": "refused: a report that says it was signed later than it came",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "final",
+     "provisional": "provisional",
+     "at": 1796483411
+    }
+   ],
+   "now": 1797724800,
+   "pays": {
+    "answer": "void",
+    "why": "no_recounted_number",
+    "report": null,
+    "fixed_at": 1797724800
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
+   "name": "refused: a report signed before its period began",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "before_its_period",
+     "at": 1793404800
+    },
+    {
+     "report": "final",
+     "provisional": "provisional",
+     "at": 1796483412
+    }
+   ],
+   "now": 1796569812,
+   "pays": {
+    "answer": "yes",
+    "why": "above",
+    "report": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "fixed_at": 1796569812
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
+   "name": "refused: a correction that came before its number, which counts when it comes again",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "corrected",
+     "at": 1796558400
+    },
+    {
+     "report": "final",
+     "provisional": "provisional",
+     "at": 1796562000
+    },
+    {
+     "report": "corrected",
+     "at": 1796565600
+    }
+   ],
+   "now": 1797724800,
+   "pays": {
+    "answer": "void",
+    "why": "corrected_in_time",
+    "report": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "fixed_at": 1797724800
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
+   "name": "refused: a second recounted number for the period",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "final",
+     "provisional": "provisional",
+     "at": 1796483412
+    },
+    {
+     "report": "second_final",
+     "provisional": "second_provisional",
+     "at": 1796493600
+    }
+   ],
+   "now": 1796601600,
+   "pays": {
+    "answer": "yes",
+    "why": "above",
+    "report": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "fixed_at": 1796569812
    },
    "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
   },

@@ -22,16 +22,17 @@ test("the feed: rounds, a period with a correction, and what is not there", asyn
   assert.equal((await only.call("getRoundData", [base + 2n]))[1], 5n);
   // The next period's final arrives without its recount and is corrected at once. The recount still lands on it, and
   // the feed says the number was corrected instead of answering with the period before.
+  const late = { published_at: "2027-01-02T00:00:00.000Z" }, nextDay = { published_at: "2027-01-03T00:00:00.000Z" };
   const next = seal(report({ decimals: 2, value: "8", period_start: 1796083200 })), done = finalOf(next);
   await numbers.call("carry", [signed(done, address(2))]);
   await numbers.call("carry", [signed(seal(report({ decimals: 2, value: "9", period_start: 1796083200, status: "corrected", corrects: done.hash, published_at: "2026-12-10T00:00:00.000Z" })), address(2))]);
   await numbers.call("carry", [signed(done, address(2), next)]);
   await fails(only.call("latestRoundData"), "Corrected");
-  const after = seal(report({ decimals: 2, value: "10", period_start: 1798761600 }));
-  await numbers.call("carry", [signed(finalOf(after), address(2), after)]);
+  const after = seal(report({ decimals: 2, value: "10", period_start: 1798761600, ...late }));
+  await numbers.call("carry", [signed(finalOf(after, nextDay), address(2), after)]);
   assert.equal((await only.call("latestRoundData"))[1], 10n);
   // Other decimals under the same rule are refused, never served at the wrong scale.
-  await numbers.call("carry", [signed(seal(report({ decimals: 4, value: "11", period_start: 1801440000 })), address(2))]);
+  await numbers.call("carry", [signed(seal(report({ decimals: 4, value: "11", period_start: 1798848000, ...late })), address(2))]);
   await fails(any.call("latestRoundData"), "OtherDecimals");
 });
 
@@ -117,9 +118,9 @@ test("a display number and a number corrected within the day never settle a mark
   await numbers.call("carry", [signed(seal(report({ period_start: 1796083200, value: "1", status: "corrected", corrects: f.hash, published_at: "2026-12-10T00:00:00.000Z" })), address(2))]);
   for (const s of [1793491200, 1796083200]) await fails(resolver.call("answer", [q(s)]), "NotReady");
   // A number that arrives just before the deadline is waited for, not voided.
-  const late = seal(report({ period_start: 1798761600 }));
+  const late = seal(report({ period_start: 1798761600, published_at: "2027-01-02T00:00:00.000Z" }));
   clock.now = 1_800_099_999n;
-  await numbers.call("carry", [signed(finalOf(late), address(2), late)]);
+  await numbers.call("carry", [signed(finalOf(late, { published_at: "2027-01-03T00:00:00.000Z" }), address(2), late)]);
   clock.now += 1n;
   await fails(resolver.call("answer", [q(1798761600)]), "NotReady");
   assert.equal((await resolver.call("answer", [q(1796083200)])).slice(0, 2).join(), "1,1");
@@ -127,15 +128,15 @@ test("a display number and a number corrected within the day never settle a mark
   assert.equal((await resolver.call("answer", [q(1798761600)])).slice(0, 2).join(), "1,0");
   // Too late is too late, whoever asks and whenever: a number that arrives after the deadline, and one that was here
   // before it but whose recount was not.
-  const after = seal(report({ period_start: 1801440000 }));
-  await numbers.call("carry", [signed(finalOf(after), address(2), after)]);
-  const bare = seal(report({ period_start: 1803859200 })), edge = { ...q(1803859200), deadline: Number(clock.now) + 10 };
-  await numbers.call("carry", [signed(finalOf(bare), address(2))]);
+  const soon = { published_at: "2027-01-05T00:00:00.000Z" }, done = { published_at: "2027-01-06T00:00:00.000Z" }, after = seal(report({ period_start: 1798848000, ...soon }));
+  await numbers.call("carry", [signed(finalOf(after, done), address(2), after)]);
+  const bare = seal(report({ period_start: 1798934400, ...soon })), edge = { ...q(1798934400), deadline: Number(clock.now) + 10 };
+  await numbers.call("carry", [signed(finalOf(bare, done), address(2))]);
   clock.now += 10n;
-  await numbers.call("carry", [signed(finalOf(bare), address(2), bare)]);
+  await numbers.call("carry", [signed(finalOf(bare, done), address(2), bare)]);
   for (const wait of [0n, 86_400n]) {
     clock.now += wait;
-    for (const x of [q(1801440000), edge]) assert.equal((await resolver.call("answer", [x])).slice(0, 2).join(), "1,1");
+    for (const x of [q(1798848000), edge]) assert.equal((await resolver.call("answer", [x])).slice(0, 2).join(), "1,1");
   }
 });
 

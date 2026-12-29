@@ -17,6 +17,10 @@ import {TickerzKeys} from "./TickerzKeys.sol";
 /// and a correction after both. The one exception to the rule's hash is a correction made because the rule was wrong:
 /// it is signed under the new rule and filed with the number it corrects, with status 2.
 ///
+/// The recount outranks the publisher's key alone. A period takes one recounted final number, and takes it whatever
+/// was carried before it, so a number the recount never signed cannot keep the recounted one out. How many numbers a
+/// period holds changes neither the cost of carrying one nor the cost of `settling`.
+///
 /// Not audited.
 contract TickerzNumbers {
     using SignedReport for bytes;
@@ -48,8 +52,15 @@ contract TickerzNumbers {
     bytes32 public immutable publisherText;
 
     mapping(bytes32 id => mapping(uint40 periodStart => Number[])) private numbers;
-    /// The rule each report kept here is filed under, by the report's hash.
-    mapping(bytes32 reportHash => bytes32 ruleHash) private filedUnder;
+    /// Where each report kept here is: the rule it is filed under, and its place in the period (1 for the first).
+    struct Place {
+        bytes32 ruleHash;
+        uint256 place;
+    }
+
+    mapping(bytes32 reportHash => Place) private filed;
+    /// The place of a period's recounted final number, 0 while there is none.
+    mapping(bytes32 id => mapping(uint40 periodStart => uint256)) private recountedPlace;
     mapping(bytes32 id => uint40) private newestPeriod;
     mapping(bytes32 id => uint40) private newestRecounted;
 
@@ -62,6 +73,8 @@ contract TickerzNumbers {
     error NotSignedByTheRecount();
     error RecountIsOfAnotherNumber();
     error DisputeWindowOpen();
+    /// It says it was signed later than now, or before its own period began.
+    error WrongTime();
     error AlreadyCarried();
     error NotNewer();
     error NotTheOneItCorrects();
@@ -85,6 +98,7 @@ contract TickerzNumbers {
         if (!keys.publisherSigned(reportHash, s.signature[0], s.signature[1])) revert NotSignedByTickerz();
         f = s.report.read(s.tail);
         if (f.publisher != publisherText) revert NotSignedByTickerz();
+        if (f.publishedAt > block.timestamp || f.periodStart > f.publishedAt) revert WrongTime();
         id = idOf(f.ticker, f.ruleHash);
         if (s.provisional.length != 0) {
             // The recount signs the provisional report, and the final report names that one by its hash. Both texts
@@ -109,29 +123,31 @@ contract TickerzNumbers {
         bool recounted;
         (id, f, h, recounted) = check(s);
         bytes32 rule = f.ruleHash;
-        if (f.status == SignedReport.CORRECTED && filedUnder[f.replaces] != 0) {
-            rule = filedUnder[f.replaces];
+        if (f.status == SignedReport.CORRECTED && filed[f.replaces].ruleHash != 0) {
+            rule = filed[f.replaces].ruleHash;
             id = idOf(f.ticker, rule);
         }
         Number[] storage held = numbers[id][f.periodStart];
         uint256 n = held.length;
-        uint256 i;
-        while (i < n && held[i].reportHash != h) i++;
-        if (i < n) {
+        uint256 at = filed[h].place;
+        if (at != 0) {
             // Already here. A final report can still gain its recount, even after a correction has followed it.
-            if (!recounted || held[i].recountedAt != 0) revert AlreadyCarried();
-            held[i].recountedAt = uint40(block.timestamp);
+            if (!recounted || held[at - 1].recountedAt != 0) revert AlreadyCarried();
+            if (recountedPlace[id][f.periodStart] != 0) revert NotNewer();
+            held[at - 1].recountedAt = uint40(block.timestamp);
         } else {
             if (f.status == SignedReport.CORRECTED) {
                 if (n == 0 || held[n - 1].reportHash != f.replaces) revert NotTheOneItCorrects();
-            } else if (n != 0) {
+            } else if (n != 0 && !(recounted && recountedPlace[id][f.periodStart] == 0)) {
                 // Only a provisional number is followed by a later provisional or a final one. A final number is
-                // changed by a correction that names it, and by nothing else.
+                // changed by a correction that names it, and by nothing else but the period's one recounted number.
                 if (held[n - 1].status != SignedReport.PROVISIONAL || f.publishedAt <= held[n - 1].publishedAt) revert NotNewer();
             }
-            filedUnder[h] = rule;
+            at = n + 1;
+            filed[h] = Place(rule, at);
             held.push(Number(f.value, f.periodStart, f.publishedAt, uint40(block.timestamp), f.decimals, f.status, recounted ? uint40(block.timestamp) : 0, f.settleable, h));
         }
+        if (recounted) recountedPlace[id][f.periodStart] = at;
         if (f.periodStart > newestPeriod[id]) newestPeriod[id] = f.periodStart;
         if (recounted && f.periodStart > newestRecounted[id]) newestRecounted[id] = f.periodStart;
         emit Carried(id, f.ticker, f.periodStart, rule, f.value, f.decimals, f.status, recounted, h);
@@ -140,6 +156,23 @@ contract TickerzNumbers {
     /// Every number held for a period, in the order it was signed.
     function history(bytes32 id, uint40 periodStart) external view returns (Number[] memory) {
         return numbers[id][periodStart];
+    }
+
+    /// One number of a period by its place, 1 for the first.
+    function numberAt(bytes32 id, uint40 periodStart, uint256 place) external view returns (Number memory) {
+        if (place == 0 || place > numbers[id][periodStart].length) revert NoNumber();
+        return numbers[id][periodStart][place - 1];
+    }
+
+    /// What a market settles on: the period's recounted final number, and when the correction that follows it reached
+    /// this chain, 0 while there is none. Its cost does not grow with what the period holds.
+    function settling(bytes32 id, uint40 periodStart) external view returns (bool found, Number memory n, uint40 correctedAt) {
+        uint256 at = recountedPlace[id][periodStart];
+        if (at == 0) return (false, n, 0);
+        Number[] storage held = numbers[id][periodStart];
+        n = held[at - 1];
+        if (at < held.length) correctedAt = held[at].carriedAt;
+        found = true;
     }
 
     /// The number a period stands at, and how many it has had.

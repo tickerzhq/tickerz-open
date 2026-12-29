@@ -48,7 +48,7 @@ test("every case in settle-cases.json pays what it says, here and in the contrac
 test("on questions made at random, this and the contract never disagree, for every reason an answer or a refusal can have", async () => {
   // Drawn until each reason has its share, so the rare ones are tried as often as the common ones. ROUNDS=40 tries more.
   const answers = ["yes above", "no not_above", "open waiting_for_the_number", "open waiting_for_corrections", ...["no_recounted_number", "came_late", "corrected_in_time", "not_settleable", "other_decimals", "signed_before_the_period_ended"].map((w) => `void ${w}`)];
-  const refusals = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"].map((w) => `refused ${w}`);
+  const refusals = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "wrong_time", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"].map((w) => `refused ${w}`);
   const each = Number(process.env.ROUNDS ?? 1), r = rng(41), left = new Map([...answers, ...refusals].map((w) => [w, each]));
   for (let i = 0; i < 20_000 && [...left.values()].some((n) => n > 0); i++) {
     const { q, seen, moments } = made(r), now = moments[Math.floor(r() * moments.length)]!, mine = settle(q, seen, now, KEYS), why = [`${mine.answer} ${mine.why}`, ...new Set(mine.refused.map((x) => `refused ${x.why}`))];
@@ -101,9 +101,9 @@ test("a report in an odd shape is read, or refused, just as the contract does", 
     ["a value written -0 is 0", [pair({ value: "-0" })], "yes", { above: "-1" }],
     ["a ticker in a list", [pair({ ticker: ["TEST"] })], "void"],
     ["a rule hash in a list", [pair({ rule: { hash: [RULE], version: 1 } })], "void"],
-    ["thousandths that are not digits", [pair({}, { published_at: "2026-12-05T15:10:13.abcZ" })], "yes"],
+    ["thousandths that are not digits", [pair({}, { published_at: "2026-12-05T15:10:12.abcZ" })], "yes"],
     ["hour 24", [pair({}, { published_at: "2026-12-05T24:00:00.000Z" })], "void"],
-    ["a day past the end of its month", [pair({}, { published_at: "2027-02-30T00:00:00.000Z" })], "yes"],
+    ["a day past the end of its month", [{ ...pair({ published_at: "2026-11-30T00:00:00.000Z" }, { published_at: "2026-11-31T00:00:00.000Z" }) }], "yes"],
     ["a year before 1970", [pair({ published_at: "1969-12-31T00:00:00.000Z" })], "void"],
     ["decimals written -0 in the file", [{ ...plain, report: { ...f, report: { ...f.report, decimals: -0 } } }], "yes"],
     ["a signature with no name beside it", [{ ...plain, report: { ...f, signature: { signature: f.signature.signature } as Envelope["signature"] } }], "yes"],

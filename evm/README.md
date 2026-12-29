@@ -14,6 +14,16 @@ These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and nei
 
 There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. A key that leaks cannot be replaced here: new contracts would be deployed with a new key.
 
+### If the publisher's key leaks
+
+Without the recount's key, a thief cannot make a number count as recounted. They also cannot keep a real one out:
+
+- A period takes one recounted final number, and takes it whatever was carried before it.
+- Carrying a number, and answering a market on it, cost the same however many false numbers came first. A test carries 40 of them.
+- A report that says it was signed later than now, or before its own period began, is refused.
+
+They can still sign a false correction within the day, which makes a waiting market void: the recount does not sign corrections. A feed or price reader made for every number, not only recounted ones, would show what they sign.
+
 | Contract | What it is |
 |---|---|
 | `TickerzKeys` | Checks an Ed25519 signature from the publisher's key or the recount's key |
@@ -35,7 +45,7 @@ require(monthStart == 1793491200, "another month");
 - `startedAt` is the start of the period the number counts. `updatedAt` is when Tickerz signed it, and can go back when an older period is signed late.
 - A monthly count is weeks old by nature. Set the staleness limit by the number's own calendar, not by a price feed's.
 - Values can be negative and are scaled by `decimals()`.
-- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period under the same rule. `TickerzNumbers.history` holds both. When the correction came with a new rule, later periods are filed under that one: read its feed.
+- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period under the same rule. `TickerzNumbers.history` holds both, and `numberAt` reads one at a time. When the correction came with a new rule, later periods are filed under that one: read its feed.
 - Neither interface carries a unit. Read the rule for it.
 
 ## Settle a market
@@ -67,7 +77,7 @@ To ask your own question, copy `settle-question.json`. `rule` is the hash of the
 
 `question_id` is the id the contract gives the same question, so a market can name its question before anything is deployed.
 
-`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and random questions that reach each reason for an answer and most reasons for a refusal through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, is proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
+`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and random questions that reach each reason for an answer and most reasons for a refusal through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, and that false reports cannot keep a recounted number from paying, are proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
 
 ## Carry one
 
@@ -80,7 +90,7 @@ npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain,
 
 The first two print transactions for your own wallet. Nothing here holds a key.
 
-Gas on the simulated chains: 7,022,688 to deploy the four shared contracts, 1,783,542 to carry a final number with its recount, 726,319 to deploy one feed. The fee a rollup adds for data is not in these.
+Gas on the simulated chains: 7,280,926 to deploy the four shared contracts, 1,828,312 to carry a final number with its recount, 652,578 to deploy one feed. The fee a rollup adds for data is not in these.
 
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 
@@ -92,6 +102,7 @@ The addresses come from the code and the two public keys through the [determinis
 - all 198 Wycheproof Ed25519 vectors with a 64 byte signature
 - 250 generated reports of every shape, read field by field against their JSON, and 700 with one byte changed
 - the order numbers arrive in, one key without the other, and a recount of another number
+- false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer
 - Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
 - markets that resolve yes, no on a tie, and void
 - every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`

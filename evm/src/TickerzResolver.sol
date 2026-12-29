@@ -63,14 +63,11 @@ contract TickerzResolver {
 
     /// What the question pays now: (1, 0) yes, (0, 1) no, (1, 1) void. Reverts while it is still open.
     function answer(Question calldata q) public view returns (uint256 yes, uint256 no, bytes32 reportHash) {
-        TickerzNumbers.Number[] memory all = numbers.history(q.id, q.periodStart);
-        uint256 i;
-        while (i < all.length && all[i].recountedAt == 0) i++;
-        if (i < all.length) {
-            TickerzNumbers.Number memory n = all[i];
+        (bool found, TickerzNumbers.Number memory n, uint40 correctedAt) = numbers.settling(q.id, q.periodStart);
+        if (found) {
             uint256 fixedAt = uint256(n.recountedAt) + WAIT;
-            // Only corrections come after a final number. One that came once the day was over changes nothing.
-            bool stands = n.recountedAt < q.deadline && (i + 1 == all.length || all[i + 1].carriedAt >= fixedAt);
+            // Only corrections come after a recounted number. One that came once the day was over changes nothing.
+            bool stands = n.recountedAt < q.deadline && (correctedAt == 0 || correctedAt >= fixedAt);
             if (stands && n.settleable && n.decimals == q.decimals && n.publishedAt >= q.periodEnd) {
                 // A number that came in time is waited for, even past the deadline.
                 if (block.timestamp < fixedAt) revert NotReady();

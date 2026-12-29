@@ -18,14 +18,14 @@ const LINES = [4n, 4n, 0n, -1n, -5n, 41n, 100n, -6000n, 9007199254740992n, -9007
 function near(r: () => number): Made {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]!, by = pick([-1, 0, 1]), cadence = pick(["month", "month", "day", "week", "hour"]), decimals = pick([0, 0, 0, 1, 2]);
   const line = pick(LINES), value = String(line + BigInt(pick([-1, 0, 1])));
-  const off = pick(["nothing", "nothing", "said", "field", "field", "field", "field", "field", "window", "correction", "correction", "correction", "correction", "early", "chain", "period_end", "newer", "status", "status", "names", "signature"]);
-  const said = { value, decimals, cadence, published_at: iso(START), ...(off === "said" ? pick([{ settleable: false }, { decimals: decimals + 1 }]) : {}) };
+  const off = pick(["nothing", "nothing", "said", "field", "field", "field", "field", "field", "window", "correction", "correction", "correction", "correction", "early", "chain", "period_end", "newer", "status", "status", "names", "signature", "time", "false", "false"]);
+  const said = { value, decimals, cadence, published_at: iso(START), ...(off === "time" && r() < 0.5 ? { period_start: START + 100 * HOUR } : {}), ...(off === "said" ? pick([{ settleable: false }, { decimals: decimals + 1 }]) : {}) };
   // What a final report and the provisional one its recount signed have to share, each with another value.
   const other = {
     ticker: "OTHER", rule: { hash: "ee".repeat(32), version: 1 }, version: { hash: RULE, version: 2 }, value: String(line - 2n), decimals: decimals + 1, period_start: 1796083200,
     cadence: pick(["month", "day", "week", "hour"].filter((x) => x !== cadence)), settleable: false, unit: "other", publisher: address(4),
   };
-  const field = pick(Object.keys(other) as (keyof typeof other)[]), hours = off === "window" ? pick([2, 24]) : cadence === "hour" ? 2 : 24, at = START + hours * HOUR + (off === "window" ? by : 0), recounted = at + pick([0, 0, 5]);
+  const field = pick(Object.keys(other) as (keyof typeof other)[]), hours = off === "window" ? pick([2, 24]) : cadence === "hour" ? 2 : 24, at = START + hours * HOUR + (off === "window" ? by : 0), recounted = at + (off === "time" ? pick([-1, 0]) : pick([0, 0, 5]));
   const prov = seal(report({ ...said, ...(off === "field" ? { [field === "version" ? "rule" : field]: other[field] } : {}) }));
   let final = seal(report({ ...said, status: "final", finalizes: prov.hash, published_at: iso(at) })), signed = prov;
   // What the recount signed is not a provisional report, or what came is not a final one, or it names another report.
@@ -37,6 +37,12 @@ function near(r: () => number): Made {
   const seen: Seen[] = [], fixed = recounted + 24 * HOUR;
   if (r() < 0.5 || final.report.status === "corrected") seen.push({ report: prov, at: START });
   if (off === "newer") seen.push({ report: seal(report({ ...said, published_at: iso(at + by) })), at: at - 1 });
+  // Signed by the publisher's key and by nothing else: a false final number, or a correction of the provisional one.
+  if (off === "false") {
+    const lie = seal(report({ ...said, value: "1", ...(r() < 0.5 ? { status: "final", finalizes: "cd".repeat(32) } : { status: "corrected", corrects: prov.hash }), published_at: iso(at - 2) }));
+    seen.push({ report: lie, at: at - 2 });
+    if (r() < 0.5) seen.push({ report: seal(report({ ...said, value: "2", status: "corrected", corrects: lie.hash, published_at: iso(at - 1) })), at: pick([at - 1, recounted + 1]) });
+  }
   // The number comes alone, then its correction, then the recount.
   if (off === "early") seen.push({ report: final, at: at - 2 * HOUR });
   seen.push({ report: final, provisional: signed, at: recounted });
