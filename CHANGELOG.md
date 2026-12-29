@@ -12,6 +12,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - The generator refuses a spec whose names are not names, because it writes them into code people install.
 - `cli-release.yml` runs when a new version number for the SDKs merges to main. It publishes to npm and PyPI with no stored password or token, installs both back from the registries, then tags the commit.
 
+### The source of the Oracle program on Solana
+
+- `solana/` holds the program that keeps the signed numbers on Solana mainnet, and `solana/compare.ts`, which reads the program's bytes from mainnet and compares them with your own build. Explorers still show it as unverified: they need the same bytes from their own container, and the one on mainnet was built on a Mac.
+
 ### The recount refuses a file that lists a record twice
 
 - A month's count of rows now also asks the source how many different records they are. When the two differ, there is no recount for that month, so one bite or one permit on two rows is never counted twice. $ZERODAY and $FLYBY check their own files the same way.

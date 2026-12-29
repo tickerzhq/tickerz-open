@@ -454,6 +454,7 @@ skills/             Agent Skills (one SKILL.md each). The source of plugin/skill
 cookbook/           Runnable recipes on the public API and MCP server, one folder each with a README.
 plugin/, .claude-plugin/  The Tickerz plugin for Claude Code: the tickerz.com MCP server and the skills.
 evm/                Solidity contracts that read signed numbers on an EVM chain. Their own package and tests.
+solana/             The Oracle program on Solana mainnet, and a check of its bytes against this source.
 pi-roam/            The Tickerz numbers plugin for Pi Roam. Its own package and tests; needs Node 26.
 ```
 

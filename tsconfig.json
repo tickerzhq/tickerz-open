@@ -13,6 +13,6 @@
     "resolveJsonModule": true,
     "allowImportingTsExtensions": true
   },
-  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "cookbook/**/*.ts", "scheduler/**/*.ts"],
+  "include": ["src/**/*.ts", "scripts/**/*.ts", "test/**/*.ts", "cookbook/**/*.ts", "scheduler/**/*.ts", "solana/*.ts"],
   "exclude": ["node_modules", "cookbook/mastra-agent"]
 }
