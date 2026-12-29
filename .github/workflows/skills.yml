@@ -40,6 +40,9 @@ jobs:
       - run: npm ci --ignore-scripts
       - name: Type-check, including the TypeScript recipes
         run: npx tsc --noEmit
+      - name: Type-check the Mastra recipe with its own packages
+        working-directory: cookbook/mastra-agent
+        run: npm ci --ignore-scripts && npm run typecheck
       - name: Check the skills and the plugin copy
         run: node --import tsx test/skills.test.ts
       - name: Check the cookbook
