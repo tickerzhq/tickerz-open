@@ -27,7 +27,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### A program on Solana that keeps any signed number and settles markets with it
 
-- `solana/programs/tickerz_numbers` checks the publisher's signature, and the recount's when it is shown, and keeps the number for any program to read. Anyone can bring one. It settles yes or no markets on MetaDAO's conditional vault, and the tests do that on the vault's mainnet bytes. No owner, no fee. Not deployed yet, and not audited.
+- `solana/programs/tickerz_numbers` checks the publisher's signature, and the recount's when it is shown, and keeps the number for any program to read. Anyone can bring one. It settles yes or no markets on MetaDAO's conditional vault from a recounted final number, and the tests run whole markets on a copy of the mainnet vault program. No owner, no fee. Not deployed yet, and not audited.
 
 ### Contracts that read a signed number on an EVM chain
 
