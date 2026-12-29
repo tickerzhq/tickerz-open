@@ -329,7 +329,9 @@ async function main() {
     assert.equal(forged(() => {}).ok, true, "resealed and otherwise the same");
     assert.equal(status(forged((_, row) => { row.period = "2026-12-25"; }), "seal_entry"), "fail");
     assert.equal(status(forged((_, row, r) => { row.revisions = 1; r.vintage.revisions = 1; }), "first_recorded"), "fail");
-    assert.equal(status(forged((_, row) => { row.value = 65241; }), "seal_entry"), "skip", "a revision");
+    // The publisher may have revised the number, or Tickerz corrected its own count: the seal does not say which.
+    const other = forged((_, row) => { row.value = 65241; }).checks.find((c) => c.id === "seal_entry")!;
+    assert.deepEqual([other.status, /revis/.test(other.detail)], ["skip", false], other.detail);
     for (const [key, value] of [["seal_day", "2026-12-26"], ["seal_digest_sha256", "0".repeat(64)]]) {
       const both = ["first_recorded", "first_published"].map((k) => ({ path: ["vintage", k, key], value }));
       assert.equal(status(verifyReceipt(change(...both)), "first_recorded"), "fail", key);

@@ -16,6 +16,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - `npm run receipt -- MINTS --forecast` checks a signed forecast. `npm run receipt -- --series EPR` checks a dataset's daily count, down to the source response Tickerz kept.
 - It prints the signed rule in words, once the text hashes to the signed hash.
 - `--full` also reads the Bitcoin block and counts most index numbers again from their source.
+- When the seal holds another number for the period, it no longer calls that a revision: Tickerz may have corrected its own count.
 
 ### `npm run receipt` checks a print receipt
 
