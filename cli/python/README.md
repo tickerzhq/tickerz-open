@@ -20,6 +20,8 @@ board = tz.get_board()                     # the Terminal: unusual trading score
 rule = tz.get_index_rule("JOBS")           # the counting rule, its version and hash
 report = tz.get_index_report("JOBS")       # the signed report of the newest print
 csv = tz.get_index_history_csv("CPI")      # one row per complete period
+month = tz.get_index_platforms("MODBOT", month="2026-12", platform="tiktok")
+# content moderation decisions by day: how many the platform reported, and the share made fully by machines
 ```
 
 Methods return typed JSON, CSV text, or proof bytes according to the operation and its `format_` argument. For example, `get_index_proof()` returns proof metadata and `get_index_proof(format_="ots")` returns `bytes`. `tz.request("getIndex", path={"ticker": "MINTS"})` uses the same response formats. `tickerz.OPERATIONS` lists the methods, paths and prices.

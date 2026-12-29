@@ -4,7 +4,7 @@
     "title": "Tickerz API",
     "version": "1.6.1",
     "termsOfService": "https://tickerz.com/terms",
-    "description": "Tickerz is verifiable reality for markets and AI: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's unusual trading score. Prices: every read below needs no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.10, getBoardAt $0.05, getReceiptsFull $0.10 a call, getGym $0.10 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index needs a Settlement License; reselling the data as a feed or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Buying Pro or a paid read means you accept the Data License: https://tickerz.com/terms/data-license. Settlement License and order form: https://tickerz.com/terms/settlement-license. Public JSON API for the Tickerz Index and the Terminal's unusual trading score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "description": "Tickerz is verifiable reality for markets and AI: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's Virgil score. Prices: every read below needs no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.10, getBoardAt $0.05, getReceiptsFull $0.10 a call, getGym $0.10 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index needs a Settlement License; reselling the data as a feed or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Buying Pro or a paid read means you accept the Data License: https://tickerz.com/terms/data-license. Settlement License and order form: https://tickerz.com/terms/settlement-license. Public JSON API for the Tickerz Index and the Terminal's Virgil score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read needs no key except four, tagged Machine tier: getHistory $0.10, getBoardAt $0.05 and getReceiptsFull $0.10 a call, and getGym $0.10 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -512,6 +512,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted: the record could not be read",
             "content": {
@@ -521,12 +527,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -540,7 +540,7 @@
         ],
         "summary": "Answer a question about a number",
         "operationId": "getNumber",
-        "description": "Any question about a number in plain words, answered with the number, its period, its source, when Tickerz recorded it, the number as first published and any revision, the signed report when the print is signed, verification (disputes, finality and settlement eligibility), and the engine's next range (display only). Time words are read: an ISO day, a month (2026-10, Oct 2026), yesterday, last week; \"as first published\" returns that number as value. A number is given only when one index accounts for every word of the question. status which_index: some words of the question fit no single index, so value is null. unmatched lists what did not fit. candidates lists up to three, with what each counts. Ask again with one ticker. If none fits, request it: POST /api/v1/indices/requests or name_a_number. A question with no single finished period gets one number, and note names its period. A question about another year gets no_period. When no index comes close, status is no_ticker and start says how to have one built. Same as the MCP tool number. Read only. Tickerz keeps no record of who asked.",
+        "description": "Any question about a number in plain words, answered with the number, its period, its source, when Tickerz recorded it, the number as first published and any revision, the signed report when the print is signed, verification (disputes, finality and settlement eligibility), and the engine's next range (display only). Time words are read: an ISO day, a month (2026-10, Oct 2026), yesterday, last week; \"as first published\" returns that number as value. When the period is on file without one, status is no_period, value and other_period are null, and note says why. A number is given only when one index accounts for every word of the question. status which_index: some words of the question fit no single index, or the question usually means another number with the same name (namesake says which), so value is null. unmatched lists what did not fit. candidates lists up to three, with what each counts. closest is the first one's own number for the period asked, or null: use it only if its counts says what you asked for. Otherwise ask again with one ticker. If none fits, request it: POST /api/v1/indices/requests or name_a_number. A question that names a period gets that period's number or none. When the period is not on file, or is not one the index counts (a quarter, a year), status is no_period and value is null. other_period may then hold a finished period on file and its number, which is not the answer. Words for the index's own unit (today, this week, each month) get the newest finished number, as does today for a percent. note names its period. When no index comes close, status is no_ticker and start says how to have one built. Same as the MCP tool number. Read only. Tickerz keeps no record of who asked.",
         "parameters": [
           {
             "name": "q",
@@ -964,7 +964,9 @@
     },
     "/crawler/series": {
       "get": {
-        "tags": ["Crawler"],
+        "tags": [
+          "Crawler"
+        ],
         "summary": "Find candidate daily series",
         "operationId": "listCrawlerSeries",
         "description": "Search candidate series counted from public datasets, with the publisher link, counting rule, usage rights when known, and recent counts. These series are separate from the published Oracle indexes. No key, 30 requests a minute per IP address.",
@@ -973,13 +975,24 @@
           {
             "name": "q",
             "in": "query",
-            "schema": { "type": "string", "maxLength": 200 },
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
             "description": "Search text. Omit for the newest matches."
           },
           {
             "name": "state",
             "in": "query",
-            "schema": { "type": "string", "enum": ["live", "quiet", "all"], "default": "live" }
+            "schema": {
+              "type": "string",
+              "enum": [
+                "live",
+                "quiet",
+                "all"
+              ],
+              "default": "live"
+            }
           }
         ],
         "responses": {
@@ -989,49 +1002,199 @@
               "application/json": {
                 "schema": {
                   "type": "object",
-                  "required": ["ok", "q", "state", "count", "series"],
+                  "required": [
+                    "ok",
+                    "q",
+                    "state",
+                    "count",
+                    "series"
+                  ],
                   "properties": {
-                    "ok": { "const": true },
-                    "q": { "type": "string" },
-                    "state": { "type": "string", "enum": ["live", "quiet", "all"] },
-                    "count": { "type": "integer", "minimum": 0, "maximum": 100 },
+                    "ok": {
+                      "const": true
+                    },
+                    "q": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string",
+                      "enum": [
+                        "live",
+                        "quiet",
+                        "all"
+                      ]
+                    },
+                    "count": {
+                      "type": "integer",
+                      "minimum": 0,
+                      "maximum": 100
+                    },
                     "series": {
                       "type": "array",
                       "items": {
                         "type": "object",
-                        "required": ["id", "domain", "resource", "name", "url", "state", "points", "page"],
+                        "required": [
+                          "id",
+                          "domain",
+                          "resource",
+                          "name",
+                          "url",
+                          "state",
+                          "points",
+                          "page"
+                        ],
                         "properties": {
-                          "id": { "type": "string" },
-                          "domain": { "type": "string" },
-                          "resource": { "type": "string" },
-                          "name": { "type": "string" },
-                          "url": { "type": "string", "format": "uri" },
-                          "code": { "type": ["string", "null"] },
-                          "field_label": { "type": ["string", "null"] },
-                          "state": { "type": "string" },
-                          "why": { "type": ["string", "null"] },
-                          "rule": { "type": ["string", "null"] },
-                          "rights": { "type": ["string", "null"] },
-                          "rights_url": { "type": ["string", "null"], "format": "uri" },
-                          "recount": { "type": ["string", "null"] },
-                          "last_day": { "type": ["string", "null"], "format": "date" },
-                          "last_n": { "type": ["integer", "null"] },
-                          "days_seen": { "type": "integer" },
-                          "newest_day": { "type": "object", "required": ["complete", "reason", "usual", "count_note"], "description": "Whether the newest day is complete or may still be loading. complete is true only when the day was read 12 hours or more after it ended in UTC and holds at least half its usual weekday (the median of up to four same weekdays before it), false when either fails, null when it cannot be judged. reason says why; usual is that median, or null. count_note says whether the day's count may still grow, or null.", "properties": { "complete": { "type": ["boolean", "null"] }, "reason": { "type": "string" }, "usual": { "type": ["number", "null"] }, "count_note": { "type": ["string", "null"] } } },
+                          "id": {
+                            "type": "string"
+                          },
+                          "domain": {
+                            "type": "string"
+                          },
+                          "resource": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "url": {
+                            "type": "string",
+                            "format": "uri"
+                          },
+                          "code": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "field_label": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "state": {
+                            "type": "string"
+                          },
+                          "why": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rule": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rights": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "rights_url": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "uri"
+                          },
+                          "recount": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "last_day": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date"
+                          },
+                          "last_n": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          },
+                          "days_seen": {
+                            "type": "integer"
+                          },
+                          "newest_day": {
+                            "type": "object",
+                            "required": [
+                              "complete",
+                              "reason",
+                              "usual",
+                              "count_note"
+                            ],
+                            "description": "Whether the newest day is complete or may still be loading. complete is true only when the day was read 12 hours or more after it ended in UTC and holds at least half its usual weekday (the median of up to four same weekdays before it), false when either fails, null when it cannot be judged. reason says why; usual is that median, or null. count_note says whether the day's count may still grow, or null.",
+                            "properties": {
+                              "complete": {
+                                "type": [
+                                  "boolean",
+                                  "null"
+                                ]
+                              },
+                              "reason": {
+                                "type": "string"
+                              },
+                              "usual": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ]
+                              },
+                              "count_note": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            }
+                          },
                           "points": {
                             "type": "array",
                             "items": {
                               "type": "array",
-                              "prefixItems": [{ "type": "string", "format": "date" }, { "type": "integer" }],
+                              "prefixItems": [
+                                {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                {
+                                  "type": "integer"
+                                }
+                              ],
                               "minItems": 2,
                               "maxItems": 2
                             }
                           },
-                          "no_calls": { "type": "boolean" },
-                          "notice": { "type": ["string", "null"] },
-                          "checked_at": { "type": "string", "format": "date-time" },
-                          "found_at": { "type": ["string", "null"], "format": "date-time" },
-                          "page": { "type": "string" }
+                          "no_calls": {
+                            "type": "boolean"
+                          },
+                          "notice": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "checked_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "found_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "page": {
+                            "type": "string"
+                          }
                         }
                       }
                     }
@@ -1092,17 +1255,25 @@
             "description": "Invalid search text or state",
             "content": {
               "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           },
-          "429": { "$ref": "#/components/responses/TooManyRequests" },
-          "500": { "$ref": "#/components/responses/ServerError" },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "Crawler data is currently unavailable",
             "content": {
               "application/problem+json": {
-                "schema": { "$ref": "#/components/schemas/Problem" }
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
               }
             }
           }
@@ -1312,6 +1483,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted: the record could not be read",
             "content": {
@@ -1321,12 +1498,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -1339,7 +1510,7 @@
         ],
         "summary": "One index as CSV",
         "operationId": "getIndexHistoryCsv",
-        "description": "Every complete period of one index, oldest first: the level, the number in its first proof, whether the source revised it later, and the proof. A level a source's terms keep out of the API is empty. A period with no proof yet leaves the proof columns empty.",
+        "description": "Every complete period of one index, oldest first: the level, the number in its first proof, whether the number changed after that proof, and the proof. A level a source's terms keep out of the API is empty. A period with no proof yet leaves the proof columns empty.",
         "parameters": [
           {
             "name": "ticker",
@@ -1359,7 +1530,7 @@
               "text/csv": {
                 "schema": {
                   "type": "string",
-                  "description": "Header ticker,period,value,settlement_value,revised,revised_on,band,z,proof_day,bitcoin_height,proof_url, then one row per complete period, oldest first. The monthly indexes from the Bureau of Labor Statistics (jobs, unemp, cpi, corecpi) add a twelfth column, note: set on a month loaded as history, whose value is the Bureau's current figure and whose settlement_value is empty."
+                  "description": "Header ticker,period,value,settlement_value,revised,revised_on,band,z,proof_day,bitcoin_height,proof_url, then one row per complete period, oldest first. The monthly indexes from the Bureau of Labor Statistics (jobs, unemp, cpi, corecpi) add a twelfth column, note: set on a month loaded as history, whose value is the Bureau's current figure and whose settlement_value is empty. An index with a period Tickerz misread adds it too: note says what went wrong, and settlement_value is empty."
                 }
               }
             },
@@ -1388,6 +1559,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted: the record could not be read",
             "content": {
@@ -1397,12 +1574,342 @@
                 }
               }
             }
+          }
+        },
+        "security": []
+      }
+    },
+    "/indices/{ticker}/platforms": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Content moderation decisions by platform",
+        "operationId": "getIndexPlatforms",
+        "description": "MODBOT only. One month by day: for each online platform, the content moderation decisions it reported to the EU's DSA Transparency Database, those made fully by machines, and the share. Days start on September 25 2023. A day is missing when the Commission's two totals for it do not agree. Every other index answers 404 no_platforms.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "modbot",
+            "description": "modbot, the one index with platforms"
           },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$"
+            },
+            "example": "2026-12",
+            "description": "YYYY-MM from 2023-09. This month (UTC) when left out"
           },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
+          {
+            "name": "platform",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tiktok",
+            "description": "One platform, by its key"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The month's days, oldest first",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "ticker",
+                    "month",
+                    "counts",
+                    "in_average",
+                    "source",
+                    "days"
+                  ],
+                  "properties": {
+                    "ticker": {
+                      "type": "string",
+                      "example": "MODBOT"
+                    },
+                    "month": {
+                      "type": "string",
+                      "example": "2026-12"
+                    },
+                    "counts": {
+                      "type": "string"
+                    },
+                    "in_average": {
+                      "type": "string"
+                    },
+                    "source": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "url",
+                        "terms",
+                        "attribution"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "terms": {
+                          "type": "string"
+                        },
+                        "attribution": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      }
+                    },
+                    "days": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "period",
+                          "average",
+                          "decisions",
+                          "fully_automated",
+                          "first_read_at",
+                          "as_first_published",
+                          "revised_on",
+                          "platforms"
+                        ],
+                        "properties": {
+                          "period": {
+                            "type": "string",
+                            "format": "date"
+                          },
+                          "average": {
+                            "type": [
+                              "number",
+                              "null"
+                            ],
+                            "description": "The mean of the shares of the platforms in the average: the index's number for the day. Null with fewer than 20"
+                          },
+                          "decisions": {
+                            "type": "integer",
+                            "description": "The sum of the day's platforms, the same number as the index's companion"
+                          },
+                          "fully_automated": {
+                            "type": "integer"
+                          },
+                          "first_read_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "as_first_published": {
+                            "type": "boolean",
+                            "description": "False for a day loaded as history or first read after a later day"
+                          },
+                          "revised_on": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date",
+                            "description": "The day the newest numbers were read, when the Commission changed the day later"
+                          },
+                          "platforms": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "name",
+                                "key",
+                                "decisions",
+                                "fully_automated",
+                                "share",
+                                "in_average"
+                              ],
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "example": "TikTok"
+                                },
+                                "key": {
+                                  "type": "string",
+                                  "description": "Its name in the signed report's rows",
+                                  "example": "tiktok"
+                                },
+                                "decisions": {
+                                  "type": "integer",
+                                  "description": "Decisions it reported that day"
+                                },
+                                "fully_automated": {
+                                  "type": "integer",
+                                  "description": "Those it reported as fully automated"
+                                },
+                                "share": {
+                                  "type": "number",
+                                  "description": "Percent of its decisions made fully by machines, to one decimal"
+                                },
+                                "in_average": {
+                                  "type": "boolean",
+                                  "description": "Whether it filed enough that day to count in the average"
+                                }
+                              }
+                            }
+                          },
+                          "first": {
+                            "type": "object",
+                            "description": "The numbers as first read, on a day changed later",
+                            "properties": {
+                              "average": {
+                                "type": [
+                                  "number",
+                                  "null"
+                                ],
+                                "description": "The mean of the shares of the platforms in the average: the index's number for the day. Null with fewer than 20"
+                              },
+                              "decisions": {
+                                "type": "integer"
+                              },
+                              "fully_automated": {
+                                "type": "integer"
+                              },
+                              "platforms": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "name",
+                                    "key",
+                                    "decisions",
+                                    "fully_automated",
+                                    "share",
+                                    "in_average"
+                                  ],
+                                  "properties": {
+                                    "name": {
+                                      "type": "string",
+                                      "example": "TikTok"
+                                    },
+                                    "key": {
+                                      "type": "string",
+                                      "description": "Its name in the signed report's rows",
+                                      "example": "tiktok"
+                                    },
+                                    "decisions": {
+                                      "type": "integer",
+                                      "description": "Decisions it reported that day"
+                                    },
+                                    "fully_automated": {
+                                      "type": "integer",
+                                      "description": "Those it reported as fully automated"
+                                    },
+                                    "share": {
+                                      "type": "number",
+                                      "description": "Percent of its decisions made fully by machines, to one decimal"
+                                    },
+                                    "in_average": {
+                                      "type": "boolean",
+                                      "description": "Whether it filed enough that day to count in the average"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "tiktok": {
+                    "summary": "One platform, one day of December 2026",
+                    "value": {
+                      "ticker": "MODBOT",
+                      "month": "2026-12",
+                      "counts": "Statements of reasons each platform filed that day, and those whose decision it reported as fully automated. share is the second over the first, in percent. A day's decisions are the sum of its platforms.",
+                      "in_average": "Platforms that filed at least 1000 that day. average is the mean of their shares.",
+                      "source": {
+                        "name": "European Commission, DSA Transparency Database, statements of reasons by day and platform",
+                        "url": "https://transparency.dsa.ec.europa.eu/explore-data/download",
+                        "terms": "Creative Commons Attribution 4.0 (CC BY 4.0): reuse is allowed with credit, and changes must be indicated.",
+                        "attribution": "Source: European Commission-DG CONNECT, Digital Services Act transparency database, https://doi.org/10.2906/134353607485211, CC BY 4.0. The shares and their average are worked out by Tickerz."
+                      },
+                      "days": [
+                        {
+                          "period": "2026-12-27",
+                          "average": 49,
+                          "decisions": 36143376,
+                          "fully_automated": 16565046,
+                          "first_read_at": "2026-12-29T06:40:00.000Z",
+                          "as_first_published": false,
+                          "revised_on": null,
+                          "platforms": [
+                            {
+                              "name": "TikTok",
+                              "key": "tiktok",
+                              "decisions": 2890751,
+                              "fully_automated": 2585469,
+                              "share": 89.4,
+                              "in_average": true
+                            }
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "bad_month: the month is not YYYY-MM or is before the first",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_platforms: this index has none",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record cannot be read now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
           }
         },
         "security": []
@@ -1509,6 +2016,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted: neither the record nor the mirror could be read",
             "content": {
@@ -1518,12 +2031,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -3424,6 +3931,16 @@
               }
             }
           },
+          "400": {
+            "description": "bad_request: ticker and series together, or a series that is not a key or a page address that may be observed",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
           "403": {
             "description": "withheld: the source's terms keep the index's numbers on its page",
             "content": {
@@ -3446,16 +3963,6 @@
           },
           "503": {
             "description": "halted: the record could not be read just now",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "bad_request: ticker and series together, or a series that is not a key or a page address that may be observed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3596,7 +4103,7 @@
         ],
         "summary": "Check a claimed number against the record",
         "operationId": "checkNumber",
-        "description": "Number Check: does a claimed number match what Tickerz recorded for that period? Name the index by ticker, or by q, a plain question ranked as /indices/search ranks it. status which_index: some words of the question fit no single index, or the index is a percent and the claim is not, so verdict is null. unmatched lists what did not fit. candidates lists up to three, with what each counts. Ask again with one ticker. Returns the number on record, the number as first published (first_print, null for a period loaded as history, recorded late or changed before its first proof) and any revision, verdict (match: equal at the index's own decimals; match_rounded: the claim was written with fewer digits and the recorded number rounds to it; no_match, with difference and difference_pct; unverified: no match with the number now, and the number as first published could not be read just now), matches (first_print, revised, both or recorded), rounding, the source, the rule version and hash, the signed oracle report's hash and status when the print is signed, and the index page. cite.url, when present, is a link that re-checks this number whenever it is opened. The verdict compares numbers only. Read verification for disputes, finality and settlement eligibility. Indexes Tickerz carries only; a source whose terms keep its levels out of the API answers withheld. Read from stored copies. Same as the MCP tool check_number.",
+        "description": "Number Check: does a claimed number match what Tickerz recorded for that period? Name the index by ticker, or by q, a plain question ranked as /indices/search ranks it. status which_index: verdict is null. Some words of the question fit no single index, the index is a percent and the claim is not, the claim may be another number with the same name (namesake says which), or, with a ticker sent, the claim misses and is said as a change or could not be the index's number, so the question may ask for something else (recorded holds our number). unmatched lists what did not fit. candidates lists up to three, with what each counts. Ask again with one ticker. If you sent one, leave out the question. Returns the number on record, the number as first published (first_print, null for a period loaded as history, recorded late or changed before its first proof) and any revision, verdict (match: equal at the index's own decimals; match_rounded: the claim was written with fewer digits and the recorded number rounds to it; no_match, with difference and difference_pct; unverified: no match with the number now, and the number as first published could not be read just now), matches (first_print, revised, both or recorded), rounding, the source, the rule version and hash, the signed oracle report's hash and status when the print is signed, and the index page. cite.url, when present, is a link that re-checks this number whenever it is opened. read_as, when present, is q as it was read, with a letter left out of a word put back. A q that says \"as first published\" is judged against that number alone, and the error is no_value when the period is on file without one. The verdict compares numbers only. Read verification for disputes, finality and settlement eligibility. Indexes Tickerz carries only; a source whose terms keep its levels out of the API answers withheld. Read from stored copies. Same as the MCP tool check_number.",
         "parameters": [
           {
             "name": "ticker",
@@ -3617,7 +4124,7 @@
               "type": "string",
               "maxLength": 200
             },
-            "example": "US jobless claims",
+            "example": "US unemployment rate",
             "description": "Instead of ticker: a plain question. An index that matches it in full is checked."
           },
           {
@@ -3691,6 +4198,10 @@
                         "type": "string"
                       }
                     },
+                    "namesake": {
+                      "type": "string",
+                      "description": "Another number with this name, and what this index counts. Sent with which_index, or on a checked miss"
+                    },
                     "message": {
                       "type": "string",
                       "description": "With which_index only"
@@ -3726,6 +4237,10 @@
                     },
                     "ticker": {
                       "type": "string"
+                    },
+                    "counts": {
+                      "type": "string",
+                      "description": "With checked: what the index counts, so what the claim was compared with. A verdict says nothing about another group, span, average or change"
                     },
                     "period": {
                       "type": "string"
@@ -3899,7 +4414,7 @@
             }
           },
           "404": {
-            "description": "not_found: no index matches; withheld: the source's terms keep the levels out of the API; no_period: no complete period on or before that date, or the question names no single period on file",
+            "description": "not_found: no index matches; withheld: the source's terms keep the levels out of the API; no_period: no complete period on or before that date, or the question names no single period on file; no_value: the question asks for the number as first published, and there is none for that period",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -3998,6 +4513,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted: the record could not be read",
             "content": {
@@ -4007,12 +4528,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -4306,6 +4821,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "Halted; halted=true, assets empty",
             "content": {
@@ -4322,12 +4843,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -4354,7 +4869,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), scores_30d (30 days of unusual trading score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), unusual_hours_7d: day (yesterday, UTC), hours (hourly readings at 70 or more in that day and the 6 before it, 0 to 168), readings (the hourly readings those 7 days hold), rule_hash and rule, counted by the tock rule $HOURS70, or null unless each of the 7 days holds at least 20 readings, open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Deprecated aliases with the same values, remaining until at least 2026-12-31: heat_7d (the same readings as scores_30d in the old shape, each ts and heat) and peak_heat on events. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
+            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), scores_30d (30 days of Virgil score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), unusual_hours_7d: day (yesterday, UTC), hours (hourly readings at 70 or more in that day and the 6 before it, 0 to 168), readings (the hourly readings those 7 days hold), rule_hash and rule, counted by the tock rule $HOURS70, or null unless each of the 7 days holds at least 20 readings, open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Deprecated aliases with the same values, remaining until at least 2026-12-31: heat_7d (the same readings as scores_30d in the old shape, each ts and heat) and peak_heat on events. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -4374,6 +4889,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "unavailable: the record could not be read",
             "content": {
@@ -4383,12 +4904,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -4401,7 +4916,7 @@
           "Assets"
         ],
         "summary": "Base rate for the current move",
-        "description": "What historically happened after a move like this asset's current one: the median, spread and share that beat the benchmark at 1, 7 and 30 days, next to an ordinary day. Only on days with an unusual trading score of 70 or more, and only for groups that hold. Otherwise base_rate is null with a reason. Stocks are measured against SPY. Same as the MCP base_rate tool.",
+        "description": "What historically happened after a move like this asset's current one: the median, spread and share that beat the benchmark at 1, 7 and 30 days, next to an ordinary day. Only on days with a Virgil score of 70 or more, and only for groups that hold. Otherwise base_rate is null with a reason. Stocks are measured against SPY. Same as the MCP base_rate tool.",
         "operationId": "getBaseRate",
         "parameters": [
           {
@@ -4436,6 +4951,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted",
             "content": {
@@ -4445,12 +4966,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -4488,6 +5003,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "unavailable: the record could not be read",
             "content": {
@@ -4497,12 +5018,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -4789,6 +5304,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "Database not connected; halted=true",
             "content": {
@@ -4798,12 +5319,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -5016,6 +5531,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted",
             "content": {
@@ -5032,12 +5553,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -5149,7 +5664,7 @@
           "Machine tier"
         ],
         "summary": "Full history for one asset",
-        "description": "Every stored tick for one asset: unusual trading score and 24h move, oldest first. No price or volume: they come from a licensed vendor whose terms do not allow passing them on. From 2026-09-29, readings older than 45 days keep one per hour. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "description": "Every stored tick for one asset: Virgil score and 24h move, oldest first. No price or volume: they come from a licensed vendor whose terms do not allow passing them on. From 2026-09-29, readings older than 45 days keep one per hour. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
         "operationId": "getHistory",
         "x-payment-info": {
           "price": {
@@ -5252,7 +5767,7 @@
                           "score": {
                             "type": "integer",
                             "nullable": true,
-                            "description": "Unusual trading score at this tick, null when the tick has a snapshot and no score"
+                            "description": "Virgil score at this tick, null when the tick has a snapshot and no score"
                           },
                           "heat": {
                             "type": "integer",
@@ -5334,6 +5849,9 @@
               }
             }
           },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "`tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
@@ -5343,9 +5861,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -5356,7 +5871,7 @@
           "Machine tier"
         ],
         "summary": "The whole board at one moment",
-        "description": "Every displayed asset with a score in the two hours before the given moment: the newest unusual trading score and 24h move at or before it (no vendor price or volume), sorted by unusual trading score. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "description": "Every displayed asset with a score in the two hours before the given moment: the newest Virgil score and 24h move at or before it (no vendor price or volume), sorted by Virgil score. Machine tier: paid per call over x402; a call without payment answers 402 with the price. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
         "operationId": "getBoardAt",
         "x-payment-info": {
           "price": {
@@ -5443,7 +5958,7 @@
                           },
                           "score": {
                             "type": "integer",
-                            "description": "Newest unusual trading score at or before the moment"
+                            "description": "Newest Virgil score at or before the moment"
                           },
                           "heat": {
                             "type": "integer",
@@ -5521,6 +6036,9 @@
               }
             }
           },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "`halted`: The record cannot be read right now; `tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
@@ -5530,9 +6048,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -5689,6 +6204,9 @@
               }
             }
           },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "`halted`: The record cannot be read right now; `tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
@@ -5698,9 +6216,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -5827,7 +6342,7 @@
                   "required": [
                     "schema",
                     "total",
-                      "license",
+                    "license",
                     "set",
                     "offset",
                     "next_offset",
@@ -5870,11 +6385,17 @@
                           "type": "integer"
                         },
                         "first_period": {
-                          "type": ["string", "null"],
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "date"
                         },
                         "last_period": {
-                          "type": ["string", "null"],
+                          "type": [
+                            "string",
+                            "null"
+                          ],
                           "format": "date"
                         }
                       }
@@ -5883,7 +6404,10 @@
                       "type": "integer"
                     },
                     "next_offset": {
-                      "type": ["integer", "null"]
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
                     },
                     "questions": {
                       "type": "array",
@@ -5959,7 +6483,10 @@
                             "format": "date"
                           },
                           "threshold": {
-                            "type": ["number", "null"],
+                            "type": [
+                              "number",
+                              "null"
+                            ],
                             "description": "Binary only: the question resolves yes when the answer is strictly above it."
                           },
                           "knowledge_cutoff": {
@@ -5999,7 +6526,10 @@
                                 "type": "integer"
                               },
                               "hash": {
-                                "type": ["string", "null"]
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               },
                               "current_version": {
                                 "type": "integer"
@@ -6075,12 +6605,18 @@
                                 "type": "string"
                               },
                               "bitcoin_height": {
-                                "type": ["integer", "null"]
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
                               }
                             }
                           },
                           "signed_report": {
-                            "type": ["string", "null"],
+                            "type": [
+                              "string",
+                              "null"
+                            ],
                             "format": "uri"
                           }
                         }
@@ -6201,6 +6737,9 @@
               }
             }
           },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "`halted`: The record cannot be read right now; `tier_closed`: The paid tier is closed; `facilitator_unsupported`: No payment network is available right now. Nothing is charged.",
             "content": {
@@ -6210,9 +6749,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -6381,6 +6917,9 @@
               }
             }
           },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "Payment is not configured, the paid tier is closed, or the key store is unavailable. Nothing is charged.",
             "content": {
@@ -6390,9 +6929,6 @@
                 }
               }
             }
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -6586,6 +7122,12 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
           "503": {
             "description": "halted",
             "content": {
@@ -6595,12 +7137,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
-          },
-          "500": {
-            "$ref": "#/components/responses/ServerError"
           }
         },
         "security": []
@@ -7505,7 +8041,7 @@
         ],
         "summary": "Share card for one Terminal ticker",
         "operationId": "getAssetCard",
-        "description": "A 1200 by 630 PNG of one tracked asset's unusual trading score, the card its page shares. Cached for 15 minutes.",
+        "description": "A 1200 by 630 PNG of one tracked asset's Virgil score, the card its page shares. Cached for 15 minutes.",
         "parameters": [
           {
             "name": "symbol",
@@ -8778,6 +9314,9 @@
               }
             }
           },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
           "503": {
             "description": "halted: the signed record cannot be read",
             "content": {
@@ -8787,9 +9326,6 @@
                 }
               }
             }
-          },
-          "429": {
-            "$ref": "#/components/responses/TooManyRequests"
           }
         },
         "security": []
@@ -9461,7 +9997,7 @@
             "properties": {
               "unusual": {
                 "type": "integer",
-                "description": "Scored, current crypto with an unusual trading score of 70 or more"
+                "description": "Scored, current crypto with a Virgil score of 70 or more"
               },
               "scored": {
                 "type": "integer",
@@ -9525,14 +10061,14 @@
               "number",
               "null"
             ],
-            "description": "Unusual trading score, 0 to 100. Null while the asset builds its baseline."
+            "description": "Virgil score, 0 to 100. Null while the asset builds its baseline."
           },
           "score_1h": {
             "type": [
               "number",
               "null"
             ],
-            "description": "Unusual trading score one hour earlier"
+            "description": "Virgil score one hour earlier"
           },
           "heat": {
             "type": [
@@ -9572,7 +10108,7 @@
             "items": {
               "type": "number"
             },
-            "description": "Hourly peak unusual trading score over the last 24 hours, oldest first"
+            "description": "Hourly peak Virgil score over the last 24 hours, oldest first"
           },
           "event_open": {
             "type": "boolean",
@@ -9647,7 +10183,7 @@
           "heat_at_open": {
             "type": "number",
             "deprecated": true,
-            "description": "Deprecated. Despite the name this is the peak unusual trading score while the event was open, equal to peak_score. Use score_at_open for the opening score. Remains until at least 2026-12-31."
+            "description": "Deprecated. Despite the name this is the peak Virgil score while the event was open, equal to peak_score. Use score_at_open for the opening score. Remains until at least 2026-12-31."
           },
           "reference_price": {
             "type": "null",
@@ -9699,11 +10235,11 @@
               "integer",
               "null"
             ],
-            "description": "Unusual trading score of the tick that opened the event"
+            "description": "Virgil score of the tick that opened the event"
           },
           "peak_score": {
             "type": "number",
-            "description": "Highest unusual trading score while the event was open"
+            "description": "Highest Virgil score while the event was open"
           },
           "benchmark": {
             "type": [
@@ -9858,14 +10394,39 @@
             ]
           },
           "recount": {
-            "type": ["object", "null"],
+            "type": [
+              "object",
+              "null"
+            ],
             "description": "The public recount, read from the same stored copy of the signed reports as the oracle page and /docs/how-its-made. checked_at is when that copy was read. When the copy is missing, late or slow, the hourly watcher's last reading stands in, with its own checked_at. late is true while a signed number has waited more than a day past its window for its co-signature, and null when a number past the line has an unread recount file and none is known to be late; last is still given. overdue_at_least counts the ones seen, so it is a floor. since is when the oldest of them went late, and last is the newest co-signature. Null when the state could not be read. Does not change state.",
             "properties": {
-              "checked_at": { "type": "string", "format": "date-time" },
-              "late": { "type": ["boolean", "null"] },
-              "last": { "type": ["string", "null"], "format": "date-time" },
-              "overdue_at_least": { "type": "integer" },
-              "since": { "type": ["string", "null"], "format": "date-time" }
+              "checked_at": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "late": {
+                "type": [
+                  "boolean",
+                  "null"
+                ]
+              },
+              "last": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "overdue_at_least": {
+                "type": "integer"
+              },
+              "since": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
             }
           },
           "jobs": {
@@ -9975,20 +10536,45 @@
             ],
             "description": "New proofs in the retry window short an RFC 3161 token; null until it has been read once.",
             "properties": {
-              "short": { "type": "integer" },
-              "stuck": { "type": "integer" },
-              "oldest_hours": { "type": ["number", "null"] }
+              "short": {
+                "type": "integer"
+              },
+              "stuck": {
+                "type": "integer"
+              },
+              "oldest_hours": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
             }
           },
           "study_proofs": {
             "type": "object",
             "description": "Study proofs short an RFC 3161 timestamp (fails at once) or with no Bitcoin height after 48 hours.",
             "properties": {
-              "sealed": { "type": "integer", "description": "Study proofs on file; a study sealed again keeps its old proof, so this can exceed the number of studies." },
-              "short_token": { "type": "integer" },
-              "pending_bitcoin": { "type": "integer" },
-              "stuck_bitcoin": { "type": "integer", "description": "Pending longer than 48 hours." },
-              "oldest_hours": { "type": ["number", "null"], "description": "Age of the oldest failing proof, else of the oldest pending one." }
+              "sealed": {
+                "type": "integer",
+                "description": "Study proofs on file; a study sealed again keeps its old proof, so this can exceed the number of studies."
+              },
+              "short_token": {
+                "type": "integer"
+              },
+              "pending_bitcoin": {
+                "type": "integer"
+              },
+              "stuck_bitcoin": {
+                "type": "integer",
+                "description": "Pending longer than 48 hours."
+              },
+              "oldest_hours": {
+                "type": [
+                  "number",
+                  "null"
+                ],
+                "description": "Age of the oldest failing proof, else of the oldest pending one."
+              }
             }
           },
           "receipt_lag": {
@@ -10093,7 +10679,7 @@
               "number",
               "null"
             ],
-            "description": "Peak unusual trading score during the event"
+            "description": "Peak Virgil score during the event"
           },
           "peak_heat": {
             "type": [
@@ -10108,7 +10694,7 @@
               "number",
               "null"
             ],
-            "description": "Unusual trading score of the tick that opened the event"
+            "description": "Virgil score of the tick that opened the event"
           }
         }
       },
@@ -10299,7 +10885,7 @@
                   "number",
                   "null"
                 ],
-                "description": "Unusual trading score. On receipt_resolved, the score that opened the event"
+                "description": "Virgil score. On receipt_resolved, the score that opened the event"
               },
               "heat": {
                 "type": [
@@ -11929,6 +12515,83 @@
                     }
                   }
                 }
+              },
+              "platforms": {
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "description": "MODBOT only: the platforms the newest number is the average of, most decisions first",
+                "required": [
+                  "period",
+                  "at_least",
+                  "platforms",
+                  "smaller",
+                  "months_url"
+                ],
+                "properties": {
+                  "period": {
+                    "type": "string",
+                    "format": "date"
+                  },
+                  "at_least": {
+                    "type": "integer",
+                    "description": "Decisions a platform needs that day to count"
+                  },
+                  "platforms": {
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "name",
+                        "key",
+                        "decisions",
+                        "fully_automated",
+                        "share"
+                      ],
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "example": "TikTok"
+                        },
+                        "key": {
+                          "type": "string",
+                          "description": "Its name in the signed report's rows",
+                          "example": "tiktok"
+                        },
+                        "decisions": {
+                          "type": "integer",
+                          "description": "Decisions it reported that day"
+                        },
+                        "fully_automated": {
+                          "type": "integer",
+                          "description": "Those it reported as fully automated"
+                        },
+                        "share": {
+                          "type": "number",
+                          "description": "Percent of its decisions made fully by machines, to one decimal"
+                        }
+                      }
+                    }
+                  },
+                  "smaller": {
+                    "type": "object",
+                    "description": "The platforms with fewer decisions, together",
+                    "properties": {
+                      "platforms": {
+                        "type": "integer"
+                      },
+                      "decisions": {
+                        "type": "integer"
+                      }
+                    }
+                  },
+                  "months_url": {
+                    "type": "string",
+                    "format": "uri",
+                    "description": "Every platform and day of that month"
+                  }
+                }
               }
             }
           }
@@ -12757,6 +13420,84 @@
           "note": {
             "type": "string"
           },
+          "read_as": {
+            "type": "string",
+            "description": "Only when a letter left out of a word was put back (satelite read as satellite): the question as it was read. q is always the question as sent"
+          },
+          "other_period": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "With status no_period: a finished period on file and its number, not the answer. Null when there is none, or when the question names another year",
+            "properties": {
+              "period": {
+                "type": "string"
+              },
+              "period_kind": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ]
+              },
+              "value": {
+                "type": "number"
+              },
+              "display": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              }
+            }
+          },
+          "closest": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "With status which_index: the first candidate's own number for the period asked. It may not be what was asked, so use it only if counts says what you asked for. Null when that index has no number for the period, or the question names no period it counts. Also null when the question uses no distinctive word from the index's name, asks how many of a percent, or asks for a first number that is not on file; when the source's terms withhold its values; when the read fails; and with strict=1. note says when the period is the newest on file and not one read in the question, and when the value was revised",
+            "properties": {
+              "ticker": {
+                "type": "string"
+              },
+              "counts": {
+                "type": "string"
+              },
+              "period": {
+                "type": "string"
+              },
+              "period_kind": {
+                "type": "string",
+                "enum": [
+                  "day",
+                  "week",
+                  "month"
+                ]
+              },
+              "value": {
+                "type": "number"
+              },
+              "display": {
+                "type": "string"
+              },
+              "unit": {
+                "type": "string"
+              },
+              "value_is": {
+                "type": "string",
+                "enum": [
+                  "on_file",
+                  "first_print"
+                ]
+              },
+              "note": {
+                "type": "string"
+              }
+            }
+          },
           "candidates": {
             "type": "array",
             "description": "With status which_index: the indexes the question may mean, best first, up to three",
@@ -12788,6 +13529,10 @@
             "items": {
               "type": "string"
             }
+          },
+          "namesake": {
+            "type": "string",
+            "description": "With status which_index, when the words usually mean another number: which one, and what the closest index counts"
           },
           "message": {
             "type": "string",

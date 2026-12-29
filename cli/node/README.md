@@ -22,6 +22,8 @@ const board = await tz.getBoard();                      // the Terminal: unusual
 const rule = await tz.getIndexRule("JOBS");             // the counting rule, its version and hash
 const report = await tz.getIndexReport("JOBS");         // the signed report of the newest print
 const csv = await tz.getIndexHistoryCsv("CPI");         // one row per complete period
+const month = await tz.getIndexPlatforms("MODBOT", { month: "2026-12", platform: "tiktok" });
+// content moderation decisions by day: how many the platform reported, and the share made fully by machines
 ```
 
 Methods return typed JSON, CSV text, or proof bytes according to the operation and its `format` argument. For example, `getIndexProof()` returns proof metadata and `getIndexProof({ format: "ots" })` returns a `Uint8Array`. `tz.request("getIndex", { path: { ticker: "MINTS" } })` uses the same response formats. `OPERATIONS` lists the methods, paths and prices.

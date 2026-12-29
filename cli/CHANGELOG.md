@@ -4,11 +4,14 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
 
 ## 0.4.0
 
-- 63 operations from openapi.json 1.6.1, up from 40. None was removed. In TypeScript names (Python uses snake_case):
-  - Indexes: `getNumberAt`, `getObservedAt`, `getObservedBatch`, `getSheet`, `getIndexReceipt`, `getIndexAppendixC`, `listRevisedNumbers`, `getLaunchedTicker`, `getAssetCard`, `listIndexUses`, `getIndexUse`.
+- 64 operations from openapi.json 1.6.1, up from 40. None was removed. In TypeScript names (Python uses snake_case):
+  - Indexes: `getNumberAt`, `getObservedAt`, `getObservedBatch`, `getSheet`, `getIndexReceipt`, `getIndexAppendixC`, `listRevisedNumbers`, `getLaunchedTicker`, `getAssetCard`, `listIndexUses`, `getIndexUse`, `getIndexPlatforms`.
   - Checks and citations: `checkDraft`, `getCite`, `getCiteBadge`.
   - Crawler: `listCrawlerSeries`, `getCrawlerClose`, `getCrawlerSource`, `getCrawlerRecount`.
   - Other reads: `getRadar`, `getGroceries`, `getPublisherNotes`, `getGymSample`, `scoreGymSample`.
+- `getIndexPlatforms` reads `$MODBOT` by platform, one month at a time: each platform's content moderation decisions by day, those made fully by machines, and the share. `month` and `platform` are optional. Any other index answers 404 `no_platforms`.
+- `getIndex` and `getQuestion` now return typed answers. They were `unknown` in TypeScript and `Any` in Python. A TypeScript cast to a type that conflicts with the spec no longer compiles. The index answer has a new field, `platforms`: the platforms behind `$MODBOT`'s newest number.
+- New fields when a question or a claim is unclear: `read_as`, `other_period`, `closest` and `namesake` from `getNumber`, `namesake` and `counts` from `checkNumber`.
 - `checkDraft` and `scoreGymSample` are POST. The citation badge returns bytes and the sheet returns text.
 - New field on each oracle feed: `first_period`, the first period a market can settle on.
 - TypeScript source compatibility. Four methods now return wider types. Assignments to their previous exhaustive response types fail under strict checking. Arguments and operation IDs stay the same. See [the migration fixture](node/test/number-contract.ts).
