@@ -6,6 +6,9 @@ type Started = Awaited<ReturnType<Tickerz["startNumber"]>>;
 type Checked = Awaited<ReturnType<Tickerz["checkNumber"]>>;
 type Signed = Awaited<ReturnType<Tickerz["listSignedNumbers"]>>["numbers"][number];
 
+type Index = Awaited<ReturnType<Tickerz["getIndex"]>>;
+type PlatformDay = Awaited<ReturnType<Tickerz["getIndexPlatforms"]>>["days"][number];
+
 type OldStatus = "answered" | "withheld" | "no_period" | "no_ticker" | "started" | undefined;
 type OldVerdict = "match" | "match_rounded" | "no_match" | "unverified" | undefined;
 type OldSigned = "signed" | "recounted" | "final" | "corrected" | "disputed";
@@ -20,6 +23,9 @@ type Contract = [
   Assert<Same<Checked["status"], "checked" | "which_index" | undefined>>,
   Assert<Same<Checked["verdict"], OldVerdict | null>>,
   Assert<Same<Signed["recount_status"], OldSigned | "late" | undefined>>,
+  Assert<Same<NonNullable<Index["platforms"]>["platforms"][number]["share"], number>>,
+  Assert<Same<PlatformDay["average"], number | null>>,
+  Assert<Same<PlatformDay["platforms"][number]["in_average"], boolean>>,
   Assert<Same<NonNullable<Answer["verification"]>["recount_status"], OldVerification | "late">>,
   Assert<Same<NonNullable<Checked["verification"]>["recount_status"], OldVerification | "late">>,
 ];

@@ -112,6 +112,8 @@ const oneLine = (s) => String(s ?? "").replace(/\s+/g, " ").replace(/\*\//g, "* 
 function tsType(s, depth = 0) {
   if (!s || typeof s !== "object") return "unknown";
   if (s.$ref) return s.$ref.split("/").pop();
+  // Every part at once. A part that is itself a union keeps its own brackets, because & binds tighter than |.
+  if (s.allOf) return s.allOf.map((p) => (p.enum || p.nullable || p.type?.length > 1 && Array.isArray(p.type) ? `(${tsType(p, depth)})` : tsType(p, depth))).join(" & ");
   if (s.enum && s.enum.every((v) => typeof v === "string" || v === null)) {
     return s.enum.map((v) => (v === null ? "null" : JSON.stringify(v))).join(" | ");
   }
@@ -150,7 +152,7 @@ function genTs() {
   for (const [name, s] of Object.entries(schemas).sort(([a], [b]) => a.localeCompare(b))) {
     if (s.description) out.push(`/** ${oneLine(s.description)} */`);
     const t = tsType(s);
-    out.push(t.startsWith("{") ? `export interface ${name} ${t}` : `export type ${name} = ${t};`);
+    out.push(t.startsWith("{") && !s.allOf ? `export interface ${name} ${t}` : `export type ${name} = ${t};`);
     out.push("");
   }
   out.push("/** The operations, each with its method, path and whether it is paid per call. */");
@@ -222,6 +224,13 @@ function genTs() {
 
 // ---------- Python ----------
 
+/** A schema made of others (allOf) as one: every part's fields, a later part's over an earlier one's. */
+function merged(s) {
+  if (s?.$ref) return merged(schemas[s.$ref.split("/").pop()]);
+  if (!s?.allOf) return s ?? {};
+  return { description: s.description, properties: Object.assign({}, ...s.allOf.map((part) => merged(part).properties)) };
+}
+
 function pyType(s) {
   if (!s || typeof s !== "object") return "Any";
   if (s.$ref) return `"${s.$ref.split("/").pop()}"`;
@@ -250,7 +259,8 @@ function genPy() {
   out.push("");
   out.push(`API_VERSION = ${JSON.stringify(spec.info.version)}`);
   out.push("");
-  for (const [name, s] of Object.entries(schemas).sort(([a], [b]) => a.localeCompare(b))) {
+  for (const [name, schema] of Object.entries(schemas).sort(([a], [b]) => a.localeCompare(b))) {
+    const s = merged(schema);
     if (s.properties) {
       const bad = Object.keys(s.properties).some((k) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(k) || PY_RESERVED.has(k));
       if (bad) {

@@ -219,6 +219,27 @@ await assert.rejects(historical.getObservedAt({ series: unknown.series.key, as_o
   e => e instanceof TickerzError && e.status === 503);
 ok(() => assert.ok(history.calls.every(({ init }) => init.method === "GET" && !init.body && !init.headers.Authorization)));
 
+// One index by platform: the month and the platform go in the query, and an index without platforms is a 404.
+const byPlatform = spec.paths["/indices/{ticker}/platforms"].get.responses[200].content["application/json"].examples.tiktok.value;
+const moderation = fake({
+  [`${B}/indices/MODBOT/platforms`]: { status: 200, body: byPlatform },
+  [`${B}/indices/MODBOT/platforms?month=2026-12&platform=tiktok`]: { status: 200, body: byPlatform },
+  [`${B}/indices/JOBS/platforms`]: { status: 404, body: { title: "No platforms", error: "no_platforms" } },
+});
+const platforms = new Tickerz({ fetch: moderation.fetcher, apiKey: "", maxRetries: 0 });
+const oneMonth = await platforms.getIndexPlatforms("$MODBOT", { month: "2026-12", platform: "tiktok" });
+const thisMonth = await platforms.getIndexPlatforms("MODBOT");
+ok(() => assert.deepEqual(oneMonth, byPlatform));
+ok(() => assert.deepEqual(thisMonth, byPlatform));
+await assert.rejects(platforms.getIndexPlatforms("JOBS"),
+  e => e instanceof TickerzError && e.status === 404 && e.problem.error === "no_platforms");
+checks++;
+{
+  const r = await cli(["api", "getIndexPlatforms", "ticker=MODBOT", "month=2026-12", "platform=tiktok"], { [`${B}/indices/MODBOT/platforms?month=2026-12&platform=tiktok`]: { status: 200, body: byPlatform } });
+  ok(() => assert.equal(r.code, 0));
+  ok(() => assert.deepEqual(JSON.parse(r.out), byPlatform));
+}
+
 const candidates = { ok: true, q: "food permits", state: "quiet", count: 0, series: [] };
 const crawler = fake({ [`${B}/crawler/series?q=food+permits&state=quiet`]: { status: 200, body: candidates } });
 const found = await new Tickerz({ fetch: crawler.fetcher }).listCrawlerSeries({ q: candidates.q, state: candidates.state });

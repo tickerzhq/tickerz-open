@@ -311,6 +311,35 @@ class Client(unittest.TestCase):
             self.assertIsNone(call["body"])
             self.assertNotIn("Authorization", call["headers"])
 
+    def test_index_platforms(self):
+        from tickerz import Tickerz, TickerzError
+
+        spec = json.loads((FIX.parents[2] / "openapi.json").read_text(encoding="utf-8"))
+        body = spec["paths"]["/indices/{ticker}/platforms"]["get"]["responses"]["200"]["content"]["application/json"]["examples"]["tiktok"]["value"]
+        month = f"{B}/indices/MODBOT/platforms?month=2026-12&platform=tiktok"
+        send, _ = fake({
+            month: (200, body),
+            f"{B}/indices/MODBOT/platforms": (200, body),
+            f"{B}/indices/JOBS/platforms": (404, {"title": "No platforms", "error": "no_platforms"}),
+        })
+        tz = Tickerz(send=send, api_key="", max_retries=0)
+        self.assertEqual(tz.get_index_platforms("$MODBOT", month="2026-12", platform="tiktok"), body)
+        self.assertEqual(tz.get_index_platforms("MODBOT"), body)
+        with self.assertRaises(TickerzError) as caught:
+            tz.get_index_platforms("JOBS")
+        self.assertEqual((caught.exception.status, caught.exception.problem["error"]), (404, "no_platforms"))
+        code, out, _, _ = call(["api", "getIndexPlatforms", "ticker=MODBOT", "month=2026-12", "platform=tiktok"], {month: (200, body)})
+        self.assertEqual((code, json.loads(out)), (0, body))
+
+    def test_combined_schemas_keep_every_field(self):
+        from typing import get_type_hints
+
+        from tickerz import client
+
+        index = get_type_hints(client.IndexDetailResponse)
+        self.assertLessEqual(set(get_type_hints(client.IndexSummary)) | {"days", "platforms"}, set(index))
+        self.assertLessEqual(set(get_type_hints(client.Question)) | {"proofs"}, set(get_type_hints(client.QuestionDetail)))
+
     def test_client(self):
         from tickerz import OPERATIONS, API_VERSION, PaymentRequiredError, Tickerz, TickerzError
 
