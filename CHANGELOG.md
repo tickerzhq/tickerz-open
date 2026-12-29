@@ -9,6 +9,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 ### The SDK generator keeps a file as bytes
 
 - A response whose schema is a binary string is returned as bytes whatever its media type, and `?format=tsr` returns the RFC 3161 token's bytes. The generator read both as JSON.
+- An address that answers text or JSON gives back whichever came, as its own content type says.
+- A query named after any Python keyword makes a client that compiles. `as` did not. `cli/codegen/clients.test.mjs` generates both clients with every keyword and checks them.
 
 ### Count a signed number again from the source's kept answers
 

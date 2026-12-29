@@ -113,7 +113,7 @@ class Tickerz(Operations):
         if kind == "binary":
             return raw
         txt = raw.decode("utf-8", errors="replace")
-        if kind == "text":
+        if kind == "text" or (kind == "mixed" and (rh.get("content-type") or "").lower().startswith("text/")):
             return txt
         if any(k in (rh.get("content-type") or "").lower() for k in ("ndjson", "jsonl")):
             return [json.loads(line) for line in txt.splitlines() if line.strip()]
@@ -126,7 +126,7 @@ class Tickerz(Operations):
         spec = OPERATIONS[op]
         url = self.url(op, path, query)
         kind = "binary" if binary else "text" if text else response_kind(op, (query or {}).get("format"))
-        accept = {"binary": "application/octet-stream, application/vnd.opentimestamps.ots, */*", "text": "text/csv, text/plain, */*"}
+        accept = {"binary": "application/octet-stream, application/vnd.opentimestamps.ots, */*", "text": "text/csv, text/plain, */*", "mixed": "application/json, text/*"}
         headers = {"Accept": accept.get(kind, "application/json, application/x-ndjson"), "User-Agent": f"tickerz-python/{__version__}"}
         headers.update(self.headers)
         if self.api_key:

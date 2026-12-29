@@ -394,7 +394,7 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
                     import base64
 
                     out(base64.b64encode(r).decode("ascii"))
-            elif kind == "text":
+            elif isinstance(r, str) and kind != "json":
                 out(r.rstrip("\n"))
             else:
                 dump(r)

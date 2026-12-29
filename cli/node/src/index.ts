@@ -75,7 +75,8 @@ export class PaymentRequiredError extends TickerzError {
 }
 
 type RequestArgs = { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean; binary?: boolean };
-type Kind = "json" | "text" | "binary";
+/** mixed: text or JSON, as the answer's own content type says. */
+type Kind = "json" | "text" | "binary" | "mixed";
 type Raw = { url: string; kind: Kind; bytes: Uint8Array; header(name: string): string | null };
 
 /** An answer that passed its check. Keep saved, and the key apart from it, to check the copy again with checkAnswer. */
@@ -84,7 +85,7 @@ export type SignedAnswer<T> = { data: T; saved: SavedAnswer; key: AnswerKey; add
 const env = (k: string): string | undefined => (typeof process !== "undefined" ? process.env?.[k] : undefined) || undefined;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
-export function responseKind(op: OperationId, format: unknown) {
+export function responseKind(op: OperationId, format: unknown): Kind {
   const spec = OPERATIONS[op];
   if ("formatResponses" in spec) {
     const response = Object.entries(spec.formatResponses).find(([name]) => name === format);
@@ -180,7 +181,7 @@ export class Tickerz extends Operations {
   private parse<T>(op: OperationId, args: RequestArgs, raw: Raw): T {
     if (raw.kind === "binary") return raw.bytes as T;
     const text = new TextDecoder().decode(raw.bytes);
-    if (raw.kind === "text") return text as T;
+    if (raw.kind === "text" || (raw.kind === "mixed" && /^text\//i.test(raw.header("content-type") ?? ""))) return text as T;
     if (op === "getIndex" || op === "getIndexReceipt") {
       const result: unknown = text ? JSON.parse(text) : null;
       validateResponse(op, result, args.path?.ticker ?? "", args.query?.period);
@@ -198,7 +199,7 @@ export class Tickerz extends Operations {
     const url = this.url(op, args);
     const kind = args.binary ? "binary" : args.text ? "text" : responseKind(op, args.query?.format);
     const headers: Record<string, string> = {
-      Accept: kind === "text" ? "text/csv, text/plain, */*" : kind === "binary" ? "application/octet-stream, application/vnd.opentimestamps.ots, */*" : "application/json, application/x-ndjson",
+      Accept: kind === "text" ? "text/csv, text/plain, */*" : kind === "binary" ? "application/octet-stream, application/vnd.opentimestamps.ots, */*" : kind === "mixed" ? "application/json, text/*" : "application/json, application/x-ndjson",
       "User-Agent": `tickerz-js/${VERSION}`,
       ...this.headers,
     };

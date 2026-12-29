@@ -145,7 +145,7 @@ export async function run(argv: string[], io: IO): Promise<number> {
         const kind = responseKind(op, query.format);
         const r = await tz.request(op, { path, query, body });
         if (kind === "binary") { if (io.bytes) io.bytes(r as Uint8Array); else io.out(Buffer.from(r as Uint8Array).toString("base64")); }
-        else if (kind === "text") io.out(String(r).replace(/\n$/, "")); else print(r);
+        else if (typeof r === "string" && kind !== "json") io.out(String(r).replace(/\n$/, "")); else print(r);
         return 0;
       }
       default: {
