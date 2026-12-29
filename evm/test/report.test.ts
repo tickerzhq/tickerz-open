@@ -24,7 +24,7 @@ test("a wrong tail never reads: every other position in a report is refused", as
   for (let i = 0; i < 2; i++) {
     const bytes = Buffer.from(canonical(random(r))), tail = bytes.lastIndexOf('],"status":"');
     for (let t = 0; t <= bytes.length + 40; t += Math.abs(t - tail) < 40 ? 1 : 23) if (t !== tail) await fails(h.call("read", [hex(bytes), BigInt(t)]), "NotAReport");
-    await fails(h.call("read", [hex(bytes), 2n ** 256n - 1n]).catch((e) => { throw new Error(/^evm:|Panic/.test(e.message) ? "NotAReport" : e.message); }), "NotAReport");
+    await fails(h.call("read", [hex(bytes), 2n ** 256n - 1n]).catch((e) => { throw new Error(/^(?:evm:|Panic$)/.test(e.message) ? "NotAReport" : e.message); }), "NotAReport");
   }
 });
 
