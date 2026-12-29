@@ -2,10 +2,13 @@
 
 import json
 import pathlib
+import sys
 import unittest
 
-from tickerz import ANSWER_KEYS_URL, AnswerCheckError, Tickerz, check_answer
-from tickerz._ed25519 import verify
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "src"))
+
+from tickerz import ANSWER_KEYS_URL, AnswerCheckError, Tickerz, check_answer  # noqa: E402
+from tickerz._ed25519 import verify  # noqa: E402
 
 FIX = pathlib.Path(__file__).resolve().parents[2] / "fixtures"
 FILE = json.loads((FIX / "signed-answers.json").read_text(encoding="utf-8"))
