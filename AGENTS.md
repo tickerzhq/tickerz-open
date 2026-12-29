@@ -36,6 +36,7 @@ Both `.txt` files are written by pip-compile from the `.in` file beside them and
 - `floor.yml`: `node --import tsx test/floor.test.ts`, only when `floor/` or that test changes.
 - `skills.yml`: `npx tsc --noEmit`, `test/skills.test.ts` and `test/cookbook.test.ts`, only when `skills/`, `cookbook/`, `plugin/` or those tests change.
 - `lean.yml`: `lake build` in `lean/` (every proof checked), the axiom check, `scripts/proof-mutants.mjs` (a wrong program every proof accepts fails, unless `lean/mutants.json` says why it is harmless) and `scripts/lean-differential.ts`, only when `lean/`, that script, `oracle/src/lib/oracle/recount.ts`, `cosign.ts`, `oracle/src/lib/indices/fetchers.ts`, `scripts/mirror.ts` or `src/seal.ts` change. A change to the $MINTS count, the co-sign rule, the mirror's check, the first print or the seal check must keep the Lean models and their proofs in step.
+- `solana.yml`: `solana/` compiled with the pinned Solana release, then its own typecheck and tests, only when it changes. `solana/test/vendor/metadao` is MetaDAO's program under its own license, for tests only.
 - `pi-roam.yml`: the plugin in `pi-roam/`, on Node 26: `npm run check`, `npm test` and `npm run test:page` in that folder, only when it changes.
 - `bandit.yml`: `python models/test_bandit.py` and a ranking of `models/bandit_sample.md`, only when `models/bandit*` changes. "bandit" is the decision model, not the Bandit linter.
 

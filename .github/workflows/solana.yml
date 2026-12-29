@@ -1,0 +1,42 @@
+name: solana
+
+# The program in solana/programs/tickerz_numbers: compiled here and run in a Solana VM inside the test process, with no key and no
+# chain. Public repo, so the minutes are free.
+on:
+  pull_request:
+    paths:
+      - "solana/**"
+      - ".github/workflows/solana.yml"
+  push:
+    branches: [main]
+    paths:
+      - "solana/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: solana
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - name: The Solana compiler, 4.4.2, checked by its hash
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/solana.tar.bz2" https://release.anza.xyz/v4.4.2/solana-release-x86_64-unknown-linux-gnu.tar.bz2
+          echo "165d29fa81f8a0bce57c647124e38b3e0f1a03fedbb29c2d197df1a780467b1b  $RUNNER_TEMP/solana.tar.bz2" | sha256sum --check
+          tar -xjf "$RUNNER_TEMP/solana.tar.bz2" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
+      - run: cargo-build-sbf --manifest-path programs/tickerz_numbers/Cargo.toml -- --locked
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test

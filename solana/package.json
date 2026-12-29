@@ -1,0 +1,23 @@
+{
+  "name": "tickerz-solana",
+  "private": true,
+  "type": "module",
+  "description": "Tests and a client for the Tickerz programs on Solana.",
+  "scripts": {
+    "test": "tsx --test test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "carry": "tsx show.ts",
+    "vault": "tsx test/vault.ts"
+  },
+  "dependencies": {
+    "@noble/curves": "2.5.1"
+  },
+  "devDependencies": {
+    "@solana/kit": "8.7.0",
+    "@types/node": "26.6.12",
+    "litesvm": "1.6.6",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  },
+  "license": "MIT"
+}

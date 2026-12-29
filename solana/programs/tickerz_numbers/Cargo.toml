@@ -1,0 +1,29 @@
+[package]
+name = "tickerz_numbers"
+version = "0.1.0"
+description = "Any number Tickerz signs, on Solana, carried by anyone, and a resolver for yes or no markets on it"
+edition = "2021"
+license = "MIT"
+
+[lib]
+crate-type = ["cdylib", "lib"]
+name = "tickerz_numbers"
+
+[features]
+default = []
+cpi = ["no-entrypoint"]
+no-entrypoint = []
+no-idl = []
+no-log-ix-name = []
+idl-build = ["anchor-lang/idl-build"]
+anchor-debug = []
+custom-heap = []
+custom-panic = []
+
+[dependencies]
+anchor-lang = { version = "1.2.1", features = ["init-if-needed"] }
+solana-instructions-sysvar = "3.0.1"
+solana-sha256-hasher = "3.1.0"
+
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(target_os, values("solana"))'] }

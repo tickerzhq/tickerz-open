@@ -1,0 +1,6 @@
+{
+  "extends": "../tsconfig.json",
+  "compilerOptions": { "noUncheckedIndexedAccess": false },
+  "include": ["carry.ts", "show.ts", "test/**/*.ts"],
+  "exclude": ["node_modules", "target"]
+}
