@@ -31,14 +31,15 @@ function check(name: string, fn: () => void) {
 }
 
 const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook, f)).isDirectory()).sort();
-const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).sort();
+const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).filter((f) => statSync(path.join(cookbook, r, f)).isFile()).sort();
 const CODE = /\.(ts|py|sh)$/;
 
-check("twelve recipes, each a folder with a README and code", () => {
+check("thirteen recipes, each a folder with a README and code", () => {
   assert.deepEqual(recipes, [
     "agent-buys-receipts",
     "check-a-signed-report",
     "claude-mcp-connector",
+    "mastra-agent",
     "openai-responses-mcp",
     "python-stdlib",
     "readme-badge",
@@ -129,6 +130,15 @@ check("every shell recipe passes bash -n", () => {
 check("tsconfig.json type-checks the TypeScript recipes", () => {
   const ts = JSON.parse(readFileSync(path.join(root, "tsconfig.json"), "utf8")) as { include: string[] };
   assert.ok(ts.include.includes("cookbook/**/*.ts"));
+});
+
+check("mastra-agent: reads only, and its own tsconfig type-checks it because the root has no Mastra", () => {
+  const code = readFileSync(path.join(cookbook, "mastra-agent", "agent.ts"), "utf8");
+  const given = /\n    tools: \{([^}]*)\}/.exec(code)?.[1].split(",").map((t) => t.trim()).filter(Boolean);
+  assert.deepEqual(given, ["tickerz_number", "tickerz_check_number", "tickerz_get_rule"]);
+  const ts = JSON.parse(readFileSync(path.join(root, "tsconfig.json"), "utf8")) as { exclude: string[] };
+  assert.ok(ts.exclude.includes("cookbook/mastra-agent"));
+  assert.match(readFileSync(path.join(root, ".github/workflows/skills.yml"), "utf8"), /working-directory: cookbook\/mastra-agent/);
 });
 
 const signer = JSON.parse(readFileSync(path.join(root, "test/fixtures/tickerz-signer-2026-12-04.json"), "utf8"));
