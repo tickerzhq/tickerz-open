@@ -111,6 +111,9 @@ export type SourceKind =
   | { kind: "fr_executive_orders"; from: string; settleDays: number }
   /** The energy family (energy.ts, Dec 7 2026). eia_grid_weekly: the Lower 48's daily electricity demand, a week's average. */
   | { kind: "eia_grid_weekly"; from: string }
+  /** Fuel prices (fuel.ts, Dec 29 2026). EIA's average price of regular gasoline each Monday, and the French ministry's of SP95-E10 petrol each Friday. */
+  | { kind: "eia_gasoline_weekly"; from: string }
+  | { kind: "dgec_petrol_weekly"; from: string }
   /** Government money (spending.ts, Dec 7 2026). usaspending_defense: the Defense Department's contract obligations per month. */
   | { kind: "usaspending_defense"; from: string; lagDays: number }
   /** The industry family (industry.ts, Dec 7 2026). cpsc_recalls: recalls the CPSC announced, per month of the recall date. */
@@ -356,6 +359,8 @@ export type IndexDef = {
   why?: string;
   /** The weekday a weekly index's week ends on, 0 Sunday to 6 Saturday, when it is not Saturday. */
   weekEnds?: number;
+  /** A weekly number that is one day's, the day it is named by ($GALLON's Monday): the six days before it are the last number's. */
+  oneDay?: true;
   /**
    * Exclude from the daily Close: a series with irregular source dates, or a second count from a file the Close already
    * carries a row for ($LATER, Dec 16 2026: $BROKE is the CFPB complaint file's row).
@@ -3781,6 +3786,95 @@ export const INDICES: IndexDef[] = [
       manipulation: "Expensive. Moving a national grid's frequency takes large amounts of power, and NESO's control room works around the clock to hold it.",
       fallback: "A month prints when NESO's file for it has one reading for each of the month's seconds, in order, from the first to the last. Until then it stays open. A month that never gets there is void.",
       precision: "Whole seconds: the readings strictly below 49.8 or strictly above 50.2 hertz, in GMT months.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "GALLON",
+    slug: "gallon",
+    lead: true,
+    name: "US gas price a gallon",
+    counts: "What a gallon of regular gasoline costs on average at US gas stations on a Monday, in dollars, taxes included. The Energy Information Administration asks a sample of stations for their price at 8 a.m. that day and weights each by how much gasoline it sells.",
+    why: "Kalshi's gas price markets settle on AAA's average, a different number from this one.",
+    unit: ["dollar a gallon", "dollars a gallon"],
+    format: "count",
+    price: true,
+    decimals: 3,
+    source: {
+      name: "US Energy Information Administration, Weekly U.S. Regular All Formulations Retail Gasoline Prices (series EMM_EPMR_PTE_NUS_DPG, form EIA-878)",
+      url: "https://www.eia.gov/dnav/pet/hist/LeafHandler.ashx?n=PET&s=EMM_EPMR_PTE_NUS_DPG&f=W",
+      terms: "US government work. EIA: U.S. government publications are in the public domain and are not subject to copyright protection.",
+      termsUrl: "https://www.eia.gov/about/copyrights_reuse.php",
+      attribution: "Source: U.S. Energy Information Administration ([year]), Weekly U.S. Regular All Formulations Retail Gasoline Prices.",
+    },
+    fetch: { kind: "eia_gasoline_weekly", from: "1990-08-20" },
+    cadence: "Weekly. EIA posts a Monday's price at about 10 a.m. Eastern on Tuesday, or on Wednesday in a week with a government holiday.",
+    step: 7,
+    // The week is named by the day priced, a Monday.
+    weekEnds: 1,
+    oneDay: true,
+    baseline: "weekly",
+    trailingPartial: 0,
+    live: false,
+    // Not a row of the Close: its rows go on two chains, so one is added on purpose, never by joining the board.
+    close: false,
+    everyHours: 12,
+    // The weekly read window: the shared board has room for no more (homeResilience.test.ts). The years from 1990 are
+    // one run of scripts/indices-backfill.ts with WINDOW=14600.
+    window: 700,
+    // When on, calls on a Monday's price would close six days before it, at 00:00 UTC on the Tuesday.
+    predict: { on: false, why: "No forecast of this index has been tested yet, so it takes no calls." },
+    linked: ["XOM", "CVX", "VLO", "MPC", "PSX"],
+    settlement: {
+      grade: "reference",
+      why: "The federal energy agency's own weekly survey, published on a schedule since 1990.",
+      manipulation: "Not practical. EIA samples about 1,000 stations across the country and weights each by its sales, so moving the average means changing prices at many large stations at 8 a.m. on a Monday.",
+      fallback: "A Monday prints when EIA posts it. A Monday EIA marks as having no number stays open, and one it never posts is void. If EIA corrects a price later, the record keeps the correction beside the original number.",
+      precision: "Dollars a gallon to three decimals, as EIA publishes it.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "LITRE",
+    slug: "litre",
+    lead: true,
+    name: "French petrol price a litre",
+    counts: "What a litre of SP95-E10 petrol costs on average in mainland France on a Friday, in euros, taxes included. The ecology ministry works it out from the prices each fuel distributor reports, weighted by the litres sold. Corsica is not counted.",
+    why: "A driver in France can compare the price at a station with the country's average.",
+    unit: ["euro a litre", "euros a litre"],
+    format: "count",
+    price: true,
+    decimals: 4,
+    source: {
+      name: "French Ministry for the Ecological Transition (DGEC), Prix des produits pétroliers, Super SP95-E10, prix de vente T.T.C.",
+      url: "https://www.ecologie.gouv.fr/politiques-publiques/prix-produits-petroliers",
+      terms: "Etalab Open Licence 2.0: the ministry's site may be copied, changed, redistributed and used, with its source and the date of its last update named.",
+      termsUrl: "https://www.ecologie.gouv.fr/mentions-legales",
+      attribution: "Source: Ministère de la Transition écologique (DGEC), Prix des produits pétroliers, Licence Ouverte Etalab 2.0. Last updated by the source: [updated:litre].",
+    },
+    fetch: { kind: "dgec_petrol_weekly", from: "2020-01-03" },
+    cadence: "Weekly. The ministry posts a Friday's price on the Monday after it.",
+    step: 7,
+    // The week is named by the day priced, a Friday.
+    weekEnds: 5,
+    oneDay: true,
+    baseline: "weekly",
+    trailingPartial: 0,
+    live: false,
+    // Not a row of the Close, as $GALLON.
+    close: false,
+    everyHours: 12,
+    // As $GALLON. The years from 2020 are the same run of the backfill script.
+    window: 700,
+    // When on, calls on a Friday's price would close six days before it, at 00:00 UTC on the Saturday.
+    predict: { on: false, why: "No forecast of this index has been tested yet, so it takes no calls." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "The ministry's own average of what distributors report they charged, in a file anyone can download. The ministry writes each week over the file before it and marks no corrections, so only the record here shows a number as it was first published.",
+      manipulation: "Not practical from outside. Each distributor's price is weighted by its share of the market, so only a large one could move the average, by changing what drivers pay or by reporting a wrong price to the state.",
+      fallback: "A Friday prints when the ministry posts it. A Friday it leaves blank stays open, and one it never posts is void. If the ministry corrects a price later, the record keeps the correction beside the original number.",
+      precision: "Euros a litre to four decimals, as the ministry publishes it.",
       version: RULEBOOK_VERSION,
     },
   },

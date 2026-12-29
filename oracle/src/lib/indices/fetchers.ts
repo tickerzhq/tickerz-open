@@ -22,6 +22,7 @@ import { fetchBytes, readCfpbMonthly, readCfpbWeekly, readCrux, readLonely, read
 import { readCloseApproaches, readCo2Monthly, readGcatReentries, readKpStorms, readNeoFirstObs, readQuakeMonths } from "./space";
 import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
 import { readGridWeekly } from "./energy";
+import { readDgecPetrol, readEiaGasoline } from "./fuel";
 import { readBfsWeekly, readFormD } from "./startups";
 import { readDefenseObligations } from "./spending";
 import { readCpscMonths } from "./industry";
@@ -390,6 +391,10 @@ export async function readSource(
       return readFrExecutiveOrders(f, human);
     case "eia_grid_weekly":
       return readGridWeekly(f, human);
+    case "eia_gasoline_weekly":
+      return readEiaGasoline(f, human, ctx.day);
+    case "dgec_petrol_weekly":
+      return readDgecPetrol(f, human, ctx.day);
     case "edgar_form_d":
       return readFormD(f, human);
     case "census_bfs_weekly":
