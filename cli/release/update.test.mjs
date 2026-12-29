@@ -91,4 +91,11 @@ assert.match(jobs.update, /breaking "\$RUNNER_TEMP\/before\.json" cli\/openapi\.
 assert.doesNotMatch(jobs.update, /update\.mjs[^\n]*\|/, "a pipe hides a failure");
 assert.doesNotMatch(jobs.update, /--fetch/, "the generator would write over the clients before update.mjs has read them");
 assert.match(jobs.commit, /ref: \$\{\{ github\.sha \}\}/, "the files go on the commit they were made from");
+
+// Each registry gets its upload on its own, and the tag waits for both.
+const release = Object.fromEntries(readFileSync(new URL("../../.github/workflows/cli-release.yml", import.meta.url), "utf8").split("\njobs:")[1].split(/\n(?= {2}[a-z]+:\n {4})/).slice(1).map((j) => [j.trim().split(":")[0], j]));
+for (const name of ["npm", "pypi"]) assert.match(release[name], /\n {4}needs: build\n/, `${name} waits for no other registry`);
+assert.match(release.installed, /needs: \[build, npm, pypi\]/);
+assert.match(release.tag, /needs: \[build, installed\]/);
+assert.match(release.build, /select\(\.packagetype == "bdist_wheel"\)/, "a version PyPI has gets no other code");
 console.log("update: ok");
