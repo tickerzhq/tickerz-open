@@ -16,9 +16,10 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, Mapping, Optional, Tuple
+from typing import Any, Callable, Dict, List, Mapping, Optional, Tuple
 
 from . import __version__
+from .answer import ANSWER_HEADERS, ANSWER_KEYS_URL, AnswerCheckError, SignedAnswer, check_answer
 from .client import OPERATIONS, Operations
 
 DEFAULT_BASE_URL = "https://tickerz.com/api/v1"
@@ -89,6 +90,7 @@ class Tickerz(Operations):
         self.timeout = timeout
         self.max_retries = max_retries
         self._send = send or urllib_send
+        self._keys: Optional[List[Dict[str, str]]] = None
 
     def url(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None) -> str:
         """The URL an operation would call, with path and query filled in."""
@@ -103,6 +105,22 @@ class Tickerz(Operations):
         return f"{self.base_url}{p}" + (f"?{urllib.parse.urlencode(q)}" if q else "")
 
     def _request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False, binary: bool = False) -> Any:
+        kind, _, rh, raw = self._fetch(op, path, query, body, text, binary)
+        return self._parse(kind, rh, raw)
+
+    @staticmethod
+    def _parse(kind: str, rh: Dict[str, str], raw: bytes) -> Any:
+        if kind == "binary":
+            return raw
+        txt = raw.decode("utf-8", errors="replace")
+        if kind == "text":
+            return txt
+        if any(k in (rh.get("content-type") or "").lower() for k in ("ndjson", "jsonl")):
+            return [json.loads(line) for line in txt.splitlines() if line.strip()]
+        return json.loads(txt) if txt else None
+
+    def _fetch(self, op: str, path: Optional[Dict[str, str]], query: Optional[Dict[str, Any]], body: Any, text: bool, binary: bool) -> Tuple[str, str, Dict[str, str], bytes]:
+        """One successful answer: how to read it, the URL asked, its headers and its bytes."""
         if op not in OPERATIONS:
             raise TypeError(f"tickerz: no operation {op}")
         spec = OPERATIONS[op]
@@ -120,15 +138,9 @@ class Tickerz(Operations):
         attempt = 0
         while True:
             status, rh, raw = self._send(spec["method"], url, headers, data, self.timeout)
-            if 200 <= status < 300 and kind == "binary":
-                return raw
-            txt = raw.decode("utf-8", errors="replace")
             if 200 <= status < 300:
-                if kind == "text":
-                    return txt
-                if any(k in (rh.get("content-type") or "").lower() for k in ("ndjson", "jsonl")):
-                    return [json.loads(line) for line in txt.splitlines() if line.strip()]
-                return json.loads(txt) if txt else None
+                return kind, url, rh, raw
+            txt = raw.decode("utf-8", errors="replace")
             if status == 402:
                 raise PaymentRequiredError(txt, op, spec["paid"], rh.get("www-authenticate"))
             if (status == 429 or status >= 500) and attempt < self.max_retries:
@@ -150,3 +162,32 @@ class Tickerz(Operations):
     def request(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None, body: Any = None, text: bool = False, binary: bool = False) -> Any:
         """Calls one operation by its operationId (camelCase, as in openapi.json)."""
         return self._request(op, path=path, query=query, body=body, text=text, binary=binary)
+
+    def request_signed(self, op: str, path: Optional[Dict[str, str]] = None, query: Optional[Dict[str, Any]] = None) -> SignedAnswer:
+        """Calls one GET operation and checks Tickerz's signature on the answer before giving it back. Raises
+        AnswerCheckError when the answer is not signed or does not pass. The signature proves Tickerz sent this answer
+        at this address, not that a number is right.
+
+            answer = tz.request_signed("getNumber", query={"q": "initial jobless claims"})
+        """
+        if op in OPERATIONS and OPERATIONS[op]["method"] != "GET":
+            raise TypeError(f"{op}: only an answer to a GET is signed")
+        kind, url, rh, raw = self._fetch(op, path, query, None, False, False)
+        saved = {"url": url, "body": raw.decode("utf-8", errors="replace"), "headers": {k: rh[k] for k in ANSWER_HEADERS if k in rh}}
+        known = self._keys
+        check = check_answer(saved, known if known is not None else self.answer_keys())
+        if check.reason == "unknown_key" and known is not None:  # the key can have changed since this client read it
+            check = check_answer(saved, self.answer_keys())
+        if check.reason is not None or check.key is None or check.address is None or check.signed_at is None:
+            raise AnswerCheckError(op, check.reason or "unsigned")
+        return SignedAnswer(self._parse(kind, rh, raw), saved, check.key, check.address, check.signed_at)
+
+    def answer_keys(self) -> List[Dict[str, str]]:
+        """The public keys Tickerz signs answers with, read from tickerz.com now. Your key and headers are not sent."""
+        status, _, raw = self._send("GET", ANSWER_KEYS_URL, {"User-Agent": f"tickerz-python/{__version__}"}, None, self.timeout)
+        txt = raw.decode("utf-8", errors="replace")
+        if status != 200:
+            raise TickerzError(status, None, txt, "answer_keys")
+        listed = json.loads(txt).get("keys") or []
+        self._keys = [{"kid": k["kid"], "x": k["x"]} for k in listed if isinstance(k.get("kid"), str) and isinstance(k.get("x"), str)]
+        return self._keys

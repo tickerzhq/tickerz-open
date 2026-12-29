@@ -40,3 +40,11 @@ evm/vendor/scl/LICENSE. evm/README.md names the two changes.
 
 evm/test/fixtures/wycheproof-ed25519.json holds test vectors from C2SP/wycheproof, under the Apache License 2.0
 (https://www.apache.org/licenses/LICENSE-2.0). Signatures that are not 64 bytes long are left out.
+
+----
+
+cli/fixtures/ed25519-wycheproof.json holds the 210 cases of testvectors_v1/ed25519_test.json from C2SP/wycheproof
+(https://github.com/C2SP/wycheproof), read Dec 29 2026, SHA-256 of the file read:
+ea80ffebac085e21cb9d3e903e7fa2b448d96702da5b31f061d0b83b430b74b3. It is used only by tests. Changed: only the case
+number, the result, the key, the message and the signature are kept. Licensed under the Apache License, Version 2.0
+(http://www.apache.org/licenses/LICENSE-2.0).

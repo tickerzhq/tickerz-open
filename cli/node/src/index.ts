@@ -11,9 +11,11 @@
 import { OPERATIONS, Operations, type OperationId, type Problem, type Transport } from "./client.js";
 import { VERSION } from "./core.js";
 import { validateResponse } from "./response.js";
+import { ANSWER_HEADERS, ANSWER_KEYS_URL, AnswerCheckError, checkAnswer, type AnswerKey, type SavedAnswer } from "./answer.js";
 export { ResponseValidationError } from "./response.js";
 
 export * from "./client.js";
+export * from "./answer.js";
 export { VERSION } from "./core.js";
 
 export const DEFAULT_BASE_URL = "https://tickerz.com/api/v1";
@@ -72,6 +74,13 @@ export class PaymentRequiredError extends TickerzError {
   }
 }
 
+type RequestArgs = { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean; binary?: boolean };
+type Kind = "json" | "text" | "binary";
+type Raw = { url: string; kind: Kind; bytes: Uint8Array; header(name: string): string | null };
+
+/** An answer that passed its check. Keep saved, and the key apart from it, to check the copy again with checkAnswer. */
+export type SignedAnswer<T> = { data: T; saved: SavedAnswer; key: AnswerKey; address: string; signedAt: string };
+
 const env = (k: string): string | undefined => (typeof process !== "undefined" ? process.env?.[k] : undefined) || undefined;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -91,6 +100,7 @@ export class Tickerz extends Operations {
   private readonly fetcher: FetchLike;
   private readonly timeoutMs: number;
   private readonly maxRetries: number;
+  private keys?: AnswerKey[];
   protected readonly transport: Transport;
 
   constructor(opts: TickerzOptions = {}) {
@@ -122,7 +132,66 @@ export class Tickerz extends Operations {
   }
 
   /** Calls one operation by its operationId. The typed methods all come through here. */
-  async request<T>(op: OperationId, args: { path?: Record<string, string>; query?: Record<string, unknown>; body?: unknown; text?: boolean; binary?: boolean } = {}): Promise<T> {
+  async request<T>(op: OperationId, args: RequestArgs = {}): Promise<T> {
+    return this.parse<T>(op, args, await this.send(op, args));
+  }
+
+  /**
+   * Calls one GET operation and checks Tickerz's signature on the answer before giving it back. Throws
+   * AnswerCheckError when the answer is not signed or does not pass. The signature proves Tickerz sent this answer at
+   * this address, not that a number is right.
+   *
+   *   const { data, saved, key } = await tz.requestSigned("getNumber", { query: { q: "initial jobless claims" } });
+   */
+  async requestSigned<T = unknown>(op: OperationId, args: Pick<RequestArgs, "path" | "query"> = {}): Promise<SignedAnswer<T>> {
+    if (OPERATIONS[op] && OPERATIONS[op].method !== "GET") throw new TypeError(`${op}: only an answer to a GET is signed`);
+    const raw = await this.send(op, args);
+    const headers: Record<string, string> = {};
+    for (const name of ANSWER_HEADERS) { const v = raw.header(name); if (v !== null) headers[name] = v; }
+    const saved: SavedAnswer = { url: raw.url, body: new TextDecoder("utf-8", { ignoreBOM: true }).decode(raw.bytes), headers };
+    const known = this.keys !== undefined;
+    let check = await checkAnswer(saved, this.keys ?? (await this.answerKeys()));
+    // The key can have changed since this client read it.
+    if (!check.ok && check.reason === "unknown_key" && known) check = await checkAnswer(saved, await this.answerKeys());
+    if (!check.ok) throw new AnswerCheckError(op, check.reason);
+    return { data: this.parse<T>(op, args, raw), saved, key: check.key, address: check.address, signedAt: check.signedAt };
+  }
+
+  /** The public keys Tickerz signs answers with, read from tickerz.com now. Your key and headers are not sent. */
+  async answerKeys(): Promise<AnswerKey[]> {
+    const r = await this.fetchOnce(ANSWER_KEYS_URL, { method: "GET", headers: { "User-Agent": `tickerz-js/${VERSION}` } });
+    const text = new TextDecoder().decode(r.bytes);
+    if (!r.ok) throw new TickerzError(r.status, null, text, "answerKeys");
+    const list = (JSON.parse(text) as { keys?: { kid?: unknown; x?: unknown }[] }).keys ?? [];
+    this.keys = list.flatMap((k) => (typeof k.kid === "string" && typeof k.x === "string" ? [{ kid: k.kid, x: k.x }] : []));
+    return this.keys;
+  }
+
+  private async fetchOnce(url: string, init: { method: string; headers: Record<string, string>; body?: string }) {
+    const ctl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
+    const timer = ctl ? setTimeout(() => ctl.abort(), this.timeoutMs) : undefined;
+    const r = await this.fetcher(url, { ...init, signal: ctl?.signal }).finally(() => { if (timer) clearTimeout(timer); });
+    // A custom fetch may only offer text(); real Responses give bytes, which keeps binary answers intact.
+    const bytes = r.arrayBuffer ? new Uint8Array(await r.arrayBuffer()) : new TextEncoder().encode(await r.text());
+    return { ok: r.ok, status: r.status, bytes, header: (name: string) => r.headers.get(name) };
+  }
+
+  private parse<T>(op: OperationId, args: RequestArgs, raw: Raw): T {
+    if (raw.kind === "binary") return raw.bytes as T;
+    const text = new TextDecoder().decode(raw.bytes);
+    if (raw.kind === "text") return text as T;
+    if (op === "getIndex" || op === "getIndexReceipt") {
+      const result: unknown = text ? JSON.parse(text) : null;
+      validateResponse(op, result, args.path?.ticker ?? "", args.query?.period);
+      return result as T;
+    }
+    if (/ndjson|jsonl/i.test(raw.header("content-type") ?? "")) {
+      return text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) as T;
+    }
+    return (text ? JSON.parse(text) : null) as T;
+  }
+
+  private async send(op: OperationId, args: RequestArgs): Promise<Raw> {
     const spec = OPERATIONS[op];
     if (!spec) throw new TypeError(`tickerz: no operation ${op}`);
     const url = this.url(op, args);
@@ -136,33 +205,12 @@ export class Tickerz extends Operations {
     let body: string | undefined;
     if (args.body !== undefined) { body = JSON.stringify(args.body); headers["Content-Type"] = "application/json"; }
     for (let attempt = 0; ; attempt++) {
-      const ctl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
-      const timer = ctl ? setTimeout(() => ctl.abort(), this.timeoutMs) : undefined;
-      let r;
-      try {
-        r = await this.fetcher(url, { method: spec.method, headers, body, signal: ctl?.signal });
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
-      // A custom fetch may only offer text(); real Responses give bytes, which keeps binary answers intact.
-      const buf = r.arrayBuffer ? new Uint8Array(await r.arrayBuffer()) : new TextEncoder().encode(await r.text());
-      if (r.ok && kind === "binary") return buf as T;
-      const text = new TextDecoder().decode(buf);
-      if (r.ok) {
-        if (kind === "text") return text as T;
-        if (op === "getIndex" || op === "getIndexReceipt") {
-          const result: unknown = text ? JSON.parse(text) : null;
-          validateResponse(op, result, args.path?.ticker ?? "", args.query?.period);
-          return result as T;
-        }
-        if (/ndjson|jsonl/i.test(r.headers.get("content-type") ?? "")) {
-          return text.split("\n").filter((l) => l.trim()).map((l) => JSON.parse(l)) as T;
-        }
-        return (text ? JSON.parse(text) : null) as T;
-      }
-      if (r.status === 402) throw new PaymentRequiredError(text, op, spec.paid, r.headers.get("www-authenticate"));
+      const r = await this.fetchOnce(url, { method: spec.method, headers, body });
+      if (r.ok) return { url, kind, bytes: r.bytes, header: r.header };
+      const text = new TextDecoder().decode(r.bytes);
+      if (r.status === 402) throw new PaymentRequiredError(text, op, spec.paid, r.header("www-authenticate"));
       if ((r.status === 429 || r.status >= 500) && attempt < this.maxRetries) {
-        const ra = Number(r.headers.get("retry-after"));
+        const ra = Number(r.header("retry-after"));
         await sleep(Number.isFinite(ra) && ra > 0 ? Math.min(ra, 30) * 1000 : 500 * 2 ** attempt);
         continue;
       }

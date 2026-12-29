@@ -1,0 +1,317 @@
+{
+ "about": "Answers signed by tickerz.com's own code with the public test key of RFC 8032 section 7.1. Both SDKs must read each one the same way.",
+ "key": {
+  "kid": "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k",
+  "x": "11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"
+ },
+ "address": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+ "signedAt": "2026-12-29T14:00:00.000Z",
+ "cases": [
+  {
+   "name": "the address as signed",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "the v1 alias, %20 for +",
+   "saved": {
+    "url": "https://tickerz.com/api/v1/number?q=initial%20jobless%20claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "an escaped path",
+   "saved": {
+    "url": "https://tickerz.com/api/v1/receipts/a%3Ab",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/receipts/a:b",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:jHnyPV45nlexpcd038yqKhx9+D82cMokIX44fwIg+U231apiFBFHkmvEeyUQms2T6D+j2s59rPiVXR8M4DStDw==:"
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "header names as sent",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "Content-Location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "Unencoded-Digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "Signature-Input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "Signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "a second signature by someone else",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "cdn=(\"date\");created=1, tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "cdn=:AAAA:, tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "ok": true
+  },
+  {
+   "name": "no signature",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\""
+    }
+   },
+   "reason": "unsigned"
+  },
+  {
+   "name": "no digest",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "unsigned"
+  },
+  {
+   "name": "the tag of a request signature",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"web-bot-auth\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "unsigned"
+  },
+  {
+   "name": "fewer covered headers",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "unsigned"
+  },
+  {
+   "name": "another period",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-11",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "other_address"
+  },
+  {
+   "name": "another path",
+   "saved": {
+    "url": "https://tickerz.com/api/check?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "other_address"
+  },
+  {
+   "name": "an extra parameter",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12&ticker=JOBS",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "other_address"
+  },
+  {
+   "name": "an escaped slash is not a slash",
+   "saved": {
+    "url": "https://tickerz.com/api/v1/receipts/a%2Fb",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/receipts/a/b",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:7saAPjHMxwpczOinDV0WQ9j5WrlwhQ19UrlyeF2f5r5OyKXAuyWXmRPWEXSB28l90xbmcI69XhqsQe2GtsDFAA==:"
+    }
+   },
+   "reason": "other_address"
+  },
+  {
+   "name": "an address on another host",
+   "saved": {
+    "url": "https://tickerz.com.example/api/number",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com.example/api/number",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:KyFsEH786YJrrmEZrm6mWpqu9F51fppSFBSLCzgDVbPLxuFdVlD81m1SFAS7rOqmE5CfjVal5m/CVF0C0L+WCg==:"
+    }
+   },
+   "reason": "other_address"
+  },
+  {
+   "name": "a page, not the API",
+   "saved": {
+    "url": "https://tickerz.com/x/test",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "other_address"
+  },
+  {
+   "name": "one digit changed",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":2}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "altered"
+  },
+  {
+   "name": "a space added",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1} ",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "altered"
+  },
+  {
+   "name": "another key",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"FtIu-VbGrfe_KB6CH7GNwODB72MNxj_ml11dEvO-7kk\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:I4GLzDB2Ck4+aL5xCutymYexMr3zScUcVjEa6IIAjIbfpwe6a9/mgGrVBHoKzDmrit7DO9mkWEdh/dsjeDGECg==:"
+    }
+   },
+   "reason": "unknown_key"
+  },
+  {
+   "name": "another key under this key's name",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:I4GLzDB2Ck4+aL5xCutymYexMr3zScUcVjEa6IIAjIbfpwe6a9/mgGrVBHoKzDmrit7DO9mkWEdh/dsjeDGECg==:"
+    }
+   },
+   "reason": "bad_signature"
+  },
+  {
+   "name": "one bit of the signature",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:Av/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "bad_signature"
+  },
+  {
+   "name": "another time",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{\"ticker\":\"TEST\",\"name\":\"Größe und 数\",\"value\":1}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:Zq+tIm7EtHqgg7HNpwly6NsuP0SH5peu/EeiBhVKgWc=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "bad_signature"
+  },
+  {
+   "name": "a new body with its own digest",
+   "saved": {
+    "url": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+    "body": "{}",
+    "headers": {
+     "content-location": "https://tickerz.com/api/number?q=initial+jobless+claims&period=2026-12",
+     "unencoded-digest": "sha-256=:RBNvo1WzZ4oRRq0W9+hknpT7T8If536DEMBg9hyq/4o=:",
+     "signature-input": "tickerz=(\"content-location\" \"unencoded-digest\");created=1798552800;keyid=\"kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k\";alg=\"ed25519\";tag=\"tickerz-answer\"",
+     "signature": "tickerz=:tv/J390AXCYvE5BI1Bnhzato1uiIGUZg3DRdl0fk5c2QUJwZ1K5XfacrYhbM6jSmUveK8SSSHQDiiJvgJYbuDA==:"
+    }
+   },
+   "reason": "bad_signature"
+  }
+ ]
+}
