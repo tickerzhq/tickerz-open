@@ -11,7 +11,8 @@
 import { addDays, askPatiently, dayOf, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 import { addMonths } from "./bls";
-import { daysOfMonth, nextMonth, socrataCountUrl } from "./countIt";
+import { daysOfMonth, nextMonth, recordKey, socrataCountUrl } from "./countIt";
+import type { RowRecord } from "./registry";
 import { asText } from "../asText";
 import { must } from "../must";
 
@@ -149,12 +150,13 @@ export const CISA_KEV_URL = "https://www.cisa.gov/sites/default/files/feeds/know
 /** The catalog began on Nov 3 2021 with a first load of about 290 old entries. Its first full month is counted from December. */
 export const KEV_FIRST_MONTH = "2021-12-01";
 
-/** Entries CISA added to the catalog in each month, by dateAdded. The file's own count must match its rows. */
+/** Entries CISA added to the catalog in each month, by dateAdded. The file's own count must match its rows, and each CVE is on one. */
 export function parseKev(body: unknown): Map<string, number> {
   const b = body as { count?: unknown; vulnerabilities?: unknown };
   if (!Array.isArray(b?.vulnerabilities)) return fail("kev_bad_shape");
   const rows = b.vulnerabilities as Record<string, unknown>[];
   if (typeof b.count === "number" && b.count !== rows.length) fail("kev_count_mismatch");
+  if (new Set(rows.map((v) => asText(v.cveID))).size !== rows.length) fail("kev_repeats_records");
   const out = new Map<string, number>();
   for (const v of rows) {
     const d = asText(v.dateAdded);
@@ -242,9 +244,12 @@ export async function readCoe(f: { category: string }, ctx: HumanCtx): Promise<O
  * `distinct` counts the different values of a column, not the rows, for a file that repeats a record: Dallas's holds a bite
  * on up to 48 rows ($BITE).
  *
+ * `record` names the source's own record id. A count of rows is refused when a month holds fewer different ids than rows:
+ * a record on two rows, or a row with no id.
+ *
  * `updated` keeps the day the source last changed a month's rows (Socrata's :updated_at), for a licence that asks for it.
  */
-export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string }; distinct?: string };
+export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string }; distinct?: string; record?: RowRecord };
 /** Months asked for again on every run, newest first: a city can post a late row into last month. */
 export const SOCRATA_REREAD_MONTHS = 2;
 
@@ -270,6 +275,15 @@ export function parseSocrataMonths(body: unknown, summed = false, rows?: number,
     out.set(m, summed ? Math.round(n * 100) / 100 : n);
   }
   return out;
+}
+
+/** The months whose rows (n) are not that many different records (i), each with the fault in words: a repeated row would
+ * count one thing twice. */
+export function repeatedMonths(body: unknown, dataset: string): Map<string, string> {
+  if (!Array.isArray(body)) return fail("socrata_bad_shape");
+  return new Map((body as Record<string, unknown>[])
+    .filter((r) => r.i === undefined || Number(r.i) !== Number(r.n))
+    .map((r) => [asText(r.m).slice(0, 10), `socrata_repeats_${dataset}_${asText(r.m).slice(0, 7)}: ${asText(r.n)} rows, ${asText(r.i)} records`]));
 }
 
 /** The day each month's rows last changed at the source, as yyyymmdd: max(:updated_at) as u. A month without one fails. */
@@ -360,6 +374,7 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   if (f.sources.some((s) => s.distinct !== undefined && (s.sum !== undefined || !/^[a-z0-9_]+$/.test(s.distinct)))) fail("socrata_bad_distinct");
   if (f.sources.some((s) => s.everyDay && (s.sum === undefined || !/^[a-z0-9_]+$/.test(s.everyDay.key)))) fail("socrata_bad_every_day");
   const updated = new Map<string, number>();
+  const repeated = new Set<string>();
   const per = await Promise.all(f.sources.map(async (s) => {
     const months = new Map<string, number>();
     let waits = false;
@@ -371,7 +386,17 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
       return json(patient, socrataCountUrl(s, "month", a, b), "socrata", 25_000).then((b) => {
         if (s.updated) for (const [m, day] of parseSocrataUpdated(b)) updated.set(m, Math.max(day, updated.get(m) ?? 0));
         if (s.everyDay) waits ||= (b as Record<string, unknown>[]).some((r) => asText(r.m).slice(0, 10) === newest && Number(r.s) === s.everyDay!.values.length);
-        return parseSocrataMonths(b, !!s.sum, s.rows, s.everyDay?.values.length);
+        const counted = parseSocrataMonths(b, !!s.sum, s.rows, s.everyDay?.values.length);
+        if (s.sum === undefined && s.distinct === undefined && recordKey(s.record)) for (const [m, why] of repeatedMonths(b, s.dataset)) {
+          // A repeat in the newest number (its month, or any of the 12 of a year's total) fails the read, so the reason is
+          // in the run's record. An older one is only left out: a throw would stop every later month too, for as long as
+          // the source keeps the copy.
+          if (m >= addMonths(newest, -lead)) fail(why);
+          console.error(why);
+          counted.delete(m);
+          repeated.add(m);
+        }
+        return counted;
       });
     })]);
     for (const part of parts) for (const [m, n] of part) months.set(m, n);
@@ -383,6 +408,8 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   }));
   const out = new Map<string, number>();
   for (const [a, b] of ranges) for (let m = a; m < b; m = next(m)) {
+    // Never a zero, whatever the index says of a month with no rows.
+    if (repeated.has(m)) continue;
     // A month with no rows was not posted, and it stays open, as each index's settlement text says. It is a true zero
     // only for a count whose entry says so (emptyIsZero, or one of its zeroMonths).
     if (f.sources.some((s, i) => !must(per[i]).has(m) && (s.sum !== undefined || s.rows !== undefined || !(s.emptyIsZero || s.zeroMonths?.includes(m.slice(5, 7)))))) continue;

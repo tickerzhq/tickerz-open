@@ -37,6 +37,7 @@ import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, 
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
 import { asText } from "../asText";
 import { must } from "../must";
+import { recordKey } from "./countIt";
 
 export type Observation = {
   /** UTC day, YYYY-MM-DD. For a weekly source, the Saturday the week ends on. */
@@ -280,7 +281,8 @@ export async function readSource(
       const response = await ctx.get(rule.FILE, {}, { timeoutMs: 20_000 });
       const body = json(response, "tock rows");
       if (!Array.isArray(body) || body.length >= TOCK_ROW_LIMIT) throw new Error("tock rows: invalid or capped source response");
-      if (def.lateRows) await refuseRepeats(rule.FILE, def.lateRows.id, body.length, ctx.get);
+      const id = def.lateRows?.id ?? recordKey(def.record);
+      if (id) await refuseRepeats(rule.FILE, id, body.length, ctx.get);
       const counts = rule.count(response.text, { since, today });
       return completeDays(counts, today, def.trailingPartial).map((reading) => ({
         ...reading,

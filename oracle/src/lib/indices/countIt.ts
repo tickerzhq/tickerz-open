@@ -6,7 +6,7 @@
  *
  * The browser asks for one count per day, about 1 KB. It never asks for a row, an address or a name.
  */
-import type { IndexDef } from "./registry";
+import type { IndexDef, RowRecord } from "./registry";
 import type { SocrataCount } from "./fringe";
 
 const DAY_MS = 864e5;
@@ -23,15 +23,25 @@ export function daysOfMonth(month: string): string[] {
   return Array.from({ length: n }, (_, i) => `${month.slice(0, 8)}${String(i + 1).padStart(2, "0")}`);
 }
 
+/** What names each record once in a query, or null when no id is checked: a column, or several joined. An empty cell in any of them names nothing. */
+export function recordKey(record: RowRecord | undefined): string | null {
+  if (!record || !("id" in record) || record.repeats) return null;
+  const columns = typeof record.id === "string" ? [record.id] : record.id;
+  if (!columns.length || columns.some((c) => !/^[a-z0-9_]+$/.test(c))) throw new Error("socrata_bad_record_id");
+  return columns.join(" || '/' || ");
+}
+
 /**
  * The one Socrata query behind a counted month: the index's rule, and the date field from the first day of `from` up
  * to, not including, `before`. The reader groups it by month ("m") and the page by day ("d"). The dates are the
- * city's own local dates, as its file writes them.
+ * city's own local dates, as its file writes them. A month's count of rows also asks how many different records they
+ * are ("i"), so the reader can refuse a file that repeats one.
  */
 export function socrataCountUrl(s: SocrataCount, by: "month" | "day", from: string, before: string): string {
   const [trunc, key] = by === "month" ? ["date_trunc_ym", "m"] : ["date_trunc_ymd", "d"];
+  const id = by === "month" && !s.sum && !s.distinct ? recordKey(s.record) : null;
   const q = new URLSearchParams({
-    $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : s.distinct ? `count(distinct ${s.distinct})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}${s.everyDay && s.sum ? `, count(${s.sum}) as k, count(*) as r, count(distinct ${s.dateField} || ${s.everyDay.key}) as d, count(distinct ${s.everyDay.key}) as s` : ""}${s.updated ? ", max(:updated_at) as u" : ""}`,
+    $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : s.distinct ? `count(distinct ${s.distinct})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}${s.everyDay && s.sum ? `, count(${s.sum}) as k, count(*) as r, count(distinct ${s.dateField} || ${s.everyDay.key}) as d, count(distinct ${s.everyDay.key}) as s` : ""}${s.updated ? ", max(:updated_at) as u" : ""}${id ? `, count(distinct ${id}) as i` : ""}`,
     $where: `${s.where}${s.except ? ` AND NOT (${s.except.where} AND ${s.dateField} < '${s.except.before}T00:00:00')` : ""} AND ${s.dateField} >= '${from}T00:00:00' AND ${s.dateField} < '${before}T00:00:00'`,
     $group: key,
     $order: key,
