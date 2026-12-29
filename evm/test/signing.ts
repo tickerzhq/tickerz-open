@@ -22,5 +22,5 @@ export const seal = (r: Fields, key = 1): Envelope => {
 };
 export const finalOf = (p: Envelope, o: Fields = {}): Envelope => ({ ...seal({ ...p.report, status: "final", finalizes: p.hash, published_at: "2026-12-05T15:10:12.000Z", ...o }), cosignatures: p.cosignatures });
 
-// A small seeded generator, so a failure repeats.
-export const rng = (seed: number) => () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
+// A small seeded generator, so a failure repeats. Math.imul keeps every digit: with a plain * it falls into a loop of about 10,000 numbers.
+export const rng = (seed: number) => () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };

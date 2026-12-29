@@ -45,28 +45,32 @@ test("every case in settle-cases.json pays what it says, here and in the contrac
   }
 });
 
-test("on questions made at random, this and the contract never disagree, for every reason an answer can have", async () => {
+test("on questions made at random, this and the contract never disagree, for every reason an answer or a refusal can have", async () => {
   // Drawn until each reason has its share, so the rare ones are tried as often as the common ones. ROUNDS=40 tries more.
-  const each = Number(process.env.ROUNDS ?? 1), r = rng(41), tried = new Map<string, number>();
-  for (let i = 0; i < 20_000 && [...tried.values()].filter((n) => n >= each).length < 14; i++) {
-    const { q, seen, moments } = made(r), now = moments[Math.floor(r() * moments.length)]!, mine = settle(q, seen, now, KEYS), why = `${mine.answer} ${mine.why}`;
-    if ((tried.get(why) ?? 0) >= each) continue;
-    tried.set(why, (tried.get(why) ?? 0) + 1);
+  const answers = ["yes above", "no not_above", "open waiting_for_the_number", "open waiting_for_corrections", ...["no_recounted_number", "came_late", "corrected_in_time", "not_settleable", "other_decimals", "signed_before_the_period_ended"].map((w) => `void ${w}`)];
+  const refusals = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"].map((w) => `refused ${w}`);
+  const each = Number(process.env.ROUNDS ?? 1), r = rng(41), left = new Map([...answers, ...refusals].map((w) => [w, each]));
+  for (let i = 0; i < 20_000 && [...left.values()].some((n) => n > 0); i++) {
+    const { q, seen, moments } = made(r), now = moments[Math.floor(r() * moments.length)]!, mine = settle(q, seen, now, KEYS), why = [`${mine.answer} ${mine.why}`, ...new Set(mine.refused.map((x) => `refused ${x.why}`))];
+    if (!why.some((w) => (left.get(w) ?? 0) > 0)) continue;
+    for (const w of why) if (left.has(w)) left.set(w, left.get(w)! - 1);
     assert.deepEqual(short(mine), await contractSays(q, seen, now, KEYS), `round ${i}: ${JSON.stringify({ q, now, mine, seen: seen.map((s) => [s.report.report.status, s.at, !!s.provisional]) })}`);
   }
-  for (const why of ["yes above", "no not_above", "open waiting_for_the_number", "open waiting_for_corrections", ...["no_recounted_number", "came_late", "corrected_in_time", "not_settleable", "other_decimals", "signed_before_the_period_ended"].map((w) => `void ${w}`)]) {
-    assert.ok((tried.get(why) ?? 0) >= each, `${why} was tried ${tried.get(why) ?? 0} times: ${JSON.stringify([...tried])}`);
-  }
+  assert.deepEqual([...left].filter(([, n]) => n > 0), [], "every reason is tried");
 });
 
-test("once a question pays, it pays the same at every later moment, whatever comes", () => {
+test("once a question pays, it pays the same at every later moment, from the moment it says and not a second sooner", () => {
   const r = rng(97);
   let paid = 0;
   for (let i = 0; i < 400; i++) {
     const { q, seen, moments } = made(r);
     let first: string | null = null;
     for (const t of [...moments, START + 1000 * 3600]) {
-      const { answer, report } = short(settle(q, seen, t, KEYS));
+      const now = settle(q, seen, t, KEYS), { answer, report } = short(now);
+      if (answer !== "open" && !first) {
+        assert.equal(settle(q, seen, now.fixed_at!, KEYS).answer, answer, `round ${i}`);
+        assert.equal(settle(q, seen, now.fixed_at! - 1, KEYS).answer, "open", `round ${i}: ${now.why}`);
+      }
       if (first) assert.equal(`${answer} ${report}`, first, `round ${i}`);
       else if (answer !== "open") first = `${answer} ${report}`;
     }
@@ -122,6 +126,9 @@ test("an entry that is no report is refused alone, and the order in the file cha
     assert.deepEqual([answer, why, refused.length], ["void", "corrected_in_time", none.length], JSON.stringify(refused));
   }
   assert.equal(settle(Q, seenWhenSigned([...none, a]), DUE, KEYS).answer, "yes");
+  // A signed report with no time, between two that came the other way round.
+  const mixed = settle(Q, [{ report: c, at: F + 60 }, { report: c, at: NaN }, a], DUE, KEYS);
+  assert.deepEqual([mixed.answer, mixed.why, mixed.refused], ["void", "corrected_in_time", [{ report: c.hash, why: "not_a_report" }]]);
 });
 
 test("a question that is not written one way is refused, never guessed", () => {

@@ -59,15 +59,15 @@ npm run -s settle -- reports JOBS 2026-11-01 > reports.json   # from the repo ro
 npm run settle -- evm/settle-question.json reports.json       # the answer, with no network
 ```
 
-`settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and, when it is known, the moment from which the answer cannot change.
+`settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
-It uses the time each report says it was signed, while the contract uses the time each one reached the chain. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later.
+The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later.
 
 To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 
 `question_id` is the id the contract gives the same question, so a market can name its question before anything is deployed.
 
-`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and one random question for each reason an answer can have through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, is proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
+`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and random questions that reach each reason for an answer and most reasons for a refusal through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, is proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
 
 ## Carry one
 
@@ -94,6 +94,6 @@ The addresses come from the code and the two public keys through the [determinis
 - the order numbers arrive in, one key without the other, and a recount of another number
 - Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
 - markets that resolve yes, no on a tie, and void
-- every question in `settle-cases.json`, and random ones for each reason an answer can have, against `settle.ts`
+- every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`
 
 The curve code in `vendor/scl` is [Smooth Crypto Library](https://github.com/get-smooth/crypto-lib) at commit d714e98 (MIT), whose Ed25519 code Veridise audited in 2024. Two things differ, and a test checks that nothing else does: its library functions are `internal`, and one import names the Ed25519 field.

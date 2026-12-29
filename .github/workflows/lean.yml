@@ -70,7 +70,7 @@ jobs:
         run: |
           lake env lean Axioms.lean | tee axioms.txt
           listed="$(grep -c '^#print axioms' Axioms.lean)"
-          test "$listed" -ge 48 # the proofs on Dec 29 2026; raise it when one is added
+          test "$listed" -ge 60 # the proofs on Dec 29 2026; raise it when one is added
           test "$(grep -c 'depends on axioms' axioms.txt)" -eq "$listed"
           if grep -q sorryAx axioms.txt; then echo "a theorem uses sorry"; exit 1; fi
       - name: The proofs notice a wrong program

@@ -2,13 +2,16 @@
 What a yes or no question on a signed number pays, stated and proved in Lean 4 (core only, no Mathlib).
 
 The code this models:
-  evm/settle.ts                  file (which reports are kept, and under which number) and settle (the answer)
-  evm/src/TickerzNumbers.sol     carry, the same rule on a chain
+  evm/settle.ts                  check (when a recount counts), file (which reports are kept, and under which number)
+                                 and settle (the answer)
+  evm/src/TickerzNumbers.sol     check and carry, the same rules on a chain
   evm/src/TickerzResolver.sol    answer, the same rule on a chain
 
-The model starts after `check`: each report has the shape of a report and good signatures, and `recounted` says it came
-with a good signature of the public recount. Ed25519 and SHA-256 are not modelled. Where the code compares two hashes to
-see that a report is already here, the model compares the reports. Times are UTC seconds.
+The model starts after `read`: each report has the shape of a report and good signatures. Ed25519, SHA-256 and the
+reading of the text are not modelled. Where the code compares two hashes to see that a report is already here, the model
+compares the reports. The code files a correction of a number whose rule hash is all zeros under the correction's own
+rule; the model does not have that case. The model gives the answer and the report behind a yes or a no, not the reason,
+the refusals or the moment. Times are UTC seconds.
 
 scripts/lean-differential.ts checks that this and settle.ts give the same answer on questions made at random, and
 evm/test/settle.test.ts checks settle.ts against the contracts.
@@ -20,7 +23,8 @@ inductive Status where
   | provisional | final | corrected
   deriving Repr, DecidableEq
 
-/-- A signed report: which number, rule and period it is about, what it says, and the hash of the one it follows. -/
+/-- A signed report: which number, rule and period it is about, what it says, and the hash of the one it follows. `other`
+stands for the rest of what it says: the rule's version, the cadence, the unit and the publisher. -/
 structure Report where
   hash : Nat
   number : Nat
@@ -31,10 +35,19 @@ structure Report where
   signedAt : Nat
   status : Status
   settleable : Bool
+  hourly : Bool
+  other : Nat
   replaces : Option Nat
   deriving Repr, DecidableEq
 
-/-- A report coming out, with the recount's signature or without it. -/
+/-- What came: a report, and with it, when there is one, the provisional report the public recount signed. -/
+structure Signed where
+  report : Report
+  provisional : Option Report
+  time : Nat
+  deriving Repr, DecidableEq
+
+/-- A report that passed `check`, with a recount that counts or without one. -/
 structure Event where
   report : Report
   recounted : Bool
@@ -54,6 +67,26 @@ structure Kept where
   time : Nat
   recountedAt : Option Nat
   deriving Repr, DecidableEq
+
+/-! ### When a recount counts -/
+
+/-- How long a provisional number can be disputed before a final report may follow it: a day, or two hours. -/
+def window (r : Report) : Nat := if r.hourly then 7200 else 86400
+
+/-- Both reports say the same about the same number. -/
+def agrees (p r : Report) : Bool :=
+  p.number = r.number && p.rule = r.rule && p.period = r.period && p.value = r.value && p.decimals = r.decimals &&
+    p.settleable = r.settleable && p.hourly = r.hourly && p.other = r.other
+
+/-- The recount signs the provisional report. It counts for the final report that names that one, says the same and was
+signed once the time to dispute it was over. A report that comes with any other recount is refused. -/
+def check (s : Signed) : Option Event :=
+  match s.provisional with
+  | none => some ⟨s.report, false, s.time⟩
+  | some p =>
+    if s.report.status = .final && p.status = .provisional && s.report.replaces = some p.hash &&
+        decide (p.signedAt + window s.report ≤ s.report.signedAt) && agrees p s.report then some ⟨s.report, true, s.time⟩
+    else none
 
 /-! ### Which reports are kept -/
 
@@ -127,9 +160,12 @@ def decide' (q : Question) (l : List Kept) (now : Nat) : Answer × Option Report
     else if now < q.deadline then (.open, none) else (.void, none)
   | none => if now < q.deadline then (.open, none) else (.void, none)
 
-/-- What the question pays at `now`, from the reports that came out by then, in the order they came. -/
-def settle (q : Question) (events : List Event) (now : Nat) : Answer × Option Report :=
-  decide' q (held (events.foldl step []) q.place) now
+/-- What is kept of everything that came. -/
+def keep (seen : List Signed) : List Kept := (seen.filterMap check).foldl step []
+
+/-- What the question pays at `now`, from the reports that came by then, in the order they came. -/
+def settle (q : Question) (seen : List Signed) (now : Nat) : Answer × Option Report :=
+  decide' q (held (keep seen) q.place) now
 
 /-! ### What one place can hold -/
 
@@ -390,19 +426,82 @@ theorem fold_ok (p : Place) (t : Nat) (more : List Event) (hm : ∀ e ∈ more, 
     obtain ⟨h3, h4⟩ := ih (fun x hx => hm x (List.mem_cons_of_mem _ hx)) (step store e) h1
     exact ⟨h3, later_trans (h2 t (hm e (List.mem_cons_self ..))) h4⟩
 
+theorem keep_append (a b : List Signed) : keep (a ++ b) = (b.filterMap check).foldl step (keep a) := by
+  simp [keep, List.filterMap_append, List.foldl_append]
+
+theorem shape_keep (seen : List Signed) (p : Place) : Shape (held (keep seen) p) :=
+  (fold_ok p 0 _ (by simp) [] trivial).1
+
+theorem check_time {s : Signed} {e : Event} (h : check s = some e) : e.time = s.time := by
+  unfold check at h
+  split at h
+  · simp at h; exact h ▸ rfl
+  · split at h <;> simp at h; exact h ▸ rfl
+
+/-- A recount that counts is of a provisional report that says the same, signed long enough before. -/
+theorem check_means {s : Signed} {e : Event} (h : check s = some e) (hr : e.recounted = true) :
+    ∃ p, s.provisional = some p ∧ e.report = s.report ∧ p.status = .provisional ∧
+      p.signedAt + window s.report ≤ s.report.signedAt ∧
+      s.report = { p with hash := s.report.hash, signedAt := s.report.signedAt, status := .final, replaces := some p.hash } := by
+  unfold check at h
+  split at h
+  · simp at h; subst h; simp at hr
+  · rename_i p hp
+    split at h
+    · rename_i hc
+      simp at h; subst h
+      simp only [agrees, Bool.and_eq_true, decide_eq_true_eq] at hc
+      obtain ⟨⟨⟨⟨h1, h2⟩, h3⟩, h4⟩, ⟨⟨⟨⟨⟨⟨⟨a1, a2⟩, a3⟩, a4⟩, a5⟩, a6⟩, a7⟩, a8⟩⟩ := hc
+      refine ⟨p, hp, rfl, h2, h4, ?_⟩
+      cases hs : s.report
+      simp_all
+    · simp at h
+
+/-- Everything is filed under its own number and period, and under its own rule unless it is a correction. -/
+theorem kept_where (events : List Event) (store : List Kept)
+    (hs : ∀ k ∈ store, k.place.number = k.report.number ∧ k.place.period = k.report.period ∧
+      (k.report.status ≠ .corrected → k.place.rule = k.report.rule)) :
+    ∀ k ∈ events.foldl step store, k.place.number = k.report.number ∧ k.place.period = k.report.period ∧
+      (k.report.status ≠ .corrected → k.place.rule = k.report.rule) := by
+  induction events generalizing store with
+  | nil => simpa using hs
+  | cons e es ih =>
+    refine ih (step store e) fun k hk => ?_
+    unfold step at hk
+    simp only at hk
+    split at hk
+    · exact hs k hk
+    · split at hk
+      · split at hk
+        · obtain ⟨j, hj, rfl⟩ := List.mem_map.mp hk
+          have := hs j hj
+          split <;> exact this
+        · exact hs k hk
+      · split at hk
+        · rcases List.mem_append.mp hk with hk | hk
+          · exact hs k hk
+          · simp at hk
+            subst hk
+            refine ⟨rfl, rfl, fun hc => ?_⟩
+            cases hst : e.report.status <;> simp_all [placeOf]
+        · exact hs k hk
+
 /-! ### The theorems -/
 
-/-- Once a question pays, it pays the same at every later moment, from the same report, whatever reports come later:
-no correction, no late recount and no new number changes a paid yes, no or void. -/
-theorem paid_never_changes (q : Question) (seen more : List Event) (now later : Nat) (hl : now ≤ later)
-    (hm : ∀ e ∈ more, now ≤ e.time) (hp : (settle q seen now).1 ≠ .open) :
+/-- Once a question pays, it pays the same at every later moment, whatever reports come from then on: no correction, no
+late recount and no new number changes a paid yes, no or void, nor the report behind a yes or a no. -/
+theorem paid_never_changes (q : Question) (seen more : List Signed) (now later : Nat) (hl : now ≤ later)
+    (hm : ∀ s ∈ more, now ≤ s.time) (hp : (settle q seen now).1 ≠ .open) :
     settle q (seen ++ more) later = settle q seen now := by
   unfold settle at *
-  rw [List.foldl_append]
-  have hs : Shape (held (seen.foldl step []) q.place) := (fold_ok q.place 0 seen (by simp) [] trivial).1
-  have hL := (fold_ok q.place now more hm _ hs).2
-  generalize held (seen.foldl step []) q.place = a at *
-  generalize held (more.foldl step (seen.foldl step [])) q.place = b at *
+  rw [keep_append]
+  have hm' : ∀ e ∈ more.filterMap check, now ≤ e.time := by
+    intro e he
+    obtain ⟨s, hs, hc⟩ := List.mem_filterMap.mp he
+    exact check_time hc ▸ hm s hs
+  have hL := (fold_ok q.place now _ hm' _ (shape_keep seen q.place)).2
+  generalize held (keep seen) q.place = a at *
+  generalize held ((more.filterMap check).foldl step (keep seen)) q.place = b at *
   unfold Later at hL
   cases ha : first a with
   | none =>
@@ -460,11 +559,11 @@ theorem paid_never_changes (q : Question) (seen more : List Event) (now later : 
       simp [hno hg, hd, hd']
 
 /-- Every question is answered: a day after its deadline it is never open. -/
-theorem always_answered (q : Question) (seen : List Event) (now : Nat) (h : q.deadline + wait ≤ now) :
+theorem always_answered (q : Question) (seen : List Signed) (now : Nat) (h : q.deadline + wait ≤ now) :
     (settle q seen now).1 ≠ .open := by
   unfold settle decide'
   have hd : ¬ now < q.deadline := by omega
-  cases hf : first (held (seen.foldl step []) q.place) with
+  cases hf : first (held (keep seen) q.place) with
   | none => simp [hd]
   | some v =>
     obtain ⟨n, r, nx⟩ := v
@@ -524,16 +623,21 @@ theorem first_mem {l : List Kept} {n : Kept} {r : Nat} {nx : Option Kept} (h : f
     | some a => simp [first, hk] at h; obtain ⟨rfl, rfl, _⟩ := h; exact ⟨by simp, hk⟩
     | none => simp only [first, hk] at h; exact ⟨List.mem_cons_of_mem _ (ih h).1, (ih h).2⟩
 
-/-- A yes or a no comes from one report that was seen with the public recount's signature before the deadline, is final,
-may settle a market, was signed once the period was over and has stood for a day. Yes is above the line; no is not. -/
-theorem paid_means (q : Question) (seen : List Event) (now : Nat) (a : Answer) (r : Report)
+/-- A yes or a no comes from one final report about the question's own number, rule and period. It came before the
+deadline with a provisional report the public recount signed, which says the same and was open to dispute for its whole
+window. It may settle a market, was signed once the period was over and has stood for a day. Yes is above the line; no
+is not. -/
+theorem paid_means (q : Question) (seen : List Signed) (now : Nat) (a : Answer) (r : Report)
     (h : settle q seen now = (a, some r)) :
-    ∃ e ∈ seen, e.report = r ∧ e.recounted = true ∧ e.time < q.deadline ∧ e.time + wait ≤ now ∧
-      r.status = .final ∧ r.settleable = true ∧ r.decimals = q.decimals ∧ q.periodEnd ≤ r.signedAt ∧
+    ∃ s ∈ seen, ∃ p, s.report = r ∧ s.provisional = some p ∧
+      (r.number = q.place.number ∧ r.rule = q.place.rule ∧ r.period = q.place.period) ∧
+      (p.status = .provisional ∧ p.signedAt + window r ≤ r.signedAt ∧
+        r = { p with hash := r.hash, signedAt := r.signedAt, status := .final, replaces := some p.hash }) ∧
+      s.time < q.deadline ∧ s.time + wait ≤ now ∧
+      r.settleable = true ∧ r.decimals = q.decimals ∧ q.periodEnd ≤ r.signedAt ∧
       ((a = .yes ∧ q.above < r.value) ∨ (a = .no ∧ r.value ≤ q.above)) := by
   unfold settle decide' at h
-  have hs : Shape (held (seen.foldl step []) q.place) := (fold_ok q.place 0 seen (by simp) [] trivial).1
-  cases hf : first (held (seen.foldl step []) q.place) with
+  cases hf : first (held (keep seen) q.place) with
   | none => simp only [hf] at h; split at h <;> simp at h
   | some v =>
     obtain ⟨n, t, nx⟩ := v
@@ -544,18 +648,16 @@ theorem paid_means (q : Question) (seen : List Event) (now : Nat) (a : Answer) (
       · simp at h
       · rename_i hw
         obtain ⟨hmem, hrec⟩ := first_mem hf
-        obtain ⟨e, he, h1, h2, h3⟩ := kept_came seen [] [] (by simp) n (List.mem_filter.mp hmem).1 t hrec
-        have hfin : n.report.status = .final := by
-          have : ∀ l : List Kept, Shape l → ∀ k ∈ l, k.recountedAt.isSome → k.report.status = .final := by
-            intro l
-            induction l with
-            | nil => simp
-            | cons b bs ih =>
-              intro hb k hk hks
-              rcases List.mem_cons.mp hk with rfl | hk
-              · exact hb.2.1 hks
-              · exact ih hb.2.2 k hk hks
-          exact this _ hs n hmem (by simp [hrec])
+        obtain ⟨hstore, hplace⟩ := List.mem_filter.mp hmem
+        simp only [decide_eq_true_eq] at hplace
+        obtain ⟨e, he, h1, h2, h3⟩ := kept_came (seen.filterMap check) [] [] (by simp) n hstore t hrec
+        obtain ⟨s, hs, hc⟩ := List.mem_filterMap.mp (by simpa using he)
+        obtain ⟨p, hp, hsr, p1, p2, p3⟩ := check_means hc h2
+        have htime := check_time hc
+        obtain ⟨w1, w2, w3⟩ := kept_where (seen.filterMap check) [] (by simp) n hstore
+        have hrep : s.report = n.report := hsr ▸ h1
+        have hfin : n.report.status = .final := by rw [← hrep, p3]
+        have w3 := w3 (by simp [hfin])
         simp only [good, Bool.and_eq_true, decide_eq_true_eq] at hg
         obtain ⟨⟨⟨⟨g1, _⟩, g3⟩, g4⟩, g5⟩ := hg
         have hr : n.report = r ∧ ((a = .yes ∧ q.above < n.report.value) ∨ (a = .no ∧ n.report.value ≤ q.above)) := by
@@ -563,8 +665,212 @@ theorem paid_means (q : Question) (seen : List Event) (now : Nat) (a : Answer) (
           · rename_i hv; simp at h; exact ⟨h.2, Or.inl ⟨h.1.symm, hv⟩⟩
           · rename_i hv; simp at h; exact ⟨h.2, Or.inr ⟨h.1.symm, by omega⟩⟩
         obtain ⟨rfl, hv⟩ := hr
-        exact ⟨e, by simpa using he, h1, h2, by omega, by omega, hfin, g3, g4, g5, hv⟩
+        rw [hrep] at p2 p3
+        exact ⟨s, hs, p, hrep, hp, ⟨by rw [← w1, hplace], by rw [← w3, hplace], by rw [← w2, hplace]⟩, ⟨p1, p2, p3⟩,
+          by omega, by omega, g3, g4, g5, hv⟩
     · split at h <;> simp at h
+
+/-- A good number does pay. One final report and its recount, about the question's own number, rule and period, that came
+before the deadline and fit the question, pay yes above the line and no at or below it once the day is over. -/
+theorem a_good_number_pays (q : Question) (p r : Report) (t now : Nat)
+    (hq : r.number = q.place.number ∧ r.rule = q.place.rule ∧ r.period = q.place.period)
+    (hp : p.status = .provisional) (hw : p.signedAt + window r ≤ r.signedAt)
+    (hr : r = { p with hash := r.hash, signedAt := r.signedAt, status := .final, replaces := some p.hash })
+    (hs : r.settleable = true) (hd : r.decimals = q.decimals) (he : q.periodEnd ≤ r.signedAt)
+    (ht : t < q.deadline) (hn : t + wait ≤ now) :
+    settle q [⟨r, some p, t⟩] now = (if q.above < r.value then .yes else .no, some r) := by
+  have hst : r.status = .final := by rw [hr]
+  have hre : r.replaces = some p.hash := by rw [hr]
+  have ha : agrees p r = true := by rw [hr]; simp [agrees]
+  have hc : check ⟨r, some p, t⟩ = some ⟨r, true, t⟩ := by simp [check, hst, hp, hre, hw, ha]
+  have hpl : placeOf [] r = q.place := by simp [placeOf, hst, hq]
+  have hk : held (keep [⟨r, some p, t⟩]) q.place = [⟨r, q.place, t, some t⟩] := by
+    simp [keep, hc, step, hst, hpl, held, follows]
+  have hw' : ¬ now < t + wait := by omega
+  simp only [settle, decide', hk, first, List.head?_nil, good, hs, hd, he, ht, hw', decide_true, Bool.and_self, ite_true, ite_false]
+  split <;> rfl
+
+/-- When a final report is the last one filed in its place, everything before it is provisional. -/
+theorem before_final {l : List Kept} (h : Shape l) {n : Kept} (hl : l.getLast? = some n) (hf : n.report.status = .final) :
+    ∃ pre, l = pre ++ [n] ∧ ∀ k ∈ pre, k.report.status = .provisional := by
+  induction l with
+  | nil => simp at hl
+  | cons k rest ih =>
+    cases rest with
+    | nil => simp at hl; exact ⟨[], by simp [hl], by simp⟩
+    | cons r rs =>
+      obtain ⟨h1, _, h3⟩ := h
+      rw [List.getLast?_cons_cons] at hl
+      obtain ⟨pre, he, hp⟩ := ih h3 hl
+      refine ⟨k :: pre, by simp [he], fun j hj => ?_⟩
+      rcases List.mem_cons.mp hj with rfl | hj
+      · rcases h1 with h1 | h1
+        · exact h1
+        · have := h1 n (List.mem_of_getLast? hl)
+          simp [hf] at this
+      · exact hp j hj
+
+/-- A number, and right behind it a correction that came at `t`, before the number had stood for a day. -/
+def Corrected (t : Nat) (l : List Kept) : Prop :=
+  ∃ pre n c rest, l = pre ++ n :: c :: rest ∧ (∀ k ∈ pre, k.report.status = .provisional) ∧ c.report.status = .corrected ∧
+    c.time = t ∧ ∀ r, n.recountedAt = some r → t < r + wait
+
+theorem corrected_step {store : List Kept} {e : Event} {p : Place} {t : Nat} (h : Corrected t (held store p)) (ht : t ≤ e.time) :
+    Corrected t (held (step store e) p) := by
+  obtain ⟨pre, n, c, rest, hl, h1, h2, h3, h4⟩ := h
+  unfold step
+  simp only
+  split
+  · exact ⟨pre, n, c, rest, hl, h1, h2, h3, h4⟩
+  · split
+    · split
+      · rw [held_map _ _ _ (by intro k; split <;> rfl), hl]
+        refine ⟨_, _, _, _, by rw [List.map_append, List.map_cons, List.map_cons], ?_, ?_, ?_, ?_⟩
+        · intro k hk
+          obtain ⟨i, hi, rfl⟩ := List.mem_map.mp hk
+          have := h1 i hi
+          split <;> exact this
+        · split <;> exact h2
+        · split <;> exact h3
+        · intro r hr
+          split at hr
+          · simp at hr; have : 0 < wait := by decide
+            omega
+          · exact h4 r hr
+      · exact ⟨pre, n, c, rest, hl, h1, h2, h3, h4⟩
+    · split
+      · rw [held_append]
+        by_cases hp : placeOf store e.report = p
+        · simp only [hp, ite_true]
+          exact ⟨pre, n, c, rest ++ [_], by rw [hl]; simp only [List.append_assoc, List.cons_append]; rfl, h1, h2, h3, h4⟩
+        · simp only [hp, ite_false]
+          exact ⟨pre, n, c, rest, hl, h1, h2, h3, h4⟩
+      · exact ⟨pre, n, c, rest, hl, h1, h2, h3, h4⟩
+
+theorem corrected_fold {t : Nat} {p : Place} (more : List Event) (hm : ∀ e ∈ more, t ≤ e.time) (store : List Kept)
+    (h : Corrected t (held store p)) : Corrected t (held (more.foldl step store) p) := by
+  induction more generalizing store with
+  | nil => exact h
+  | cons e es ih =>
+    exact ih (fun x hx => hm x (List.mem_cons_of_mem _ hx)) _ (corrected_step h (hm e (List.mem_cons_self ..)))
+
+theorem first_skip {pre l : List Kept} (h : ∀ k ∈ pre, k.recountedAt = none) : first (pre ++ l) = first l := by
+  induction pre with
+  | nil => rfl
+  | cons k ks ih =>
+    simp only [List.cons_append, first, h k (List.mem_cons_self ..)]
+    exact ih fun j hj => h j (List.mem_cons_of_mem _ hj)
+
+/-- What follows a correction is a correction, and none of them has a recount. -/
+theorem no_first {l : List Kept} (hs : Shape l) (h : ∀ k ∈ l, k.report.status = .corrected) : first l = none := by
+  induction l with
+  | nil => rfl
+  | cons k rest ih =>
+    have hk : k.recountedAt = none := by
+      cases hr : k.recountedAt with
+      | none => rfl
+      | some r => have := hs.2.1 (by simp [hr]); simp [h k (List.mem_cons_self ..)] at this
+    simp only [first, hk]
+    exact ih hs.2.2 fun j hj => h j (List.mem_cons_of_mem _ hj)
+
+theorem corrected_pays_nothing {q : Question} {l : List Kept} {t : Nat} (hs : Shape l) (h : Corrected t l) (now : Nat) :
+    (decide' q l now).2 = none := by
+  obtain ⟨pre, n, c, rest, rfl, h1, h2, h3, h4⟩ := h
+  have tail : ∀ (a b : List Kept), Shape (a ++ b) → Shape b := by
+    intro a
+    induction a with
+    | nil => exact fun _ h => h
+    | cons _ _ ih => exact fun b h => ih b h.2.2
+  have bare : ∀ k ∈ pre, k.recountedAt = none := by
+    have : ∀ (a b : List Kept), Shape (a ++ b) → ∀ k ∈ a, k.recountedAt.isSome → k.report.status = .final := by
+      intro a
+      induction a with
+      | nil => simp
+      | cons x xs ih =>
+        intro b h k hk hr
+        rcases List.mem_cons.mp hk with rfl | hk
+        · exact h.2.1 hr
+        · exact ih b h.2.2 k hk hr
+    intro k hk
+    cases hr : k.recountedAt with
+    | none => rfl
+    | some r => have := this pre _ hs k hk (by simp [hr]); simp [h1 k hk] at this
+  have hs' := tail pre _ hs
+  have hrest : ∀ k ∈ c :: rest, k.report.status = .corrected := by
+    intro k hk
+    rcases List.mem_cons.mp hk with rfl | hk
+    · exact h2
+    · rcases hs'.2.2.1 with h | h
+      · simp [h2] at h
+      · exact h k hk
+  unfold decide'
+  rw [first_skip bare]
+  cases hr : n.recountedAt with
+  | none =>
+    simp only [first, hr]
+    have := no_first hs'.2.2 hrest
+    simp only [first] at this
+    rw [this]
+    simp only
+    split <;> rfl
+  | some r =>
+    have hg : good q n r (some c) = false := by
+      have := h4 r hr
+      have : ¬ r + wait ≤ c.time := by omega
+      simp [good, this]
+    simp only [first, hr, List.head?_cons, hg, Bool.false_eq_true, ite_false]
+    split <;> rfl
+
+/-- A correction in time stops the number. When the final report `n` is the last one filed for the question, and a
+correction of it comes before its recount, or less than a day after it, the question never pays a yes or a no, whatever
+comes after. `hh` says no other report kept has the same hash. -/
+theorem corrected_in_time_never_pays (q : Question) (seen more : List Signed) (c : Signed) (n : Kept)
+    (hn : (held (keep seen) q.place).getLast? = some n) (hf : n.report.status = .final)
+    (hh : ∀ k ∈ keep seen, k.report.hash = n.report.hash → k = n)
+    (hp : c.provisional = none) (hc : c.report.status = .corrected) (hr : c.report.replaces = some n.report.hash)
+    (hw : c.report.number = q.place.number ∧ c.report.period = q.place.period)
+    (hin : ∀ t, n.recountedAt = some t → c.time < t + wait) (hm : ∀ s ∈ more, c.time ≤ s.time) (now : Nat) :
+    (settle q (seen ++ c :: more) now).2 = none := by
+  have hs := shape_keep seen q.place
+  obtain ⟨hstore, hplace⟩ := List.mem_filter.mp (List.mem_of_getLast? hn)
+  simp only [decide_eq_true_eq] at hplace
+  obtain ⟨pre, hl, hpre⟩ := before_final hs hn hf
+  have hpl : placeOf (keep seen) c.report = q.place := by
+    have : ((keep seen).reverse.find? fun k => decide (k.report.hash = n.report.hash)) = some n := by
+      cases hf : (keep seen).reverse.find? fun k => decide (k.report.hash = n.report.hash) with
+      | none =>
+        have := List.find?_eq_none.mp hf n (by simpa using hstore)
+        simp at this
+      | some k =>
+        have h1 := List.mem_of_find?_eq_some hf
+        have h2 := List.find?_some hf
+        simp only [decide_eq_true_eq] at h2
+        rw [hh k (by simpa using h1) h2]
+    simp only [placeOf, hc, hr, this, Option.map_some, Option.getD_some, hw.1, hw.2, hplace]
+  have hnew : (held (keep seen) q.place).any (fun k => decide (k.report = c.report)) = false := by
+    simp only [List.any_eq_false, decide_eq_true_eq]
+    intro k hk he
+    rw [hl] at hk
+    rcases List.mem_append.mp hk with hk | hk
+    · have := hpre k hk; simp [he, hc] at this
+    · simp at hk; subst hk; simp [he, hc] at hf
+  have hstep : step (keep seen) ⟨c.report, false, c.time⟩ = keep seen ++ [⟨c.report, q.place, c.time, none⟩] := by
+    simp [step, hpl, hnew, hn, follows, hc, hr]
+  have hkeep : keep (seen ++ c :: more) =
+      (more.filterMap check).foldl step (keep seen ++ [⟨c.report, q.place, c.time, none⟩]) := by
+    rw [keep_append]
+    have : check c = some ⟨c.report, false, c.time⟩ := by simp [check, hp]
+    simp [this, hstep]
+  have hcor : Corrected c.time (held (keep seen ++ [⟨c.report, q.place, c.time, none⟩]) q.place) := by
+    refine ⟨pre, n, ⟨c.report, q.place, c.time, none⟩, [], ?_, hpre, hc, rfl, hin⟩
+    rw [held_append, hl]; simp
+  have hm' : ∀ e ∈ more.filterMap check, c.time ≤ e.time := by
+    intro e he
+    obtain ⟨s, hs, hc⟩ := List.mem_filterMap.mp he
+    exact check_time hc ▸ hm s hs
+  have := corrected_fold _ hm' _ hcor
+  rw [← hkeep] at this
+  exact corrected_pays_nothing (shape_keep _ _) this now
 
 /-! ### Worked cases
 
@@ -572,30 +878,49 @@ The theorems above also hold for a program that keeps no report at all. These sa
 
 namespace Cases
 
-/-- Is the number above 4? The period ends at 50, and the deadline is a day after the first report. -/
-local notation "aboveFour" => Question.mk (Place.mk 1 7 0) 50 4 0 86500
-local notation "aProvisional" => Report.mk 1 1 7 0 5 0 100 Status.provisional true none
-local notation "aFinal" => Report.mk 2 1 7 0 5 0 200 Status.final true (some 1)
+/-- Is the number above 4? The period ends at 50 and the deadline is 90000. -/
+local notation "aboveFour" => Question.mk (Place.mk 1 7 0) 50 4 0 90000
+local notation "aProvisional" => Report.mk 1 1 7 0 5 0 100 Status.provisional true false 0 none
+/-- Signed a day after the provisional report, to the second. -/
+local notation "aFinal" => Report.mk 2 1 7 0 5 0 86500 Status.final true false 0 (some 1)
 /-- It corrects the final report, under a new rule. -/
-local notation "aCorrection" => Report.mk 3 1 8 0 3 0 300 Status.corrected true (some 2)
+local notation "aCorrection" => Report.mk 3 1 8 0 3 0 90100 Status.corrected true false 0 (some 2)
 /-- Another number's report, under another rule. -/
-local notation "another" => Report.mk 4 2 9 0 5 0 250 Status.provisional true none
+local notation "another" => Report.mk 4 2 9 0 5 0 87000 Status.provisional true false 0 none
+local notation "itsRecount" => Signed.mk aFinal (some aProvisional) 86500
 
-theorem yes_once_the_day_is_over : settle aboveFour [⟨aProvisional, false, 100⟩, ⟨aFinal, true, 200⟩] (200 + 86400) = (.yes, some aFinal) := by decide
-theorem open_until_then : settle aboveFour [⟨aProvisional, false, 100⟩, ⟨aFinal, true, 200⟩] (200 + 86399) = (.open, none) := by decide
-theorem a_final_report_can_come_first : settle aboveFour [⟨aFinal, true, 200⟩] 86600 = (.yes, some aFinal) := by decide
-theorem its_recount_can_come_later : settle aboveFour [⟨aProvisional, false, 100⟩, ⟨aFinal, false, 200⟩, ⟨aFinal, true, 210⟩] 86610 = (.yes, some aFinal) := by decide
-theorem no_recount_is_void : settle aboveFour [⟨aProvisional, false, 100⟩, ⟨aFinal, false, 200⟩] 86500 = (.void, none) := by decide
+theorem yes_once_the_day_is_over : settle aboveFour [⟨aProvisional, none, 100⟩, itsRecount] (86500 + 86400) = (.yes, some aFinal) := by decide
+theorem no_at_the_line : settle { aboveFour with above := 5 } [itsRecount] 172900 = (.no, some aFinal) := by decide
+theorem open_until_then : settle aboveFour [⟨aProvisional, none, 100⟩, itsRecount] (86500 + 86399) = (.open, none) := by decide
+theorem a_final_report_can_come_first : settle aboveFour [itsRecount] 172900 = (.yes, some aFinal) := by decide
+theorem its_recount_can_come_later :
+    settle aboveFour [⟨aProvisional, none, 100⟩, ⟨aFinal, none, 86500⟩, ⟨aFinal, some aProvisional, 86510⟩] 172910 = (.yes, some aFinal) := by decide
+theorem no_recount_is_void : settle aboveFour [⟨aProvisional, none, 100⟩, ⟨aFinal, none, 86500⟩] 90000 = (.void, none) := by decide
+theorem sent_again_does_not_restart_the_day : settle aboveFour [itsRecount, ⟨aFinal, some aProvisional, 170000⟩] 172900 = (.yes, some aFinal) := by decide
 theorem a_correction_in_time_is_void :
-    settle aboveFour [⟨aFinal, true, 200⟩, ⟨another, false, 250⟩, ⟨aCorrection, false, 300⟩] 86600 = (.void, none) := by decide
+    settle aboveFour [itsRecount, ⟨another, none, 87000⟩, ⟨aCorrection, none, 90100⟩] 172900 = (.void, none) := by decide
+theorem a_correction_before_the_recount_is_void :
+    settle aboveFour [⟨aFinal, none, 86500⟩, ⟨aCorrection, none, 87000⟩, ⟨aFinal, some aProvisional, 88000⟩] 175000 = (.void, none) := by decide
+theorem a_correction_a_day_later_changes_nothing : settle aboveFour [itsRecount, ⟨aCorrection, none, 172900⟩] 172900 = (.yes, some aFinal) := by decide
 theorem a_correction_of_another_report_changes_nothing :
-    settle aboveFour [⟨aFinal, true, 200⟩, ⟨{ aCorrection with replaces := some 1 }, false, 300⟩] 86600 = (.yes, some aFinal) := by decide
+    settle aboveFour [itsRecount, ⟨{ aCorrection with replaces := some 1 }, none, 90100⟩] 172900 = (.yes, some aFinal) := by decide
 theorem a_correction_of_nothing_is_not_kept :
-    settle aboveFour [⟨{ aCorrection with rule := 7 }, false, 90⟩, ⟨aFinal, true, 200⟩] 86600 = (.yes, some aFinal) := by decide
+    settle aboveFour [⟨{ aCorrection with rule := 7 }, none, 90⟩, itsRecount] 172900 = (.yes, some aFinal) := by decide
 theorem a_corrected_provisional_number_is_void :
-    settle aboveFour [⟨aProvisional, false, 100⟩, ⟨{ aCorrection with replaces := some 1 }, false, 150⟩, ⟨aFinal, true, 200⟩] 86600 = (.void, none) := by decide
-theorem a_final_report_is_signed_after_the_provisional_one :
-    settle aboveFour [⟨aProvisional, false, 100⟩, ⟨{ aFinal with signedAt := 100 }, true, 200⟩] 86600 = (.void, none) := by decide
+    settle aboveFour [⟨aProvisional, none, 100⟩, ⟨{ aCorrection with replaces := some 1 }, none, 150⟩, itsRecount] 172900 = (.void, none) := by decide
+/-- The final report is signed at 86500, so a provisional one signed at that second is not older. -/
+theorem a_final_report_is_newer_than_the_provisional_one :
+    settle aboveFour [⟨{ aProvisional with hash := 5, signedAt := 86500 }, none, 86500⟩, itsRecount] 172900 = (.void, none) := by decide
+theorem a_second_early_is_void :
+    settle aboveFour [⟨{ aFinal with signedAt := 86499 }, some aProvisional, 86500⟩] 172900 = (.void, none) := by decide
+theorem an_hourly_number_waits_two_hours :
+    settle aboveFour [⟨{ aFinal with hourly := true, signedAt := 7300 }, some { aProvisional with hourly := true }, 7300⟩] 93700 =
+      (.yes, some { aFinal with hourly := true, signedAt := 7300 }) := by decide
+theorem a_recount_of_another_value_is_void :
+    settle aboveFour [⟨aFinal, some { aProvisional with value := 6 }, 86500⟩] 172900 = (.void, none) := by decide
+theorem another_number_or_period_is_void :
+    settle aboveFour [⟨{ aFinal with number := 2 }, some { aProvisional with number := 2 }, 86500⟩,
+      ⟨{ aFinal with period := 9 }, some { aProvisional with period := 9 }, 86500⟩] 172900 = (.void, none) := by decide
 
 end Cases
 

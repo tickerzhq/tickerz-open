@@ -41,10 +41,16 @@ test("a byte changed outside the sources is refused, or read exactly as the JSON
     if (bytes[at] === c) continue;
     let f: any;
     try { f = await h.call("read", [hex(bytes), BigInt(tail)]); } catch { refused++; continue; }
-    // A change inside a string can leave text JSON.parse refuses (a lone backslash, half a character). The unit,
-    // the publisher and the period's label are free text, and none is a number: the rest must still read as it was.
+    // A change inside a string can leave text JSON.parse refuses (a lone backslash, half a character). That can only be
+    // text no number is read from: the agreement, the period's label, the publisher, the unit, and the thousandths of
+    // the time it was signed. The rest must still read as it was.
     let x: any;
-    try { x = JSON.parse(bytes.toString("utf8")); } catch { x = was; const s = bytes.toString("latin1"), u = s.lastIndexOf('"unit":"'), e = s.lastIndexOf('","value":"'), b = s.indexOf('"publisher":"'); assert.ok((at > u && at < e) || (at > b && at < b + 60) || (at > s.indexOf('"period":"') && at < s.indexOf('","period_start"')), `byte ${at}`); }
+    try { x = JSON.parse(bytes.toString("utf8")); } catch {
+      x = was;
+      const s = bytes.toString("latin1"), signed = s.indexOf('"published_at":"') + 16;
+      const free = [[s.indexOf('"agreement":"') + 13, s.indexOf('","cadence"')], [s.indexOf('"period":"') + 10, s.indexOf('","period_start"')], [signed + 20, signed + 23], [s.indexOf('"publisher":"') + 13, s.indexOf('","rule"')], [s.lastIndexOf('"unit":"') + 8, s.lastIndexOf('","value":"')]] as const;
+      assert.ok(free.some(([a, b]) => at >= a && at < b), `byte ${at}: ${s.slice(Math.max(0, at - 30), at + 10)}`);
+    }
     assert.deepEqual([f.value, f.periodStart, f.decimals, f.ruleHash, f.ticker], [BigInt(x.value), x.period_start, x.decimals, `0x${x.rule.hash}`, tickerBytes(x.ticker)], bytes.toString());
     read++;
   }

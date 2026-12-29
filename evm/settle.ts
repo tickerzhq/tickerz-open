@@ -23,7 +23,7 @@ export type Question = {
   /** Yes when the number is above this, no when it is equal or below. Written with at most `decimals` places. */
   above: string;
   decimals: number;
-  /** The final number and its recount must be out before this moment. From then on the question is void, unless a number that came in time still waits out its day. */
+  /** The final number and its recount must be out before this moment. A number that came in time still waits out its day, even past this moment, and then decides. Without one, the question is void from here on. */
   deadline: string;
 };
 
@@ -39,7 +39,7 @@ export type Settled = {
   why: Why;
   /** The first final report with a recount: the one that decided a yes or a no, or the one the reason is about. */
   report: string | null;
-  /** From when the answer can no longer change, in UTC seconds. Null while the question is open and no number waits out its day. */
+  /** From when the answer can no longer change, in UTC seconds. While a number waits out its day, the moment it decides if no correction comes. Null while no number waits. */
   fixed_at: number | null;
   /** Reports that were not used, and why. */
   refused: { report: string | null; why: string }[];
@@ -85,14 +85,21 @@ function fields(e: Envelope): Fields {
   };
 }
 
-/** Checks a report and its recount, as TickerzNumbers.check does. */
-export function check({ report: e, provisional: p }: Seen, keys: Keys): { f: Fields; recounted: boolean } {
+/** What a report says, and the provisional report the recount signed, once the signatures on both are good. */
+export function read({ report: e, provisional: p }: Seen, keys: Keys): { f: Fields; g: Fields | null } {
   const f = fields(e);
   if (f.publisher !== keys.publisher || !signs(keys.publisher, "tickerz-report-v1:", e.hash, e.signature)) refuse("not_signed_by_tickerz");
-  if (!p) return { f, recounted: false };
+  if (!p) return { f, g: null };
   const g = fields(p);
   if (![e, p].some((x) => Array.isArray(x.cosignatures) && x.cosignatures.some((c) => signs(keys.recount, "tickerz-cosign-v1:", p.hash, c)))) refuse("not_signed_by_the_recount");
-  if (f.status !== "final" || g.status !== "provisional" || f.replaces !== p.hash) refuse("recount_is_of_another_number");
+  return { f, g };
+}
+
+/** Checks a report and its recount, as TickerzNumbers.check does. */
+function check(s: Seen, keys: Keys): { f: Fields; recounted: boolean } {
+  const { f, g } = read(s, keys);
+  if (!g) return { f, recounted: false };
+  if (f.status !== "final" || g.status !== "provisional" || f.replaces !== s.provisional!.hash) refuse("recount_is_of_another_number");
   // A dispute can be raised for 24 hours after the provisional report, or 2 for an hourly number.
   if (f.publishedAt < g.publishedAt + (f.cadence === "hour" ? 2 : 24) * HOUR) refuse("dispute_window_open");
   const same = (x: Fields) => JSON.stringify([x.ticker, x.rule, x.version, String(x.value), x.decimals, x.periodStart, x.cadence, x.settleable, x.unit, x.publisher]);
@@ -168,11 +175,11 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
   if (n) {
     const fixed = n.recountedAt! + WAIT;
     if (n.recountedAt! >= q.deadline) bad = "came_late";
-    // Only corrections come after a final number. One that came once the day was over changes nothing.
-    else if (next && next.at < fixed) bad = "corrected_in_time";
     else if (!n.f.settleable) bad = "not_settleable";
     else if (n.f.decimals !== q.decimals) bad = "other_decimals";
     else if (n.f.publishedAt < q.periodEnd) bad = "signed_before_the_period_ended";
+    // Only corrections come after a final number. One that came once the day was over changes nothing.
+    else if (next && next.at < fixed) bad = "corrected_in_time";
     else {
       // A number that came in time is waited for, even past the deadline.
       if (now < fixed) return { answer: "open", why: "waiting_for_corrections", report: n.hash, fixed_at: fixed, refused };
@@ -181,12 +188,13 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
     }
   }
   if (now < q.deadline) return { answer: "open", why: n ? bad : "waiting_for_the_number", report: n?.hash ?? null, fixed_at: null, refused };
-  return { answer: "void", why: bad, report: n?.hash ?? null, fixed_at: q.deadline, refused };
+  // A number corrected after the deadline, but within its day, could still have paid until the correction came.
+  return { answer: "void", why: bad, report: n?.hash ?? null, fixed_at: bad === "corrected_in_time" ? Math.max(q.deadline, next!.at) : q.deadline, refused };
 }
 
 /**
  * Reports with no time of their own, in the order they were signed, each at the second it says it was signed. That time is
- * Tickerz's own word: the day's Bitcoin proof on tickerz.com shows a report existed by then, and nothing here reads it.
+ * Tickerz's own word, and nothing here checks it.
  */
 export const seenWhenSigned = (reports: readonly Pick<Seen, "report" | "provisional">[]): Seen[] =>
   reports.map((s) => ({ ...s, ms: Date.parse(String(s?.report?.report?.published_at)) })).sort((a, b) => (a.ms || 0) - (b.ms || 0)).map(({ ms, ...s }) => ({ ...s, at: Math.floor(ms / 1000) }));
