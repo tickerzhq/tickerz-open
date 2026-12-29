@@ -19,7 +19,7 @@ There is no owner, admin or fee. Tickerz cannot stop a number from being carried
 | `recount` | Marks a final number as recounted. It takes the provisional report, which is the one the recount signs. The final one must be signed at least 24 hours later, or 2 for an hourly number |
 | `resolve` | Settles a yes or no market on [MetaDAO's conditional vault](https://github.com/metaDAOproject/programs) |
 
-`npm run carry -- JOBS YOUR_ADDRESS` prints the instructions that carry the newest $JOBS number, for your own wallet to send once the program is deployed (run `npm ci` in `solana/` first). `carry.ts` makes them from any signed report. Neither holds a key or sends anything. A number takes about 30,000 compute units.
+`npm run carry -- JOBS YOUR_ADDRESS` prints the instructions that carry the newest $JOBS number, for your own wallet to send once the program is deployed (run `npm ci` in `solana/` first). `carry.ts` makes them from any signed report. Neither holds a key or sends anything. A correction is taken only after the report it corrects: put that report's hash, printed as `carry_first`, after your address to carry it. A number takes about 30,000 compute units.
 
 Most reports fit an ordinary transaction, which holds 1,232 bytes. $LAYOFFS does not: since Dec 24, 2026 it signs the 53 jurisdiction counts it adds up. Send it in a [version 1 transaction](https://solana.com/upgrades/larger-transaction-sizes) (4,096 bytes) with the limits in `carry.ts`.
 

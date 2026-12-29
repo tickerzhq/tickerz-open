@@ -99,6 +99,8 @@ const STATUS = ["provisional", "final", "corrected"];
 const CADENCE = ["hour", "day", "week", "month"];
 /** The report's fields as the program takes them. It writes the signed text again from these. */
 export function fields(r: Report): Uint8Array {
+  // The program writes "index" itself. Tickerz has signed no other kind, and one that is not an index must not be filed as one.
+  if (r.kind !== "index") throw new Error(`not_an_index: ${r.kind}`);
   return join(
     sized(utf8(r.ticker)), hash32(r.rule.hash), int(r.rule.version, 4), int(r.period_start, 8), sized(utf8(r.period)), int(BigInt(r.value), 8, true), int(r.decimals, 1),
     sized(utf8(r.unit)), int(STATUS.indexOf(r.status), 1), hash32(r.corrects ?? r.finalizes ?? "0".repeat(64)), int(CADENCE.indexOf(r.cadence), 1), int(r.settleable ? 1 : 0, 1),
@@ -131,6 +133,22 @@ export function carry(e: Envelope, payer: string, first = 0, under?: string): Ix
     accounts: [at(payer, true, true), at(periodAddress(key), true), at(newestAddress(key), true), at(INSTRUCTIONS), at(SYSTEM)],
     data: join(named("carry"), fields(e.report), int(first, 1), under ? join(int(1, 1), hash32(under)) : int(0, 1)),
   }];
+}
+
+/**
+ * The rule a report's number is filed under: its own, or for a correction the rule of the first number it corrects.
+ * @param read gives the report with this hash
+ */
+export async function filedUnder(e: Envelope, read: (hash: string) => Promise<Envelope>): Promise<string> {
+  let at = e;
+  for (let i = 0; at.report.corrects; i++) {
+    if (i === 50) throw new Error("too_many_corrections");
+    const hash = at.report.corrects;
+    at = await read(hash);
+    check(at);
+    if (at.hash !== hash || at.report.ticker !== e.report.ticker || at.report.period_start !== e.report.period_start) throw new Error(`not_the_one_it_corrects: ${hash}`);
+  }
+  return at.report.rule.hash;
 }
 
 /** Show the recount's signature for a final number already kept. @param provisional the report the recount signed */

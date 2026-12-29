@@ -1,7 +1,7 @@
 /** What no real report shows yet: corrections, odd values and times, on the program with a test's own keys in place of the pinned ones. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, checkQuestion, marketAddress, questionFields, newestAddress, periodAddress, resolve, type Envelope, type Question, type Report } from "../carry.ts";
+import { RESOLVER, checkQuestion, fields, filedUnder, marketAddress, questionFields, newestAddress, periodAddress, resolve, type Envelope, type Question, type Report } from "../carry.ts";
 import { about, load, newest, openAnyway, period, start, type Chain } from "./chain.ts";
 import { bring, crossed, envelope, show, swapped } from "./keys.ts";
 
@@ -217,6 +217,22 @@ test("a correction signed under a new rule is filed with the number it corrects"
   await no(c, [resolve(question)], /NotReady/);
   c.setTime(question.deadline);
   assert.deepEqual(await settle(c), [1, 1]);
+});
+
+test("the client finds the rule a correction is filed under, however many corrections came before", async () => {
+  const c = await begin(), rule = { hash: "cd".repeat(32), version: 2 };
+  const fix = envelope({ status: "corrected", corrects: final.hash, value: "90", published_at: "2026-12-04T10:00:00.000Z", rule });
+  const again = envelope({ status: "corrected", corrects: fix.hash, value: "80", published_at: "2026-12-04T11:00:00.000Z", rule: { hash: "ef".repeat(32), version: 3 } });
+  const all = [first, final, fix, again], read = async (hash: string) => all.find((e) => e.hash === hash)!;
+  for (const e of all) {
+    const filed = await filedUnder(e, read);
+    assert.equal(filed, first.report.rule.hash);
+    await ok(c, bring(e, c.payer.address, filed === e.report.rule.hash ? undefined : filed));
+  }
+  assert.equal(period(c.data(periodAddress(keyOf(first.report)))!).length, 4);
+  await assert.rejects(filedUnder(fix, async () => first), /not_the_one_it_corrects/);
+  await assert.rejects(filedUnder(fix, async () => ({ ...final, report: { ...final.report, value: "1" } })), /hash_mismatch/);
+  assert.throws(() => fields(envelope({ kind: "launch" }).report), /not_an_index: launch/);
 });
 
 test("once the day is over the answer is fixed, whoever comes first", async () => {
