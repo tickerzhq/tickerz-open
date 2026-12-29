@@ -10,7 +10,7 @@ import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { base58Decode, canonicalJson, signatureValid } from "../cookbook/check-a-signed-report/check-report";
+import { base58Decode, canonicalJson, recountIsOf, signatureValid } from "../cookbook/check-a-signed-report/check-report";
 import { atomic, check as checkReceipts, offerOf, BASE, USDC_ON_BASE } from "../cookbook/agent-buys-receipts/buy";
 import { settleRows } from "../cookbook/which-tickers-can-list/which-can-list";
 import { canonicalJson as oracleCanonicalJson } from "../oracle/src/lib/oracle/canonicalCore";
@@ -158,6 +158,11 @@ check("check-report: the saved report's publisher signature and co-signature ver
   const cos = env.cosignatures.filter((c: { by: string }) => signer.cosigners.addresses.includes(c.by));
   assert.equal(cos.length, 1);
   assert.ok(signatureValid("tickerz-cosign-v1:", target, cos[0]));
+  // When the provisional $LAYOFFS report came out. With it the final one is shown to be the number the recount signed.
+  const at = "2026-12-01T15:10:12.579Z";
+  assert.ok(recountIsOf({ ...env, provisional_at: at }));
+  assert.ok(!recountIsOf(env) && !recountIsOf({ ...env, provisional_at: env.report.published_at }));
+  assert.ok(!recountIsOf({ report: { ...env.report, value: "1" }, provisional_at: at }), "another number");
 });
 
 check("check-report: a changed hash, a wrong prefix or a wrong key fails, and nothing throws", () => {

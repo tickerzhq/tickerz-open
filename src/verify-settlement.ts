@@ -21,14 +21,15 @@ function record(v: unknown): Record<string, unknown> {
   return v as Record<string, unknown>;
 }
 
-function envelope(v: unknown, trust: SettlementTrust, final: boolean) {
-  const env = record(v) as ReportEnvelope;
+function envelope(v: unknown, trust: SettlementTrust, provisional?: ReportEnvelope) {
+  // The time comes from the provisional report in the same evidence, never from the envelope's own unsigned field.
+  const env = { ...record(v), ...(provisional ? { provisional_at: provisional.report.published_at } : {}) } as ReportEnvelope;
   if (!env.report || !env.signature || !Array.isArray(env.cosignatures)) throw new Error("bad_envelope");
   checkReport(env.report);
   const verified = verifyEnvelope(env, trust);
   if (!verified.ok) throw new Error(verified.reason);
   // The recount signs the provisional hash. The final envelope carries that signature.
-  if (final && !verified.cosigned.some(key => key !== trust.publisher)) throw new Error("no_independent_recount");
+  if (provisional && !verified.cosigned.some(key => key !== trust.publisher)) throw new Error("no_independent_recount");
   return env;
 }
 
@@ -71,8 +72,8 @@ export function verifySettlement(payload: unknown, expected: SettlementRequest, 
   if (request.rule !== rule || request.period !== period || request.above !== above) throw new Error("question_mismatch");
 
   const evidence = record(decision.evidence);
-  const first = envelope(evidence.provisional, trust, false);
-  const final = envelope(evidence.final, trust, true);
+  const first = envelope(evidence.provisional, trust);
+  const final = envelope(evidence.final, trust, first);
   const r = final.report;
   if (first.report.status !== "provisional" || r.status !== "final" || r.finalizes !== first.hash ||
       reportHash({ ...first.report, status: "final", finalizes: first.hash, published_at: r.published_at }) !== final.hash) {

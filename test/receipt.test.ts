@@ -29,6 +29,8 @@ const forecast = read("test/fixtures/receipt-forecast-mints-2026-12-28.json") as
 const sealed = read("test/fixtures/receipt-forecast-test-seal.json") as Frozen<ForecastReceipt>;
 const factory = read("test/fixtures/receipt-factory-test-key.json") as Frozen<FactoryReceipt>;
 const genuine = file.receipt;
+// Saved before envelopes carried it: when the provisional report came out, found from the hash the final one names.
+genuine.proof.envelope.provisional_at = "2026-12-27T15:10:12.400Z";
 
 let passed = 0;
 async function check(name: string, fn: () => void | Promise<void>) {
@@ -105,7 +107,7 @@ async function main() {
 
   await check("every value changed one at a time is refused, but for the ones the shared file names", () => {
     const all = [...leaves(genuine)];
-    assert.equal(all.length, 70);
+    assert.equal(all.length, 71);
     const missed = all.filter((l) => verifyReceipt(change(l)).ok).map((l) => l.path.join("."));
     assert.deepEqual(missed, file.not_refused);
     assert.deepEqual(missed, ["anchors.seal.ots_proof_base64"], "the README names this one");
@@ -377,6 +379,10 @@ async function main() {
 
   await check("the recount key's co-signature counts, and a rule hash you give is compared", () => {
     assert.equal(status(verifyReceipt(genuine, { cosigners: [COSIGNER] }), "cosignatures"), "pass");
+    for (const [at, want] of [["2026-12-27T15:10:12.401Z", "fail"], [undefined, "skip"]] as const) {
+      const v = verifyReceipt(changed(genuine, [{ path: ["proof", "envelope", "provisional_at"], value: at }]), { cosigners: [COSIGNER] });
+      assert.deepEqual([status(v, "cosignatures"), v.ok], [want, want === "skip"], "a co-signature that is not shown to be of this number");
+    }
     assert.equal(status(verifyReceipt(genuine, { ruleHash: genuine.rule.hash }), "rule_hash"), "pass");
     assert.equal(verifyReceipt(genuine, { ruleHash: "0".repeat(64) }).ok, false);
   });

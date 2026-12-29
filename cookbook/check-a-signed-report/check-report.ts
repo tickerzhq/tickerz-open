@@ -14,8 +14,8 @@ const SITE = "https://tickerz.com";
 const UA = { "user-agent": "tickerz-open-cookbook/check-report" };
 
 type Signed = { by: string; signature: string };
-type Report = { ticker: string; period: string; value: string; decimals: number; unit: string; status: string; finalizes: string | null; publisher: string };
-type Envelope = { report: Report; hash: string; signature: Signed; cosignatures: Signed[] };
+type Report = { ticker: string; period: string; value: string; decimals: number; unit: string; status: string; finalizes: string | null; published_at: string; publisher: string };
+type Envelope = { report: Report; hash: string; signature: Signed; cosignatures: Signed[]; provisional_at?: string };
 type SignerFile = { publisher: { address: string }; cosigners: { addresses: string[] } };
 
 /** Keys sorted at every depth, no whitespace, integers only: the rule in tickerz-signer.json. */
@@ -61,6 +61,16 @@ export function signatureValid(prefix: string, hashHex: string, sig: Signed): bo
   }
 }
 
+/**
+ * Whether the co-signatures are of this number. The recount signs the provisional report, and a final report only names
+ * that one's hash. A final report is its provisional one with three fields changed, so write it again and compare.
+ */
+export function recountIsOf({ report: r, provisional_at }: Pick<Envelope, "report" | "provisional_at">): boolean {
+  if (r.finalizes == null) return true;
+  if (typeof provisional_at !== "string") return false;
+  return createHash("sha256").update(canonicalJson({ ...r, status: "provisional", finalizes: null, published_at: provisional_at }), "utf8").digest("hex") === r.finalizes;
+}
+
 async function getJson<T>(url: string): Promise<T> {
   const res = await fetch(url, { headers: UA, signal: AbortSignal.timeout(20_000) });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
@@ -80,13 +90,13 @@ async function main() {
   const signedOk = byPublisher && signatureValid("tickerz-report-v1:", env.hash, env.signature);
   // A co-signature is over the provisional report's hash, which a final report names in `finalizes`.
   const target = r.finalizes ?? env.hash;
-  const cosigned = env.cosignatures.filter((c) => signer.cosigners.addresses.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
+  const cosigned = !recountIsOf(env) ? [] : env.cosignatures.filter((c) => signer.cosigners.addresses.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
 
   const shown = (Number(r.value) / 10 ** r.decimals).toLocaleString("en-US", { maximumFractionDigits: r.decimals });
   console.log(`$${r.ticker} ${r.period}, ${r.status}: ${shown} ${r.unit}`);
   console.log(`  hash       ${hashOk ? "matches" : "DOES NOT match"} sha256 of the canonical JSON (${hash.slice(0, 16)}...)`);
   console.log(`  publisher  ${signedOk ? "signature valid" : "signature NOT valid"} (${env.signature.by})`);
-  console.log(`  recount    ${cosigned.length ? `co-signed by ${cosigned.map((c) => c.by).join(", ")}` : "no valid co-signature yet"}`);
+  console.log(`  recount    ${cosigned.length ? `co-signed by ${cosigned.map((c) => c.by).join(", ")}` : env.cosignatures.length && !recountIsOf(env) ? "the co-signature does not match this number, or the copy has no provisional_at to check it by" : "no valid co-signature yet"}`);
   process.exit(hashOk && signedOk ? 0 : 1);
 }
 

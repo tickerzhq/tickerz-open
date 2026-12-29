@@ -36,6 +36,8 @@ The public keys are published at https://tickerz.com/.well-known/tickerz-signer.
 | Publisher | `HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE` | `"tickerz-report-v1:"` followed by the 32 bytes of sha256 of the report's canonical JSON |
 | Recount (this repo) | `7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3` | `"tickerz-cosign-v1:"` followed by the 32 bytes of the provisional report's hash |
 
+A recount signature on a final report is over the provisional report that `finalizes` names. Check that it is of this number: set `status` to `provisional`, `finalizes` to null and `published_at` to the envelope's `provisional_at`. The sha256 of that canonical JSON must equal `finalizes`. Without this step, someone holding the publisher's key could attach the recount's signature from another number.
+
 Canonical JSON means keys sorted at every depth, no whitespace and integers only (values are scaled integers in strings): the integer-only subset of RFC 8785. The same file names the Solana names that point at each key (`oracle.tickerzhq.sns` for the publisher, `recount.tickerzhq.sns` for the recount key), so the file and the names confirm each other.
 
 To check a report end to end with no key:

@@ -22,6 +22,7 @@ What it checks:
 1. `sha256(canonical JSON of report)` equals `hash`. Canonical JSON: keys sorted at every depth, no whitespace, integers only.
 2. `signature` is the publisher key's Ed25519 signature over the ASCII bytes `tickerz-report-v1:` followed by the 32 hash bytes.
 3. Each co-signature is a listed recount key's signature over `tickerz-cosign-v1:` followed by the provisional report's hash (`finalizes` on a final report).
+4. On a final report, that provisional report is this number. Set `status` to `provisional`, `finalizes` to null and `published_at` to the envelope's `provisional_at`, and the canonical JSON has to hash to `finalizes`. Without this step, someone with the publisher's key could borrow a co-signature from another number.
 
 It does not count the period again. For that, `npm run recount -- LAYOFFS` reads the source itself. The same report over MCP: the `get_report` tool.
 

@@ -6,7 +6,8 @@
  *   1. sha256(canonical JSON of report) equals `hash`.
  *   2. `signature` is the pinned publisher key's Ed25519 signature over ascii("tickerz-report-v1:") + 32 hash bytes.
  *   3. When required, a pinned recount key co-signed ascii("tickerz-cosign-v1:") + the provisional report's hash
- *      (`finalizes` on a final report, the report's own hash otherwise).
+ *      (`finalizes` on a final report, the report's own hash otherwise), and that report is this number: a final report is
+ *      its provisional one with three fields changed, so it is written again with the envelope's `provisional_at`.
  *   4. The report is the one the market asked for: ticker, period, rule hash, status final, settleable true.
  *
  * The keys are pinned in the workflow config, not read from tickerz.com, so a changed server cannot change the
@@ -30,7 +31,7 @@ export type Report = {
   rule?: { hash: string; version: number };
   [k: string]: unknown;
 };
-export type Envelope = { report: Report; hash: string; signature: Signed; cosignatures?: Signed[] };
+export type Envelope = { report: Report; hash: string; signature: Signed; cosignatures?: Signed[]; provisional_at?: string };
 
 /** What a market pins before it opens. */
 export type Expect = {
@@ -117,7 +118,11 @@ export function checkReceipt(env: Envelope, want: Expect): Reading {
   if (!signatureValid("tickerz-report-v1:", env.hash, env.signature)) throw new Error("publisher signature not valid");
 
   const target = r.finalizes ?? env.hash;
-  const cosign = (env.cosignatures ?? []).find((c) => want.cosigners.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
+  // The name in `finalizes` alone proves nothing: whoever holds the publisher's key could name a hash the recount signed for another number.
+  const tied = r.finalizes == null || (typeof env.provisional_at === "string" && r.finalizes ===
+    bytesToHex(sha256(utf8ToBytes(canonicalJson({ ...r, status: "provisional", finalizes: null, published_at: env.provisional_at })))));
+  if (want.requireCosign && !tied) throw new Error("the co-signature is not shown to be of this number");
+  const cosign = !tied ? undefined : (env.cosignatures ?? []).find((c) => want.cosigners.includes(c.by) && signatureValid("tickerz-cosign-v1:", target, c));
   if (want.requireCosign && !cosign) throw new Error("no valid co-signature by a pinned recount key");
 
   if (r.ticker !== want.ticker.replace(/^\$/, "").toUpperCase()) throw new Error(`ticker ${r.ticker}, market wants ${want.ticker}`);

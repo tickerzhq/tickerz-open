@@ -73,10 +73,29 @@ export type Signed = { by: string; signature: string };
  * `signature_pq` (since Dec 8 2026, pq.ts): the publisher's ML-DSA-65 signature over the same message as `signature`.
  * Absent on reports signed before it and on runs without ORACLE_MLDSA_SEED; such reports verify on Ed25519 alone.
  */
-export type ReportEnvelope = { report: Report; hash: string; signature: Signed; cosignatures: Signed[]; signature_pq?: PqSigned };
+export type ReportEnvelope = {
+  report: Report; hash: string; signature: Signed; cosignatures: Signed[]; signature_pq?: PqSigned;
+  /** On a final report, when the provisional one it finalizes was published. Not signed: recountIsOf checks it by hash. */
+  provisional_at?: string;
+};
 
 export const reportBytes = (r: Report) => Buffer.from(canonicalJson(r), "utf8");
 export const reportHash = (r: Report) => sha256Bytes(reportBytes(r)).toString("hex");
+
+/** recountIsOf in words. Every page and file that says how to check a recount says this too (recountTie.test.ts). */
+export const RECOUNT_STEP = "On a final report, check that the recount signed this number: set status to provisional, finalizes to null and published_at to the envelope's provisional_at. The sha256 of that canonical JSON must equal finalizes.";
+
+/**
+ * Whether a co-signature on this envelope is over this number. The recount signs the provisional report, and a final
+ * report only names that one's hash, so anyone with the publisher's key could name a hash the recount signed for another
+ * number. A final report is its provisional one with three fields changed (print.ts decideFinal), so with the time the
+ * provisional was published it can be written again and hashed. Without that time the answer is no.
+ */
+export function recountIsOf(env: Pick<ReportEnvelope, "report" | "provisional_at">): boolean {
+  if (env.report.finalizes == null) return true;
+  if (typeof env.provisional_at !== "string") return false;
+  return reportHash({ ...env.report, status: "provisional", finalizes: null, published_at: env.provisional_at }) === env.report.finalizes;
+}
 
 export function signingMessage(hashHex: string, prefix: string = REPORT_PREFIX): Uint8Array {
   if (!/^[0-9a-f]{64}$/.test(hashHex)) throw new Error("bad_hash");
@@ -195,7 +214,7 @@ export function verifySigned(hash: string, sig: Signed, prefix: string = REPORT_
 /**
  * Everything a reader checks on an envelope: the hash is the report's, the publisher signed it, and each co-signature
  * is valid and from a known recount key. Co-signatures are over the provisional report's hash: on a final report,
- * that is `finalizes`.
+ * that is `finalizes`, and `cosigned` is empty unless that report is shown to be this number (recountIsOf).
  */
 export function verifyEnvelope(
   env: ReportEnvelope,
@@ -211,6 +230,6 @@ export function verifyEnvelope(
   if (opts.requirePq && pq === "absent") return { ok: false, reason: "no_pq_signature", cosigned: [] };
   const known = new Set(opts.cosigners ?? []);
   const target = env.report.finalizes ?? env.hash;
-  const cosigned = env.cosignatures.filter((c) => known.has(c.by) && verifySigned(target, c, COSIGN_PREFIX)).map((c) => c.by);
+  const cosigned = !recountIsOf(env) ? [] : env.cosignatures.filter((c) => known.has(c.by) && verifySigned(target, c, COSIGN_PREFIX)).map((c) => c.by);
   return { ok: true, cosigned, pq };
 }
