@@ -15,7 +15,7 @@ import { decideRecount, lateRecount, recountIsLate, type LateRecount } from "./l
 import { compareParts, partsOk, type Parts, type RowsCompared } from "./parts";
 import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
 
-/** `parts`: the rows the recount summed, when the index is a sum over a few named rows (parts.ts; $LAYOFFS). */
+/** `parts`: the rows the recount read, when the index is a sum or an average of named rows (parts.ts; $LAYOFFS, $MODBOT). */
 export type RecountResult = { value: string | null; how: string; error?: string; parts?: Parts };
 
 /**
@@ -54,7 +54,7 @@ export async function recount(r: ReportEnvelope["report"], opts: { solanaRpc?: s
   }
   if (r.ticker in RECOUNT) {
     const read = await readPeriod(def, r.period, { now: opts.now ?? Date.now(), fetchImpl: opts.fetchImpl });
-    return { value: read.value == null ? null : scaled(read.value, r.decimals), how: `${def.source.name}, read again (${f.kind})`, error: read.error };
+    return { value: read.value == null ? null : scaled(read.value, r.decimals), how: `${def.source.name}, read again (${f.kind})`, error: read.error, ...(read.parts ? { parts: read.parts } : {}) };
   }
   return { value: null, how: f.kind, error: "recount_not_supported" };
 }

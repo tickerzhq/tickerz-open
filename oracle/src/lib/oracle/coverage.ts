@@ -107,6 +107,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   WISH: {},
   STRAIT: {},
   BURNOFF: {},
+  MODBOT: {},
 };
 
 /**
@@ -239,7 +240,7 @@ export type Family = "portal" | "agency" | "science" | "publisher" | "chain" | "
 export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>> = {
   socrata_months: "portal", socrata_wide: "portal", typeshi_rows: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
   cdc_overdose: "portal", cdc_mental_health: "portal",
-  cfpb_weekly: "agency", cfpb_monthly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
+  dsa_day: "agency", cfpb_weekly: "agency", cfpb_monthly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", gcat_reentries: "science", usgs_quake_months: "science",
   edgar_8k_item: "agency", edgar_text: "agency",
   usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency",

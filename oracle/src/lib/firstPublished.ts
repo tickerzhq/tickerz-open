@@ -12,7 +12,7 @@ import type { IndexDef } from "./indices/registry";
 export type ProofDays = ReadonlyMap<string, string>;
 
 /** These readers mark each period they load as history (backfill), so an unmarked one was read as it came out. */
-const marksHistory = (def: Pick<IndexDef, "fetch">) => def.fetch.kind === "bls" || def.fetch.kind === "typeshi_rows";
+export const marksHistory = (def: Pick<IndexDef, "fetch">) => def.fetch.kind === "bls" || "historyBefore" in def.fetch;
 
 /**
  * Whether a period was recorded as it came out: later than every period in the proofs before it. An index starts with

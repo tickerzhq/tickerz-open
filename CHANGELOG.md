@@ -6,6 +6,12 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The recount covers $MODBOT, a number that is an average
+
+- $MODBOT is the average online platform's share of content moderation decisions made fully by machines, from the EU's DSA Transparency Database. Its report signs every platform's share, and the recount works out each one again.
+- A report's rows can now have a mean as their number, not only a sum. The verifier refuses a report whose rows do not give its value.
+- The source is a Parquet file, read with hyparquet, a new dependency with none of its own.
+
 ### A forecast is dated by the daily proof
 
 - The daily proof now stamps a file of Virgil's forecasts, `virgil-forecasts.json`. `sealed-forecasts/` keeps each day's file.
