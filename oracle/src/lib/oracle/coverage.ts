@@ -109,6 +109,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   MODBOT: {},
   GALLON: {},
   LITRE: {},
+  BENZINA: {},
 };
 
 /**
@@ -164,6 +165,8 @@ export const appliesAfter = (day: string) => new Date(Date.parse(`${day}T00:00:0
  *
  * `comments` is what was said about it and the answer, shown on /methodology, with the day that merges. Null waits, and
  * so does an empty summary. The change of Dec 8 2026 was made before the code asked for one and published none.
+ * scripts/settlement-dates.mts, run by the signoff and again before the merge, refuses any day but today's and an index
+ * added to an older notice.
  */
 export type SettlementChange = { announced: string; tickers: readonly string[]; comments: { published: string; summary: string } | null | "none_published" };
 export const SETTLEMENT_CHANGES: readonly SettlementChange[] = [
@@ -255,7 +258,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   dsa_day: "agency", cfpb_weekly: "agency", cfpb_monthly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", gcat_reentries: "science", usgs_quake_months: "science",
   edgar_8k_item: "agency", edgar_text: "agency",
-  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency", eia_gasoline_weekly: "agency", dgec_petrol_weekly: "agency",
+  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency", eia_gasoline_weekly: "agency", dgec_petrol_weekly: "agency", mase_petrol_weekly: "agency",
   dam_hubs: "publisher", ercot_gis_queue: "publisher", h100_list: "publisher",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
   evm_fx_fix: "chain",
