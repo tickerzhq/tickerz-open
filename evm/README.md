@@ -55,8 +55,8 @@ Tickerz publishes the number and never runs a market. Which numbers can settle i
 ## Work out an answer yourself
 
 ```
-npm run settle -- evm/settle-question.json --save reports.json   # from the repo root: asks tickerz.com for the signed reports
-npm run settle -- evm/settle-question.json reports.json          # the same answer with no network
+npm run -s settle -- reports JOBS 2026-11-01 > reports.json   # from the repo root: asks tickerz.com for the signed reports
+npm run settle -- evm/settle-question.json reports.json       # the answer, with no network
 ```
 
 `settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and, when it is known, the moment from which the answer cannot change.
