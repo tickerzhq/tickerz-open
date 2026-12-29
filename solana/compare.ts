@@ -14,26 +14,30 @@ import path from "node:path";
 export const PROGRAM_DATA = "5JBmTnDFHVQdknAfCvwLHTMeZaHLNhnhWCj7XmojKTni";
 const HEADER = 45; // the loader's own fields, before the program
 
-/** The instructions of a built program: its .text section. */
-export function textOf(elf: Buffer): Buffer {
+/** A built program's instructions, and where its data lies once loaded: the one place a loaded address can point. */
+export type Program = { text: Buffer; data: { from: bigint; to: bigint } };
+export function read(elf: Buffer): Program {
   if (elf.readUInt32BE(0) !== 0x7f454c46) throw new Error("not a built program");
   const at = Number(elf.readBigUInt64LE(40)), size = elf.readUInt16LE(58), count = elf.readUInt16LE(60), names = elf.readUInt16LE(62);
-  const section = (i: number) => ({ name: elf.readUInt32LE(at + i * size), offset: Number(elf.readBigUInt64LE(at + i * size + 24)), length: Number(elf.readBigUInt64LE(at + i * size + 32)) });
-  const strings = section(names).offset;
-  for (let i = 0; i < count; i++) {
-    const s = section(i);
-    if (elf.toString("latin1", strings + s.name, elf.indexOf(0, strings + s.name)) === ".text") return elf.subarray(s.offset, s.offset + s.length);
-  }
-  throw new Error("no .text section");
+  const field = (i: number, f: number) => elf.readBigUInt64LE(at + i * size + f);
+  const strings = Number(field(names, 24));
+  const section = (name: string) => {
+    for (let i = 0; i < count; i++) {
+      const n = strings + elf.readUInt32LE(at + i * size);
+      if (elf.toString("latin1", n, elf.indexOf(0, n)) === name) return { loaded: field(i, 16), offset: Number(field(i, 24)), length: Number(field(i, 32)) };
+    }
+    throw new Error(`no ${name} section`);
+  };
+  const text = section(".text"), data = section(".rodata");
+  return { text: elf.subarray(text.offset, text.offset + text.length), data: { from: data.loaded, to: data.loaded + BigInt(data.length) } };
 }
 
 const WIDE = 0x18; // load a 64-bit constant: two slots
 const CALL = 0x85;
-/** Addresses live under 2^33. A larger 64-bit constant is a value, and is kept. */
-const ADDRESS_LIMIT = 1n << 33n;
 
-/** Every function as text, with the place of anything it points at left out. */
-export function functionsOf(text: Buffer): string[] {
+/** Every function as text. The target of a call and an address in the program's own data are left out, as both move with
+ * the layout. Every other number is kept. */
+export function functionsOf({ text, data }: Program): string[] {
   const n = text.length / 8;
   const op = (i: number) => text.readUInt8(i * 8);
   const own = (i: number) => op(i) === CALL && text.readUInt8(i * 8 + 1) >> 4 === 1; // a call to another function here
@@ -46,7 +50,7 @@ export function functionsOf(text: Buffer): string[] {
       const head = text.toString("hex", i * 8, i * 8 + 4);
       if (op(i) === WIDE) {
         const v = BigInt(text.readUInt32LE(i * 8 + 4)) | (BigInt(text.readUInt32LE(i * 8 + 12)) << 32n);
-        out.push(`${head} ${v < ADDRESS_LIMIT ? "address" : v}`);
+        out.push(`${head} ${v >= data.from && v < data.to ? "address" : v}`);
       } else out.push(own(i) ? `${head} call` : text.toString("hex", i * 8, i * 8 + 8));
     }
     return out.join("\n");
@@ -66,7 +70,7 @@ function beyond(a: readonly string[], b: readonly string[]): string[] {
 
 /** The functions the two share, and the instructions left over on each side once every instruction is paired. */
 export type Compared = { functions: [number, number]; same: number; instructions: number; onlyFirst: string[]; onlySecond: string[] };
-export function compare(first: Buffer, second: Buffer): Compared {
+export function compare(first: Program, second: Program): Compared {
   const a = functionsOf(first), b = functionsOf(second);
   const lines = (fs: readonly string[]) => fs.flatMap((f) => f.split("\n"));
   return { functions: [a.length, b.length], same: a.length - beyond(a, b).length, instructions: lines(a).length, onlyFirst: beyond(lines(a), lines(b)), onlySecond: beyond(lines(b), lines(a)) };
@@ -81,7 +85,7 @@ async function main(file: string) {
   const chain = Buffer.from(data, "base64").subarray(HEADER), mine = readFileSync(file);
   const padded = Buffer.concat([mine, Buffer.alloc(Math.max(0, chain.length - mine.length))]);
   if (padded.equals(chain)) return console.log("The same bytes as mainnet.");
-  const c = compare(textOf(chain), textOf(mine));
+  const c = compare(read(chain), read(mine));
   console.log(`Not the same bytes. ${c.same} of ${c.functions[0]} functions on mainnet are the same here, and ${c.instructions - c.onlyFirst.length} of ${c.instructions} instructions.`);
   for (const x of c.onlyFirst) console.log(`  only on mainnet: ${x}`);
   for (const x of c.onlySecond) console.log(`  only here: ${x}`);

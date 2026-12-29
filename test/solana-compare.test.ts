@@ -14,7 +14,7 @@ const program = (address: bigint, value: bigint, fs: [Buffer, Buffer], swapped =
   const size = 7, first = fs[0].length / 8, second = fs[1].length / 8;
   const at = swapped ? [size + second, size] as const : [size, size + first] as const;
   const entry = Buffer.concat([wide(address), wide(value), slot(0x85, 0x10, 0, at[0] - 5), slot(0x85, 0x10, 0, at[1] - 6), exit]);
-  return Buffer.concat([entry, ...(swapped ? [fs[1], fs[0]] : fs)]);
+  return { text: Buffer.concat([entry, ...(swapped ? [fs[1], fs[0]] : fs)]), data: { from: 0x100000000n, to: 0x100001000n } };
 };
 
 const base = program(0x100000100n, 1n << 40n, [add(1), add(2)]);
@@ -24,7 +24,13 @@ assert.deepEqual([moved.functions, moved.same, moved.onlyFirst, moved.onlySecond
 const constant = compare(base, program(0x100000100n, 1n << 41n, [add(1), add(2)]));
 assert.deepEqual([constant.same, constant.onlyFirst.length, constant.onlySecond.length], [2, 1, 1], "a changed value is found");
 
+// A number just past the data, or small, is a number: under 2^33 is not enough to call it an address.
+for (const [a, b] of [[0xffffffffn, 0xfffffffen], [0x100001000n, 0x100001001n]] as const) {
+  const c = compare(program(a, 0n, [add(1), add(2)]), program(b, 0n, [add(1), add(2)]));
+  assert.deepEqual([c.same, c.onlyFirst.length], [2, 1], "a changed small number is found");
+}
+
 const logic = compare(base, program(0x100000100n, 1n << 40n, [add(1), add(3)]));
 assert.deepEqual([logic.same, logic.onlyFirst, logic.onlySecond], [2, ["0701000002000000"], ["0701000003000000"]], "one changed instruction is found and named");
 
-console.log("3 passed");
+console.log("4 passed");
