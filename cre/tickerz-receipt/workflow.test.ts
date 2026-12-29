@@ -10,7 +10,7 @@ const config = (await Bun.file(new URL("./config.staging.json", import.meta.url)
 const saved = await Bun.file(new URL("../../test/fixtures/report-jobs-2026-11-01.json", import.meta.url)).text();
 // Saved before envelopes carried provisional_at. The provisional report came out at this time.
 const at = '"provisional_at":"2026-12-04T15:10:12.246Z",';
-const served = saved.replace("{", "{" + at);
+const served = `{${at}${saved.slice(1)}`;
 
 function serve(body: string, statusCode = 200, seen: string[] = []) {
   const http = HttpActionsMock.testInstance();
