@@ -3,8 +3,8 @@
  *
  * For each index below it downloads the public settlement file (one row per complete period: the first print, the value
  * a contract settles on, any later revision, and the Bitcoin proof day) and writes it to prints/<TICKER>.csv. It also
- * saves each daily proof to daily-proofs/<day>.json, and fills in the Bitcoin block once when it confirms. Git history
- * then shows every change anyone ever made. New $MINTS days wait for both a settlement value and a proof day.
+ * saves each daily proof to daily-proofs/<day>.json, and fills in the Bitcoin block once when it confirms, and Virgil's
+ * forecasts as that proof stamps them to sealed-forecasts/<day>.json. Git history then shows every change anyone ever made. New $MINTS days wait for both a settlement value and a proof day.
  *
  * It refuses to write when the new file would break the record:
  *   - a first print that is already in this repo has a different value (the first print is settlement_value; a
@@ -22,7 +22,7 @@
  * test/mirror.test.ts pins the rules.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -47,7 +47,7 @@ function fail(message: string): never {
 
 async function get(urlPath: string): Promise<string> {
   const res = await fetch(BASE + urlPath, { headers: UA, signal: AbortSignal.timeout(60_000) });
-  if (res.status !== 200) fail(`${urlPath}: HTTP ${res.status}`);
+  if (res.status !== 200) throw new Error(`${urlPath}: HTTP ${res.status}`);
   return new TextDecoder("utf-8", { fatal: true }).decode(await res.arrayBuffer());
 }
 
@@ -256,6 +256,14 @@ export function correctBlockTime(day: string, haveText: string, freshText: strin
   return parts.join(right);
 }
 
+/** The SHA-256 of the forecasts file a daily proof stamps (virgil-forecasts.json in its `files`), or null when it stamps none. */
+export function stampedForecasts(proof: string): string | null {
+  const canonical = field(JSON.parse(proof), "canonical_json");
+  const { files } = JSON.parse(typeof canonical === "string" ? canonical : "{}") as { files?: { name?: unknown; sha256?: unknown }[] };
+  const stamps = (Array.isArray(files) ? files : []).filter((f) => f.name === "virgil-forecasts.json");
+  return stamps.length === 1 && typeof stamps[0].sha256 === "string" ? stamps[0].sha256 : null;
+}
+
 /** Read every file and check every proof before writing the first change. The tests supply saved responses. */
 export async function planMirror(read: (file: string) => string | null, download: (url: string) => Promise<string>) {
   const problems: string[] = [], changed: [string, string, string][] = [], proofDays = new Set<string>(), warnings: string[] = [];
@@ -303,16 +311,47 @@ export async function planMirror(read: (file: string) => string | null, download
   return { changed, warnings };
 }
 
-async function main() {
-  const { changed, warnings } = await planMirror((file) => readIfThere(path.join(ROOT, file)), get)
-    .catch((e: Error) => fail(`Nothing was written.\n${e.message}`));
-  for (const warning of warnings) console.log(`::warning::${warning}`);
-  for (const folder of ["prints", "daily-proofs"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
-  for (const [file, text, note] of changed) {
-    writeFileSync(path.join(ROOT, file), text);
-    console.log(note);
+/**
+ * Virgil's forecasts as each saved proof stamps them, once, byte for byte. Every proof here without its file is asked
+ * for again, newest first, so a gap closes whenever the file can be read. Three failed downloads end the run: with the
+ * minute each may take, that stays inside the job's ten. Bytes that are not the stamped ones are never saved.
+ */
+export async function planForecasts(proofFiles: readonly string[], read: (file: string) => string | null, download: (url: string) => Promise<string>) {
+  const changed: [string, string, string][] = [], warnings: string[] = [];
+  let failed = 0;
+  for (const name of proofFiles.filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse()) {
+    const day = name.slice(0, 10), file = `sealed-forecasts/${name}`;
+    const proof = read(`daily-proofs/${name}`);
+    const want = proof === null || read(file) !== null ? null : stampedForecasts(proof);
+    if (!want) continue;
+    const body = await download(`/api/virgil/sealed?day=${day}`).catch((e: Error) => {
+      failed++;
+      warnings.push(`forecasts ${day}: ${e.message}`);
+      return null;
+    });
+    if (failed === 3) break;
+    if (body === null) continue;
+    if (sha256(body) === want) changed.push([file, body, `forecasts ${day}`]);
+    else warnings.push(`forecasts ${day}: not the file the proof stamps`);
   }
-  if (!changed.length) console.log("no new prints");
+  return { changed, warnings };
+}
+
+async function main() {
+  const save = ({ changed, warnings }: { changed: [string, string, string][]; warnings: string[] }) => {
+    for (const warning of warnings) console.log(`::warning::${warning}`);
+    for (const [file, text, note] of changed) {
+      writeFileSync(path.join(ROOT, file), text);
+      console.log(note);
+    }
+  };
+  const read = (file: string) => readIfThere(path.join(ROOT, file));
+  const prints = await planMirror(read, get).catch((e: Error) => fail(`Nothing was written.\n${e.message}`));
+  for (const folder of ["prints", "daily-proofs", "sealed-forecasts"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
+  save(prints);
+  if (!prints.changed.length) console.log("no new prints");
+  // Only once the prints are written, so nothing about the forecasts can hold them up.
+  save(await planForecasts(readdirSync(path.join(ROOT, "daily-proofs")), read, get));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

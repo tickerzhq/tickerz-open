@@ -43,7 +43,7 @@ Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run the
 
 ## Scheduled jobs that push to main
 
-- `mirror.yml`, 01:40 and 13:40 UTC: copies the prints from tickerz.com into `prints/` and `daily-proofs/` with `node scripts/mirror.ts` (Node 24 runs the TypeScript directly, no install). It fails and writes nothing if a first print already here changed or a period disappeared.
+- `mirror.yml`, 01:40 and 13:40 UTC: copies the prints from tickerz.com into `prints/`, `daily-proofs/` and `sealed-forecasts/` with `node scripts/mirror.ts` (Node 24 runs the TypeScript directly, no install). It fails and writes nothing if a first print already here changed or a period disappeared.
 - `source-snapshots.yml`, 03:23 UTC: reads three CC0 city datasets and commits unsigned counts under `snapshots/`. Run `node scripts/source-snapshots.ts verify` with Node 24 to check the archive offline. Never edit the dated files by hand.
 - `senses.yml`, 02:20, 10:20 and every hour from 11:00 to 15:00 UTC: runs `senses/count.py` (Python 3.12, `senses/requirements.txt`) and commits new lines to `senses/*.csv`. A line on file never changes; the job fails if one would. Tests: `python senses/test_count.py`.
 - `sdk-drift.yml`, 06:41 UTC: runs `node cli/codegen/gen.mjs --drift` (one read of tickerz.com/openapi.json) and keeps one issue labelled `sdk-drift` open while `cli/openapi.json` differs from it. It pushes nothing.
@@ -60,7 +60,7 @@ There are no releases and nothing deploys from here; only main is supported. The
 
 ## Gotchas
 
-- Never edit by hand: `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `late/*.json`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
+- Never edit by hand: `prints/`, `daily-proofs/`, `sealed-forecasts/`, `cosigns/`, `disputes/`, `late/*.json`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
 - `outcomes/*.json` are Tickerz's answers to the disputes. They are copied from production with `oracle/`, never written here. `test/outcomes.test.ts` fails when a dispute more than 7 days old has none.
 - `python3 models/forecast.py --dry` reads tickerz.com and rewrites `forecasts/latest.json` (and `shadow.json`). Discard that change before committing.
 - `skills/` is the source of the agent skills. `plugin/skills/` is a copy, because Claude Code refuses a plugin path or symlink that leads outside the plugin folder: after any change to `skills/`, run `npx tsx scripts/sync-plugin-skills.ts`. `test/skills.test.ts` fails while the two differ.

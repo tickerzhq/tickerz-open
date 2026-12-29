@@ -14,7 +14,7 @@ import { INDICES } from "../oracle/src/lib/indices/registry";
 import { canonicalHash } from "../oracle/src/lib/oracle/canonical";
 import { recount } from "../oracle/src/lib/oracle/cosign";
 import { PUBLIC_COSIGNED } from "../oracle/src/lib/oracle/coverage";
-import { RECEIPT_SCHEMA, type Check, type FactoryReceipt, type ForecastReceipt, type PrintReceipt, type Receipt, type SignedForecast } from "./receipt";
+import { forecastStamps, holdsForecast, RECEIPT_SCHEMA, type Check, type FactoryReceipt, type ForecastReceipt, type PrintReceipt, type Receipt, type SignedForecast } from "./receipt";
 import { sha256Hex } from "./seal";
 
 const BASE = "https://tickerz.com";
@@ -31,9 +31,26 @@ export async function readPrint(ticker: string, period?: string): Promise<unknow
   return body.receipt;
 }
 
-/** The receipt of an index's next forecast, built from the signed forecast as the format says. */
-export async function readForecast(ticker: string): Promise<ForecastReceipt> {
-  const { receipt: f, hash, signature, signature_pq } = (await (await get(`/api/virgil/receipt/${ticker.toLowerCase()}`)).json()) as SignedForecast;
+type ServedSeal = NonNullable<Receipt["anchors"]["seal"]>;
+
+/** The seal of `day`, or the newest, with the forecasts file it stamps. Null when it stamps none or either cannot be read: then nothing dates the forecast. */
+async function readForecastSeal(day?: string): Promise<ServedSeal | null> {
+  const seal = (await (await get(`/api/indices/proof${day ? `?day=${day}` : ""}`)).json()) as ServedSeal;
+  if (!forecastStamps(seal.canonical_json).length) return null;
+  const forecasts = await (await get(`/api/virgil/sealed?day=${seal.day}`)).text();
+  return { day: seal.day, digest_sha256: seal.digest_sha256, canonical_json: seal.canonical_json, ots_proof_base64: seal.ots_proof_base64, bitcoin_height: seal.bitcoin_height, forecasts };
+}
+
+/**
+ * The receipt of an index's forecast, built from the signed forecast as the format says. No day: the next forecast, with
+ * the newest seal when that seal stamps this very forecast. With a day: the forecast that day's seal stamped, whatever
+ * has come in since.
+ */
+export async function readForecast(ticker: string, day?: string): Promise<ForecastReceipt> {
+  const { receipt: f, hash, signature, signature_pq } = (await (await get(`/api/virgil/receipt/${ticker.toLowerCase()}${day ? `?day=${day}` : ""}`)).json()) as SignedForecast;
+  const found = day ? await readForecastSeal(day) : await readForecastSeal().catch(() => null);
+  // The forecast is made anew each day, before that day's seal: until then the newest seal holds the one before it.
+  const seal = found && (day || holdsForecast(found, f)) ? found : null;
   return {
     schema: RECEIPT_SCHEMA,
     kind: "forecast",
@@ -44,7 +61,7 @@ export async function readForecast(ticker: string): Promise<ForecastReceipt> {
     vintage: { status: "forecast", first_recorded: null, first_published: null, revisions: 0, corrects: null, finalizes: null },
     source: { reads: [], run_root: null, recount: null },
     proof: { virgil: { receipt: f, hash, signature, ...(signature_pq ? { signature_pq } : {}) } },
-    anchors: { seal: null, factory_close: null },
+    anchors: { seal, factory_close: null },
   };
 }
 

@@ -1,0 +1,691 @@
+{
+ "source": "The $MINTS forecast tickerz.com signed on Dec 28 2026, in a seal made for the tests: no real seal stamped it.",
+ "receipt": {
+  "schema": "tickerz-receipt/2",
+  "kind": "forecast",
+  "subject": {
+   "ticker": "MINTS",
+   "period": "2026-12-28",
+   "cadence": "day"
+  },
+  "value": {
+   "scaled": "57688100000",
+   "decimals": 6,
+   "unit": "coins"
+  },
+  "rule": {
+   "version": 1,
+   "hash": "30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c"
+  },
+  "vintage": {
+   "status": "forecast",
+   "first_recorded": null,
+   "first_published": null,
+   "revisions": 0,
+   "corrects": null,
+   "finalizes": null
+  },
+  "source": {
+   "reads": [],
+   "run_root": null,
+   "recount": null
+  },
+  "proof": {
+   "virgil": {
+    "receipt": {
+     "schema": "tickerz-virgil-receipt/1",
+     "model": "virgil-4",
+     "model_version": "eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc",
+     "ticker": "MINTS",
+     "period": "2026-12-28",
+     "period_kind": "day",
+     "inputs": {
+      "basis": "engine_input",
+      "readings": {
+       "count": 126,
+       "first_period": "2026-08-24",
+       "last_period": "2026-12-27",
+       "sha256": "aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188"
+      },
+      "rule": {
+       "version": 1,
+       "hash": "30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c"
+      }
+     },
+     "output": {
+      "decimals": 6,
+      "p10": "49851100000",
+      "p50": "57688100000",
+      "p90": "67799100000"
+     },
+     "made_at": "2026-12-28T06:45:36Z",
+     "issued_at": "2026-12-28T22:47:22Z",
+     "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE"
+    },
+    "hash": "74d7b891872496b0475d1d71037c33432dc4bd04bae61de8b64c55c1d7283823",
+    "signature": {
+     "by": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+     "signature": "5i1T5LEN3BWDk1MfMVXsfqHFk3vW2sQLWFSr7iK5cs3be4z9v1n4QXUqFxPp1gcPUMHVsR7yWc6htbs3vADQYMCp"
+    },
+    "signature_pq": {
+     "scheme": "ml-dsa-65",
+     "public_key": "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",
+     "signature": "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"
+    }
+   }
+  },
+  "anchors": {
+   "seal": {
+    "day": "2026-12-28",
+    "digest_sha256": "e5d559c8f849e23c89cd1660bb69947a0eef9533e849164316f1e42d21787836",
+    "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"d8e31a0df9410f3c2fc2e09afe6a17913b8e324007b924ca5a257b1740da4f3e\",\"bytes\":1035}]}",
+    "ots_proof_base64": null,
+    "bitcoin_height": null,
+    "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+   },
+   "factory_close": null
+  }
+ },
+ "altered": [
+  {
+   "name": "a file that gives another median, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "3d249e437c4276a01fee2511c12237f68561ee588b50866e4fdbaa9238705dff",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"ad3c14ca7809e450a6d387ae222d385dffbd25b2c0d3da12e310037ae0794eb8\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100001\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file that gives another range, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "6e24cd36f2eac5148a96d33955e4b819f40e8245684ad1fce05b7e1825108001",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"83477cfe1971d77a021552b941c5031cb5c119784234063b95b4fed67a676fbd\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"99999900000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file made at another time, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "d4400835222ec336ec009400067b716f6aca114f306776f77f39eb62730cd8dc",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"e316446302658c33b6331ca24690e40476755c7bc8af0d825198f5754ccc1a0e\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-27T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file by another model, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "57c3b92fc6971a42ef29dc5ff83b19d20f57ba796f3b4122ba6f0114c8ca6b22",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"8453e93af6e8af463449268c89a9acfa10a32a5e4ed5ae4239ed5262c16a299d\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file that leaves this forecast out, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "d3bd4d4331d3398256c855a33e5028691d8869a81eaf817e7cc94a6fb4e5a22a",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"6c11f2fe1626ff5ad5dc7fa555da2137fc5ca84ffe7f641d8e1eef7a051ac8cc\",\"bytes\":605}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file that holds the index twice, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "d8bfb620c38d4e3ceee98ea8a2b86705ac26f9077f524fc42e96a8c5873e044b",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"988f391b4abd4e11c49059f607a1e4dd35858a08e6aefba4bd69ca011983e03c\",\"bytes\":1465}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file with an entry that names no index, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "648aec0fe6d8608de6fbf9f3f8c09a1a92d02634a93d06442e7e02c602a6e117",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"3882f0a8c2b51bbb3cd21248cbf2fe972cc647aabdaf251c339e3b7ff7a91bc7\",\"bytes\":1459}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":0}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file whose text is not the canonical one, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "f8d4917420a09568e0ffcb77fdc867e5dfaa0c45fffcccc9da5b1afa239187f3",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"0adc0bc90c6642f1c14cd3c0415fafec36928b90abd30638e3e8398b64903f13\",\"bytes\":1036}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"} "
+     }
+    }
+   ]
+  },
+  {
+   "name": "a file of another schema, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "f774bfe67d468326f31408d005c0bbd826719ed42e9cf531f308eee43d6bf5b0",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"e336b36e66a476f7f4341e02b22e37eec4b17e1793e968fd2b9a04256a5416f6\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/2\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the genuine file beside a seal that stamps none",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "400c037661a703aac13d57241bc6c579dacf16cc882fd0edb92c28cf3e52333c",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the genuine file beside a seal that stamps two",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "d23ed3b511a71ae3bf02dae12bc0709f45041c630200ddd5c7d0bb9d7ea92145",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"d8e31a0df9410f3c2fc2e09afe6a17913b8e324007b924ca5a257b1740da4f3e\",\"bytes\":1035},{\"name\":\"virgil-forecasts.json\",\"sha256\":\"0000000000000000000000000000000000000000000000000000000000000000\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "a seal that already holds the number",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "9de23c497e3a6db43c796226803df32e4e67566686c88a7fec1167568e2e512f",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0},{\"ticker\":\"MINTS\",\"period\":\"2026-12-28\",\"value\":57000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"d8e31a0df9410f3c2fc2e09afe6a17913b8e324007b924ca5a257b1740da4f3e\",\"bytes\":1035}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
+   "name": "the file left off",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal",
+      "forecasts"
+     ],
+     "value": null
+    }
+   ]
+  },
+  {
+   "name": "another day beside the seal",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal",
+      "day"
+     ],
+     "value": "2026-12-20"
+    }
+   ]
+  },
+  {
+   "name": "the median",
+   "set": [
+    {
+     "path": [
+      "value",
+      "scaled"
+     ],
+     "value": "57688100001"
+    }
+   ]
+  },
+  {
+   "name": "a number as first published",
+   "set": [
+    {
+     "path": [
+      "vintage",
+      "first_published"
+     ],
+     "value": {
+      "seal_day": "2026-12-28",
+      "seal_digest_sha256": "e5d559c8f849e23c89cd1660bb69947a0eef9533e849164316f1e42d21787836",
+      "value": 57000
+     }
+    }
+   ]
+  },
+  {
+   "name": "a factory close",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "factory_close"
+     ],
+     "value": {
+      "digest_sha256": "e5d559c8f849e23c89cd1660bb69947a0eef9533e849164316f1e42d21787836",
+      "opentimestamps": null,
+      "bitcoin_height": null
+     }
+    }
+   ]
+  }
+ ],
+ "answers": {
+  "genuine": {
+   "ok": true,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "pass",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file that gives another median, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file that gives another range, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file made at another time, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file by another model, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file that leaves this forecast out, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file that holds the index twice, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file with an entry that names no index, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file whose text is not the canonical one, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file of another schema, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "the genuine file beside a seal that stamps none": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "the genuine file beside a seal that stamps two": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a seal that already holds the number": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "pass",
+    "before_number": "fail",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "the file left off": {
+   "ok": false,
+   "checks": {
+    "shape": "fail"
+   }
+  },
+  "another day beside the seal": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "the median": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "fail",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "pass",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a number as first published": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "fail",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "pass",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "first_published": "fail",
+    "vintage": "pass"
+   }
+  },
+  "a factory close": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "pass",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "foreign_anchor": "fail",
+    "vintage": "pass"
+   }
+  }
+ },
+ "not_refused": [
+  "value.unit"
+ ]
+}

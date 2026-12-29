@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### A forecast is dated by the daily proof
+
+- The daily proof now stamps a file of Virgil's forecasts, `virgil-forecasts.json`. `sealed-forecasts/` keeps each day's file.
+- `npm run receipt -- MINTS YYYY-MM-DD --forecast` checks that the file holds the forecast and that no proof up to that day holds the number.
+
 ### `npm run receipt` checks forecasts and dataset counts, the rule and the source
 
 - `npm run receipt -- MINTS --forecast` checks a signed forecast. `npm run receipt -- --series EPR` checks a dataset's daily count, down to the source response Tickerz kept.

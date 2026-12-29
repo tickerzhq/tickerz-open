@@ -1,6 +1,6 @@
 name: mirror
 
-# Twice a day: copy what Tickerz printed into prints/ and daily-proofs/. The run fails, and writes nothing, if a first print
+# Twice a day: copy what Tickerz printed into prints/, daily-proofs/ and sealed-forecasts/. The run fails, and writes nothing, if a first print
 # already in this repo changed or a period disappeared. See scripts/mirror.ts: Node 24 runs it as is, with no install.
 on:
   schedule:
@@ -19,7 +19,7 @@ concurrency:
 jobs:
   mirror:
     runs-on: ubuntu-latest
-    # The only job, and it commits prints/ and daily-proofs/ to main.
+    # The only job, and it commits prints/, daily-proofs/ and sealed-forecasts/ to main.
     permissions:
       contents: write
     timeout-minutes: 10
@@ -34,7 +34,7 @@ jobs:
         run: |
           git config user.name "tickerz"
           git config user.email "support@tickerz.com"
-          git add prints daily-proofs
+          git add prints daily-proofs sealed-forecasts
           git diff --cached --quiet && exit 0
           git commit -m "Prints through $(date -u +%F)"
           # The forecast can push at the same minute; take its commit first, as cosign.yml does.

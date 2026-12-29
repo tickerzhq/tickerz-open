@@ -132,6 +132,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`snapshots/`](snapshots) | Unsigned counts from three city datasets, with a dated copy and a [recount command](#city-source-snapshots) | Daily (`source-snapshots.yml`) |
 | [`senses/`](senses) | Counts from a satellite's lightning camera, a seismometer and London's traffic cameras, and the code that makes them | Daily (`senses.yml`) |
 | [`pairs/`](pairs) | Tests every monthly Eurostat series against every other and against next month's money, in Rust and Python | On demand |
+| [`sealed-forecasts/`](sealed-forecasts) | Virgil's forecasts of each day, byte for byte as that day's proof stamps them | Twice a day (`mirror.yml`) |
 | [`models/`](models), [`forecasts/`](forecasts) | Tickerz Forecast v1, the open forecast baseline, and its live record | Daily (`forecast.yml`) |
 | [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
 | [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |
@@ -200,11 +201,12 @@ A receipt is one JSON document that holds a number, its signatures and its times
 npm run receipt -- MINTS 2026-12-26            # an index number
 npm run receipt -- MINTS 2026-12-26 --full     # and count it again from its source
 npm run receipt -- MINTS --forecast            # the forecast of the next number
+npm run receipt -- MINTS YYYY-MM-DD --forecast # the forecast in that day's proof
 npm run receipt -- --series EPR 2026-12-26     # a dataset's count in the close signed that day
 npm run receipt -- receipt.json                # a file someone gave you, no network
 ```
 
-`--series` takes a symbol or a dataset id. A close holds each dataset's newest complete day, which can be before the day it was signed. `--full` also reads the Bitcoin block and, for most indexes, counts the number again from its source ($MINTS takes a few minutes). On a file it also reads the published rule. `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
+`--series` takes a symbol or a dataset id. A close holds each dataset's newest complete day, which can be before the day it was signed. With `--forecast`, the day is the daily proof's. No proof before Dec 29 2026 stamps forecasts. `--full` also reads the Bitcoin block and, for most indexes, counts the number again from its source ($MINTS takes a few minutes). On a file it also reads the published rule. `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
 
 Each check prints PASS, FAIL or SKIP with its reason. Exit code 0: no check failed. 1: refused. 2: no such receipt, or a check you asked for could not finish. 3: nothing refused, but the source now gives another number. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
 
@@ -212,7 +214,7 @@ What a PASS shows:
 
 - **`signature`, `fields_match`, `sources_match`:** Tickerz signed this number, its period and its rule hash, and the receipt adds no source Tickerz did not sign. For a forecast it signed the median and the range, and not the unit.
 - **`rule_text`, when the receipt is fetched or with `--full`:** the rule printed beside it is the one that was signed.
-- **`bitcoin_stamp`, with `--bitcoin` or `--full`:** the seal or close that holds the number existed by the time of that Bitcoin block. Without it, a changed timestamp proof can pass. A forecast has no timestamp.
+- **`bitcoin_stamp`, with `--bitcoin` or `--full`:** the seal or close that holds the number existed by the time of that Bitcoin block. Without it, a changed timestamp proof can pass. A forecast in no daily proof's file has no timestamp.
 
 For an index number:
 
@@ -221,6 +223,11 @@ For an index number:
 - **`first_recorded`, `first_published`:** this is the number Tickerz first recorded, and the period was recorded as it came out.
 - **`source_tls`:** the TLS proof is the one this repo's notary workflow made, for this number. Few receipts have one.
 - **`recount_now`, with `--full`:** the source gives the same number today.
+
+For a forecast:
+
+- **`seal_mirrored`, `forecast_sealed`:** the daily proof is the one in `daily-proofs/`, and the file of forecasts it stamps holds this one: the same range, rule, readings hash, model version and time made.
+- **`before_number`:** no daily proof up to that one holds the number, so Tickerz recorded the forecast first. It does not show that the publisher had not released the number yet.
 
 For a dataset's daily count:
 
@@ -233,7 +240,7 @@ What an accepted receipt does not prove:
 - **What the publisher sent,** unless `source_tls` passes. `source_bytes` checks the copy Tickerz kept.
 - **That it still stands.** A later correction is a new receipt.
 - **That nothing was left out or added.** A receipt is accepted with a part taken out, such as its seal and the claims that rest on it, or a second signature. Fields the format does not name are not read.
-- **That a seal newer than your copy of this repo is real.** `seal_mirrored` and `first_recorded` are then a SKIP.
+- **That a seal newer than your copy of this repo is real.** `seal_mirrored`, and `first_recorded` or `before_number`, are then a SKIP.
 
 ## Verify a day's proof
 
