@@ -41,11 +41,13 @@ export const DSA_FILES_ABOUT = "https://dsa.pages.code.europa.eu/transparency-da
 export const DSA_FIRST_MONTH = "2023-09-01";
 /**
  * The newest months read on every run: a day that was held back prints when the Commission repairs it. An older month
- * gets the same, one a day in turn (dsaAsk).
+ * gets the same every DSA_TURN_DAYS days (dsaAsk).
  */
 export const DSA_REREAD_MONTHS = 2;
 /** Older months not kept yet that one run reads. The site answers 20 requests a minute; with those above a run asks 8. */
 export const DSA_BACKFILL_MONTHS = 6;
+/** An older month on file is read again once in this many days, each on its own day. The 46th and later share one. */
+export const DSA_TURN_DAYS = 45;
 /** Statements a platform files in a day to be in that day's average. */
 export const PLATFORM_MIN = 1000;
 /** Platforms a day's average needs. Every day since January 2025 has had 32 or more. */
@@ -199,7 +201,9 @@ export function dsaPrints(file: ReadonlyMap<string, PlatformDay>, site: Readonly
 
 /**
  * The months a run reads, newest first: the newest few every time, then the newest of the older ones with no day on file
- * (`have`). Once every month has one, a single older month a day, in turn, so a day that never agreed is asked for again.
+ * (`have`), then the older ones on file whose turn it is, so a day that did not agree is asked for again. A month's turn
+ * hangs on its own place since the first, so it stays the same as months are added, and a month that keeps failing takes
+ * no other month's turn.
  */
 export function dsaAsk(now: number, have: ReadonlySet<string>): string[] {
   const kept = new Set([...have].map(monthOf));
@@ -207,8 +211,9 @@ export function dsaAsk(now: number, have: ReadonlySet<string>): string[] {
   for (let m = monthOf(dayOf(now)); m >= DSA_FIRST_MONTH; m = monthBefore(m)) months.push(m);
   const older = months.slice(DSA_REREAD_MONTHS);
   const missing = older.filter((m) => !kept.has(m)).slice(0, DSA_BACKFILL_MONTHS);
-  const turn = older[Math.floor(now / 864e5) % older.length];
-  return [...months.slice(0, DSA_REREAD_MONTHS), ...(missing.length ? missing : turn ? [turn] : [])];
+  const today = Math.floor(now / 864e5) % DSA_TURN_DAYS;
+  const turn = older.filter((m, i) => kept.has(m) && (older.length - 1 - i) % DSA_TURN_DAYS === today);
+  return [...months.slice(0, DSA_REREAD_MONTHS), ...missing, ...turn];
 }
 
 /** An older month that cannot be read is left for a later run: it never keeps the newest day from printing. */
