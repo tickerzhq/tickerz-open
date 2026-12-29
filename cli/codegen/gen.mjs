@@ -64,6 +64,7 @@ const FORMAT_RESPONSES = {
   csv: { kind: "text", media: ["text/csv"] },
   md: { kind: "text", media: ["text/markdown"] },
   ots: { kind: "binary", media: ["application/octet-stream", "application/vnd.opentimestamps.ots"] },
+  tsr: { kind: "binary", media: ["application/timestamp-reply"] },
 };
 const ops = [];
 for (const [path, item] of Object.entries(spec.paths)) {
@@ -96,7 +97,8 @@ for (const [path, item] of Object.entries(spec.paths)) {
       }
       const text = Object.keys(r.content).find((k) => k.startsWith("text/"));
       if (text) { okType = "text"; break; }
-      if (Object.keys(r.content).some((k) => k === "application/octet-stream" || k.startsWith("image/"))) { okType = "binary"; break; }
+      // A file of any other kind (a Parquet file, say) is bytes when its schema says so, whatever its media type.
+      if (Object.entries(r.content).some(([k, c]) => k === "application/octet-stream" || k.startsWith("image/") || c.schema?.format === "binary")) { okType = "binary"; break; }
     }
     const jsonFormats = formats.filter((f) => !formatResponses.some(([alternate]) => f === alternate));
     ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType, ndjson, formatResponses, jsonFormats });

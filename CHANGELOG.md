@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The SDK generator keeps a file as bytes
+
+- A response whose schema is a binary string is returned as bytes whatever its media type, and `?format=tsr` returns the RFC 3161 token's bytes. The generator read both as JSON.
+
 ### Count a signed number again from the source's kept answers
 
 - `npm run replay -- TICKER [YYYY-MM-DD]` checks a signed report, then counts the number again from the source answers Tickerz kept, without asking the source. It works after a source has changed its file. Files are kept for numbers read on or after Dec 30 2026, where the source's terms allow a copy ([#265](https://github.com/tickerzhq/tickerz-open/issues/265)).
