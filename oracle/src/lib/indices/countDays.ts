@@ -13,7 +13,7 @@
  * When a day may print is stated in lean/CountDays.lean and tied to this file by countDays.test.ts. Nothing here writes.
  */
 import { COUNT_AHEAD, COUNT_RUN_MS, COUNT_TRY_MS, askTotal, countPace, countUrl, type CountMonths } from "./countMonths";
-import { addDays, type Observation } from "./fetchers";
+import { addDays, type Getter, type Observation } from "./fetchers";
 import type { HumanCtx } from "./human";
 
 export type CountDays = Pick<CountMonths, "from" | "ask" | "total" | "refuse" | "most" | "gapMs"> & {
@@ -33,7 +33,7 @@ const fail = (code: string): never => { throw new CountSourceError(code); };
 
 /** The newest days on file asked for again each run, so a record added or withdrawn late is kept as a revision. */
 export const COUNT_DAYS_AGAIN = 7;
-/** Days after a named day asked about, for a record that shows the source went on. No quiet stretch is near this long. */
+/** Days after a named day asked about first, for a record that shows the source went on. */
 export const COUNT_DAYS_AFTER = 10;
 
 /** The calendar day it is in a time zone. */
@@ -53,16 +53,19 @@ export function dayPrints(mine: number, ahead: number, after: number, whole: num
 
 /**
  * The days a run asks for once it has proved the dates, in order: those missing, newest first, then the newest on file
- * again. While history is missing one question in a run still goes to a day on file, a different one each hour.
+ * again. While history is missing one question in a run still goes to a day on file, a different one each hour, and one
+ * run in four starts further back, so days that can never be read do not hold up the ones before them.
  */
 export function dayOrder(from: string, newest: string, have: ReadonlySet<string>, now: number): string[] {
   const missing: string[] = [];
   for (let d = newest; d >= from; d = addDays(d, -1)) if (!have.has(d)) missing.push(d);
+  const run = Math.floor(now / 36e5);
+  const skip = run % 4 === 3 && missing.length ? (COUNT_DAYS_AGAIN * (1 + (Math.floor(run / 4) % 8))) % missing.length : 0;
   const again: string[] = [];
   for (let d = newest; d >= from && again.length < COUNT_DAYS_AGAIN; d = addDays(d, -1)) if (have.has(d)) again.push(d);
-  const by = again.length ? Math.floor(now / 36e5) % again.length : 0;
+  const by = again.length ? run % again.length : 0;
   const turned = [...again.slice(by), ...again.slice(0, by)];
-  return [...turned.slice(0, 1), ...missing, ...turned.slice(1)];
+  return [...turned.slice(0, 1), ...missing.slice(skip), ...missing.slice(0, skip), ...turned.slice(1)];
 }
 
 /** The days from `from` to yesterday not on file, oldest first. The newest may only be waiting for a later record. */
@@ -84,6 +87,8 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx, period?: string
   if (newest < since || (period !== undefined && (period < since || period > newest))) return [];
 
   let asked = 0;
+  /** Every request counts against the run's limit, one asked again too. */
+  const get: Getter = (...a) => { asked++; return ctx.get(...a); };
   const timeoutMs = (): number => {
     const left = period === undefined ? COUNT_RUN_MS - (Date.now() - started) : COUNT_TRY_MS;
     if (left < 1000) throw Object.assign(new Error("count_out_of_time"), { name: "TimeoutError" });
@@ -91,8 +96,7 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx, period?: string
   };
   /** The source's count from the start of `first` to the last moment of `last`. */
   const total = (first: string, last: string): Promise<number> => {
-    asked++;
-    return askTotal(ctx.get, countUrl(f.ask, first, addDays(last, 1)), f, timeoutMs);
+    return askTotal(get, countUrl(f.ask, first, addDays(last, 1)), f, timeoutMs);
   };
   const more = (): boolean => asked < f.perRun && Date.now() - started + f.gapMs * countPace.scale + 2000 < COUNT_RUN_MS;
 
@@ -108,9 +112,12 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx, period?: string
 
   if (period !== undefined) {
     const last = addDays(period, COUNT_DAYS_AFTER);
-    const end = last < today ? last : today;
+    let end = last < today ? last : today;
     const mine = await total(period, period);
-    const value = await proved(period, mine, await total(addDays(period, 1), end), end);
+    let after = await total(addDays(period, 1), end);
+    // Nothing for that long is a source that stopped for a while: any later record will do, as it does for a run.
+    if (after === 0 && end < today) after = await total(addDays(period, 1), end = today);
+    const value = await proved(period, mine, after, end);
     return value === null ? [] : [{ period, value }];
   }
 
@@ -127,15 +134,14 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx, period?: string
     after += mine;
   }
 
-  let missed = 0;
   for (const d of dayOrder(since, addDays(day, -1), ctx.have, ctx.now)) {
     if (!more()) break;
     try {
       out.set(d, await total(d, d));
     } catch (e) {
       console.warn(`count_day_failed ${new URL(f.ask).host} ${d} ${e instanceof Error ? e.message : "failed"}`);
-      // One day that cannot be read does not keep the others out. A source that refuses twice is left alone.
-      if (++missed > 1) break;
+      // A day that cannot be read does not keep the others out. A source that says it is asked too fast is left alone.
+      if (e instanceof Error && e.message === "count_http_429") break;
     }
   }
   return [...out].sort(([x], [y]) => (x < y ? -1 : 1)).map(([p, value]) => ({ period: p, value }));
