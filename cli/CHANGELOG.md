@@ -23,6 +23,7 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
 - Updated the listed prices for the same four paid reads. The spec lists $0.05 for board snapshots and $0.10 each for history, full receipts and Gym.
 - Fixed: an operation that answers an image returns its bytes instead of failing on JSON, and `getCrawlerSource` / `get_crawler_source` returns the publisher's bytes unparsed, so their SHA-256 matches the address a signed close names.
 - Fixed: typed methods, `request`, and `tickerz api` preserve CSV text and `.ots` proof bytes when an operation returns those formats. Omitting `format` on an operation that also serves JSON still returns the typed JSON response.
+- From the API on 2026-12-29. Changed: `findIndex`, `listCrawlerSeries`.
 
 ## 0.3.2 (2026-12-09)
 

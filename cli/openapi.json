@@ -845,7 +845,7 @@
         ],
         "summary": "Find an index",
         "operationId": "findIndex",
-        "description": "The indexes that answer a question in plain words, best first, each with its page and API address. A date in the question is left out of the match. Same as the MCP tool find_index. Read only. Tickerz keeps no record of who asked. When the Jev ranking is on, the question text goes to TypeSafe without its dates to rank the indexes, and the answer is kept for a day under that text.",
+        "description": "The indexes that answer a question in plain words, best first, each with its page and API address. A date in the question is left out of the match, and so are the threshold and the outcome of a market's question. Same as the MCP tool find_index. Read only. Tickerz keeps no record of who asked. When the Jev ranking is on, the question text goes to TypeSafe without its dates to rank the indexes, and the answer is kept for a day under that text.",
         "parameters": [
           {
             "name": "q",
@@ -1155,6 +1155,101 @@
                               }
                             }
                           },
+                          "forecast": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "period",
+                              "p10",
+                              "p50",
+                              "p90",
+                              "counted_by",
+                              "made_at",
+                              "model",
+                              "record",
+                              "recent"
+                            ],
+                            "description": "Virgil's estimate of the day's count, never the count itself: period, p50, an 8 in 10 range (p10 to p90), counted_by (the day the count is read for scoring), made_at and record (how many of its forecasts were scored and how many landed inside); null when there is none. recent holds up to seven scored forecasts, newest first.",
+                            "properties": {
+                              "period": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "p10": {
+                                "type": "integer"
+                              },
+                              "p50": {
+                                "type": "integer"
+                              },
+                              "p90": {
+                                "type": "integer"
+                              },
+                              "counted_by": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "made_at": {
+                                "type": "string",
+                                "format": "date-time"
+                              },
+                              "model": {
+                                "type": "string"
+                              },
+                              "record": {
+                                "type": "object",
+                                "required": [
+                                  "scored",
+                                  "inside"
+                                ],
+                                "properties": {
+                                  "scored": {
+                                    "type": "integer"
+                                  },
+                                  "inside": {
+                                    "type": "integer"
+                                  }
+                                }
+                              },
+                              "recent": {
+                                "type": "array",
+                                "maxItems": 7,
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "day",
+                                    "p10",
+                                    "p50",
+                                    "p90",
+                                    "value",
+                                    "inside"
+                                  ],
+                                  "properties": {
+                                    "day": {
+                                      "type": "string",
+                                      "format": "date"
+                                    },
+                                    "p10": {
+                                      "type": "integer"
+                                    },
+                                    "p50": {
+                                      "type": "integer"
+                                    },
+                                    "p90": {
+                                      "type": "integer"
+                                    },
+                                    "value": {
+                                      "type": "integer"
+                                    },
+                                    "inside": {
+                                      "type": "boolean"
+                                    }
+                                  }
+                                }
+                              }
+                            }
+                          },
                           "points": {
                             "type": "array",
                             "items": {
@@ -1231,6 +1326,29 @@
                             "reason": "The period is still counting.",
                             "usual": 12.5,
                             "count_note": "This count may still grow. Publishers can add rows after a day ends, and each read counts the last 35 days again."
+                          },
+                          "forecast": {
+                            "period": "2026-12-15",
+                            "p10": 9,
+                            "p50": 12,
+                            "p90": 16,
+                            "counted_by": "2026-12-17",
+                            "made_at": "2026-12-15T17:05:00Z",
+                            "model": "Chronos-3 base",
+                            "record": {
+                              "scored": 1,
+                              "inside": 1
+                            },
+                            "recent": [
+                              {
+                                "day": "2026-12-12",
+                                "p10": 8,
+                                "p50": 11,
+                                "p90": 15,
+                                "value": 12,
+                                "inside": true
+                              }
+                            ]
                           },
                           "points": [
                             [

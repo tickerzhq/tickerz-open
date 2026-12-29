@@ -2027,6 +2027,28 @@ export abstract class Operations {
         usual: number | null;
         count_note: string | null;
       };
+      /** Virgil's estimate of the day's count, never the count itself: period, p50, an 8 in 10 range (p10 to p90), counted_by (the day the count is read for scoring), made_at and record (how many of its forecasts were scored and how many landed inside); null when there is none. recent holds up to seven scored forecasts, newest first. */
+      forecast?: {
+        period: string;
+        p10: number;
+        p50: number;
+        p90: number;
+        counted_by: string;
+        made_at: string;
+        model: string;
+        record: {
+          scored: number;
+          inside: number;
+        };
+        recent: Array<{
+          day: string;
+          p10: number;
+          p50: number;
+          p90: number;
+          value: number;
+          inside: boolean;
+        }>;
+      } | null;
       points: Array<Array<unknown>>;
       no_calls?: boolean;
       notice?: string | null;
