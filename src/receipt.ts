@@ -417,7 +417,7 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
         // The seal holds the full level, the report the level rounded to the rule's decimals.
         const level = row.value;
         const equal = safe(() => scaled(level, r.value.decimals)) === r.value.scaled;
-        add("seal_entry", equal ? "pass" : "skip", equal ? "the seal holds this number" : "the seal holds another number for this period: a revision");
+        add("seal_entry", equal ? "pass" : "skip", equal ? "the seal holds this number" : "the seal holds another number for this period; nothing here shows who changed it");
         if (fr) testRecorded(fr.seal_day === text.day && seal.day === text.day && fr.seal_digest_sha256 === seal.digest_sha256 && fr.value === level && row.revisions === 0, "the number first recorded is not the seal's, or the seal says it was revised");
       } else {
         add("seal_entry", "skip", "no value to compare with the seal's row");
