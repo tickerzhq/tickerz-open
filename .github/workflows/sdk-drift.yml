@@ -50,13 +50,22 @@ jobs:
           if [ "$code" -eq 2 ]; then echo "reached=false" >> "$GITHUB_OUTPUT"; exit 1; fi
           echo "reached=true" >> "$GITHUB_OUTPUT"
           if [ "$code" -eq 0 ]; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
-      - name: Is main's version out already
+      # On one registry is enough: a version anyone can install never gets other code. When a release got only halfway,
+      # the next API change takes the next version, and that one goes to both.
+      - name: Is main's version on npm or PyPI
         id: version
         run: |
           version=$(cli/release/version.sh)
-          # cli-release.yml makes the tag last, so it means both registries have this version.
-          tag=$(git ls-remote --tags origin "refs/tags/cli-v$version")
-          if [ -n "$tag" ]; then echo "released=true" >> "$GITHUB_OUTPUT"; else echo "released=false" >> "$GITHUB_OUTPUT"; fi
+          released=false
+          for url in "https://registry.npmjs.org/tickerz/$version" "https://pypi.org/pypi/tickerz/$version/json"; do
+            status=$(curl -s -o /dev/null -w "%{http_code}" --retry 3 -A tickerz-agent/sdk-codegen "$url")
+            case "$status" in
+              200) released=true ;;
+              404) ;;
+              *) echo "$url answered $status"; exit 1 ;;
+            esac
+          done
+          echo "released=$released" | tee -a "$GITHUB_OUTPUT"
       - name: Regenerate both clients and give the change a version
         id: update
         if: steps.drift.outputs.changed == 'true'

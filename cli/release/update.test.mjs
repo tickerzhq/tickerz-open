@@ -82,6 +82,7 @@ const jobs = Object.fromEntries(readFileSync(new URL("../../.github/workflows/sd
 assert.deepEqual(Object.keys(jobs), ["update", "commit", "release", "report"]);
 assert.ok(jobs.update.indexOf("upload-artifact") < jobs.update.indexOf("npm ci") && jobs.update.indexOf("upload-artifact") < jobs.update.indexOf("go install"));
 assert.doesNotMatch(jobs.update, /: write/);
+assert.ok(["registry.npmjs.org/tickerz/", "pypi.org/pypi/tickerz/"].every((u) => jobs.update.includes(u)), "a version on either registry is taken");
 for (const name of ["commit", "release", "report"]) {
   assert.doesNotMatch(jobs[name], /npm |pip|node |go install/, `${name} runs nothing installed`);
   assert.match(jobs[name], /github\.ref == 'refs\/heads\/main' && inputs\.dry_run != true/, `${name} runs only on main, and not in a trial run`);

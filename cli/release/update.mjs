@@ -1,9 +1,9 @@
 /**
  * Reads the live openapi.json, brings both clients in step with it, and gives the change a version.
  *
- *   node cli/release/update.mjs <is the current version released: true or false> <date> [an openapi.json, for a test]
+ *   node cli/release/update.mjs <is the current version on npm or PyPI: true or false> <date> [an openapi.json, for a test]
  *
- * The version only moves when the current one is already on npm and PyPI and the client's code changed: a new
+ * The version only moves when the current one is already on npm or PyPI and the client's code changed: a new
  * operation is a minor version, any other change a patch. A change in wording alone waits for the next release.
  * A method or a type that is gone stops it: oasdiff calls a renamed operationId harmless, but here it is a method people call.
  */
