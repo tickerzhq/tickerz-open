@@ -12,6 +12,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - The generator refuses a spec whose names are not names, because it writes them into code people install.
 - `cli-release.yml` runs when a new version number for the SDKs merges to main. It publishes to npm and PyPI with no stored password or token, installs both back from the registries, then tags the commit.
 
+### The recount refuses a file that lists a record twice
+
+- A month's count of rows now also asks the source how many different records they are. When the two differ, there is no recount for that month, so one bite or one permit on two rows is never counted twice. $ZERODAY and $FLYBY check their own files the same way.
+- `oracle/` holds the settlement notice of Dec 29 2026 for 11 indexes, as [the methodology](https://tickerz.com/methodology) shows it. Nothing about them settles yet.
+
 ### Contracts that read a signed number on an EVM chain
 
 - `evm/` checks the publisher's signature, and the recount's when there is one, in a contract, keeps the number, and answers through `AggregatorV3Interface`, `IPyth` and as an oracle for Gnosis Conditional Tokens. No owner, no fee, no upgrade. Not deployed yet, and not audited.

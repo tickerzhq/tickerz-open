@@ -116,6 +116,10 @@ export function parseCloseApproaches(body: unknown): Map<string, number> {
   const i = b.fields.indexOf("cd");
   if (i < 0) fail("jpl_cad_no_date");
   if (Number(b.count) !== b.data.length) fail("jpl_cad_count_mismatch");
+  // One approach is one object at one time.
+  const des = b.fields.indexOf("des");
+  if (des < 0) fail("jpl_cad_no_object");
+  if (new Set((b.data as (unknown[] | null)[]).map((row) => `${String(row?.[des])}/${String(row?.[i])}`)).size !== b.data.length) fail("jpl_cad_repeats_records");
   const out = new Map<string, number>();
   for (const row of b.data as unknown[]) {
     const cd = Array.isArray(row) ? String(row[i]) : "";

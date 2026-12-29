@@ -26,7 +26,6 @@
  * scripts/oracle/open-sync.mts checks the copy. It imports the registry only.
  */
 import { INDICES, type IndexDef } from "../indices/registry";
-import { must } from "../must";
 
 /** Indexes with their own recount code (recount.ts and run.ts): the four BLS series, $LAYOFFS and $MINTS. */
 export const BESPOKE: readonly string[] = ["JOBS", "UNEMP", "CPI", "CORECPI", "LAYOFFS", "MINTS"];
@@ -142,14 +141,13 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
 
 /**
  * Recounted from the day they join, but not offered for settlement until a rule version that makes them settleable is
- * announced on /methodology NOTICE_DAYS ahead (as the first of SETTLEMENT_CHANGES was on Dec 8 2026). Until that announcement there
- * is no date to give, so they are listed here, not in SETTLEABLE_PENDING.
+ * announced on /methodology NOTICE_DAYS ahead (SETTLEMENT_CHANGES). Until that announcement there is no date to give.
+ * An index that joins with clean rights and a grade above display goes here, by the day it joined. None waits: the 11 of
+ * Dec 14 and 24 2026 were announced on Dec 29 2026.
  */
+const JOINED_WAITING: Readonly<Record<string, readonly string[]>> = {};
 export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
-  Object.entries({
-    "Dec 14 2026": ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO"],
-    "Dec 24 2026": ["PAWN"],
-  }).flatMap(([day, tickers]) => tickers.map((t) => [t, `Joined ${day}. Offered for settlement only after a rule change announced 14 days ahead.`])),
+  Object.entries(JOINED_WAITING).flatMap(([day, tickers]) => tickers.map((t) => [t, `Joined ${day}. Offered for settlement only after a rule change announced 14 days ahead.`])),
 );
 
 /** Days between the announcement of a rule change on /methodology and the day it applies (docs/Methodology.md, Rule changes). */
@@ -158,37 +156,49 @@ export const NOTICE_DAYS = 14;
 export const appliesAfter = (day: string) => new Date(Date.parse(`${day}T00:00:00Z`) + NOTICE_DAYS * 864e5).toISOString().slice(0, 10);
 
 /**
- * Rule changes that turned settlement on, with the day /methodology first showed each. Rule version 2 of these indexes
- * changes settleable and nothing else, and holds for periods that start on or after the day it applies (rules.ts
- * ruleForPeriod): a week or month already running keeps version 1. No human index was recounted before Dec 8 2026, so
- * version 1 of each says settleable false, however clean its source.
+ * Rule changes that turn settlement on, with the day /methodology first shows each: the day it merges, so move it if it
+ * merges later. Rule version 2 of these indexes changes settleable and nothing else, and holds for periods that start on
+ * or after the day it applies (rules.ts ruleForPeriod): a week or month already running keeps version 1.
+ *
+ * `comments` is what was said about it and the answer, shown on /methodology, with the day that merges. Null waits, and
+ * so does an empty summary. The change of Dec 8 2026 was made before the code asked for one and published none.
  */
-export const SETTLEMENT_CHANGES: readonly { announced: string; tickers: readonly string[] }[] = [
-  { announced: "2026-12-08", tickers: ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID", "MWH", "QUEUE"] },
+export type SettlementChange = { announced: string; tickers: readonly string[]; comments: { published: string; summary: string } | null | "none_published" };
+export const SETTLEMENT_CHANGES: readonly SettlementChange[] = [
+  { announced: "2026-12-08", comments: "none_published", tickers: ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID", "MWH", "QUEUE"] },
+  { announced: "2026-12-29", comments: null, tickers: ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO", "PAWN"] },
 ];
-/** The day rule version 2 applies from, for each index in SETTLEMENT_CHANGES. */
-export const SETTLEABLE_FROM: Readonly<Record<string, string>> = Object.fromEntries(
-  SETTLEMENT_CHANGES.flatMap((c) => c.tickers.map((t) => [t, appliesAfter(c.announced)])),
-);
-
-/** The day /methodology first shows the next change: the day it is pushed and merged. Move it if it merges later. */
-export const PENDING_ANNOUNCED = "2026-12-08";
-export const PENDING_APPLIES = appliesAfter(PENDING_ANNOUNCED);
 /**
- * Announced and not yet applied. On its date an entry moves to SETTLEMENT_CHANGES; until then its index stays off
- * settlement. A test fails on an entry whose date has passed (lateRuleChanges).
+ * The day a settlement change applies from, or null while it waits for its summary of comments. Never before NOTICE_DAYS
+ * have passed, and never before the day after the summary is out: a summary written late must not reach back to a period
+ * already signed under version 1.
  */
-export const SETTLEABLE_PENDING: Readonly<Record<string, string>> = {};
-/** The announced changes past their date at `now` (ms), one name per date. */
-export const lateRuleChanges = (now: number, pending: Readonly<Record<string, string>> = SETTLEABLE_PENDING): string[] =>
-  [...new Set(Object.values(pending))].filter((day) => Date.parse(`${day}T00:00:00Z`) <= now).sort().map((day) => `rule_change_due_${day}`);
+export function changeFrom(c: SettlementChange): string | null {
+  const noticed = appliesAfter(c.announced);
+  if (c.comments === "none_published") return noticed;
+  if (!c.comments?.summary.trim()) return null;
+  const answered = new Date(Date.parse(`${c.comments.published}T00:00:00Z`) + 864e5).toISOString().slice(0, 10);
+  return answered > noticed ? answered : noticed;
+}
+/** The day rule version 2 applies from, for each index of a change whose comments are answered. */
+export const settleableFrom = (changes: readonly SettlementChange[]): Readonly<Record<string, string>> =>
+  Object.fromEntries(changes.flatMap((c) => { const from = changeFrom(c); return from ? c.tickers.map((t) => [t, from]) : []; }));
+export const SETTLEABLE_FROM = settleableFrom(SETTLEMENT_CHANGES);
+/** The same by date, oldest first, so a sentence that names these indexes gives each date its own. */
+export const settleableGroups = (from: Readonly<Record<string, string>> = SETTLEABLE_FROM): [string, string[]][] =>
+  [...Map.groupBy(Object.entries(from), ([, day]) => day)].map(([day, es]): [string, string[]] => [day, es.map(([t]) => t)]).sort((a, b) => a[0].localeCompare(b[0]));
+/** Announced and not in force on `day` (today when left out), with the first day each can apply. */
+export const settleablePending = (day = new Date().toISOString().slice(0, 10), changes = SETTLEMENT_CHANGES): Readonly<Record<string, string>> =>
+  Object.fromEntries(changes.filter((c) => (changeFrom(c) ?? "9999") > day).flatMap((c) => c.tickers.map((t) => [t, changeFrom(c) ?? appliesAfter(c.announced)])));
+/** Whether an index's announced change still waits for the summary of comments: until it is out, its date is the earliest day, not the day. */
+export const waitsForComments = (ticker: string, changes = SETTLEMENT_CHANGES): boolean => changes.some((c) => changeFrom(c) === null && c.tickers.includes(ticker));
 
 /**
- * Settleable indexes whose Solana account is not opened yet: each locks about 0.0095 SOL of the publisher's rent, and
- * the 25 of Dec 22 2026 together would take most of what the publisher holds. Their signed reports, recounts and
+ * Indexes of a settlement change whose Solana account is not opened yet: each account locks some of the publisher's SOL
+ * as rent, and the founder has not approved that spend. Their signed reports, recounts and
  * finals do not need the account. Take a ticker out to open its account on its next print.
  */
-export const FEED_NOT_OPENED: readonly string[] = must(SETTLEMENT_CHANGES[0]).tickers;
+export const FEED_NOT_OPENED: readonly string[] = SETTLEMENT_CHANGES.flatMap((c) => c.tickers);
 
 /**
  * How many days back the public recount goes for a Solana count ($MINTS). Older days stay provisional: they are not
