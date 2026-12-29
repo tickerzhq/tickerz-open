@@ -25,6 +25,12 @@ import type { Scale } from "./format";
 export type SourceKind =
   | { kind: "socrata"; domain: string; dataset: string; dateField: string; where?: string }
   | { kind: "typeshi_rows"; rule: import("./tockRows").TockRowRule; historyBefore: string }
+  /**
+   * $MODBOT (src/lib/indices/dsa.ts): the average platform's share of a day's decisions made fully by machines, from the
+   * European Commission's DSA Transparency Database. from: the first day of the average; the total and each platform's
+   * own counts go back to September 25 2023. Days before historyBefore are loaded as history.
+   */
+  | { kind: "dsa_day"; from: string; historyBefore: string }
   | { kind: "hf_trending"; limit: number }
   /** $TRENCHES and $YESNO, retired Dec 27 2026 with their readers. The kinds stay because RETIRED_INDICES carries them and their hashed rules name them. */
   | { kind: "defillama_fees"; slugs: string[] }
@@ -95,7 +101,7 @@ export type SourceKind =
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
   | { kind: "gcat_reentries"; from: string; lagDays: number }
-  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string }; /** Each month is the total of this many months, ending with it (IndexDef.yearTotal). */ months?: 12 }
+  | { kind: "socrata_months"; sources: { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string }; distinct?: string }[]; from?: string; lagDays: number; backfillMonths?: number; recheck?: { from: string; before: string }; /** Each month is the total of this many months, ending with it (IndexDef.yearTotal). */ months?: 12 }
   /**
    * The eighth batch (federal.ts), two numbers Kalshi lists weekly markets on. tsa_checkpoint: TSA's daily
    * checkpoint numbers, averaged Monday to Sunday. fr_executive_orders: numbered executive orders by signing date,
@@ -495,7 +501,7 @@ export type IndexDef = {
    * A second series stored beside the level under its own key in index_levels (not an index of its own: not scored,
    * never called), printed as one line under the level and sealed with it.
    */
-  companion?: { ticker: string; label: string };
+  companion?: { ticker: string; label: string; /** Set when it is a count and the level is not. */ format?: "count" };
   /** The page a venue can paste into a rulebook: grade, cost to move, fallback, precision (Resolution on /x/{slug}). */
   settlement: Settlement;
 };
@@ -1840,8 +1846,8 @@ export const INDICES: IndexDef[] = [
     slug: "bite",
     lead: true,
     name: "Animal bites in Dallas",
-    counts: "Bites logged by Dallas Animal Services in a month, by the date of the bite: rows marked BITE in the city's Dog Bite Data file. Rows marked unverified, duplicate or anything else are not counted. The file has no column for the animal, so a bite by a cat or another animal counts too. Counted from January 2020, the first full year of the file.",
-    why: "Dallas Animal Services logs about nine hundred bites a month, and twelve hundred in May 2026.",
+    counts: "Bites logged by Dallas Animal Services in a month, by the date of the bite: each bite number once, from the rows marked BITE in the city's Dog Bite Data file. The file repeats most bites on several rows. A number dated in two months counts in both. Rows marked unverified, duplicate or anything else are not counted. The file has no column for the animal, so a bite by a cat or another animal counts too. Counted from January 2020, the first full year of the file.",
+    why: "Dallas Animal Services logged about six bites a day in 2026.",
     unit: ["bite", "bites"],
     format: "count",
     source: {
@@ -1854,7 +1860,8 @@ export const INDICES: IndexDef[] = [
       kind: "socrata_months",
       from: "2020-01-01",
       lagDays: 7,
-      sources: [{ domain: "www.dallasopendata.com", dataset: "pe63-26ny", dateField: "bite_date", where: "bite_type='BITE'" }],
+      sources: [{ domain: "www.dallasopendata.com", dataset: "pe63-26ny", dateField: "bite_date", where: "bite_type='BITE'", distinct: "bite_number" }],
+      recheck: { from: "2020-01-01", before: "2026-12-01" },
     },
     cadence: "Monthly. The city posts bites within a day or two; a month prints seven days after it ends.",
     step: "month",
@@ -1871,7 +1878,7 @@ export const INDICES: IndexDef[] = [
       why: "Bites the city's officers log, not bites that happen: most never reach Animal Services. Shown, not settled on.",
       manipulation: "Hard to move on purpose. A logged bite follows a call and an officer's report.",
       fallback: "A month prints seven days after it ends. If the file stops updating, the month stays open. A month the city never posts is void.",
-      precision: "Whole rows with bite_type BITE, by bite date.",
+      precision: "Different bite numbers on rows with bite_type BITE, by bite date.",
       version: RULEBOOK_VERSION,
     },
   },
@@ -3744,6 +3751,48 @@ export const INDICES: IndexDef[] = [
       manipulation: "Expensive. Moving a national grid's frequency takes large amounts of power, and NESO's control room works around the clock to hold it.",
       fallback: "A month prints when NESO's file for it has one reading for each of the month's seconds, in order, from the first to the last. Until then it stays open. A month that never gets there is void.",
       precision: "Whole seconds: the readings strictly below 49.8 or strictly above 50.2 hertz, in GMT months.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "MODBOT",
+    slug: "modbot",
+    lead: true,
+    name: "Content moderation done by machines",
+    counts: "The average platform's share of content moderation decisions made fully by machines, in percent to one decimal. Online platforms, except micro and small companies, must report each decision to restrict something a user posted or listed to the European Commission's DSA Transparency Database, and say whether it was fully automated. Each platform that filed at least 1,000 decisions that day counts once, whatever its size, so the one that files most does not set the number. The shares are what platforms report; the Commission does not check them. Counted by day from January 2025.",
+    why: "When a post or a listing is taken down in the EU, all but the smallest platforms have to say whether a machine made the decision.",
+    unit: ["percent", "percent"],
+    format: "percent",
+    moves: "difference",
+    source: {
+      name: "European Commission, DSA Transparency Database, statements of reasons by day and platform",
+      url: "https://transparency.dsa.ec.europa.eu/explore-data/download",
+      terms: "Creative Commons Attribution 4.0 (CC BY 4.0): reuse is allowed with credit, and changes must be indicated.",
+      termsUrl: "https://transparency.dsa.ec.europa.eu/page/data-license",
+      attribution: "Source: European Commission-DG CONNECT, Digital Services Act transparency database, https://doi.org/10.2906/134353607485211, CC BY 4.0. The shares and their average are worked out by Tickerz.",
+    },
+    fetch: { kind: "dsa_day", from: "2025-01-01", historyBefore: "2026-12-28" },
+    cadence: "Daily. The Commission posts a day about nine hours after it ends, and Tickerz reads it the next morning.",
+    step: 1,
+    baseline: "weekday",
+    trailingPartial: 0,
+    live: false,
+    close: false,
+    everyHours: 24,
+    // 703 days of 2025 and 2026 print. Four hourly runs fill them, and the next daily ones the months since September 2023.
+    fillTo: 690,
+    window: 800,
+    // Leaving out any one platform moved the average by 1.25 points at most, before rounding, on every day from July to December 2026. A revision past 5 is looked at first.
+    reviseHold: 5,
+    predict: { on: false, why: "A day lands after calls on it would open, and a day whose totals disagree may never print." },
+    linked: ["META", "GOOGL", "AMZN", "PINS", "SNAP"],
+    companion: { ticker: "MODBOT.TOTAL", label: "Decisions reported, all platforms", format: "count" },
+    settlement: {
+      grade: "display",
+      why: "Platforms file their own decisions and the Commission does not check them. Shown, not settled on; a revision is kept beside the original number.",
+      manipulation: "Possible: a platform writes its own statements. Changing what it reports, one platform can move the average by 5.0 points at most while it stays at 1,000 decisions or more. Leaving one out moved it by at most 1.25 points, before rounding, on any day from July to December 2026.",
+      fallback: "A day prints when the Commission's two totals for it agree to 0.1%: the sum of its daily aggregate and the count on its list of daily files. Until then it stays open. A day whose totals never agree is void.",
+      precision: "Percent to one decimal. Each platform's share is rounded to a tenth, a half up; the number is the average of those shares, rounded the same way. The platforms are those with at least 1,000 decisions that day, 20 or more of them.",
       version: RULEBOOK_VERSION,
     },
   },

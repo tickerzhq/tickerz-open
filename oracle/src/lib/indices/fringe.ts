@@ -239,9 +239,12 @@ export async function readCoe(f: { category: string }, ctx: HumanCtx): Promise<O
  * `values` in column `key`. A month counts only when every one of those days has exactly one row with a number. Until
  * then the month stays open and the others still read.
  *
+ * `distinct` counts the different values of a column, not the rows, for a file that repeats a record: Dallas's holds a bite
+ * on up to 48 rows ($BITE).
+ *
  * `updated` keeps the day the source last changed a month's rows (Socrata's :updated_at), for a licence that asks for it.
  */
-export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string } };
+export type SocrataCount = { domain: string; dataset: string; dateField: string; where: string; sum?: string; rows?: number; everyDay?: { key: string; values: string[] }; updated?: true; zeroMonths?: string[]; emptyIsZero?: true; monthly?: true; except?: { where: string; before: string }; distinct?: string };
 /** Months asked for again on every run, newest first: a city can post a late row into last month. */
 export const SOCRATA_REREAD_MONTHS = 2;
 
@@ -354,6 +357,7 @@ export async function readSocrataMonths(f: { sources: SocrataCount[]; from?: str
   else for (let m = readFrom; m < end; m = next(m)) ranges.push([m, next(m)]);
   if (f.recheck && f.recheck.from >= since && ctx.have.has(f.recheck.from)) ranges.push([f.recheck.from, f.recheck.before]);
   if (f.sources.some((s) => s.sum !== undefined && !/^[a-z0-9_]+$/.test(s.sum))) fail("socrata_bad_sum_field");
+  if (f.sources.some((s) => s.distinct !== undefined && (s.sum !== undefined || !/^[a-z0-9_]+$/.test(s.distinct)))) fail("socrata_bad_distinct");
   if (f.sources.some((s) => s.everyDay && (s.sum === undefined || !/^[a-z0-9_]+$/.test(s.everyDay.key)))) fail("socrata_bad_every_day");
   const updated = new Map<string, number>();
   const per = await Promise.all(f.sources.map(async (s) => {

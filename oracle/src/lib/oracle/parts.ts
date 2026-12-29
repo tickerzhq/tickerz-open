@@ -1,5 +1,5 @@
 /**
- * The rows a signed number was summed from, kept with the report (since Dec 24 2026).
+ * The rows a signed number was made from, kept with the report (since Dec 24 2026).
  *
  * A report used to keep only the sha256 of the whole source file. When the publisher later rewrote the file, the signed
  * number and the recount differed and nobody could show which rows had moved: the Dec 19 2026 report of $LAYOFFS for
@@ -13,13 +13,17 @@
  *           From the Labor Department file, for a week W:  rows where rptdate is W, printed as st,c3, sorted, | sha256sum
  *   by, of  the source's own column names for the key and the value.
  *
+ * A number can also be the average of its rows (Dec 29 2026, $MODBOT: each platform's share in tenths of a percent). Those
+ * rows say so: combine "mean", and the value is their sum divided by how many there are, a half rounded up. Rows with no
+ * `combine` add up, as every report before that day does.
+ *
  * The rows sit inside the signed report (report.ts, SourceRead.parts), so the publisher's signature covers them. A
  * report signed before this has no `parts`, and its bytes and hash are what they were. Pure, no Node imports beyond the
  * hash, and part of the code tickerz-open runs (scripts/oracle/open-sync.mts).
  */
 import { createHash } from "node:crypto";
 
-export type Parts = { by: string; of: string; sha256: string; rows: [string, string][] };
+export type Parts = { by: string; of: string; sha256: string; rows: [string, string][]; /** How the rows make the value. Absent: they add up. */ combine?: "mean" };
 
 /** One row that differs between the signed rows and the recounted ones. Null: that side has no row for the key. */
 export type PartDiff = { key: string; signed: string | null; recounted: string | null };
@@ -45,13 +49,24 @@ export function partsOf(by: string, of: string, values: ReadonlyMap<string, numb
 /** The sum of the rows, as the report writes a value. */
 export const partsSum = (p: Pick<Parts, "rows">) => p.rows.reduce((a, [, v]) => a + BigInt(v), 0n).toString();
 
+/** The rows of a number that is their average. */
+export const meanPartsOf = (by: string, of: string, values: ReadonlyMap<string, number>): Parts => ({ ...partsOf(by, of, values), combine: "mean" });
+
+/** The average of the rows, a half rounded up. Null for a row below zero: no averaged number has one. */
+export function partsMean(p: Pick<Parts, "rows">): string | null {
+  const n = BigInt(p.rows.length);
+  if (n === 0n || p.rows.some(([, v]) => BigInt(v) < 0n)) return null;
+  return ((2n * BigInt(partsSum(p)) + n) / (2n * n)).toString();
+}
+
 /**
  * Checks the rows before anything signs them, and when anyone reads them: well formed, sorted, each key once, the hash
- * is the rows', and the rows add up to `value` (the read's value). Throws a short reason.
+ * is the rows', and the rows add up to `value` (the read's value), or average to it. Throws a short reason.
  */
 export function checkParts(p: Parts, value: string): void {
   if (p == null || typeof p !== "object" || !Array.isArray(p.rows)) throw new Error("bad_parts");
-  if (Object.keys(p).sort().join(",") !== "by,of,rows,sha256") throw new Error("bad_parts_fields");
+  const mean = p.combine === "mean";
+  if (Object.keys(p).sort().join(",") !== (mean ? "by,combine,of,rows,sha256" : "by,of,rows,sha256")) throw new Error("bad_parts_fields");
   if (!KEY.test(p.by) || !KEY.test(p.of)) throw new Error("bad_parts_columns");
   if (p.rows.length === 0 || p.rows.length > PARTS_MAX) throw new Error("bad_parts_count");
   let last: string | null = null;
@@ -62,7 +77,7 @@ export function checkParts(p: Parts, value: string): void {
     last = row[0];
   }
   if (partsHash(p.rows) !== p.sha256) throw new Error("parts_hash_mismatch");
-  if (partsSum(p) !== BigInt(value).toString()) throw new Error("parts_sum_mismatch");
+  if ((mean ? partsMean(p) : partsSum(p)) !== BigInt(value).toString()) throw new Error(mean ? "parts_mean_mismatch" : "parts_sum_mismatch");
 }
 
 /** Whether these are rows a reader can use: checkParts without the throw. */

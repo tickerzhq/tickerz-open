@@ -19,7 +19,8 @@ import { providerTurn } from "../chainRpc";
 import { partsOf, type Parts } from "./parts";
 import { must } from "../must";
 
-export type RawRead = { value: number | null; bytes: Buffer; rows: number; error?: string };
+/** parts: the rows the value was made from, when its reader gives them (parts.ts). */
+export type RawRead = { value: number | null; bytes: Buffer; rows: number; error?: string; parts?: Parts };
 export type Fetcher = typeof fetch;
 
 export const snapshotHash = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
@@ -401,7 +402,7 @@ export async function readPeriod(def: IndexDef, period: string, opts: { now: num
     const obs = await readSource(def, { now: opts.now, get, bytes, post, rpc, have: new AllBut(), day: period });
     const hit = obs.find((o) => o.period === period);
     const value = hit?.value ?? null;
-    return { value, bytes: Buffer.concat(raw), rows: obs.length, error: value == null ? "period_not_in_source" : undefined };
+    return { value, bytes: Buffer.concat(raw), rows: obs.length, error: value == null ? "period_not_in_source" : undefined, ...(value != null && hit?.parts ? { parts: hit.parts } : {}) };
   } catch (e) {
     return { value: null, bytes: Buffer.concat(raw), rows: 0, error: String(e instanceof Error ? e.message : e).slice(0, 80) };
   }

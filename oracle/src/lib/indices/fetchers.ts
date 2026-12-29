@@ -13,6 +13,8 @@ import { readLengthOfDay, readLichessGames, readMorning, readPawnPledges, readSw
 import { readBears, readDanishTech, readPledges, readZurichPasses } from "./traces";
 import { readGifts, readLfbAnimals, readNesoFrequency } from "./oddities";
 import { readBlood, readInahZone, readQldPokies } from "./ledgers";
+import { readDsa, type PlatformDay } from "./dsa";
+import type { Parts } from "../oracle/parts";
 import { count as countClaims, FILE as CLAIMS_FILE } from "../../data/typeshi/layoffs.count";
 import { claimsSaturday, fullClaimsWeek } from "./claims";
 import type { IndexDef } from "./registry";
@@ -45,6 +47,11 @@ export type Observation = {
   raw?: number;
   /** A BLS month loaded as history: today's Bureau figure, not a first print. The seal skips it. */
   backfill?: boolean;
+  /** The rows the value was made from, for the signed report (oracle/parts.ts). */
+  parts?: Parts;
+  /** $MODBOT: every statement filed that day, and each platform's own (dsa.ts). Stored beside the level. */
+  total?: number;
+  platforms?: PlatformDay;
 };
 
 export type Getter = (url: string, headers?: Record<string, string>, opts?: { timeoutMs?: number }) => Promise<{ status: number; text: string }>;
@@ -266,6 +273,8 @@ export async function readSource(
   const since = addDays(today, -window);
   const f = def.fetch;
   switch (f.kind) {
+    case "dsa_day":
+      return readDsa(f, human, { named: ctx.day });
     case "typeshi_rows": {
       const rule = TOCK_ROW_RULES[f.rule];
       const response = await ctx.get(rule.FILE, {}, { timeoutMs: 20_000 });

@@ -31,7 +31,7 @@ export function daysOfMonth(month: string): string[] {
 export function socrataCountUrl(s: SocrataCount, by: "month" | "day", from: string, before: string): string {
   const [trunc, key] = by === "month" ? ["date_trunc_ym", "m"] : ["date_trunc_ymd", "d"];
   const q = new URLSearchParams({
-    $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}${s.everyDay && s.sum ? `, count(${s.sum}) as k, count(*) as r, count(distinct ${s.dateField} || ${s.everyDay.key}) as d, count(distinct ${s.everyDay.key}) as s` : ""}${s.updated ? ", max(:updated_at) as u" : ""}`,
+    $select: `${trunc}(${s.dateField}) as ${key}, ${s.sum ? `sum(${s.sum})` : s.distinct ? `count(distinct ${s.distinct})` : "count(*)"} as n${s.rows ? ", count(*) as k" : ""}${s.everyDay && s.sum ? `, count(${s.sum}) as k, count(*) as r, count(distinct ${s.dateField} || ${s.everyDay.key}) as d, count(distinct ${s.everyDay.key}) as s` : ""}${s.updated ? ", max(:updated_at) as u" : ""}`,
     $where: `${s.where}${s.except ? ` AND NOT (${s.except.where} AND ${s.dateField} < '${s.except.before}T00:00:00')` : ""} AND ${s.dateField} >= '${from}T00:00:00' AND ${s.dateField} < '${before}T00:00:00'`,
     $group: key,
     $order: key,
@@ -81,7 +81,7 @@ export function countSpec(
 ): CountSpec | null {
   const city = COUNT_IT[def.ticker];
   const only = def.fetch.kind === "socrata_months" && def.fetch.sources.length === 1 ? def.fetch.sources[0] : undefined;
-  if (!city || !complete || !only || only.except) return null;
+  if (!city || !complete || !only || only.except || only.distinct) return null;
   const { domain, dataset, dateField, where, sum, rows, everyDay } = only;
   if (sum !== undefined || rows !== undefined || everyDay !== undefined) return null;
   return {

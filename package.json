@@ -18,6 +18,7 @@
   },
   "dependencies": {
     "@noble/post-quantum": "0.8.0",
+    "hyparquet": "1.35.3",
     "viem": "2.58.14"
   },
   "devDependencies": {
