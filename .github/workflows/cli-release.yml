@@ -1,18 +1,19 @@
 name: cli release
 
-# Publishes the tickerz packages (cli/node to npm, cli/python to PyPI) when a tag cli-vX.Y.Z is pushed. No token is
-# stored anywhere: both registries take trusted publishing, which checks this workflow's OIDC identity. The build
-# jobs run the installed code and hold no write token; the publish jobs only download what was built and hold only
-# id-token: write. The tag must equal the version in both package.json and pyproject.toml or nothing is published.
+# Publishes the tickerz packages (cli/node to npm, cli/python to PyPI) by itself when a new version number merges to
+# main, then installs both from the registries and tags the commit cli-vX.Y.Z. A version already published is
+# skipped, so any run is safe to repeat. No password or token is stored: both registries take trusted publishing,
+# which checks this workflow's OIDC identity on every run. The build job runs the code and holds no write token; the
+# publish jobs only upload what was built and hold only id-token: write.
 #
-# One-time set-up, by the owner of the packages:
-#   npm:  npmjs.com, package tickerz, Settings, Trusted publishing: GitHub Actions, tickerzhq/tickerz-open,
-#         workflow cli-release.yml, environment release. (A package that does not exist yet is published once by hand
-#         with `npm publish` from cli/node, then switched to trusted publishing.)
-#   PyPI: pypi.org, Your projects, Publishing, Add a pending publisher: project tickerz, owner tickerzhq,
-#         repository tickerz-open, workflow cli-release.yml, environment release.
+# One-time set-up, by an owner of the packages:
+#   npm:  npx -y npm@11 trust github tickerz --file cli-release.yml --repo tickerzhq/tickerz-open --env release --allow-publish
+#         (npm asks for the account's second factor), or the same fields at npmjs.com, package tickerz, Settings.
+#   PyPI: set up, and used for 0.3.2.
 on:
   push:
+    branches: [main]
+    paths: ["cli/node/package.json", "cli/python/pyproject.toml"]
     tags: ["cli-v*"]
   workflow_dispatch:
     inputs:
@@ -21,6 +22,11 @@ on:
         type: boolean
         default: true
 
+# One release at a time, and never stop one halfway.
+concurrency:
+  group: cli-release
+  cancel-in-progress: false
+
 permissions:
   contents: read
 
@@ -28,6 +34,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -35,20 +43,23 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          package-manager-cache: false
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
-      - name: The tag matches both versions
-        if: startsWith(github.ref, 'refs/tags/')
+      - name: One version everywhere, and the tag's when there is one
+        id: version
         env:
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: |
-          want="${TAG#cli-v}"
           node_v=$(node -p "require('./cli/node/package.json').version")
           py_v=$(python -c "import tomllib;print(tomllib.load(open('cli/python/pyproject.toml','rb'))['project']['version'])")
           init_v=$(python -c "import re;print(re.search(r'__version__ = \"(.+?)\"', open('cli/python/src/tickerz/__init__.py').read()).group(1))")
-          echo "tag $want, npm $node_v, pypi $py_v, __version__ $init_v"
+          want="${TAG#cli-v}"
+          want="${want:-$node_v}"
+          echo "want $want, npm $node_v, pypi $py_v, __version__ $init_v"
           test "$want" = "$node_v" && test "$want" = "$py_v" && test "$want" = "$init_v"
+          echo "version=$node_v" >> "$GITHUB_OUTPUT"
       - name: Node tests and pack
         working-directory: cli/node
         run: |
@@ -75,7 +86,7 @@ jobs:
 
   npm:
     needs: build
-    if: startsWith(github.ref, 'refs/tags/') || inputs.dry_run == false
+    if: github.event_name == 'push' || inputs.dry_run == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: release
@@ -86,6 +97,7 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          package-manager-cache: false
           registry-url: https://registry.npmjs.org
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -102,13 +114,18 @@ jobs:
             echo "exists=false" >> "$GITHUB_OUTPUT"
           fi
       # The ./ matters: npm reads dist-npm/x.tgz as the GitHub repository dist-npm/x.tgz and fails.
-      - if: steps.exists.outputs.exists != 'true'
+      - id: publish
+        if: steps.exists.outputs.exists != 'true'
         run: npm publish ./dist-npm/*.tgz --access public --provenance --ignore-scripts
+      - name: Say how to fix a refusal
+        if: failure() && steps.publish.outcome == 'failure'
+        run: |
+          echo "::error::npm did not take the upload. A 404 above means npm does not trust this workflow yet. An owner of the package runs: npx -y npm@11 trust github tickerz --file cli-release.yml --repo tickerzhq/tickerz-open --env release --allow-publish"
 
   # After npm, so a failed npm release never leaves the Python package a version ahead.
   pypi:
     needs: [build, npm]
-    if: startsWith(github.ref, 'refs/tags/') || inputs.dry_run == false
+    if: github.event_name == 'push' || inputs.dry_run == false
     runs-on: ubuntu-latest
     timeout-minutes: 5
     environment: release
@@ -123,3 +140,50 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           skip-existing: true
+
+  # What a reader gets: the version just released, from each registry, not from this repository.
+  installed:
+    needs: [build, npm, pypi]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    permissions: {}
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Install both and compare their versions
+        run: |
+          python -m venv venv
+          # A registry can take a few minutes to serve a new version.
+          for try in $(seq 1 20); do
+            if npm install --prefix js --ignore-scripts --no-audit --no-fund "tickerz@$VERSION" && venv/bin/pip install --no-cache-dir "tickerz==$VERSION"; then break; fi
+            test "$try" -lt 20
+            sleep 20
+          done
+          test "$(js/node_modules/.bin/tickerz --version)" = "$VERSION"
+          test "$(venv/bin/tickerz --version)" = "$VERSION"
+
+  # The tag marks the commit that was released. A tag made here starts no other run.
+  tag:
+    needs: [build, installed]
+    if: github.ref_type != 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: cli-v${{ needs.build.outputs.version }}
+    steps:
+      - run: |
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$TAG" >/dev/null 2>&1; then
+            echo "$TAG is already there"
+          else
+            gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA" --jq .ref
+          fi

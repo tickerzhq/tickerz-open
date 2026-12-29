@@ -25,4 +25,11 @@ const published = [...workflow.matchAll(/npm publish (\S+)/g)].map((m) => m[1]).
 assert.deepEqual(published, ["./dist-npm/*.tgz"]);
 assert.match(workflow, /\n {2}pypi:\n {4}needs: \[build, npm\]\n/, "PyPI waits for npm");
 
-console.log("3 passed");
+// A new version number on main is what starts a release, and nothing is published by a trial run.
+assert.match(workflow, /branches: \[main\]\n {4}paths: \["cli\/node\/package\.json", "cli\/python\/pyproject\.toml"\]/);
+assert.equal(workflow.split("if: github.event_name == 'push' || inputs.dry_run == false").length, 3, "both publish jobs skip a trial run");
+// The tag comes last, after both packages were installed from their registries.
+assert.match(workflow, /\n {2}installed:\n {4}needs: \[build, npm, pypi\]\n/);
+assert.match(workflow, /\n {2}tag:\n {4}needs: \[build, installed\]\n/);
+
+console.log("5 passed");

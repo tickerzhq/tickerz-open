@@ -56,7 +56,7 @@ So main moves several times a day. Fetch and rebase before pushing, and expect a
 
 Other schedules commit nothing: `clock.yml` always running (above; `clock-watch.yml` starts it again after any `uptime`, `codeql` or `scorecard` run that finds no clock running or queued), `uptime.yml` every 15 minutes (it opens one issue labelled `uptime` while tickerz.com fails a check and closes it on the first clean run), `indexnow.yml` daily, `codeql.yml` and `scorecard.yml` weekly. Dependabot opens grouped update PRs on Mondays.
 
-There are no releases and nothing deploys from here; only main is supported. The tickerz.com site is not in this repo. The Claude Code plugin in `plugin/` (listed by `.claude-plugin/marketplace.json`) is installed straight from this repo, so a change there reaches users when it merges.
+The SDKs in `cli/` are released from here. `cli-release.yml` publishes to npm and PyPI by itself when a new version number merges to main, so change the version only for a release the founder asked for. Every other SDK change waits under the newest unpublished version in `cli/CHANGELOG.md`. Nothing else deploys from here; only main is supported. The tickerz.com site is not in this repo. The Claude Code plugin in `plugin/` (listed by `.claude-plugin/marketplace.json`) is installed straight from this repo, so a change there reaches users when it merges.
 
 ## Gotchas
 

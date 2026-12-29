@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The SDKs release themselves
+
+- `cli-release.yml` runs when a new version number for the SDKs merges to main. It publishes to npm and PyPI with no stored password or token, installs both back from the registries, then tags the commit.
+
 ### The recount covers $MODBOT, a number that is an average
 
 - $MODBOT is the average online platform's share of content moderation decisions made fully by machines, from the EU's DSA Transparency Database. Its report signs every platform's share, and the recount works out each one again.
