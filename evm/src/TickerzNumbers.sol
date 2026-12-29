@@ -53,6 +53,7 @@ contract TickerzNumbers {
     mapping(bytes32 id => uint40) private newestPeriod;
     mapping(bytes32 id => uint40) private newestRecounted;
 
+    /// `ruleHash` is the rule the number is filed under, so `id` is always `idOf(ticker, ruleHash)`.
     event Carried(
         bytes32 indexed id, bytes20 indexed ticker, uint40 indexed periodStart, bytes32 ruleHash, int64 value, uint8 decimals, uint8 status, bool recounted, bytes32 reportHash
     );
@@ -77,7 +78,8 @@ contract TickerzNumbers {
     }
 
     /// Check a signed report without storing it. Reverts unless the publisher signed it and, when a recount is
-    /// given, the recount signed the same number.
+    /// given, the recount signed the same number. `id` is under the rule the report names. `carry` files a correction
+    /// with the number it corrects, and returns that id, which is another one when the rule has changed.
     function check(Signed calldata s) public view returns (bytes32 id, SignedReport.Fields memory f, bytes32 reportHash, bool recounted) {
         reportHash = sha256(s.report);
         if (!keys.publisherSigned(reportHash, s.signature[0], s.signature[1])) revert NotSignedByTickerz();
@@ -132,7 +134,7 @@ contract TickerzNumbers {
         }
         if (f.periodStart > newestPeriod[id]) newestPeriod[id] = f.periodStart;
         if (recounted && f.periodStart > newestRecounted[id]) newestRecounted[id] = f.periodStart;
-        emit Carried(id, f.ticker, f.periodStart, f.ruleHash, f.value, f.decimals, f.status, recounted, h);
+        emit Carried(id, f.ticker, f.periodStart, rule, f.value, f.decimals, f.status, recounted, h);
     }
 
     /// Every number held for a period, in the order it was signed.

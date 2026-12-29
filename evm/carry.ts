@@ -54,6 +54,22 @@ export const SIGNED_ABI = [{ type: "tuple", components: [
   { name: "report", type: "bytes" }, { name: "tail", type: "uint256" }, { name: "signature", type: "bytes32[2]" },
   { name: "provisional", type: "bytes" }, { name: "provisionalTail", type: "uint256" }, { name: "recount", type: "bytes32[2]" },
 ] }] as const;
+/**
+ * The rule a number is filed under. A correction sits with the number it corrects, which can be under an earlier rule.
+ * @param read gives the report with a hash
+ */
+export async function filedUnder(e: Envelope, read: (hash: string) => Promise<Envelope>): Promise<string> {
+  let at = e;
+  for (let i = 0; at.report.corrects; i++) {
+    if (i === 50) throw new Error("too_many_corrections");
+    const hash = at.report.corrects as string;
+    at = await read(hash);
+    text(at);
+    if (at.hash !== hash || at.report.ticker !== e.report.ticker || at.report.period_start !== e.report.period_start) throw new Error(`not_the_one_it_corrects: ${hash}`);
+  }
+  return (at.report.rule as { hash: string }).hash;
+}
+
 /** One entry of the update data TickerzPull takes. */
 export const updateData = (s: Signed): Hex => encodeAbiParameters(SIGNED_ABI, [s]);
 

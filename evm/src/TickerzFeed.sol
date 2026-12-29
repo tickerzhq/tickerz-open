@@ -12,7 +12,7 @@ interface AggregatorV3Interface {
     function latestRoundData() external view returns (uint80, int256, uint256, uint256, uint80);
 }
 
-/// One Tickerz number, read the way contracts already read a price feed. Run by nobody: it reads TickerzNumbers.
+/// One Tickerz number under one rule, with its corrections, read the way contracts already read a price feed. Run by nobody: it reads TickerzNumbers.
 /// Not a Chainlink feed, and not affiliated with Chainlink.
 ///
 /// `answer` is the number, `startedAt` the start of the period it counts and `updatedAt` when Tickerz signed it. A
@@ -30,10 +30,11 @@ contract TickerzFeed is AggregatorV3Interface {
     string public description;
 
     /// The newest recounted number was corrected, and no recount stands behind the correction. It is in
-    /// `numbers.history`. The feed answers again with the next period.
+    /// `numbers.history`. The feed answers again with the next period under this rule. When the correction came with a
+    /// new rule there is none: later periods are under the new one, and so is the feed to read.
     error Corrected();
     error NoRound();
-    /// A number with other decimals than this feed says. The rule fixes them, so this should never happen.
+    /// A number with other decimals than this feed says: only a correction signed under another rule can have them.
     error OtherDecimals();
 
     constructor(TickerzNumbers numbers_, bytes20 ticker, bytes32 ruleHash_, bool recountedOnly_) {
@@ -41,9 +42,10 @@ contract TickerzFeed is AggregatorV3Interface {
         ruleHash = ruleHash_;
         recountedOnly = recountedOnly_;
         id = numbers_.idOf(ticker, ruleHash_);
-        // The rule fixes the decimals, so the first number carried says them for all.
+        // The rule fixes the decimals. The first number of a period is never a correction, so it is under this rule and
+        // says them for all. The newest one can be a correction under another rule.
         (TickerzNumbers.Number memory n,) = numbers_.newest(id, recountedOnly_);
-        decimals = n.decimals;
+        decimals = numbers_.history(id, n.periodStart)[0].decimals;
         uint256 len;
         while (len < 20 && ticker[len] != 0) len++;
         bytes memory t = new bytes(len);

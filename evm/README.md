@@ -18,7 +18,7 @@ There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from bein
 |---|---|
 | `TickerzKeys` | Checks an Ed25519 signature from the publisher's key or the recount's key |
 | `TickerzNumbers` | Reads the signed report and keeps every number of every period, in order. A correction sits after the number it corrects, never over it, and can be carried only once that number is here |
-| `TickerzFeed` | One number under one rule, through `AggregatorV3Interface` |
+| `TickerzFeed` | One number under one rule, with its corrections, through `AggregatorV3Interface` |
 | `TickerzPull` | Every number, through the price calls of `IPyth`. Signed reports are the update data, and the update is free. Averages, TWAP and the parse calls revert, `conf` is 0, and the feed ids are Tickerz's own |
 | `TickerzResolver` | Resolves yes or no markets made with Gnosis Conditional Tokens |
 
@@ -35,13 +35,16 @@ require(monthStart == 1793491200, "another month");
 - `startedAt` is the start of the period the number counts. `updatedAt` is when Tickerz signed it, and can go back when an older period is signed late.
 - A monthly count is weeks old by nature. Set the staleness limit by the number's own calendar, not by a price feed's.
 - Values can be negative and are scaled by `decimals()`.
-- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period. `TickerzNumbers.history` holds both.
+- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period under the same rule. `TickerzNumbers.history` holds both. When the correction came with a new rule, later periods are filed under that one: read its feed.
+- Neither interface carries a unit. Read the rule for it.
 
 ## Settle a market
 
 `TickerzResolver` is the oracle address of a Conditional Tokens condition with two outcomes, yes then no. Its question names the number, the period, the threshold and a deadline. Anyone can call `resolve` with the Conditional Tokens contract and the question.
 
-It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the chain with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. When the day is over the answer is fixed. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came or came late, or one whose correction was carried within the day.
+It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the chain with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. When the day is over the answer is fixed. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came or came late, one that is not settleable, has other decimals than the question or was signed before the question's period ended, or one whose correction was carried before the day was over.
+
+It never pays on a correction. A market made after a number was corrected still pays on the number as first made final, so look at `TickerzNumbers.history` before making one.
 
 Carry the final number together with its recount before the deadline. One that was signed but never carried counts as one that never came, and the market is void.
 
@@ -60,7 +63,7 @@ npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain,
 
 The first two print transactions for your own wallet. Nothing here holds a key.
 
-Gas on the simulated chains: 7,023,560 to deploy the four shared contracts, 1,783,551 to carry a final number with its recount, 715,688 to deploy one feed. The fee a rollup adds for data is not in these.
+Gas on the simulated chains: 7,022,688 to deploy the four shared contracts, 1,783,542 to carry a final number with its recount, 726,319 to deploy one feed. The fee a rollup adds for data is not in these.
 
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 

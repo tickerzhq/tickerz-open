@@ -31,7 +31,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### Contracts that read a signed number on an EVM chain
 
-- A correction signed under a new version of the counting rule can be carried: it is filed with the number it corrects. Before, the contract refused it. A market's answer is fixed when the day after its number is over, so a later correction cannot race the settlement. The contracts have new addresses. None is deployed.
+- A correction signed under a new version of the counting rule can be carried: it is filed with the number it corrects. Before, the contract refused it. A market's answer is fixed when the day after its number is over, so a later correction cannot race the settlement. A feed deployed while a correction with other decimals was the newest number took those decimals and never answered again; it now takes them from the rule. `npm run carry` reads a report by its hash and names what to carry first. The contracts have new addresses. None is deployed.
 - `evm/` checks the publisher's signature, and the recount's when there is one, in a contract, keeps the number, and answers through `AggregatorV3Interface`, `IPyth` and as an oracle for Gnosis Conditional Tokens. No owner, no fee, no upgrade. Not deployed yet, and not audited.
 
 ### The recount covers $MODBOT, a number that is an average

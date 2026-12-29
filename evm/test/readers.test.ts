@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { signed, tickerBytes, updateData } from "../carry";
+import { filedUnder, signed, tickerBytes, updateData, type Envelope } from "../carry";
 import { RULE, address, fails, finalOf, report, seal, testing, type Fields } from "./help";
 
 test("the feed: rounds, a period with a correction, and what is not there", async () => {
@@ -137,4 +137,32 @@ test("a display number and a number corrected within the day never settle a mark
     clock.now += wait;
     for (const x of [q(1801440000), edge]) assert.equal((await resolver.call("answer", [x])).slice(0, 2).join(), "1,1");
   }
+});
+
+test("a correction with other decimals never sets a feed's own, whenever the feed is deployed", async () => {
+  for (const only of [false, true]) {
+    const { numbers, deploy } = await testing();
+    const p = seal(report()), f = finalOf(p), T = tickerBytes("TEST"), next = 1796083200;
+    await numbers.call("carry", [signed(f, address(2), p)]);
+    const before = await deploy("TickerzFeed", [numbers.address, T, `0x${RULE}`, only]);
+    const fix = seal(report({ ...f.report, status: "corrected", finalizes: null, corrects: f.hash, published_at: "2026-12-10T00:00:00.000Z", rule: { hash: "ee".repeat(32), version: 2 }, decimals: 1, value: "71" }));
+    await numbers.call("carry", [signed(fix, address(2))]);
+    const after = await deploy("TickerzFeed", [numbers.address, T, `0x${RULE}`, only]);
+    const p2 = seal(report({ period_start: next, value: "9" }));
+    await numbers.call("carry", [signed(finalOf(p2), address(2), p2)]);
+    for (const feed of [before, after]) {
+      assert.equal(await feed.call("decimals"), 0);
+      assert.equal((await feed.call("getRoundData", [(1793491200n << 16n) + 1n]))[1], 5n);
+      assert.equal((await feed.call("latestRoundData"))[1], 9n);
+    }
+  }
+});
+
+test("the rule a correction is filed under is found from the reports it follows, and a wrong one is refused", async () => {
+  const f = finalOf(seal(report())), at = (rule: string, prev: Envelope, o = {}) => seal(report({ ...prev.report, status: "corrected", finalizes: null, corrects: prev.hash, rule: { hash: rule, version: 2 }, ...o }));
+  const a = at("ee".repeat(32), f), b = at("dd".repeat(32), a), all = [f, a, b];
+  const read = async (hash: string) => all.find((e) => e.hash === hash)!;
+  assert.equal(await filedUnder(f, read), RULE);
+  assert.equal(await filedUnder(b, read), RULE);
+  await assert.rejects(filedUnder(b, async () => f), /not_the_one_it_corrects/);
 });
