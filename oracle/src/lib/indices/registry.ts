@@ -114,6 +114,7 @@ export type SourceKind =
   /** Fuel prices (fuel.ts, Dec 29 2026). EIA's average price of regular gasoline each Monday, and the French ministry's of SP95-E10 petrol each Friday. */
   | { kind: "eia_gasoline_weekly"; from: string }
   | { kind: "dgec_petrol_weekly"; from: string }
+  | { kind: "mase_petrol_weekly"; from: string }
   /** Government money (spending.ts, Dec 7 2026). usaspending_defense: the Defense Department's contract obligations per month. */
   | { kind: "usaspending_defense"; from: string; lagDays: number }
   /** The industry family (industry.ts, Dec 7 2026). cpsc_recalls: recalls the CPSC announced, per month of the recall date. */
@@ -3875,6 +3876,48 @@ export const INDICES: IndexDef[] = [
       manipulation: "Not practical from outside. Each distributor's price is weighted by its share of the market, so only a large one could move the average, by changing what drivers pay or by reporting a wrong price to the state.",
       fallback: "A Friday prints when the ministry posts it. A Friday it leaves blank stays open, and one it never posts is void. If the ministry corrects a price later, the record keeps the correction beside the original number.",
       precision: "Euros a litre to four decimals, as the ministry publishes it.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "BENZINA",
+    slug: "benzina",
+    lead: true,
+    name: "Italian petrol price a litre",
+    counts: "What a litre of self-service petrol costs on average in Italy over a week, Monday to Sunday, in euros, taxes included except regional ones. The energy ministry works it out from the average price each oil company reports, weighted by the litres sold the year before.",
+    why: "A driver in Italy can compare the price at a station with the country's average.",
+    unit: ["euro a litre", "euros a litre"],
+    format: "count",
+    price: true,
+    decimals: 5,
+    source: {
+      name: "Italian Ministry of Environment and Energy Security (MASE), Prezzi medi settimanali dei carburanti e combustibili, Benzina",
+      url: "https://sisen.mase.gov.it/dgsaie/prezzi-settimanali-carburanti",
+      terms: "Italian Open Data Licence (IODL) 2.0: the ministry's data may be copied, changed, redistributed and used, with its source named.",
+      termsUrl: "https://sisen.mase.gov.it/dgsaie/open-data",
+      attribution: "Source: Ministero dell'ambiente e della sicurezza energetica, Direzione generale fonti energetiche e titoli abilitativi, Prezzi medi settimanali dei carburanti e combustibili, IODL 2.0.",
+    },
+    fetch: { kind: "mase_petrol_weekly", from: "2020-01-05" },
+    cadence: "Weekly. The ministry posts each week on the Tuesday after it, after noon in Rome.",
+    step: 7,
+    // The week ends on its Sunday.
+    weekEnds: 0,
+    baseline: "weekly",
+    trailingPartial: 0,
+    live: false,
+    // Not a row of the Close, as $GALLON.
+    close: false,
+    everyHours: 12,
+    // As $GALLON. The years from 2020 are the same run of the backfill script.
+    window: 700,
+    predict: { on: false, why: "No forecast of this index has been tested yet, so it takes no calls." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "The ministry's own average of what oil companies report they charged, in a file anyone can download. The file is written over each week and marks no corrections. Tickerz keeps each number as it was first published.",
+      manipulation: "Not practical from outside. Each company's price is weighted by its share of the market, so only a large one could move the average, by changing what drivers pay or by reporting a wrong price to the state.",
+      fallback: "A week prints when the ministry posts it. A week it leaves blank stays open, and one it never posts is void. If the ministry corrects a price later, the record keeps the correction beside the original number.",
+      precision: "Euros a litre to five decimals. The ministry publishes euros per 1,000 litres to two.",
       version: RULEBOOK_VERSION,
     },
   },
