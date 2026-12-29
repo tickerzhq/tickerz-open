@@ -128,6 +128,15 @@ npm run replay -- TENTS
 
 It checks the publisher's signature, then runs the same reader on the kept files alone. The number and the hash it has to reach come from the signed report. It exits 0 on a match, 1 on a mismatch or a bad signature, and 2 when no file was kept, which shows nothing wrong. The files prove what Tickerz read and how it counted. They do not prove that the source sent them: for that, ask the source again with `npm run recount`.
 
+### Settle a question without Tickerz
+
+```
+npm run settle -- evm/settle-question.json --save reports.json
+npm run settle -- evm/settle-question.json reports.json
+```
+
+The question names a number, a period, a line and a deadline: was the US jobs number for November 2026 above 0? The first command asks tickerz.com for the signed reports, and the second works the answer out again with no network. Both check the signatures and print yes, no, void or open, with the reason. A void question pays both sides half. [`evm/settle-cases.json`](evm/settle-cases.json) has worked cases for a program in any language, and [Lean proves](lean/README.md#settlement) that once a question pays, no later report changes what it pays.
+
 ## What is in this repo
 
 | Folder | What it does | When it runs |

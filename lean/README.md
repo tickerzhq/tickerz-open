@@ -1,10 +1,11 @@
-# The recount, the mirror and the seal, proved in Lean
+# The recount, the mirror, the seal and settlement, proved in Lean
 
-Three files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
+Four files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
 
 - `Recount.lean`: the $MINTS day count and the co-sign rule.
 - `Mirror.lean`: the mirror's rule that the record only grows.
 - `Seal.lean`: the first print a venue settles on, and what a passing seal check means.
+- `Settle.lean`: what a yes or no question on a signed number pays, and that a paid answer never changes.
 
 ## The $MINTS recount
 
@@ -83,6 +84,22 @@ The model does not cover SHA-256, `JSON.parse`, `canonicalSealJson` or the `.ots
 - **Verdicts:** the two real seals in `test/fixtures` are changed in 14 ways a served seal can be wrong. A changed text is stamped again, so that only the check meant for it can catch it. Each case goes to the real `checkSeal` and to the model.
 
 Removing the sort by day, or letting a later seal overwrite a first print, makes the test fail. So does turning off any one of the five checks in `checkSeal`.
+
+## Settlement
+
+`Settle.lean` models `evm/settle.ts`: which signed reports are kept, and what a question pays. The contracts in `evm/src` (`carry` in `TickerzNumbers`, `answer` in `TickerzResolver`) follow the same rule.
+
+| Theorem | Says |
+|---|---|
+| `paid_never_changes` | Once a question pays yes, no or void, it pays the same at every later moment, from the same report, whatever reports come later. |
+| `always_answered` | A day after its deadline, a question is never open. |
+| `paid_means` | A yes or a no comes from one final report that was seen with the recount's signature before the deadline, may settle a market, was signed once the period was over and has stood for a day. Yes is a value above the line. No is a value at the line or below it. |
+| `one_final` | One number and period never holds two final reports. |
+| `Cases.*` | What ten ordinary questions pay, checked by Lean itself: a correction in time, a recount that comes later, no recount. |
+
+The model starts after the signature checks. It takes Ed25519 and SHA-256 as correct, and it assumes reports are read in the order they came, as a chain and `settle.ts` do.
+
+`scripts/lean-differential.ts` puts questions and signed reports made at random through `settle.ts` and through the model. `evm/test/settle.test.ts` puts questions made the same way through `settle.ts` and through the compiled contracts. So the contracts are tested against the rule that is proved. They are not proved themselves.
 
 ## Run it
 
