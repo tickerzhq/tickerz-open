@@ -16,7 +16,8 @@ import { copyProblems } from "./skill-rules";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (p: string) => readFileSync(path.join(root, p), "utf8");
-const served = JSON.parse(read("test/fixtures/report-jobs-2026-11-01.json")) as Envelope;
+// Saved before envelopes carried provisional_at: the time the provisional report came out.
+const served = { ...(JSON.parse(read("test/fixtures/report-jobs-2026-11-01.json")) as Envelope), provisional_at: "2026-12-04T15:10:12.246Z" };
 const config = JSON.parse(read("cre/tickerz-receipt/config.staging.json"));
 const want: Expect = {
   ticker: config.ticker,
@@ -54,6 +55,13 @@ check("canonical JSON and base58 agree with the cookbook check", () => {
   assert.equal(canonicalJson(served.report), cookbookCanonical(served.report));
   for (const s of [served.signature.by, served.signature.signature, "1111", "1A"]) {
     assert.deepEqual([...base58Decode(s)], [...cookbookBase58(s)]);
+  }
+});
+
+check("a co-signature that is not shown to be of this number is refused", () => {
+  for (const at of [undefined, "", "2026-12-04T15:10:12.247Z", served.report.published_at as string]) {
+    assert.throws(() => checkReceipt({ ...fresh(), provisional_at: at }, want), /not shown to be of this number/);
+    assert.equal(checkReceipt({ ...fresh(), provisional_at: at }, { ...want, requireCosign: false }).cosigner, "");
   }
 });
 

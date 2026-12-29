@@ -30,11 +30,15 @@ export function replay({ scope, history, reports }: ReturnType<typeof snapshot>)
   if (Object.values(scope.flags).some(f => f !== "late" && f !== "disputed")) throw Error("Unknown review status");
   const groups = new Map<string, ReportEnvelope[]>(), seen = new Set<string>();
   const signed = new Map<string, boolean>();
+  const publishedAt = new Map(reports.map(e => [e.hash, e.report.published_at]));
   for (const e of reports) {
     const r = e.report;
     checkReport(r);
-    const v = verifyEnvelope(e, { cosigners });
-    if (!v.ok || v.cosigned.length !== e.cosignatures.length || signed.has(e.hash)) throw Error("Invalid or duplicate envelope " + e.hash);
+    // Saved before envelopes carried provisional_at: taken from the provisional report in the same snapshot.
+    const at = e.provisional_at ?? publishedAt.get(r.finalizes ?? "");
+    const v = verifyEnvelope(at ? { ...e, provisional_at: at } : e, { cosigners });
+    // A final whose provisional report is not here is refused below, as an invalid link.
+    if (!v.ok || ((at || !r.finalizes) && v.cosigned.length !== e.cosignatures.length) || signed.has(e.hash)) throw Error("Invalid or duplicate envelope " + e.hash);
     if (r.kind !== "index" || !Object.hasOwn(scope.rules, r.ticker) ||
       !(Date.parse(r.published_at) <= Date.parse(scope.as_of))) throw Error("Outside snapshot " + e.hash);
     signed.set(e.hash, v.cosigned.length > 0);

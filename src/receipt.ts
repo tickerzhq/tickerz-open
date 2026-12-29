@@ -22,7 +22,7 @@ import { firstIn, type ProofDays } from "../oracle/src/lib/firstPublished";
 import { INDICES, STORE_TO_TICKER, TICKER_TO_STORE } from "../oracle/src/lib/indices/registry";
 import { canonicalHash, canonicalJson, scaled } from "../oracle/src/lib/oracle/canonical";
 import { b64decode, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, type PqSigned } from "../oracle/src/lib/oracle/pq";
-import { COSIGN_PREFIX, pqFingerprint, reportHash, signingMessage, SOLANA_PUBLISHER, verifyEnvelope, verifySigned, type ReportEnvelope, type Signed, type SourceRead } from "../oracle/src/lib/oracle/report";
+import { COSIGN_PREFIX, pqFingerprint, recountIsOf, reportHash, signingMessage, SOLANA_PUBLISHER, verifyEnvelope, verifySigned, type ReportEnvelope, type Signed, type SourceRead } from "../oracle/src/lib/oracle/report";
 import { bitcoinBlockTime, parseOts, pendingCalendars, type OtsOptions, type Timestamp } from "../oracle/src/lib/ots";
 import { isCalendarDay, sha256Hex } from "./seal";
 
@@ -152,6 +152,7 @@ export function shapeProblem(r: unknown): string | null {
 function envelopeProblem(env: unknown): string | null {
   if (!isObj(env) || !isObj(env.report) || typeof env.hash !== "string" || !isObj(env.signature) || !Array.isArray(env.cosignatures)) return "proof.envelope";
   if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
+  if (env.provisional_at !== undefined && typeof env.provisional_at !== "string") return "proof.envelope.provisional_at";
   if (!env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
   if (!Array.isArray(env.report.sources) || !env.report.sources.every((x) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
   return null;
@@ -372,8 +373,12 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
   const sig = hashOk ? verifyEnvelope(env, { cosigners: opts.cosigners }) : { ok: false, reason: "hash_mismatch", cosigned: [], pq: undefined };
   test("signature", sig.ok, "the Tickerz publisher key signed the report (Ed25519)", `refused: ${sig.reason}`);
   add("pq_signature", sig.pq === "verified" ? "pass" : "skip", sig.pq === "verified" ? "the publisher's ML-DSA-65 key signed it too" : "no ML-DSA-65 signature was checked");
-  // A co-signature is over the provisional report's hash, which a final report names in `finalizes`.
+  // A co-signature is over the provisional report's hash, which a final report names in `finalizes`. Written again from
+  // this report, the provisional one has to have that hash, or the recount signed another number.
+  const tied = sig.ok && safe(() => recountIsOf(env)) === true;
   if (sig.ok && env.cosignatures.some((c) => !verifySigned(rep.finalizes ?? env.hash, c, COSIGN_PREFIX))) add("cosignatures", "fail", "a co-signature on the report is not valid");
+  else if (sig.ok && !tied && env.provisional_at !== undefined) add("cosignatures", "fail", "the recount signature does not match this number");
+  else if (sig.ok && !tied && env.cosignatures.length) add("cosignatures", "skip", "no provisional_at, so the recount signature was not checked");
   else add("cosignatures", sig.cosigned.length ? "pass" : "skip", sig.cosigned.length ? `co-signed by the public recount key ${sig.cosigned.join(", ")}` : "no valid co-signature by a known recount key");
 
   // The receipt's own fields are claims until they equal the signed report's.

@@ -7,7 +7,10 @@ import { HttpActionsMock, newTestRuntime, test } from "@chainlink/cre-sdk/test";
 import { onTrigger, reportUrl, type Config } from "./workflow";
 
 const config = (await Bun.file(new URL("./config.staging.json", import.meta.url)).json()) as Config;
-const served = await Bun.file(new URL("../../test/fixtures/report-jobs-2026-11-01.json", import.meta.url)).text();
+const saved = await Bun.file(new URL("../../test/fixtures/report-jobs-2026-11-01.json", import.meta.url)).text();
+// Saved before envelopes carried provisional_at. The provisional report came out at this time.
+const at = '"provisional_at":"2026-12-04T15:10:12.246Z",';
+const served = saved.replace("{", "{" + at);
 
 function serve(body: string, statusCode = 200, seen: string[] = []) {
   const http = HttpActionsMock.testInstance();
@@ -48,6 +51,13 @@ describe("tickerz receipt workflow", () => {
     expect(changed).not.toBe(served);
     serve(changed);
     expect(run().out).toThrow(/hash mismatch/);
+  });
+
+  test("refuses a co-signature that is not shown to be of this number", () => {
+    for (const body of [saved, served.replace("2026-12-04T15:10:12.246Z", "2026-12-04T15:10:12.247Z")]) {
+      serve(body);
+      expect(run().out).toThrow(/not shown to be of this number/);
+    }
   });
 
   test("refuses a report re-signed by a key the market did not pin", () => {

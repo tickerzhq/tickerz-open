@@ -250,14 +250,35 @@ const reportArb: fc.Arbitrary<Report> = fc
     sources: sources.map((s, i) => ({ ...s, provider: official ? s.provider : `${i}:${s.provider}`, value: official ? s.provider.slice(0, 5) : r.value })),
     agreement: official ? ("official" as const) : ("two_providers" as const),
     publisher: publisher.address,
-  }));
+  }))
+  .map((r) => linked(r));
+
+/** A final report is its provisional one with three fields changed, so its `finalizes` is that one's hash. */
+const provisionalAt = "2026-12-04T15:10:12.246Z";
+const linked = (r: Report): Report => (r.status !== "final" ? r : { ...r, finalizes: reportHash({ ...r, status: "provisional", finalizes: null, published_at: provisionalAt }) });
 
 /** The envelope as the network delivers it: signed, co-signed, then through JSON and back. */
 function deliver(r: Report): ReportEnvelope {
   const env = signReport(r, publisher.secret, undefined, { pqSeed: null });
   env.cosignatures.push(cosign(r.finalizes ?? env.hash, cosigner.secret), cosign(r.finalizes ?? env.hash, stranger.secret));
+  if (r.finalizes) env.provisional_at = provisionalAt;
   return JSON.parse(JSON.stringify(env)) as ReportEnvelope;
 }
+
+await check("a recount signature of one number never counts for another", () => {
+  fc.assert(
+    fc.property(reportArb, reportArb, fc.option(anyText, { nil: undefined }), (a, b, at) => {
+      const first = { ...a, status: "provisional" as const, finalizes: null, corrects: null }, hash = reportHash(first);
+      const final = { ...b, status: "final" as const, finalizes: hash, corrects: null };
+      fc.pre(reportHash({ ...final, status: "provisional", finalizes: null, published_at: first.published_at }) !== hash);
+      for (const time of [at, first.published_at, final.published_at, undefined]) {
+        const v = verifyEnvelope({ ...deliver(final), provisional_at: time }, { publisher: publisher.address, cosigners: [cosigner.address] });
+        assert.deepStrictEqual(v, { ok: true, cosigned: [], pq: "absent" });
+      }
+    }),
+    { numRuns: 300 },
+  );
+});
 
 await check("a signed report verifies after a trip through JSON, and only the known co-signer counts", () => {
   fc.assert(
