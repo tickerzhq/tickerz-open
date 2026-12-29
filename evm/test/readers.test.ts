@@ -97,15 +97,23 @@ test("a market resolves yes, no on a tie, and void, and never early", async () =
   for (const m of [units, never, early]) { await resolver.call("resolve", [ctf.address, m.q]); assert.deepEqual(await m.paid(), [1n, 1n, 2n]); }
 });
 
-test("a display number and a corrected one never settle a market", async () => {
+test("once the day is over the answer is fixed, whoever comes first", async () => {
+  const { numbers, deploy, clock } = await testing();
+  const resolver = await deploy("TickerzResolver", [numbers.address]), p = seal(report()), f = finalOf(p);
+  const q = { id: await numbers.call("carry", [signed(f, address(2), p)]), periodStart: 1793491200, periodEnd: 0, above: 4n, decimals: 0, deadline: Number(clock.now) + 200_000 };
+  clock.now += 86_400n;
+  await numbers.call("carry", [signed(seal(report({ value: "1", status: "corrected", corrects: f.hash, published_at: "2026-12-10T00:00:00.000Z" })), address(2))]);
+  for (const wait of [0n, 200_000n]) { clock.now += wait; assert.deepEqual(await resolver.call("answer", [q]), [1n, 0n, `0x${f.hash}`]); }
+});
+
+test("a display number and a number corrected within the day never settle a market", async () => {
   const { numbers, deploy, clock } = await testing();
   const resolver = await deploy("TickerzResolver", [numbers.address]), id = await numbers.call("idOf", [tickerBytes("TEST"), `0x${RULE}`]);
   const q = (periodStart: number) => ({ id, periodStart, periodEnd: 0, above: 4n, decimals: 0, deadline: 1_800_100_000 });
   const display = seal(report({ settleable: false })), p = seal(report({ period_start: 1796083200 })), f = finalOf(p);
   await numbers.call("carry", [signed(finalOf(display), address(2), display)]);
   await numbers.call("carry", [signed(f, address(2), p)]);
-  clock.now += 86_400n;
-  assert.equal((await resolver.call("answer", [q(1796083200)]))[0], 1n);
+  clock.now += 86_399n;
   await numbers.call("carry", [signed(seal(report({ period_start: 1796083200, value: "1", status: "corrected", corrects: f.hash, published_at: "2026-12-10T00:00:00.000Z" })), address(2))]);
   for (const s of [1793491200, 1796083200]) await fails(resolver.call("answer", [q(s)]), "NotReady");
   // A number that arrives just before the deadline is waited for, not voided.

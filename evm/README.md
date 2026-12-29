@@ -22,7 +22,7 @@ There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from bein
 | `TickerzPull` | Every number, through the price calls of `IPyth`. Signed reports are the update data, and the update is free. Averages, TWAP and the parse calls revert, `conf` is 0, and the feed ids are Tickerz's own |
 | `TickerzResolver` | Resolves yes or no markets made with Gnosis Conditional Tokens |
 
-A number is filed under its ticker and the hash of its counting rule. A contract that names a rule is never handed a number counted another way.
+A number is filed under its ticker and the hash of its counting rule. A contract that names a rule is never handed a number counted another way. The exception is a correction made because the rule was wrong: it is signed under the new rule and filed with the number it corrects, with status 2.
 
 ## Read a number
 
@@ -41,13 +41,13 @@ require(monthStart == 1793491200, "another month");
 
 `TickerzResolver` is the oracle address of a Conditional Tokens condition with two outcomes, yes then no. Its question names the number, the period, the threshold and a deadline. Anyone can call `resolve` with the Conditional Tokens contract and the question.
 
-It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the chain with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came or came late, or one whose correction was carried before anyone resolved.
+It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the chain with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. When the day is over the answer is fixed. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came or came late, or one whose correction was carried within the day.
 
 Carry the final number together with its recount before the deadline. One that was signed but never carried counts as one that never came, and the market is void.
 
-The contract knows only what has been carried. It cannot see a correction nobody brings, a number Tickerz has put on hold, or one it has withdrawn without signing a correction. `GET /api/indices/{ticker}/build` on tickerz.com answers those.
+The contract knows only what has been carried. It cannot see a correction nobody brings, a number Tickerz has put on hold, or one it has withdrawn without signing a correction. `GET https://tickerz.com/api/indices/{ticker}/build?period=YYYY-MM-DD&rule=HASH&above=N` answers those, in `decision.state`.
 
-Tickerz publishes the number and never runs a market. Which numbers can settle, and the license that takes, is on [tickerz.com/methodology](https://tickerz.com/methodology).
+Tickerz publishes the number and never runs a market. Which numbers can settle is on [tickerz.com/methodology](https://tickerz.com/methodology), and settling on one takes the [settlement license](https://tickerz.com/terms/settlement-license).
 
 ## Carry one
 
@@ -60,7 +60,7 @@ npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain,
 
 The first two print transactions for your own wallet. Nothing here holds a key.
 
-Gas on the simulated chains: 6,965,511 to deploy the four shared contracts, 1,761,286 to carry a final number with its recount, 715,688 to deploy one feed. The fee a rollup adds for data is not in these.
+Gas on the simulated chains: 7,023,560 to deploy the four shared contracts, 1,783,551 to carry a final number with its recount, 715,688 to deploy one feed. The fee a rollup adds for data is not in these.
 
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 

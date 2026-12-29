@@ -14,7 +14,8 @@ import {TickerzKeys} from "./TickerzKeys.sol";
 ///
 /// A number is filed under its ticker and the hash of the rule it was counted under, so a reader that names a rule is
 /// never handed a number counted another way. Nothing is written over: a final number sits after the provisional one,
-/// and a correction after both.
+/// and a correction after both. The one exception to the rule's hash is a correction made because the rule was wrong:
+/// it is signed under the new rule and filed with the number it corrects, with status 2.
 ///
 /// Not audited.
 contract TickerzNumbers {
@@ -47,6 +48,8 @@ contract TickerzNumbers {
     bytes32 public immutable publisherText;
 
     mapping(bytes32 id => mapping(uint40 periodStart => Number[])) private numbers;
+    /// The rule each report kept here is filed under, by the report's hash.
+    mapping(bytes32 reportHash => bytes32 ruleHash) private filedUnder;
     mapping(bytes32 id => uint40) private newestPeriod;
     mapping(bytes32 id => uint40) private newestRecounted;
 
@@ -103,6 +106,11 @@ contract TickerzNumbers {
         bytes32 h;
         bool recounted;
         (id, f, h, recounted) = check(s);
+        bytes32 rule = f.ruleHash;
+        if (f.status == SignedReport.CORRECTED && filedUnder[f.replaces] != 0) {
+            rule = filedUnder[f.replaces];
+            id = idOf(f.ticker, rule);
+        }
         Number[] storage held = numbers[id][f.periodStart];
         uint256 n = held.length;
         uint256 i;
@@ -119,6 +127,7 @@ contract TickerzNumbers {
                 // changed by a correction that names it, and by nothing else.
                 if (held[n - 1].status != SignedReport.PROVISIONAL || f.publishedAt <= held[n - 1].publishedAt) revert NotNewer();
             }
+            filedUnder[h] = rule;
             held.push(Number(f.value, f.periodStart, f.publishedAt, uint40(block.timestamp), f.decimals, f.status, recounted ? uint40(block.timestamp) : 0, f.settleable, h));
         }
         if (f.periodStart > newestPeriod[id]) newestPeriod[id] = f.periodStart;

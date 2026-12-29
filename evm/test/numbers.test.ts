@@ -74,6 +74,23 @@ test("a number counted under another rule has another id", async () => {
   assert.equal((await numbers.call("newest", [a, false]))[0].value, 5n);
 });
 
+test("a correction signed under a new rule is filed with the number it corrects", async () => {
+  const { numbers } = await testing();
+  const rule = { hash: "ee".repeat(32), version: 2 }, p = seal(report()), f = finalOf(p);
+  const fix = (o = {}) => signed(seal(report({ rule, value: "7", status: "corrected", corrects: f.hash, published_at: "2026-12-10T00:00:00.000Z", ...o })), address(2));
+  const id = await numbers.call("carry", [signed(p, address(2))]);
+  await fails(numbers.call("carry", [fix()]), "NotTheOneItCorrects");
+  await numbers.call("carry", [signed(f, address(2), p)]);
+  // The hash it names is of another ticker's or another period's number, or of one that is not the newest.
+  for (const o of [{ ticker: "TESU" }, { period_start: 1796083200 }, { corrects: p.hash }]) await fails(numbers.call("carry", [fix(o)]), "NotTheOneItCorrects");
+  assert.equal(await numbers.call("carry", [fix()]), id);
+  assert.deepEqual((await numbers.call("history", [id, 1793491200])).map((n: any) => [n.value, n.status]), [[5n, 0], [5n, 1], [7n, 2]]);
+  // A correction of that correction, under a third rule, stays with them.
+  const next = seal(report({ rule, value: "7", status: "corrected", corrects: f.hash, published_at: "2026-12-10T00:00:00.000Z" }));
+  assert.equal(await numbers.call("carry", [fix({ rule: { hash: "dd".repeat(32), version: 3 }, corrects: next.hash, value: "8", published_at: "2026-12-11T00:00:00.000Z" })]), id);
+  await fails(numbers.call("newest", [await numbers.call("idOf", [tickerBytes("TEST"), `0x${rule.hash}`]), false]), "NoNumber");
+});
+
 test("one key is not enough for a recounted number, and a recount of another number is refused", async () => {
   const { numbers } = await testing();
   const p = seal(report()), f = finalOf(p);

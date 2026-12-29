@@ -13,8 +13,9 @@ interface IConditionalTokens {
 /// then no. When the number is final, anyone can call `resolve`.
 ///
 /// It resolves only on a number that is final, marked settleable by its rule and signed by the public recount, that
-/// reached this chain with the recount's signature before the deadline, and only a day after it did. The day is there so that anyone can carry a correction first. This
-/// contract knows only what has been carried: a correction nobody brings within the day is not seen, and neither is a
+/// reached this chain with the recount's signature before the deadline, and only a day after it did. The day is there so
+/// that anyone can carry a correction. When it is over the answer is fixed: a correction carried later changes nothing,
+/// so nobody gains by sending one just ahead of `resolve`. This contract knows only what has been carried: a correction nobody brings within the day is not seen, and neither is a
 /// doubt Tickerz has raised about a number without signing a correction.
 ///
 /// `market` is the Conditional Tokens contract that holds the money. It is not part of the question, so a condition
@@ -63,12 +64,16 @@ contract TickerzResolver {
     /// What the question pays now: (1, 0) yes, (0, 1) no, (1, 1) void. Reverts while it is still open.
     function answer(Question calldata q) public view returns (uint256 yes, uint256 no, bytes32 reportHash) {
         TickerzNumbers.Number[] memory all = numbers.history(q.id, q.periodStart);
-        if (all.length > 0) {
-            TickerzNumbers.Number memory n = all[all.length - 1];
-            bool inTime = n.recountedAt != 0 && n.recountedAt < q.deadline;
-            if (inTime && n.settleable && n.decimals == q.decimals && n.publishedAt >= q.periodEnd) {
+        uint256 i;
+        while (i < all.length && all[i].recountedAt == 0) i++;
+        if (i < all.length) {
+            TickerzNumbers.Number memory n = all[i];
+            uint256 fixedAt = uint256(n.recountedAt) + WAIT;
+            // Only corrections come after a final number. One that came once the day was over changes nothing.
+            bool stands = n.recountedAt < q.deadline && (i + 1 == all.length || all[i + 1].carriedAt >= fixedAt);
+            if (stands && n.settleable && n.decimals == q.decimals && n.publishedAt >= q.periodEnd) {
                 // A number that came in time is waited for, even past the deadline.
-                if (block.timestamp < n.recountedAt + WAIT) revert NotReady();
+                if (block.timestamp < fixedAt) revert NotReady();
                 return n.value > q.above ? (1, 0, n.reportHash) : (0, 1, n.reportHash);
             }
         }
