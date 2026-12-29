@@ -1,6 +1,5 @@
 /**
- * A Mastra agent that answers with Tickerz numbers. Mastra's MCP client connects to https://tickerz.com/mcp (no key),
- * the agent reads the number, or checks one you give it, and says where it came from.
+ * A Mastra agent that answers with Tickerz numbers. Mastra's MCP client connects to https://tickerz.com/mcp (no key).
  *
  *   cd cookbook/mastra-agent && npm ci
  *   ANTHROPIC_API_KEY=... node agent.ts "Did the US add 165,000 jobs in October 2026?"
@@ -28,10 +27,11 @@ try {
     instructions: `Answer with Tickerz numbers, never from memory.
 If the question states a number, call tickerz_check_number with that number as claim, the subject as question and the
 period. Say whether it matches, and if it was revised after it was first published.
-Otherwise call tickerz_number. Status which_index is not a miss: call it again with the first candidate's ticker as the
-whole question, such as "TILT", and answer with that number and what it counts.
-Lead with the number, its unit and its period. Name the source, and link https://tickerz.com/x/<ticker in lowercase>.
-If the period asked for is not on file, name the one you have. Never give advice.`,
+Otherwise call tickerz_number. If the status is which_index and closest counts what was asked, answer with closest and say
+what it counts. If it counts something else, name the candidates and ask which one is meant.
+Lead with the number, its unit and its period. Name the source, and link the page the tool returned.
+If the period asked for is not on file, name the one you have. Leave out settlement unless asked.
+Never give advice.`,
     tools: { tickerz_number, tickerz_check_number, tickerz_get_rule },
   });
 

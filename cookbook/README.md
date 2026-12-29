@@ -20,7 +20,7 @@ Small recipes that use only the public, keyless Tickerz API (`https://tickerz.co
 
 The three recipes that call an LLM need your own key, read from the environment. They are not run in tests, and a key never goes in a file here.
 
-`test/cookbook.test.ts` checks every recipe without the network: the Python parses, the shell scripts pass `bash -n`, the TypeScript type-checks (`npm run typecheck`), and the report check verifies a real signed report saved in `test/fixtures/`.
+`test/cookbook.test.ts` checks every recipe without the network: the Python parses, the shell scripts pass `bash -n`, the TypeScript type-checks (`npm run typecheck`; `mastra-agent` in its own folder, by the skills workflow), and the report check verifies a real signed report saved in `test/fixtures/`.
 
 Please do not loop these over every ticker against tickerz.com. The API allows 120 requests a minute per address; a handful is plenty to try a recipe.
 
