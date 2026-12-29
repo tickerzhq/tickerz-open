@@ -4,7 +4,6 @@
  * No network. Run: node --import tsx test/ots-damaged.test.ts
  */
 import assert from "node:assert/strict";
-import { test } from "node:test";
 import { parseOts, serializeOts } from "../oracle/src/lib/ots";
 
 const hex = (s: string) => Buffer.from(s, "hex");
@@ -26,8 +25,9 @@ const pairs: [string, Uint8Array, Uint8Array, RegExp][] = [
   ["the same step twice at one node", file(more, sha256, bitcoin(900_000), hex("f00101"), bitcoin(900_000)), file(more, sha256, bitcoin(900_000), sha256, bitcoin(900_000)), /^Error: ots_repeated_op$/],
 ];
 
-for (const [name, good, damaged, error] of pairs)
-  test(`refused: ${name}`, () => {
-    assert.deepEqual(serializeOts(parseOts(good)), good, "the good file is read, and written back as it was");
-    assert.throws(() => parseOts(damaged), error);
-  });
+for (const [name, good, damaged, error] of pairs) {
+  assert.deepEqual(serializeOts(parseOts(good)), good, `the good file beside "${name}" is read, and written back as it was`);
+  assert.throws(() => parseOts(damaged), error, name);
+  console.log(`ok refused: ${name}`);
+}
+console.log(`${pairs.length} passed`);
