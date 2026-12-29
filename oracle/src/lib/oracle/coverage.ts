@@ -107,6 +107,8 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   STRAIT: {},
   BURNOFF: {},
   MODBOT: {},
+  GALLON: {},
+  LITRE: {},
 };
 
 /**
@@ -142,10 +144,10 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
 /**
  * Recounted from the day they join, but not offered for settlement until a rule version that makes them settleable is
  * announced on /methodology NOTICE_DAYS ahead (SETTLEMENT_CHANGES). Until that announcement there is no date to give.
- * An index that joins with clean rights and a grade above display goes here, by the day it joined. None waits: the 11 of
- * Dec 14 and 24 2026 were announced on Dec 29 2026.
+ * An index that joins with clean rights and a grade above display goes here, by the day it joined. The 11 of Dec 14 and
+ * 24 2026 were announced on Dec 29 2026; $GALLON waits.
  */
-const JOINED_WAITING: Readonly<Record<string, readonly string[]>> = {};
+const JOINED_WAITING: Readonly<Record<string, readonly string[]>> = { "2026-12-29": ["GALLON"] };
 export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(JOINED_WAITING).flatMap(([day, tickers]) => tickers.map((t) => [t, `Joined ${day}. Offered for settlement only after a rule change announced 14 days ahead.`])),
 );
@@ -214,7 +216,7 @@ export const RECOUNTED: readonly string[] = INDICES.map((d) => d.ticker).filter(
 export const isRecounted = (ticker: string) => RECOUNTED.includes(ticker);
 
 /** Joined here before their readers were copied into tickerz-open. A line leaves once that copy is on its main. */
-const NOT_YET_IN_OPEN: readonly string[] = [];
+const NOT_YET_IN_OPEN: readonly string[] = ["GALLON", "LITRE"];
 
 /**
  * Read again by the run and signed, but never co-signed: the source refuses the machine the public recount runs on,
@@ -253,7 +255,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   dsa_day: "agency", cfpb_weekly: "agency", cfpb_monthly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", gcat_reentries: "science", usgs_quake_months: "science",
   edgar_8k_item: "agency", edgar_text: "agency",
-  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency",
+  usaspending_defense: "agency", edgar_form_d: "agency", census_bfs_weekly: "agency", cpsc_recalls: "agency", fda_clearances: "agency", eia_grid_weekly: "agency", eia_gasoline_weekly: "agency", dgec_petrol_weekly: "agency",
   dam_hubs: "publisher", ercot_gis_queue: "publisher", h100_list: "publisher",
   tor_onions: "publisher", hibp: "publisher", statcan_vector: "publisher", sg_coe: "publisher",
   evm_fx_fix: "chain",

@@ -20,13 +20,13 @@ import { asText } from "../asText";
 import { must } from "../must";
 
 /** A getter for files that are not text: a workbook, a PDF, a gzip. `range` asks for the first bytes only. */
-export type BytesGetter = (url: string, opts?: { timeoutMs?: number; range?: [number, number] }) => Promise<{ status: number; bytes: Uint8Array }>;
+export type BytesGetter = (url: string, opts?: { timeoutMs?: number; range?: [number, number] }) => Promise<{ status: number; bytes: Uint8Array; /** The file's own Last-Modified header. */ modified?: string | null }>;
 
 export const fetchBytes: BytesGetter = async (url, opts = {}) => {
   const headers: Record<string, string> = { "user-agent": USER_AGENT };
   if (opts.range) headers.range = `bytes=${opts.range[0]}-${opts.range[1]}`;
   const res = await fetch(url, { headers, cache: "no-store", signal: AbortSignal.timeout(opts.timeoutMs ?? 25_000) });
-  return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()) };
+  return { status: res.status, bytes: new Uint8Array(await res.arrayBuffer()), modified: res.headers.get("last-modified") };
 };
 
 export type HumanCtx = {
