@@ -21,7 +21,7 @@ const same = (a: unknown, b: unknown, msg: string) => { assert.deepEqual(a, b, m
 const tents = indexByTicker("TENTS");
 assert.ok(tents);
 const cities = (async (url: string) => {
-  const u = decodeURIComponent(String(url)).replaceAll("+", " "), sf = u.includes("sf.gov");
+  const u = decodeURIComponent(String(url)).replaceAll("+", " "), sf = new URL(url).hostname === "data.sf.gov";
   const from = (/(?:requested_datetime|createddate) >= '([\d-]+)T/.exec(u) ?? [])[1];
   const n = sf ? "3711" : "6711";
   const rows = u.includes("count(*)") ? [{ m: `${from}T00:00:00.000`, n, i: n }] : [{ [sf ? "requested_datetime" : "createddate"]: `${from}T00:00:47.000` }];
