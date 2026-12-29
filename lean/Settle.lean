@@ -188,7 +188,7 @@ theorem shape_map {l : List Kept} {f : Kept → Kept} (h : Shape l) (hr : ∀ k,
       · exact h2 h
       · exact h
 
-/-- A place holds one final report at most: with a recounted one here, no other final report waits for its recount. -/
+/-- With a recounted report here, no final report here still waits for its recount. -/
 theorem one_final {l : List Kept} (h : Shape l) {n : Kept} {t : Nat} {nx : Option Kept} (hn : first l = some (n, t, nx)) :
     ∀ k ∈ l, k.report.status = .final → k.recountedAt.isSome := by
   induction l with

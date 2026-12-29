@@ -59,11 +59,15 @@ npm run settle -- evm/settle-question.json --save reports.json   # from the repo
 npm run settle -- evm/settle-question.json reports.json          # the same answer with no network
 ```
 
-`settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment the answer was fixed. It uses the time each report says it was signed, while the contract uses the time each one reached the chain. So when a number or a correction is carried late, the two can differ.
+`settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and, when it is known, the moment from which the answer cannot change.
+
+It uses the time each report says it was signed, while the contract uses the time each one reached the chain. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later.
+
+To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 
 `question_id` is the id the contract gives the same question, so a market can name its question before anything is deployed.
 
-`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, and questions made at random, through `settle.ts` and through the contract, and fails on the first difference. That a paid answer never changes, whatever report comes later, is proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
+`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and one random question for each reason an answer can have through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, is proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
 
 ## Carry one
 

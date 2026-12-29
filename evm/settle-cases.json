@@ -1,5 +1,5 @@
 {
- "about": "What a yes or no question on a signed number pays. Each case gives a question, the reports out so far with the time each came (UTC seconds), and the answer at `now`. evm/settle.ts and evm/src/TickerzResolver.sol give these answers, and any other program that settles on Tickerz numbers can be tested against them. Cases are signed with test keys, except the ones marked live.",
+ "about": "What a yes or no question on a signed number pays. Each case gives a question, signed reports with the time each came (UTC seconds), and what it pays at `now`. A report that comes after `now` is not used. `provisional` names the report the recount signed. evm/settle.ts gives every field of `pays`. evm/src/TickerzResolver.sol gives the answer, and the report behind a yes or a no. In a case whose name starts with `refused`, one report must not be used, and `pays` still says the answer. Cases are signed with test keys, except the ones marked live. ../SECURITY.md says what each key signs.",
  "keys": {
   "test": {
    "publisher": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
@@ -962,7 +962,7 @@
    "question_id": "0x8fd26e1f45c75c5560238844a2b1012940a04e4d671761894d473d7f70d398c0"
   },
   {
-   "name": "no: and it is not above 0",
+   "name": "no: the real $JOBS number for November 2026, -6,000, is not above 0",
    "question": {
     "ticker": "JOBS",
     "rule": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3",
@@ -1198,7 +1198,7 @@
    "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
   },
   {
-   "name": "yes: and then it decides",
+   "name": "yes: a number that came just before the deadline decides a day later",
    "question": {
     "ticker": "TEST",
     "rule": "abababababababababababababababababababababababababababababababab",
@@ -1353,7 +1353,7 @@
    "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
   },
   {
-   "name": "void: and the question is void at the deadline",
+   "name": "void: a number corrected within the day is void at the deadline",
    "question": {
     "ticker": "TEST",
     "rule": "abababababababababababababababababababababababababababababababab",
@@ -1415,7 +1415,7 @@
    "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
   },
   {
-   "name": "void: no number came",
+   "name": "void: only a provisional number came",
    "question": {
     "ticker": "TEST",
     "rule": "abababababababababababababababababababababababababababababababab",

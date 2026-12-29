@@ -94,12 +94,12 @@ Removing the sort by day, or letting a later seal overwrite a first print, makes
 | `paid_never_changes` | Once a question pays yes, no or void, it pays the same at every later moment, from the same report, whatever reports come later. |
 | `always_answered` | A day after its deadline, a question is never open. |
 | `paid_means` | A yes or a no comes from one final report that was seen with the recount's signature before the deadline, may settle a market, was signed once the period was over and has stood for a day. Yes is a value above the line. No is a value at the line or below it. |
-| `one_final` | One number and period never holds two final reports. |
+| `one_final` | Once a final report kept for a number, rule and period has its recount, no other final report kept there is still waiting for one. |
 | `Cases.*` | What ten ordinary questions pay, checked by Lean itself: a correction in time, a recount that comes later, no recount. |
 
 The model starts after the signature checks. It takes Ed25519 and SHA-256 as correct, and it assumes reports are read in the order they came, as a chain and `settle.ts` do.
 
-`scripts/lean-differential.ts` puts questions and signed reports made at random through `settle.ts` and through the model. `evm/test/settle.test.ts` puts questions made the same way through `settle.ts` and through the compiled contracts. So the contracts are tested against the rule that is proved. They are not proved themselves.
+`scripts/lean-differential.ts` puts questions and signed reports made at random through `settle.ts` and through the model. `evm/test/settle.test.ts` puts questions made the same way through `settle.ts` and through the compiled contracts. So the contracts are tied to the proved rule by two tests, with `settle.ts` in the middle. They are not proved themselves.
 
 ## Run it
 

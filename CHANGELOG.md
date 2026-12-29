@@ -9,8 +9,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 ### Settle a question from the signed reports alone
 
 - `npm run settle -- question.json` says what a yes or no question on a signed number pays: yes, no, void or open, with the reason. It checks both signatures and needs no server once the reports are saved.
-- `evm/settle-cases.json` holds questions with their signed reports and answers. `evm/settle.ts` and the `TickerzResolver` contract are both tested against it and against each other on random questions, so a program in another language can be too.
-- `lean/Settle.lean` proves that once a question pays, no later report changes what it pays, and that every question is answered a day after its deadline.
+- `evm/settle-cases.json` holds questions with their signed reports and answers. `evm/settle.ts` and the `TickerzResolver` contract are tested against it, and a program in another language can be too.
+- `lean/Settle.lean` proves that once a question pays, no report that comes later changes what it pays, and that every question is answered a day after its deadline.
 
 ### The SDK generator keeps a file as bytes
 
