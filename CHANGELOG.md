@@ -25,6 +25,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - A month's count of rows now also asks the source how many different records they are. When the two differ, there is no recount for that month, so one bite or one permit on two rows is never counted twice. $ZERODAY and $FLYBY check their own files the same way.
 - `oracle/` holds the settlement notice of Dec 29 2026 for 11 indexes, as [the methodology](https://tickerz.com/methodology) shows it. Nothing about them settles yet.
 
+### A program on Solana that keeps any signed number and settles markets with it
+
+- `solana/programs/tickerz_numbers` checks the publisher's signature, and the recount's when it is shown, and keeps the number for any program to read. Anyone can bring one. It settles yes or no markets on MetaDAO's conditional vault, and the tests do that on the vault's mainnet bytes. No owner, no fee. Not deployed yet, and not audited.
+
 ### Contracts that read a signed number on an EVM chain
 
 - `evm/` checks the publisher's signature, and the recount's when there is one, in a contract, keeps the number, and answers through `AggregatorV3Interface`, `IPyth` and as an oracle for Gnosis Conditional Tokens. No owner, no fee, no upgrade. Not deployed yet, and not audited.

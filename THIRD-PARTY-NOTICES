@@ -48,3 +48,8 @@ cli/fixtures/ed25519-wycheproof.json holds the 210 cases of testvectors_v1/ed255
 ea80ffebac085e21cb9d3e903e7fa2b448d96702da5b31f061d0b83b430b74b3. It is used only by tests. Changed: only the case
 number, the result, the key, the message and the signature are kept. Licensed under the Apache License, Version 2.0
 (http://www.apache.org/licenses/LICENSE-2.0).
+
+----
+
+solana/test/vendor/metadao holds MetaDAO LLC's conditional vault as compiled on Solana mainnet, used only by tests, under
+the Business Source License 1.1. Its text is in solana/test/vendor/metadao/LICENSE.

@@ -1486,6 +1486,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "tickerz_numbers"
+version = "0.1.0"
+dependencies = [
+ "anchor-lang",
+ "solana-instructions-sysvar",
+ "solana-sha256-hasher",
+]
+
+[[package]]
 name = "tickerz_oracle"
 version = "0.1.0"
 dependencies = [
