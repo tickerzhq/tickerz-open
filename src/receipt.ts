@@ -302,8 +302,8 @@ function fileHolds(canonical: string, text: string, f: SignedForecast["receipt"]
   const stamps = forecastStamps(canonical);
   if (stamps.length !== 1 || stamps[0].sha256 !== sha256Hex(text) || stamps[0].bytes !== Buffer.byteLength(text)) return false;
   const file = JSON.parse(text) as Obj;
-  // One text per set of forecasts: anything JSON.parse forgives (a key twice, a space) is another text.
-  if (file.schema !== FORECASTS_SCHEMA || !Array.isArray(file.forecasts) || canonicalJson(file) !== text) return false;
+  // Every entry names its index, and there is one text per set of forecasts: anything JSON.parse forgives (a key twice, a space) is another text.
+  if (file.schema !== FORECASTS_SCHEMA || !Array.isArray(file.forecasts) || !file.forecasts.every((x) => isObj(x) && typeof x.ticker === "string") || canonicalJson(file) !== text) return false;
   const mine = file.forecasts.filter((x): x is Obj => isObj(x) && x.ticker === f.ticker);
   const { ticker, period, period_kind, inputs, output } = f;
   return mine.length === 1 && sameJson(mine[0], { ticker, period, period_kind, inputs, output }) &&

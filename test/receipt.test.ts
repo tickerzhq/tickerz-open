@@ -112,7 +112,7 @@ async function main() {
   });
 
   await check("a forecast and a factory count are held to the same answers, their altered copies refused, and so is every value changed one at a time but the ones named", () => {
-    for (const [f, count, open] of [[forecast, 11, ["value.unit"]], [sealed, 16, ["value.unit"]], [factory, 15, []]] as const) {
+    for (const [f, count, open] of [[forecast, 11, ["value.unit"]], [sealed, 17, ["value.unit"]], [factory, 15, []]] as const) {
       const opts = { closeKey: f.close_key };
       assert.equal(f.altered.length, count);
       assert.deepEqual(answer(verifyReceipt(f.receipt, opts)), f.answers.genuine);

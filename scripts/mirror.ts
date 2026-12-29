@@ -22,7 +22,7 @@
  * test/mirror.test.ts pins the rules.
  */
 import { createHash } from "node:crypto";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -308,34 +308,50 @@ export async function planMirror(read: (file: string) => string | null, download
     if (truthy(have) && !truthy(field(fresh, "bitcoin_height"))) continue; // still waiting for its Bitcoin block
     changed.push([file, body.endsWith("\n") ? body : body + "\n", `proof ${day}` + (truthy(field(fresh, "bitcoin_height")) ? "" : " (Bitcoin block pending)")]);
   }
-  // Virgil's forecasts as each of those proofs stamped them, once, byte for byte. A file that cannot be read now is asked
-  // for on the next run and never holds up the prints; one that is not the stamped bytes is never saved.
-  for (const day of [...proofDays].sort()) {
-    const file = `sealed-forecasts/${day}.json`;
-    const proof = changed.find(([name]) => name === `daily-proofs/${day}.json`)?.[1] ?? read(`daily-proofs/${day}.json`);
+  return { changed, warnings };
+}
+
+/**
+ * Virgil's forecasts as each saved proof stamps them, once, byte for byte. Every proof here without its file is asked
+ * for again, newest first, so a gap closes whenever the file can be read. Three failed downloads end the run: with the
+ * minute each may take, that stays inside the job's ten. Bytes that are not the stamped ones are never saved.
+ */
+export async function planForecasts(proofFiles: readonly string[], read: (file: string) => string | null, download: (url: string) => Promise<string>) {
+  const changed: [string, string, string][] = [], warnings: string[] = [];
+  let failed = 0;
+  for (const name of proofFiles.filter((f) => /^\d{4}-\d{2}-\d{2}\.json$/.test(f)).sort().reverse()) {
+    const day = name.slice(0, 10), file = `sealed-forecasts/${name}`;
+    const proof = read(`daily-proofs/${name}`);
     const want = proof === null || read(file) !== null ? null : stampedForecasts(proof);
     if (!want) continue;
-    try {
-      const body = await download(`/api/virgil/sealed?day=${day}`);
-      if (sha256(body) !== want) throw new Error("not the file the proof stamps");
-      changed.push([file, body, `forecasts ${day}`]);
-    } catch (e) {
-      warnings.push(`forecasts ${day}: ${(e as Error).message}`);
-    }
+    const body = await download(`/api/virgil/sealed?day=${day}`).catch((e: Error) => {
+      failed++;
+      warnings.push(`forecasts ${day}: ${e.message}`);
+      return null;
+    });
+    if (failed === 3) break;
+    if (body === null) continue;
+    if (sha256(body) === want) changed.push([file, body, `forecasts ${day}`]);
+    else warnings.push(`forecasts ${day}: not the file the proof stamps`);
   }
   return { changed, warnings };
 }
 
 async function main() {
-  const { changed, warnings } = await planMirror((file) => readIfThere(path.join(ROOT, file)), get)
-    .catch((e: Error) => fail(`Nothing was written.\n${e.message}`));
-  for (const warning of warnings) console.log(`::warning::${warning}`);
+  const save = ({ changed, warnings }: { changed: [string, string, string][]; warnings: string[] }) => {
+    for (const warning of warnings) console.log(`::warning::${warning}`);
+    for (const [file, text, note] of changed) {
+      writeFileSync(path.join(ROOT, file), text);
+      console.log(note);
+    }
+  };
+  const read = (file: string) => readIfThere(path.join(ROOT, file));
+  const prints = await planMirror(read, get).catch((e: Error) => fail(`Nothing was written.\n${e.message}`));
   for (const folder of ["prints", "daily-proofs", "sealed-forecasts"]) mkdirSync(path.join(ROOT, folder), { recursive: true });
-  for (const [file, text, note] of changed) {
-    writeFileSync(path.join(ROOT, file), text);
-    console.log(note);
-  }
-  if (!changed.length) console.log("no new prints");
+  save(prints);
+  if (!prints.changed.length) console.log("no new prints");
+  // Only once the prints are written, so nothing about the forecasts can hold them up.
+  save(await planForecasts(readdirSync(path.join(ROOT, "daily-proofs")), read, get));
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();

@@ -202,6 +202,25 @@
    ]
   },
   {
+   "name": "a file with an entry that names no index, stamped to match",
+   "set": [
+    {
+     "path": [
+      "anchors",
+      "seal"
+     ],
+     "value": {
+      "day": "2026-12-28",
+      "digest_sha256": "648aec0fe6d8608de6fbf9f3f8c09a1a92d02634a93d06442e7e02c602a6e117",
+      "canonical_json": "{\"kind\":\"index_seal\",\"day\":\"2026-12-28\",\"since\":\"2026-12-27T12:40:42.917Z\",\"rows\":[{\"ticker\":\"MINTS\",\"period\":\"2026-12-27\",\"value\":60000,\"revisions\":0}],\"files\":[{\"name\":\"virgil-forecasts.json\",\"sha256\":\"3882f0a8c2b51bbb3cd21248cbf2fe972cc647aabdaf251c339e3b7ff7a91bc7\",\"bytes\":1459}]}",
+      "ots_proof_base64": null,
+      "bitcoin_height": null,
+      "forecasts": "{\"forecasts\":[{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":\"MINTS\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"1000000\",\"p50\":\"2000000\",\"p90\":\"3000000\"},\"period\":\"2026-12-01\",\"period_kind\":\"month\",\"ticker\":\"T1\"},{\"inputs\":{\"basis\":\"engine_input\",\"readings\":{\"count\":126,\"first_period\":\"2026-08-24\",\"last_period\":\"2026-12-27\",\"sha256\":\"aec7f24786c445c6a9d1f5d0901c1e0bf9e4a7007f08ee2b43d1f0ef23840188\"},\"rule\":{\"hash\":\"30fb581f5906f11924b6177db635e1d7dc342cb91412ebe1e070e44f70cbe05c\",\"version\":1}},\"output\":{\"decimals\":6,\"p10\":\"49851100000\",\"p50\":\"57688100000\",\"p90\":\"67799100000\"},\"period\":\"2026-12-28\",\"period_kind\":\"day\",\"ticker\":0}],\"made_at\":\"2026-12-28T06:45:36Z\",\"model\":\"virgil-4\",\"model_version\":\"eac8c4cfcfa7395c18101fc4bc5caf94481c276fdeeda53cb6d65b6f9bfe01fc\",\"schema\":\"tickerz-virgil-forecasts/1\"}"
+     }
+    }
+   ]
+  },
+  {
    "name": "a file whose text is not the canonical one, stamped to match",
    "set": [
     {
@@ -471,6 +490,23 @@
    }
   },
   "a file that holds the index twice, stamped to match": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "forecast_sealed": "fail",
+    "before_number": "skip",
+    "bitcoin_stamp": "skip",
+    "vintage": "pass"
+   }
+  },
+  "a file with an entry that names no index, stamped to match": {
    "ok": false,
    "checks": {
     "shape": "pass",

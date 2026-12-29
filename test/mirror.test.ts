@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { BLOCK_TIMES, agedOut, check, correctBlockTime, parseCsv, planMirror, planPrints, splitLines } from "../scripts/mirror";
+import { BLOCK_TIMES, agedOut, check, correctBlockTime, parseCsv, planForecasts, planMirror, planPrints, splitLines } from "../scripts/mirror";
 import { checkSeal } from "../src/seal";
 
 let passed = 0;
@@ -239,27 +239,41 @@ await scenario("seven reviewed proofs take their own block's time and nothing el
   assert.deepEqual((await plan(new Map(have).set(file, served), "should never be read")).changed, []);
 });
 
-await scenario("the forecasts a proof stamps are saved once, as stamped, and never hold up the prints", async () => {
-  const body = '{"forecasts":[]}', day = "2026-12-10", file = `sealed-forecasts/${day}.json`;
-  const canonical = (sha256: string) => JSON.stringify({ kind: "index_seal", day, files: [{ name: "virgil-forecasts.json", sha256, bytes: 16 }] });
-  const proof = JSON.stringify({ day, digest_sha256: "d", bitcoin_height: 1, canonical_json: canonical(createHash("sha256").update(body).digest("hex")) });
-  const plan = async (files: Map<string, string>, sent: string | null) => {
+await scenario("the forecasts a proof stamps are saved once, as stamped, and a gap is asked for until it closes", async () => {
+  const body = (day: string) => `{"day":"${day}"}`, file = (day: string) => `sealed-forecasts/${day}.json`;
+  const proof = (day: string) => JSON.stringify({ day, canonical_json: JSON.stringify({ day, files: [{ name: "virgil-forecasts.json", sha256: createHash("sha256").update(body(day)).digest("hex"), bytes: 20 }] }) });
+  const days = Array.from({ length: 20 }, (_, i) => `2027-01-${String(i + 1).padStart(2, "0")}`);
+  const held = new Map([["daily-proofs/2026-12-28.json", JSON.stringify({ canonical_json: '{"rows":[]}' })], ["daily-proofs/2026-12-27.json", "{}"], ...days.map((d) => [`daily-proofs/${d}.json`, proof(d)] as const)]);
+  const plan = async (files: Map<string, string>, send: (day: string) => string | null) => {
     const asked: string[] = [];
-    const out = await planMirror((f) => files.get(f) ?? null, async (url) => {
-      asked.push(url);
-      if (url === `/api/virgil/sealed?day=${day}`) { if (sent === null) throw new Error("HTTP 503"); return sent; }
-      return url === "/api/indices/proof?day=2026-12-09" ? sealBody : url === `/api/indices/proof?day=${day}` ? proof : url.startsWith("/api/indices/proof?day=") ? "{}"
-        : url === "/api/indices/mints/history.csv" ? incoming : url === "/api/indices/layoffs/history.csv" ? HEAD + REVISED : HEAD;
+    const out = await planForecasts([...held.keys()].map((f) => f.slice(13)).concat("README.md"), (f) => files.get(f) ?? null, async (url) => {
+      const day = url.slice(-10), sent = send(day);
+      asked.push(day);
+      if (sent === null) throw new Error("HTTP 503");
+      return sent;
     });
-    return { saved: out.changed.find(([f]) => f === file)?.[1], prints: out.changed.some(([f]) => f.startsWith("prints/")), warned: out.warnings.some((w) => w.startsWith(`forecasts ${day}`)), asked: asked.filter((u) => u.includes("sealed")).length };
+    return { saved: out.changed.map(([f, text]) => [f, text]), warned: out.warnings.length, asked };
   };
-  assert.deepEqual(await plan(local, body), { saved: body, prints: true, warned: false, asked: 1 });
-  assert.deepEqual(await plan(local, `${body} `), { saved: undefined, prints: true, warned: true, asked: 1 }, "other bytes than the stamped ones");
-  assert.deepEqual(await plan(local, null), { saved: undefined, prints: true, warned: true, asked: 1 });
-  // The proof is already complete here: the file is still asked for until it is saved, then never again.
-  const have = new Map(local).set(`daily-proofs/${day}.json`, proof);
-  assert.equal((await plan(have, body)).saved, body);
-  assert.equal((await plan(new Map(have).set(file, body), body)).asked, 0);
+  const all = await plan(held, body);
+  assert.deepEqual(all.asked, [...days].reverse(), "every day that stamps a file, newest first, however old");
+  assert.deepEqual(all.saved, [...days].reverse().map((d) => [file(d), body(d)]));
+  // Only the oldest is missing: it is still asked for.
+  const but = new Map([...held, ...days.slice(1).map((d) => [file(d), body(d)] as const)]);
+  assert.deepEqual((await plan(but, body)).asked, [days[0]]);
+  assert.deepEqual((await plan(new Map(but).set(file(days[0]), body(days[0])), body)).asked, []);
+  // Other bytes than the stamped ones are never saved, and do not stop the others.
+  const wrong = await plan(held, (d) => (d === days[19] ? "{}" : body(d)));
+  assert.deepEqual([wrong.saved.length, wrong.warned], [19, 1]);
+  // A site that does not answer costs three tries, not twenty.
+  const down = await plan(held, () => null);
+  assert.deepEqual([down.asked.length, down.saved.length, down.warned], [3, 0, 3]);
+  const one = await plan(held, (d) => (d === days[19] ? null : body(d)));
+  assert.deepEqual([one.saved.length, one.warned], [19, 1]);
+});
+
+ok("the prints are written before the forecasts are asked for", () => {
+  const main = readFileSync("scripts/mirror.ts", "utf8").split("async function main()")[1];
+  assert.ok(main.indexOf("save(prints)") > 0 && main.indexOf("save(prints)") < main.indexOf("planForecasts("));
 });
 
 ok("every listed proof here names the listed block, with the wrong time or its own", () => {
