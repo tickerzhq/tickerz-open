@@ -3,7 +3,8 @@ Standard library only, no key."""
 
 __version__ = "0.4.0"
 
+from .answer import ANSWER_KEYS_URL, AnswerCheck, AnswerCheckError, SignedAnswer, check_answer  # noqa: E402
 from .client import API_VERSION, OPERATIONS  # noqa: E402
 from .sdk import DEFAULT_BASE_URL, PaymentRequiredError, Tickerz, TickerzError  # noqa: E402
 
-__all__ = ["Tickerz", "TickerzError", "PaymentRequiredError", "OPERATIONS", "API_VERSION", "DEFAULT_BASE_URL", "__version__"]
+__all__ = ["Tickerz", "TickerzError", "PaymentRequiredError", "SignedAnswer", "AnswerCheck", "AnswerCheckError", "check_answer", "ANSWER_KEYS_URL", "OPERATIONS", "API_VERSION", "DEFAULT_BASE_URL", "__version__"]

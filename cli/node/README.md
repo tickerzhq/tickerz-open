@@ -32,6 +32,21 @@ Options: `new Tickerz({ baseUrl, apiKey, headers, fetch, timeoutMs, maxRetries }
 
 Errors: a 4xx or 5xx throws `TickerzError` with `status` and `problem`, the RFC 9457 body. Four deeper reads are paid per call (`getHistory` $0.10, `getBoardAt` $0.05, `getReceiptsFull` $0.10, `getGym` $0.10); called without payment they throw `PaymentRequiredError` with `price` and the 402 `challenge`. To pay, pass an x402 client's fetch as `fetch`, or its header in `headers`. Terms: https://tickerz.com/.well-known/x402
 
+## Signed answers
+
+tickerz.com signs most open JSON answers to a GET. `requestSigned` calls an operation, checks the signature and gives back the answer with a copy to keep:
+
+```ts
+import { checkAnswer } from "tickerz";
+
+const { data, saved, key } = await tz.requestSigned("getNumber", { query: { q: "initial jobless claims" } });
+// data: the answer. saved: url, body and headers, plain JSON to store. key: store it apart from the copy.
+
+(await checkAnswer(saved, [key])).ok;   // any time later, with no request
+```
+
+An answer that is unsigned, changed or for another address throws `AnswerCheckError` with the `reason`. Some answers are never signed, such as CSV and errors. `tz.answerKeys()` reads the current key from tickerz.com. Do not trust a key that came with someone else's copy. The signature proves Tickerz sent the answer, not that a number is right.
+
 ## The command
 
 ```

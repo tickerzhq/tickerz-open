@@ -30,6 +30,23 @@ Options: `Tickerz(base_url=None, api_key=None, headers=None, timeout=30.0, max_r
 
 Errors: a 4xx or 5xx raises `TickerzError` with `status` and `problem`, the RFC 9457 body. Four deeper reads are paid per call (`get_history` $0.10, `get_board_at` $0.05, `get_receipts_full` $0.10, `get_gym` $0.10); called without payment they raise `PaymentRequiredError` with `price` and the 402 `challenge`. To pay, put an x402 client's header in `headers`. Terms: https://tickerz.com/.well-known/x402
 
+## Signed answers
+
+tickerz.com signs most open JSON answers to a GET. `request_signed` calls an operation, checks the signature and gives back the answer with a copy to keep:
+
+```python
+from tickerz import check_answer
+
+a = tz.request_signed("getNumber", query={"q": "initial jobless claims"})
+a.data        # the answer
+a.saved       # url, body and headers: plain JSON to store
+a.key         # the public key it was checked with: store it apart from the copy
+
+check_answer(a.saved, [a.key]).ok   # any time later, with no request
+```
+
+An answer that is unsigned, changed or for another address raises `AnswerCheckError` with the `reason`. Some answers are never signed, such as CSV and errors. `tz.answer_keys()` reads the current key from tickerz.com. Do not trust a key that came with someone else's copy. The signature proves Tickerz sent the answer, not that a number is right.
+
 ## The command
 
 ```
