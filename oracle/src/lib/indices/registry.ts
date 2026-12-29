@@ -28,7 +28,7 @@ export type SourceKind =
   /**
    * $MODBOT (src/lib/indices/dsa.ts): the average platform's share of a day's decisions made fully by machines, from the
    * European Commission's DSA Transparency Database. from: the first day of the average; the total and each platform's
-   * own counts go back to September 25 2023. Days before historyBefore are loaded as history.
+   * own counts go back to September 25 2023. Days before historyBefore, and a day repaired after a later one was on file, are loaded as history.
    */
   | { kind: "dsa_day"; from: string; historyBefore: string }
   | { kind: "hf_trending"; limit: number }
