@@ -34,7 +34,7 @@ HELP = [
     '  tickerz ask "<question>"         any question about a number, answered from the record',
     "  tickerz check <ticker> <number>  does a claimed number match what was recorded (--period YYYY-MM-DD)",
     "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
-    "  tickerz asset <symbol>           one asset's unusual trading score, as JSON",
+    "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
     "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
     "  tickerz report <ticker>          the signed report of its newest print, as JSON (--period)",
     "  tickerz listing <ticker>         a market on the next print, ready to paste, as JSON",
@@ -236,7 +236,7 @@ def render_board(body: Dict[str, Any], cls: Optional[str], paint: Paint) -> List
         vms = f"{vm:.1f}x vol" if isinstance(vm, (int, float)) else ""
         out.append(f"{paint.brand(r['symbol'].ljust(sw))} {paint.bold(str(round(r['score'])).rjust(3))}  {mvs.rjust(7)}  {vms.rjust(9)}  {paint.dim(r.get('name', ''))}")
     when = f"As of {body['updated_at']}. " if body.get("updated_at") else ""
-    return [paint.dim("Unusual trading score, 0 to 100, against each asset's own 30 days. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
+    return [paint.dim("Virgil score, 0 to 100: how unusual trading is against each asset's own 30 days. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
 
 
 def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None, write_bytes: Optional[Callable[[bytes], None]] = None) -> int:

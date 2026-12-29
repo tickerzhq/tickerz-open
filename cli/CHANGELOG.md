@@ -18,6 +18,7 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
   - For `getNumber` and `startNumber`, handle `which_index` by asking the caller to choose from the candidates before using a value.
   - For `checkNumber`, a null verdict means the index is ambiguous. Resolve it before comparing the claim. Keep the existing branch for an omitted verdict.
   - Handle `late` separately in `listSignedNumbers` and in number and check verification. A late recount cannot establish agreement or a dispute.
+- The Terminal's score is named the Virgil score in the docs and in what `tickerz board` prints. The fields and the numbers did not change.
 - The JSON page returned by `getGym` now has required fields matching the spec. Typed mocks need a complete page, including `license` and `set`.
 - Updated the listed prices for the same four paid reads. The spec lists $0.05 for board snapshots and $0.10 each for history, full receipts and Gym.
 - Fixed: an operation that answers an image returns its bytes instead of failing on JSON, and `getCrawlerSource` / `get_crawler_source` returns the publisher's bytes unparsed, so their SHA-256 matches the address a signed close names.

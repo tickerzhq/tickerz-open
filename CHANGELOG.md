@@ -33,6 +33,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - `pairs/` reads the monthly tables and tests links across series. It uses average ranks for ties and checks complete rows before dropping duplicates.
 
+### The Terminal's score is named the Virgil score (Claude plugin 0.6.8)
+
+- The skills, the plugin, the READMEs and the `tickerz` command use the same name as tickerz.com. The skill keeps its folder name, `unusual-trading-terminal`. The formula, the numbers and the API fields did not change.
+
 ### Claude plugin 0.6.7 drops its read-only wording
 
 - The README, the manifest and the skills no longer say the plugin only reads. They say that `name_a_number` writes: it sends a request, and Tickerz stores it.

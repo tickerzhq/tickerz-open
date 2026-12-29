@@ -18,7 +18,7 @@ const tz = new Tickerz();
 const mints = await tz.getIndex("MINTS");               // one index: every period, as first published and revised
 const answer = await tz.getNumber({ q: "how many memecoins launched yesterday" });
 const check = await tz.checkNumber({ ticker: "JOBS", claim: "64k" });   // match, match_rounded, no_match, unverified
-const board = await tz.getBoard();                      // the Terminal: unusual trading score on every asset
+const board = await tz.getBoard();                      // the Terminal: the Virgil score, how unusual trading is, on every asset
 const rule = await tz.getIndexRule("JOBS");             // the counting rule, its version and hash
 const report = await tz.getIndexReport("JOBS");         // the signed report of the newest print
 const csv = await tz.getIndexHistoryCsv("CPI");         // one row per complete period
@@ -48,7 +48,7 @@ tickerz api getIndexRule ticker=jobs
 
 `tickerz --help` lists every command. `--json` on any command prints the API's answer. `check` exits 3 when the claim does not match, so a script can branch on it; a paid route exits 4. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
-The forecast is display only. The unusual trading score says how unusual trading is, not whether an asset is good.
+The forecast is display only. The Virgil score says how unusual trading is, not whether an asset is good.
 
 The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. A daily check compares the spec copy with tickerz.com/openapi.json and opens an issue labelled `sdk-drift` while they differ. The same client in Python is in [cli/python](https://github.com/tickerzhq/tickerz-open/tree/main/cli/python).
 

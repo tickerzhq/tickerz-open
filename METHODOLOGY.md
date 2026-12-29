@@ -97,4 +97,4 @@ A payment counts when a listed facilitator wallet sent the transaction, it succe
 
 The sample is one transaction in sixteen: the low byte of `keccak256(tx hash || block hash)` under 16. The sender cannot know its block's hash when it sends, so it cannot steer a transaction into or out of the sample, and anyone can redraw the same sample from the chain. A day is its 24 UTC hours, each read whole.
 
-The Terminal's unusual trading score is published at https://tickerz.com/methodology and is not part of this repository.
+The Terminal's Virgil score is published at https://tickerz.com/methodology and is not part of this repository.

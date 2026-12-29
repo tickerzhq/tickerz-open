@@ -38,7 +38,7 @@ function renderBoard(body: { updated_at?: string; assets?: Array<{ symbol: strin
     const vm = typeof r.vol_mult === "number" ? `${r.vol_mult.toFixed(1)}x vol` : "";
     return `${paint.brand(r.symbol.padEnd(sw))} ${paint.bold(String(Math.round(r.score as number)).padStart(3))}  ${mv.padStart(7)}  ${vm.padStart(9)}  ${paint.dim(r.name)}`;
   });
-  return [paint.dim("Unusual trading score, 0 to 100, against each asset's own 30 days. Not a price signal."), "", ...out, "", paint.dim(`${body.updated_at ? `As of ${body.updated_at}. ` : ""}https://tickerz.com/terminal`)];
+  return [paint.dim("Virgil score, 0 to 100: how unusual trading is against each asset's own 30 days. Not a price signal."), "", ...out, "", paint.dim(`${body.updated_at ? `As of ${body.updated_at}. ` : ""}https://tickerz.com/terminal`)];
 }
 
 /** Runs one command; returns the exit code. out and err take whole lines. */

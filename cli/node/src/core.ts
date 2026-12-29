@@ -135,7 +135,7 @@ export const HELP = [
   '  tickerz ask "<question>"         any question about a number, answered from the record',
   "  tickerz check <ticker> <number>  does a claimed number match what was recorded (--period YYYY-MM-DD)",
   "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
-  "  tickerz asset <symbol>           one asset's unusual trading score, as JSON",
+  "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
   "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
   "  tickerz report <ticker>          the signed report of its newest print, as JSON (--period)",
   "  tickerz listing <ticker>         a market on the next print, ready to paste, as JSON",

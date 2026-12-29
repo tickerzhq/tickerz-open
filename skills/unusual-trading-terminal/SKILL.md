@@ -1,11 +1,11 @@
 ---
 name: unusual-trading-terminal
-description: Read the Tickerz Terminal, the unusual trading score for crypto assets and US stocks. Use when someone asks what is unusual in crypto or stocks right now, why a coin or stock is moving, whether its volume is far above normal, what usually followed moves like today's, or how past Terminal events turned out (receipts). The score measures how unusual trading is, not whether to buy or sell.
+description: Read the Tickerz Terminal, the Virgil score for crypto assets and US stocks. Use when someone asks what is unusual in crypto or stocks right now, why a coin or stock is moving, whether its volume is far above normal, what usually followed moves like today's, or how past Terminal events turned out (receipts). The score measures how unusual trading is, not whether to buy or sell.
 ---
 
 # The Tickerz Terminal
 
-The unusual trading score runs 0 to 100 against each asset's own 30 day normal: Quiet under 20, Normal 20 to 39, Unusual 40 to 59, Very unusual 60 to 79, Rare 80 or more. 70 or more opens an event. It is not a price signal, a forecast or advice; whether it predicts returns is measured live at https://tickerz.com/evidence. No prices are served (vendor terms).
+The Virgil score runs 0 to 100 against each asset's own 30 day normal: Quiet under 20, Normal 20 to 39, Unusual 40 to 59, Very unusual 60 to 79, Rare 80 or more. 70 or more opens an event. It is not a price signal, a forecast or advice; whether it predicts returns is measured live at https://tickerz.com/evidence. No prices are served (vendor terms).
 
 ## Which tool
 
