@@ -5,6 +5,7 @@
  *
  * Pure. Proved in lean/Revised.lean.
  */
+import { misreadOf } from "./indices/misreads";
 import type { IndexDef } from "./indices/registry";
 
 /** The proof day of every period ever recorded for an index, in the read window or not. */
@@ -41,11 +42,12 @@ export function cameNewIn(proofs: ProofDays): (period: string, proofDay: string)
 /**
  * Whether a recorded period of this index has its number as first published. changed: the source had already changed the
  * number between Tickerz's first read of it and that first proof (FirstPrint.changed), so the proof holds a later one.
+ * A number Tickerz misread (registry: MISREAD) is not one its source published at all.
  */
-export function firstIn(def: Pick<IndexDef, "fetch">, proofs: ProofDays, backfill: readonly string[] | null | undefined): (period: string, proofDay: string, changed: boolean | undefined) => boolean {
+export function firstIn(def: Pick<IndexDef, "fetch"> & Partial<Pick<IndexDef, "ticker">>, proofs: ProofDays, backfill: readonly string[] | null | undefined): (period: string, proofDay: string, changed: boolean | undefined) => boolean {
   const history = new Set(backfill ?? []);
   const cameNew = marksHistory(def) ? () => true : cameNewIn(proofs);
-  return (period, proofDay, changed) => !changed && !history.has(period) && cameNew(period, proofDay);
+  return (period, proofDay, changed) => !changed && !history.has(period) && !(def.ticker && misreadOf(def.ticker, period)) && cameNew(period, proofDay);
 }
 
 /** Said where a period is on record and its number is not claimed as first published. It does not say which. */

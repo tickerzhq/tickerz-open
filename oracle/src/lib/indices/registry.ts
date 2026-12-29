@@ -5816,6 +5816,9 @@ export const WITHDRAWN: readonly Withdrawn[] = [
 export const withdrawnOf = (ticker: string): Withdrawn[] => WITHDRAWN.filter((w) => w.ticker === ticker);
 const WITHDRAWN_KEYS: ReadonlySet<string> = new Set(WITHDRAWN.map((w) => `${w.ticker}:${w.period}`));
 
+/** Numbers Tickerz first published because it misread the source: in a file of its own, small enough for a browser. */
+export { MISREAD, misreadOf, type Misread } from "./misreads";
+
 /** Whether an index still counts a period: not one withdrawn, and true for a key that is not a live index (a companion, a retired one). */
 const starts = new Map<string, string | null>();
 export function countsPeriod(ticker: string, period: string): boolean {
