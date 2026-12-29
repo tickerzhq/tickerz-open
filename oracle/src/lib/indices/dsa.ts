@@ -44,7 +44,7 @@ export const DSA_FIRST_MONTH = "2023-09-01";
  * gets the same every DSA_TURN_DAYS days (dsaAsk).
  */
 export const DSA_REREAD_MONTHS = 2;
-/** Older months not kept yet that one run reads. The site answers 20 requests a minute; with those above a run asks 8. */
+/** Older months not kept yet that one run reads. The site answers 20 requests a minute; with the newest and those whose turn it is, a run asks ten at most. */
 export const DSA_BACKFILL_MONTHS = 6;
 /** An older month on file is read again once in this many days, each on its own day. The 46th and later share one. */
 export const DSA_TURN_DAYS = 45;
