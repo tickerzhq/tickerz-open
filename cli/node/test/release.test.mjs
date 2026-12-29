@@ -24,11 +24,16 @@ assert.deepEqual(
   "one version everywhere, and the changelog's newest release is it",
 );
 
-// npm reads a path with one slash and no ./ as a GitHub repository, so the release would fail after PyPI had published.
+// npm reads a path with one slash and no ./ as a GitHub repository, so npm would refuse every release.
 const workflow = read(".github/workflows/cli-release.yml");
 const published = [...workflow.matchAll(/npm publish (\S+)/g)].map((m) => m[1]).filter((p) => p.includes("/"));
 assert.deepEqual(published, ["./dist-npm/*.tgz"]);
-assert.match(workflow, /\n {2}pypi:\n {4}needs: \[build, npm\]\n/, "PyPI waits for npm");
+// Neither registry waits for the other. A version PyPI has already may only go to npm as the same code, and the build
+// checks that before any upload.
+for (const job of ["npm", "pypi"]) assert.match(workflow, new RegExp(`\\n {2}${job}:\\n {4}needs: build\\n`), `${job} waits only for the build`);
+const guard = workflow.indexOf("- name: If PyPI has this version, it is these files");
+assert.ok(guard > workflow.indexOf("python -m build") && guard < workflow.indexOf("\n  npm:\n"), "the build compares its files with PyPI's");
+assert.match(workflow, /if \[ "\$theirs" != "\$ours" \]; then\n[^\n]*\n\s+exit 1\n/, "other files under the same version stop the release");
 
 // A new version number on main is what starts a release, and nothing is published by a trial run.
 assert.match(workflow, /branches: \[main\]\n {4}paths: \["cli\/node\/package\.json", "cli\/python\/pyproject\.toml"\]/);

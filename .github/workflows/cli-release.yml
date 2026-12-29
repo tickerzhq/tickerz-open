@@ -84,6 +84,25 @@ jobs:
           python -m unittest discover -s tests
           python -m pip install --require-hashes -r ../release-requirements.txt
           python -m build --outdir ../../dist-pypi .
+      # When PyPI took this version and npm did not, npm may only get the same code later.
+      - name: If PyPI has this version, it is these files
+        if: steps.released.outputs.released == 'false'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          code=$(curl -sS -m 30 -o "$RUNNER_TEMP/pypi.json" -w '%{http_code}' "https://pypi.org/pypi/tickerz/$VERSION/json")
+          case "$code" in
+            404) echo "PyPI does not have $VERSION yet" ;;
+            200)
+              theirs=$(jq -r '.urls[] | select(.packagetype == "bdist_wheel") | .digests.sha256' "$RUNNER_TEMP/pypi.json")
+              ours=$(sha256sum dist-pypi/*.whl | cut -d' ' -f1)
+              if [ "$theirs" != "$ours" ]; then
+                echo "::error::PyPI already has $VERSION with other files. Give the SDKs the next version number."
+                exit 1
+              fi
+              echo "PyPI has $VERSION, with the same files" ;;
+            *) echo "::error::PyPI answered $code"; exit 1 ;;
+          esac
       - name: Lock the install to the files built here
         env:
           VERSION: ${{ steps.version.outputs.version }}
@@ -142,9 +161,10 @@ jobs:
         run: |
           echo "::error::npm did not take the upload. A 404 above means npm does not trust this workflow yet. An owner of the package runs: npx -y npm@11 trust github tickerz --file cli-release.yml --repo tickerzhq/tickerz-open --env release --allow-publish"
 
-  # After npm, so a failed npm release never leaves the Python package a version ahead.
+  # On its own, so a registry that refuses an upload never holds back the other. The daily job starts this again until
+  # both have the version, and it never puts other code under a version that either one has.
   pypi:
-    needs: [build, npm]
+    needs: build
     if: needs.build.outputs.released == 'false' && (github.event_name == 'push' || inputs.dry_run == false)
     runs-on: ubuntu-latest
     timeout-minutes: 5
