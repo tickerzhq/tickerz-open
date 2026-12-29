@@ -22,6 +22,7 @@ const MAX_MSG = 4096;
 const MAX_PAYLOAD = 8192;
 const MAX_URI = 1000;
 const MAX_DEPTH = 256;
+const MAX_HEIGHT = 2 ** 32 - 1;
 const MAX_RESPONSE = 10_000;
 const URI_CHARS = /^[A-Za-z0-9\-._/:]*$/;
 const TAG_PENDING = Buffer.from("83dfe30d2ef90c8e", "hex");
@@ -88,6 +89,8 @@ function applyOp(op: Op, msg: Uint8Array): Uint8Array {
 function opText(op: Op): string {
   return op.kind === "append" || op.kind === "prepend" ? `${op.kind} ${hex(op.arg)}` : op.kind;
 }
+
+const sameOp = (a: Op, b: Op) => opText(a) === opText(b);
 
 function attestationText(a: Attestation): string {
   if (a.kind === "pending") return `PendingAttestation('${a.uri}')`;
@@ -181,15 +184,21 @@ function readAttestation(r: Reader): Attestation {
   if (Buffer.from(tag).equals(TAG_PENDING)) {
     const uri = Buffer.from(p.varbytes(MAX_URI)).toString("latin1");
     if (!URI_CHARS.test(uri)) throw new Error("ots_bad_calendar_uri");
+    if (!p.done) throw new Error("ots_trailing_bytes");
     return { kind: "pending", uri };
   }
-  if (Buffer.from(tag).equals(TAG_BITCOIN)) return { kind: "bitcoin", height: p.varuint() };
+  if (Buffer.from(tag).equals(TAG_BITCOIN)) {
+    const height = p.varuint();
+    if (height > MAX_HEIGHT) throw new Error("ots_bad_block_height");
+    if (!p.done) throw new Error("ots_trailing_bytes");
+    return { kind: "bitcoin", height };
+  }
   return { kind: "unknown", tag, payload };
 }
 
 /** One node and everything under it. 0xff marks "another item follows"; 0x00 starts an attestation; any other tag is an op. */
 function readTimestamp(r: Reader, msg: Uint8Array, depth = 0): Timestamp {
-  if (depth > MAX_DEPTH) throw new Error("ots_too_deep");
+  if (depth >= MAX_DEPTH) throw new Error("ots_too_deep");
   const ts: Timestamp = { msg, attestations: [], ops: [] };
   const item = (tag: number) => {
     if (tag === 0x00) {
@@ -197,6 +206,7 @@ function readTimestamp(r: Reader, msg: Uint8Array, depth = 0): Timestamp {
       return;
     }
     const op = readOp(r, tag);
+    if (ts.ops.some((o) => sameOp(o.op, op))) throw new Error("ots_repeated_op");
     ts.ops.push({ op, stamp: readTimestamp(r, applyOp(op, msg), depth + 1) });
   };
   let tag = r.byte();
@@ -238,7 +248,10 @@ function writeTimestamp(w: Writer, ts: Timestamp) {
   });
 }
 
-/** Read a .ots file. Throws on a bad header, an unknown op, truncation or trailing bytes. */
+/**
+ * Read a .ots file. Throws on a bad header, an unknown op, truncation, trailing bytes, a step repeated at one node, or a
+ * block height past 32 bits, as the reference does. src/lib/__tests__/timestampOutside.test.ts runs its own cases.
+ */
 export function parseOts(bytes: Uint8Array): OtsFile {
   const r = new Reader(bytes);
   if (!Buffer.from(r.bytes(MAGIC.length)).equals(MAGIC)) throw new Error("ots_bad_magic");
@@ -437,11 +450,15 @@ async function fetchTimestamp(calendar: string, commitment: Uint8Array, opts: Ot
   return readTimestamp(new Reader(body), commitment);
 }
 
-/** Graft another proof of the same message onto this node: its attestations and its branches, after ours. */
+/** Graft another proof of the same message onto this node: its attestations and its branches, after ours, each once. */
 function merge(into: Timestamp, other: Timestamp) {
   if (!Buffer.from(into.msg).equals(Buffer.from(other.msg))) throw new Error("ots_merge_mismatch");
-  into.attestations.push(...other.attestations);
-  into.ops.push(...other.ops);
+  for (const a of other.attestations) if (!into.attestations.some((x) => attestationText(x) === attestationText(a))) into.attestations.push(a);
+  for (const o of other.ops) {
+    const mine = into.ops.find((x) => sameOp(x.op, o.op));
+    if (mine) merge(mine.stamp, o.stamp);
+    else into.ops.push(o);
+  }
 }
 
 const hasAttestation = (ts: Timestamp) => [...nodes(ts)].some((n) => n.attestations.length > 0);

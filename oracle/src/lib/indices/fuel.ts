@@ -1,10 +1,12 @@
 /**
- * What a car's fuel costs (Dec 29 2026), two official weekly averages. $GALLON is a gallon of regular gasoline in the
+ * What a car's fuel costs (Dec 29 2026), three official weekly averages. $GALLON is a gallon of regular gasoline in the
  * United States, from the US Energy Information Administration. $LITRE is a litre of SP95-E10 petrol in mainland
- * France, from the French ecology ministry's energy and climate directorate (DGEC).
+ * France, from the French ecology ministry's energy and climate directorate (DGEC). $BENZINA is a litre of petrol at a
+ * self-service pump in Italy, from the Italian energy ministry (MASE).
  *
  * Same shape as energy.ts: pure parsers (exported for the tests) and readers that take an injected getter and return
- * one number per week, keyed by the day the price is for: a Monday for EIA, a Friday for the DGEC. Nothing here
+ * one number per week, keyed by the day the price is for: a Monday for EIA, a Friday for the DGEC. MASE averages a
+ * whole week, Monday to Sunday, keyed by its Sunday. Nothing here
  * writes. The parsers fail closed: a page or a workbook that does not look like the one the rule describes throws,
  * and the week stays open. The source contracts are in docs/Source Contracts Fringe Indexes 2026-11-12.md, the fuel
  * prices section.
@@ -196,6 +198,68 @@ async function dgecBook(ctx: HumanCtx): Promise<{ weeks: { day: string; eur: num
 export async function readDgecPetrol(f: { from: string }, ctx: HumanCtx, day?: string): Promise<Observation[]> {
   const { weeks, updated } = await dgecBook(ctx);
   return inWindow(weeks.map((w, i) => ({ period: w.day, value: w.eur, ...(updated && i === weeks.length - 1 ? { raw: updated } : {}) })), f.from, ctx, day);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// $BENZINA: MASE's weekly average self-service price of petrol in Italy, euros a litre, taxes included
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The ministry's own open data export, every week since January 2005, about 300 KB. */
+export const MASE_PRICES_URL = "https://sisen.mase.gov.it/dgsaie/api/v1/weekly-prices/report/export?format=JSON&lang=it";
+/** Petrol ran from 1.29773 to 2.18408 euros from 2020 to 2026 (read Dec 29 2026). A price outside this wider range is read as a broken file. */
+export const BENZINA_MIN = 0.5;
+export const BENZINA_MAX = 6;
+/** The ministry posts a week on the Tuesday after it ends. A newest week older than this means two were missed. */
+export const BENZINA_STALE_DAYS = 17;
+/** The first week read. Older ones are in the file, some of them two weeks apart. */
+export const BENZINA_FROM = "2020-01-05";
+
+/**
+ * The export: one row per survey, oldest first, with euros per 1,000 litres to at most two decimals in BENZINA. A survey
+ * is dated the Monday after the week it averages (one, January 1 2023, the Sunday that ends it), so each is keyed by
+ * that Sunday. Fails closed on a missing column, another weekday, a week out of order or a price that is not one. A week
+ * with an empty price is left out, so it stays open.
+ */
+export function parseMasePetrol(json: string): { day: string; eur: number }[] {
+  let rows: unknown;
+  try { rows = JSON.parse(json); } catch { return fail("mase_bad_json"); }
+  if (!Array.isArray(rows)) return fail("mase_bad_json");
+  const out: { day: string; eur: number }[] = [];
+  let last = "";
+  for (const r of rows as Record<string, unknown>[]) {
+    const survey = r?.DATA_RILEVAZIONE;
+    if (typeof survey !== "string" || !isDay(survey) || !("BENZINA" in r) || !("GASOLIO_AUTO" in r)) return fail("mase_moved_columns");
+    if (survey < BENZINA_FROM) continue;
+    const on = weekday(survey);
+    if (on !== 1 && on !== 0) return fail("mase_bad_day");
+    const day = on === 1 ? addDays(survey, -1) : survey;
+    if (day <= last) return fail("mase_out_of_order");
+    last = day;
+    const v = r.BENZINA;
+    if (v == null || v === "") continue;
+    const eur = Number(v) / 1000;
+    if (typeof v !== "string" || !/^\d+(?:\.\d{1,2})?$/.test(v) || !(eur > BENZINA_MIN && eur < BENZINA_MAX)) return fail("mase_bad_value");
+    out.push({ day, eur: Math.round(eur * 1e5) / 1e5 });
+  }
+  if (!out.length) return fail("mase_no_week");
+  return out;
+}
+
+/** The official average price of petrol in Italy, one row per week since January 2020, oldest first, in euros a litre with taxes. One request. */
+export async function readItalyPetrol(ctx: HumanCtx): Promise<{ day: string; eur: number }[]> {
+  const res = await ctx.get(MASE_PRICES_URL, { accept: "application/json, text/plain" }, { timeoutMs: 20_000 });
+  if (res.status !== 200) fail(`mase_http_${res.status}`);
+  const weeks = parseMasePetrol(res.text);
+  const today = dayOf(ctx.now);
+  const newest = weeks.at(-1)?.day ?? "";
+  if (newest > today) fail("mase_future_day");
+  if (newest < addDays(today, -BENZINA_STALE_DAYS)) fail("mase_behind");
+  return weeks;
+}
+
+/** $BENZINA: the same weeks as observations. */
+export async function readMasePetrol(f: { from: string }, ctx: HumanCtx, day?: string): Promise<Observation[]> {
+  return inWindow((await readItalyPetrol(ctx)).map((w) => ({ period: w.day, value: w.eur })), f.from, ctx, day);
 }
 
 /** The weeks on or after both the index's first day and the window's, or from day when the Oracle asks for an older week. */
