@@ -145,7 +145,7 @@ async function inTurn<T>(host: string, gapMs: number, send: () => Promise<T>): P
 const BUSY = new Set([429, 500, 502, 503, 504]);
 
 /** One total. A busy answer, or none in time, is asked once more in its turn. */
-async function askTotal(get: Getter, url: string, f: CountMonths, timeoutMs: () => number): Promise<number> {
+export async function askTotal(get: Getter, url: string, f: Pick<CountMonths, "total" | "refuse" | "most" | "gapMs">, timeoutMs: () => number): Promise<number> {
   for (let attempt = 0; ; attempt++) {
     let res: { status: number; text: string };
     try {

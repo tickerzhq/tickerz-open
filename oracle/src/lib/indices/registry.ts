@@ -97,6 +97,8 @@ export type SourceKind =
    * the total sits and how fast it may be asked are all here, so a new source is an entry and no code.
    */
   | ({ kind: "count_months" } & import("./countMonths").CountMonths)
+  /** The same, a day at a time, in the publisher's own time zone (countDays.ts, Dec 29 2026). */
+  | ({ kind: "count_days" } & import("./countDays").CountDays)
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
@@ -5520,6 +5522,43 @@ export const INDICES: IndexDef[] = [
       manipulation: "Hard: it would take lighting or putting out flares across the oil fields.",
       fallback: "A month stays open until every night in it has been read, for up to 12 days. A month with fewer than five clear nights is void.",
       precision: "Whole squares of 0.05 degrees in Iraq, south of 33 north and from 46 to 48.6 east, with a spot of heat NOAA marks as an oil or gas flare, on the month's median clear night by count. With an even number of clear nights, the lower of the middle two. A night with more than 5% of the land hidden is left out.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "LOBBY",
+    slug: "lobby",
+    lead: true,
+    name: "Lobbying filings with the US Senate",
+    counts: "Filings posted on LDA.gov in a day, by Washington's clock. New registrations, quarterly reports, corrections and final reports each count once, including reports of no lobbying. Political contribution reports are not counted. Most filings come in on or just before the 20th of January, April, July and October, when the quarterly reports are due. Counted from January 2026.",
+    why: "Federal law makes lobbyists register each client and report every quarter.",
+    unit: ["filing", "filings"],
+    format: "count",
+    source: {
+      name: "LDA.gov, US Senate Office of Public Records, lobbying registrations and reports",
+      url: "https://lda.gov/",
+      terms: "LDA.gov terms of service: no control over how the data is used. Users cite the date the data was read and carry the Senate's notice.",
+      termsUrl: "https://lda.gov/api/tos/",
+      attribution: "Source: LDA.gov. Each number is what LDA.gov answered on the day it was recorded. Senate Office of Public Records cannot vouch for the data or analyses derived from these data after the data have been retrieved from LDA.gov.",
+    },
+    fetch: { kind: "count_days", from: "2026-01-01", zone: "America/New_York", ask: "https://lda.gov/api/v1/filings/?filing_dt_posted_after={first}&filing_dt_posted_before={last}T23:59:59.999999&page_size=1", total: "count", most: 50000, gapMs: 1500, perRun: 10 },
+    cadence: "Daily. A day appears once a later day has a filing.",
+    step: 1,
+    baseline: "weekday",
+    close: false,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 3,
+    fillTo: 340,
+    window: 800,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "A few firms filing early or late move an ordinary day. Shown, not settled on.",
+      manipulation: "Cheap on a quiet day: one firm can file dozens of reports at once. Filing something false on purpose is against federal law.",
+      fallback: "A day stays open until LDA.gov holds a filing posted after it. A day LDA.gov never answers for is void.",
+      precision: "Whole filings, by the time LDA.gov stamps them.",
       version: RULEBOOK_VERSION,
     },
   },

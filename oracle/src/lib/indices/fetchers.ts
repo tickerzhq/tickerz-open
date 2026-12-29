@@ -33,6 +33,7 @@ import { readH100 } from "./compute";
 import { readFxFix, type RpcPost } from "./fx";
 import { sensesDays, sensesUrl } from "./senses";
 import { TOCK_ROW_LIMIT, TOCK_ROW_RULES } from "./tockRows";
+import { readCountDays } from "./countDays";
 import { readCountMonths } from "./countMonths";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
 import { drpcSplit, isDrpc, isKeyed, logFallback, providerTurn, rpcHeaders, solanaRpcs, type Env } from "../chainRpc";
@@ -377,6 +378,8 @@ export async function readSource(
       return readCloseApproaches(f, human);
     case "count_months":
       return readCountMonths(f, human, ctx.day);
+    case "count_days":
+      return readCountDays(f, human, ctx.day);
     case "usgs_quake_months":
       return readQuakeMonths(f, human);
     case "noaa_co2_monthly":
