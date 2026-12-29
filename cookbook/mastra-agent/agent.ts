@@ -37,7 +37,8 @@ Never give advice.`,
 
   const answer = await agent.generate(question, { maxSteps: 8 });
   for (const call of answer.toolCalls) console.log(`[tool] ${call.payload.toolName} ${JSON.stringify(call.payload.args)}`);
-  console.log(answer.text);
+  // The last step is the answer. answer.text also holds notes the model wrote between tool calls.
+  console.log(answer.steps.at(-1)?.text || answer.text);
 } finally {
   await mcp.disconnect();
 }
