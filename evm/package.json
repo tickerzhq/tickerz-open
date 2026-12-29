@@ -1,0 +1,27 @@
+{
+  "name": "tickerz-evm",
+  "private": true,
+  "type": "module",
+  "description": "Contracts that read Tickerz's signed numbers on any EVM chain.",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "tsx --test --test-concurrency=4 test/*.test.ts",
+    "typecheck": "tsc --noEmit",
+    "carry": "tsx show.ts carry",
+    "deploy": "tsx show.ts deploy"
+  },
+  "dependencies": {
+    "@noble/curves": "2.5.1",
+    "@pythnetwork/pyth-sdk-solidity": "4.3.1",
+    "solc": "0.8.30",
+    "viem": "2.58.14"
+  },
+  "devDependencies": {
+    "@ethereumjs/util": "10.2.0",
+    "@ethereumjs/vm": "10.2.0",
+    "@types/node": "26.6.12",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2"
+  },
+  "license": "MIT"
+}

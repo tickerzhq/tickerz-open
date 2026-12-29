@@ -1,0 +1,78 @@
+# Tickerz numbers in EVM contracts
+
+Contracts that take a number Tickerz signed, check its signatures and hand it to other contracts through calls they already make, `latestRoundData()` or `getPriceNoOlderThan()`. One of them settles prediction markets.
+
+**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. On Dec 29 2026 the whole path ran as a simulation against the live state of Base, Ethereum, Arbitrum One and OP Mainnet: deploy, carry the signed $JOBS number for November 2026, read back -6,000 jobs. Nothing was sent.
+
+These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and neither company runs, lists or endorses them.
+
+## How it works
+
+1. Tickerz signs each number with Ed25519. When the public recount in this repo counts the same number, it signs too.
+2. Anyone sends the signed text and its signatures to `TickerzNumbers`. It checks them against two keys fixed in its code and keeps the number. A number without the recount's signature is kept too, and marked so: `recounted` is false.
+3. Any contract reads it.
+
+There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. A key that leaks cannot be replaced here: new contracts would be deployed with a new key.
+
+| Contract | What it is |
+|---|---|
+| `TickerzKeys` | Checks an Ed25519 signature from the publisher's key or the recount's key |
+| `TickerzNumbers` | Reads the signed report and keeps every number of every period, in order. A correction sits after the number it corrects, never over it, and can be carried only once that number is here |
+| `TickerzFeed` | One number under one rule, through `AggregatorV3Interface` |
+| `TickerzPull` | Every number, through the price calls of `IPyth`. Signed reports are the update data, and the update is free. Averages, TWAP and the parse calls revert, `conf` is 0, and the feed ids are Tickerz's own |
+| `TickerzResolver` | Resolves yes or no markets made with Gnosis Conditional Tokens |
+
+A number is filed under its ticker and the hash of its counting rule. A contract that names a rule is never handed a number counted another way.
+
+## Read a number
+
+```solidity
+(, int256 jobs, uint256 monthStart, uint256 signedAt,) = AggregatorV3Interface(feed).latestRoundData();
+require(monthStart == 1793491200, "another month");
+```
+
+- `npm run carry -- JOBS` prints the address a feed will have. It exists once the number has been carried and the feed deployed.
+- `startedAt` is the start of the period the number counts. `updatedAt` is when Tickerz signed it, and can go back when an older period is signed late.
+- A monthly count is weeks old by nature. Set the staleness limit by the number's own calendar, not by a price feed's.
+- Values can be negative and are scaled by `decimals()`.
+- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period. `TickerzNumbers.history` holds both.
+
+## Settle a market
+
+`TickerzResolver` is the oracle address of a Conditional Tokens condition with two outcomes, yes then no. Its question names the number, the period, the threshold and a deadline. Anyone can call `resolve` with the Conditional Tokens contract and the question.
+
+It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, a day after that number reached the chain. The day is for anyone to carry a correction. Until the deadline, anything else waits. After it, the market is void and pays both sides half: a number that never came, or one whose correction was carried in time.
+
+Carry the final number together with its recount before the deadline. One that was signed but never carried counts as one that never came, and the market is void.
+
+The contract knows only what has been carried. It cannot see a correction nobody brings, a number Tickerz has put on hold, or one it has withdrawn without signing a correction. `GET /api/indices/{ticker}/build` on tickerz.com answers those.
+
+Tickerz publishes the number and never runs a market. Which numbers can settle, and the license that takes, is on [tickerz.com/methodology](https://tickerz.com/methodology).
+
+## Carry one
+
+```
+cd evm && npm ci
+npm run deploy             # first: the transactions that deploy the shared contracts
+npm run carry -- JOBS      # then: the one that carries the newest $JOBS number, and the one that deploys its feed
+npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain, nothing sent
+```
+
+The first two print transactions for your own wallet. Nothing here holds a key.
+
+Gas on the simulated chains: 6,909,483 to deploy the four shared contracts, 1,763,291 to carry a final number with its recount, 712,397 to deploy one feed. The fee a rollup adds for data is not in these.
+
+The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
+
+## What was tested
+
+`npm test` compiles the contracts and runs them in an EVM on your machine, with no network:
+
+- real signed reports from tickerz.com, provisional and final
+- all 198 Wycheproof Ed25519 vectors with a 64 byte signature
+- 250 generated reports of every shape, read field by field against their JSON, and 700 with one byte changed
+- the order numbers arrive in, one key without the other, and a recount of another number
+- Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
+- markets that resolve yes, no on a tie, and void
+
+The curve code in `vendor/scl` is [Smooth Crypto Library](https://github.com/get-smooth/crypto-lib) at commit d714e98 (MIT), whose Ed25519 code Veridise audited in 2024. Two things differ, and a test checks that nothing else does: its library functions are `internal`, and one import names the Ed25519 field.

@@ -134,6 +134,7 @@ That fetched the signed $JOBS report, checked its hash, the publisher's signatur
 | [`pairs/`](pairs) | Tests every monthly Eurostat series against every other and against next month's money, in Rust and Python | On demand |
 | [`sealed-forecasts/`](sealed-forecasts) | Virgil's forecasts of each day, byte for byte as that day's proof stamps them | Twice a day (`mirror.yml`) |
 | [`models/`](models), [`forecasts/`](forecasts) | Tickerz Forecast v1, the open forecast baseline, and its live record | Daily (`forecast.yml`) |
+| [`evm/`](evm) | Contracts that check a signed number on an EVM chain and answer in calls contracts already make. Not deployed yet | On every change (`evm.yml`) |
 | [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
 | [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |
 | [`cookbook/`](cookbook) | Small runnable recipes on the public API and MCP server | On demand |
@@ -452,6 +453,7 @@ models/             forecast.py (Tickerz Forecast v1, writes forecasts/) and ban
 skills/             Agent Skills (one SKILL.md each). The source of plugin/skills/: npx tsx scripts/sync-plugin-skills.ts copies them.
 cookbook/           Runnable recipes on the public API and MCP server, one folder each with a README.
 plugin/, .claude-plugin/  The Tickerz plugin for Claude Code: the tickerz.com MCP server and the skills.
+evm/                Solidity contracts that read signed numbers on an EVM chain. Their own package and tests.
 pi-roam/            The Tickerz numbers plugin for Pi Roam. Its own package and tests; needs Node 26.
 ```
 

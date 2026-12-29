@@ -1,0 +1,35 @@
+name: evm
+
+# The contracts in evm/: compiled and run in an EVM inside the test process, with no network and no key. Public repo, so
+# the minutes are free.
+on:
+  pull_request:
+    paths:
+      - "evm/**"
+      - ".github/workflows/evm.yml"
+  push:
+    branches: [main]
+    paths:
+      - "evm/**"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: evm
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test

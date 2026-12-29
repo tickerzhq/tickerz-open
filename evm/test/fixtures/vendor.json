@@ -1,0 +1,18 @@
+{
+ "repository": "https://github.com/get-smooth/crypto-lib",
+ "commit": "d714e9824e2e2e44be3c8fd498e0de651ddc9425",
+ "files": {
+  "LICENSE": "3d1d72d138fe69058becf7fcbe0ae559bf58d35f2948f1e0e98f01aeb350aadb",
+  "external/sha512/LibBytes.sol": "aa73aca6b1f1a7617ff908116cccd1233c3664bb0f25f90b7aef59d53cff16f7",
+  "external/sha512/Sha2Ext.sol": "6805690675019ff8e343da59d4cabfc6cc364b733a80cae7829caffdd0ceb19a",
+  "src/elliptic/SCL_ecOncurve.sol": "59716769018d33a44a856c3a3a54ea17133fda7d76381145687bc1b62ce40f22",
+  "src/elliptic/SCL_mulmuladdX_fullgenW.sol": "2d507ff6e9ac64db6aa1f65a3830a0e34ce3cdc5c93e6418fc9c0693113c031d",
+  "src/fields/SCL_wei25519.sol": "40399762881cc0228cdb2ea7f208c82552174d206e205696eb9abbb9a8c54ae2",
+  "src/hash/SCL_sha512.sol": "daf0a7e4fbd7299c3f40cacb0c9eb314dcd76ad3d7ace84c0d2c516c706afb18",
+  "src/include/SCL_errcodes.sol": "0478ccae17e0c7a82215fef16c18ee5de36010bd1286f74922b92fb7f55c32b9",
+  "src/include/SCL_mask.h.sol": "5cce1364ae0f21c84776782b89ed7e5ba31573ee93f23cc71e91e5f7798d0e08",
+  "src/lib/libSCL_EIP6565.sol": "a21c1064bca072905bb6f55b54559467ca8c06d941d5842aff4af536f26ae4e3",
+  "src/modular/SCL_modular.sol": "a70bfc31c44bd6b4396360e0fed2c3f91428367339a09bee316e2e79fe1a086e",
+  "src/modular/SCL_sqrtMod_5mod8.sol": "eb33bed0f77ac459f36d9bfe19113340c81ebc8ba898125cd4067409209f9b76"
+ }
+}
