@@ -28,17 +28,20 @@ assert.deepEqual(
 const workflow = read(".github/workflows/cli-release.yml");
 const published = [...workflow.matchAll(/npm publish (\S+)/g)].map((m) => m[1]).filter((p) => p.includes("/"));
 assert.deepEqual(published, ["./dist-npm/*.tgz"]);
-// Neither registry waits for the other. A version PyPI has already may only go to npm as the same code, and the build
-// checks that before any upload.
+// Neither registry waits for the other. A version PyPI has already never gets other code: the build checks that before
+// any upload, and a pull request checks it before it merges.
 for (const job of ["npm", "pypi"]) assert.match(workflow, new RegExp(`\\n {2}${job}:\\n {4}needs: build\\n`), `${job} waits only for the build`);
 const guard = workflow.indexOf("- name: If PyPI has this version, it is these files");
 assert.ok(guard > workflow.indexOf("python -m build") && guard < workflow.indexOf("\n  npm:\n"), "the build compares its files with PyPI's");
-assert.match(workflow, /if \[ "\$theirs" != "\$ours" \]; then\n[^\n]*\n\s+exit 1\n/, "other files under the same version stop the release");
+assert.ok(workflow.slice(guard, guard + 400).includes('cli/release/same.sh dist-pypi "$VERSION"'));
+assert.ok(read(".github/workflows/cli.yml").includes('cli/release/same.sh dist-pypi "$(cli/release/version.sh)"'));
+// npm's 404 means it does not trust the workflow yet. Only that is let through; any other refusal stops the run.
+assert.match(workflow, /grep -q "npm error code E404" "\$RUNNER_TEMP\/npm\.txt" \|\| exit 1\n/);
 
 // A new version number on main is what starts a release, and nothing is published by a trial run.
 assert.match(workflow, /branches: \[main\]\n {4}paths: \["cli\/node\/package\.json", "cli\/python\/pyproject\.toml"\]/);
 assert.equal(workflow.split("if: needs.build.outputs.released == 'false' && (github.event_name == 'push' || inputs.dry_run == false)").length, 3, "both publish jobs skip a trial run and a version already out");
-// The tag comes last, after both packages were installed from their registries.
+// The tag comes last, after what went out was installed from its registry.
 assert.match(workflow, /\n {2}installed:\n {4}needs: \[build, npm, pypi\]\n/);
 assert.match(workflow, /\n {2}tag:\n {4}needs: \[build, installed\]\n/);
 

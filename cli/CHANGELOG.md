@@ -2,7 +2,11 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
-## 0.4.0
+## 0.4.1 (2026-12-29)
+
+- A read that can answer with text or JSON is now read by the answer's own content type, in both packages and the command.
+
+## 0.4.0 (2026-12-29, PyPI only)
 
 - 64 operations from openapi.json 1.6.1, up from 40. None was removed. In TypeScript names (Python uses snake_case):
   - Indexes: `getNumberAt`, `getObservedAt`, `getObservedBatch`, `getSheet`, `getIndexReceipt`, `getIndexAppendixC`, `listRevisedNumbers`, `getLaunchedTicker`, `getAssetCard`, `listIndexUses`, `getIndexUse`, `getIndexPlatforms`.
