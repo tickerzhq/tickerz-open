@@ -1,5 +1,5 @@
 /** Turns a Tickerz signed report into the calldata TickerzNumbers takes. No key and no network. */
-import { createHash } from "node:crypto";
+import { createHash, createPublicKey, verify } from "node:crypto";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { encodeAbiParameters, type Hex } from "viem";
 
@@ -33,6 +33,18 @@ function text(e: Envelope): { bytes: Buffer; tail: bigint } {
   if (createHash("sha256").update(bytes).digest("hex") !== e.hash) throw new Error("hash_mismatch");
   return { bytes, tail: BigInt(bytes.lastIndexOf('],"status":"')) };
 }
+/**
+ * Is this the key's Ed25519 signature of that report hash? The same test the contract makes: R is compared byte for byte.
+ * A looser check, one that clears the cofactor first, takes signatures the contract refuses.
+ */
+export function signs(key: string, prefix: "tickerz-report-v1:" | "tickerz-cosign-v1:", hash: string, s: Signature | null | undefined): boolean {
+  try {
+    const point = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(base58(key, 32)).toString("base64url") }, format: "jwk" });
+    return verify(null, Buffer.concat([Buffer.from(prefix), Buffer.from(hash, "hex")]), point, base58(s!.signature, 64));
+  } catch {
+    return false;
+  }
+}
 const halves = (s: Signature): [Hex, Hex] => {
   const b = base58(s.signature, 64);
   return [hex(b.subarray(0, 32)), hex(b.subarray(32))];
@@ -44,7 +56,8 @@ export function signed(e: Envelope, recountKey: string, provisional?: Envelope):
   const r = text(e);
   const out: Signed = { report: hex(r.bytes), tail: r.tail, signature: halves(e.signature), provisional: "0x", provisionalTail: 0n, recount: NONE };
   if (!provisional) return out;
-  const by = [...e.cosignatures, ...provisional.cosignatures].find((c) => c.by === recountKey);
+  // A final report can carry the recount's signature on itself too. Only the one on the provisional report counts here.
+  const all = [...e.cosignatures, ...provisional.cosignatures], by = all.find((c) => signs(recountKey, "tickerz-cosign-v1:", provisional.hash, c)) ?? all.find((c) => c.by === recountKey);
   if (!by) throw new Error("no_recount");
   const p = text(provisional);
   return { ...out, provisional: hex(p.bytes), provisionalTail: p.tail, recount: halves(by) };

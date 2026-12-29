@@ -1,7 +1,7 @@
 name: lean
 
-# The Lean proofs of the $MINTS recount (lean/Recount.lean), the mirror (lean/Mirror.lean) and the seal
-# (lean/Seal.lean), and the differential test that ties them to the TypeScript (scripts/lean-differential.ts). Runs when the proofs, the test or the code they
+# The Lean proofs of the $MINTS recount (lean/Recount.lean), the mirror (lean/Mirror.lean), the seal (lean/Seal.lean)
+# and settlement (lean/Settle.lean), and the differential test that ties them to the TypeScript (scripts/lean-differential.ts). Runs when the proofs, the test or the code they
 # model change. Lean comes from its release file, checked against a pinned sha256 before it is unpacked.
 on:
   pull_request:
@@ -14,6 +14,10 @@ on:
       - "oracle/src/lib/indices/fetchers.ts"
       - "scripts/mirror.ts"
       - "src/seal.ts"
+      - "evm/settle.ts"
+      - "evm/carry.ts"
+      - "evm/test/settle-made.ts"
+      - "evm/test/signing.ts"
       - ".github/workflows/lean.yml"
   push:
     branches: [main]
@@ -26,6 +30,10 @@ on:
       - "oracle/src/lib/indices/fetchers.ts"
       - "scripts/mirror.ts"
       - "src/seal.ts"
+      - "evm/settle.ts"
+      - "evm/carry.ts"
+      - "evm/test/settle-made.ts"
+      - "evm/test/signing.ts"
   workflow_dispatch:
 
 permissions:
@@ -62,10 +70,10 @@ jobs:
         run: |
           lake env lean Axioms.lean | tee axioms.txt
           listed="$(grep -c '^#print axioms' Axioms.lean)"
-          test "$listed" -ge 32 # the proofs on Dec 24 2026; raise it when one is added
+          test "$listed" -ge 60 # the proofs on Dec 29 2026; raise it when one is added
           test "$(grep -c 'depends on axioms' axioms.txt)" -eq "$listed"
           if grep -q sorryAx axioms.txt; then echo "a theorem uses sorry"; exit 1; fi
       - name: The proofs notice a wrong program
-        run: node scripts/proof-mutants.mjs --known lean/mutants.json lean/Seal.lean lean/Mirror.lean lean/Recount.lean
+        run: node scripts/proof-mutants.mjs --known lean/mutants.json lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean
       - name: The Lean models and the TypeScript agree
         run: node --import tsx scripts/lean-differential.ts 1000

@@ -9,6 +9,7 @@
  * 3. lean/Seal.lean and src/seal.ts: firstPrintFromSeals, the first print a venue settles on, and the verdict of
  *    checkSeal. For the verdict, SHA-256, JSON.parse, canonicalSealJson and otsDigestHex are run here and their
  *    results passed to the model, which checks only how checkSeal combines them.
+ * 4. lean/Settle.lean and evm/settle.ts: what a question on a signed number pays, and which report decides it.
  *
  * Recount cases:
  * Each case is a chain answered newest first (the order getSignaturesForAddress returns), with successful and failed
@@ -27,6 +28,9 @@ import { countSolanaDay } from "../oracle/src/lib/oracle/recount";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { planPrints } from "./mirror";
+import { onchain, read, settle, type Seen } from "../evm/settle";
+import { KEYS, made } from "../evm/test/settle-made";
+import { rng as lcg } from "../evm/test/signing";
 import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealedFile, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
 declare global {
@@ -39,6 +43,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const MODEL = path.join(root, "lean", ".lake", "build", "bin", "recount-model");
 const MIRROR_MODEL = path.join(root, "lean", ".lake", "build", "bin", "mirror-model");
 const SEAL_MODEL = path.join(root, "lean", ".lake", "build", "bin", "seal-model");
+const SETTLE_MODEL = path.join(root, "lean", ".lake", "build", "bin", "settle-model");
 const RPC = "http://rpc.invalid/";
 const DAY = "2026-11-17";
 const LO = Date.parse(`${DAY}T00:00:00Z`) / 1000;
@@ -332,6 +337,51 @@ function sealCases(cases: number): number {
   return lines.length;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Settlement
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Hashes and names as the small numbers the model reads. The same text is the same number in every case. */
+const numbered = new Map<string, number>();
+const n = (text: string) => numbered.get(text) ?? (numbered.set(text, numbered.size + 1), numbered.size);
+
+/** The reports out by `now`, in order, as the model takes them: only those whose shape and signatures are good. Whether a recount counts is for the model to say. */
+function events(seen: readonly Seen[], now: number): string {
+  const line = (f: ReturnType<typeof read>["f"], hash: string) =>
+    [n(hash), n(f.ticker), n(f.rule), f.periodStart, f.value, f.decimals, f.publishedAt, f.status[0], f.settleable ? 1 : 0, f.cadence === "hour" ? 1 : 0, n(JSON.stringify([f.version, f.cadence, f.unit, f.publisher])), f.replaces ? n(f.replaces) : "_"].join(",");
+  return [...seen].sort((a, b) => a.at - b.at).filter((s) => s.at <= now).flatMap((s) => {
+    try {
+      const { f, g } = read(s, KEYS);
+      return [[line(f, s.report.hash), g ? line(g, s.provisional!.hash) : "_", s.at].join("/")];
+    } catch { return []; }
+  }).join("|");
+}
+
+/** Every reason a report made at random can be refused. If one is never reached, the test says nothing about that rule. */
+const REFUSED = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"];
+
+function settleCases(cases: number): number {
+  const r = lcg(7), all = Array.from({ length: cases }, () => { const { q, seen, moments } = made(r); return { q, seen, now: moments[Math.floor(r() * moments.length)]! }; });
+  const lines = all.map(({ q, seen, now }) => {
+    const o = onchain(q);
+    return `${[n(q.ticker), n(q.rule), o.periodStart, o.periodEnd, o.above, o.decimals, o.deadline].join(",")}\t${now}\t${events(seen, now)}`;
+  });
+  const run = spawnSync(SETTLE_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean settlement model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
+  const lean = run.stdout.split("\n").slice(0, lines.length), tally = { yes: 0, no: 0, void: 0, open: 0 }, reached = new Set<string>();
+  for (const [i, { q, seen, now }] of all.entries()) {
+    const { answer, report, refused } = settle(q, seen, now, KEYS), read = refused.filter((x) => !/^not_signed/.test(x.why)).length;
+    const ts = `${answer === "yes" || answer === "no" ? `${answer} ${n(report!)}` : answer}, ${read} refused`;
+    assert.equal(ts, lean[i], `settlement case ${i + 1}: TypeScript ${ts}, Lean ${lean[i]}\n${lines[i]}`);
+    tally[answer]++;
+    for (const x of refused) reached.add(x.why);
+  }
+  assert.ok(Object.values(tally).every((x) => x > 0), "the cases must cover yes, no, void and open");
+  assert.deepEqual(REFUSED.filter((x) => !reached.has(x)), [], "the cases must reach every reason a report is refused");
+  console.log(`ok ${tally.yes} yes, ${tally.no} no, ${tally.void} void and ${tally.open} open agree between evm/settle.ts and lean/Settle.lean`);
+  return lines.length;
+}
+
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases);
+const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases);
 console.log(`${total} passed`);

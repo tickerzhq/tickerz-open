@@ -14,6 +14,7 @@
     "receipt": "tsx scripts/verify-receipt.ts",
     "recount": "tsx oracle/scripts/recount.ts",
     "replay": "tsx oracle/scripts/replay.ts",
+    "settle": "tsx evm/settle-cli.ts",
     "mints": "tsx scripts/count-mints.ts",
     "gigs": "tsx scripts/recompute-gigs-wage.ts"
   },
