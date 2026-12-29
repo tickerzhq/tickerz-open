@@ -3884,7 +3884,7 @@ export const INDICES: IndexDef[] = [
     slug: "benzina",
     lead: true,
     name: "Italian petrol price a litre",
-    counts: "What a litre of self-service petrol costs on average in Italy over a week, Monday to Sunday, in euros, taxes included. The energy ministry works it out from the average price each oil company reports, weighted by the litres sold the year before. Regional fuel taxes are left out.",
+    counts: "What a litre of self-service petrol costs on average in Italy over a week, Monday to Sunday, in euros, taxes included except regional ones. The energy ministry works it out from the average price each oil company reports, weighted by the litres sold the year before.",
     why: "A driver in Italy can compare the price at a station with the country's average.",
     unit: ["euro a litre", "euros a litre"],
     format: "count",
@@ -3898,7 +3898,7 @@ export const INDICES: IndexDef[] = [
       attribution: "Source: Ministero dell'ambiente e della sicurezza energetica, Direzione generale fonti energetiche e titoli abilitativi, Prezzi medi settimanali dei carburanti e combustibili, IODL 2.0.",
     },
     fetch: { kind: "mase_petrol_weekly", from: "2020-01-05" },
-    cadence: "Weekly. The ministry posts a week, Monday to Sunday, on the Tuesday after it, after noon in Rome.",
+    cadence: "Weekly. The ministry posts each week on the Tuesday after it, after noon in Rome.",
     step: 7,
     // The week ends on its Sunday.
     weekEnds: 0,
@@ -3914,7 +3914,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The ministry's own average of what oil companies report they charged, in a file anyone can download. The file is written over each week and marks no corrections, so only the record here shows a number as it was first published.",
+      why: "The ministry's own average of what oil companies report they charged, in a file anyone can download. The file is written over each week and marks no corrections. Tickerz keeps each number as it was first published.",
       manipulation: "Not practical from outside. Each company's price is weighted by its share of the market, so only a large one could move the average, by changing what drivers pay or by reporting a wrong price to the state.",
       fallback: "A week prints when the ministry posts it. A week it leaves blank stays open, and one it never posts is void. If the ministry corrects a price later, the record keeps the correction beside the original number.",
       precision: "Euros a litre to five decimals. The ministry publishes euros per 1,000 litres to two.",

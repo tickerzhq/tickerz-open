@@ -206,7 +206,7 @@ export async function readDgecPetrol(f: { from: string }, ctx: HumanCtx, day?: s
 
 /** The ministry's own open data export, every week since January 2005, about 300 KB. */
 export const MASE_PRICES_URL = "https://sisen.mase.gov.it/dgsaie/api/v1/weekly-prices/report/export?format=JSON&lang=it";
-/** Petrol ran from 1.29773 to 2.18408 euros from 2020 to 2026 (read Dec 29 2026). A price outside this wider range is read as a broken file. */
+/** Petrol ran from 1.35675 to 2.18458 euros from 2020 to 2026 (read Dec 29 2026). A price outside this wider range is read as a broken file. */
 export const BENZINA_MIN = 0.5;
 export const BENZINA_MAX = 6;
 /** The ministry posts a week on the Tuesday after it ends. A newest week older than this means two were missed. */
