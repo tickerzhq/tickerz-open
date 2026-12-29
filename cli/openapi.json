@@ -2715,6 +2715,215 @@
         "security": []
       }
     },
+    "/indices/{ticker}/evm": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "A signed number as a transaction for an EVM contract",
+        "operationId": "getIndexEvm",
+        "description": "The newest signed number, or the one for ?period=, as the transaction that carries it to TickerzNumbers, a Tickerz contract, not a Chainlink or Pyth feed. It checks the publisher's signature, and the recount's when there is one, and answers other contracts through AggregatorV3Interface and the price calls of IPyth. carry holds the address and the data, update_data the same report for TickerzPull, id what the number is filed under, recounted whether the recount's signature is included. deployed lists the chains the contracts are on. While it is empty nothing is at these addresses. Nothing is sent and no key is needed. Contracts: https://github.com/tickerzhq/tickerz-open/tree/main/evm.",
+        "parameters": [
+          {
+            "name": "ticker",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "jobs",
+            "description": "The index ticker or its page slug, case-insensitive"
+          },
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "2026-11-01",
+            "description": "The period, YYYY-MM-DD (a month as YYYY-MM-01). Newest when left out."
+          },
+          {
+            "name": "hash",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "One signed report by its hash, in place of period. A correction is carried after the report its corrects field names."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The transaction, the addresses and the signed reports it was made from",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ticker": {
+                      "type": "string"
+                    },
+                    "period": {
+                      "type": "string"
+                    },
+                    "value": {
+                      "type": "string",
+                      "description": "Scaled integer: divide by 10 to the power of decimals."
+                    },
+                    "decimals": {
+                      "type": "integer"
+                    },
+                    "unit": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "provisional",
+                        "final",
+                        "corrected"
+                      ]
+                    },
+                    "settleable": {
+                      "type": "boolean"
+                    },
+                    "id": {
+                      "type": "string",
+                      "description": "What the number is filed under in every contract: its ticker and rule hash."
+                    },
+                    "recounted": {
+                      "type": "boolean"
+                    },
+                    "carry": {
+                      "type": "object",
+                      "properties": {
+                        "to": {
+                          "type": "string"
+                        },
+                        "data": {
+                          "type": "string"
+                        }
+                      }
+                    },
+                    "update_data": {
+                      "type": "string"
+                    },
+                    "deployed": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "chain": {
+                            "type": "string"
+                          },
+                          "chain_id": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    },
+                    "contracts": {
+                      "type": "object"
+                    },
+                    "report": {
+                      "type": "object"
+                    },
+                    "provisional": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "contracts_source": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "ticker": "MINTS",
+                      "period": "2026-12-14",
+                      "value": "1234",
+                      "decimals": 0,
+                      "unit": "coins",
+                      "status": "provisional",
+                      "settleable": false,
+                      "id": "0x7fe1c05315a20cfad42336cb92db997f16243ba13949c89cca60d35b8c0a74d3",
+                      "recounted": false,
+                      "carry": {
+                        "to": "0x0000000000000000000000000000000000000000",
+                        "data": "0x"
+                      },
+                      "update_data": "0x",
+                      "deployed": [],
+                      "contracts": {},
+                      "report": {},
+                      "provisional": {},
+                      "contracts_source": "https://github.com/tickerzhq/tickerz-open/tree/main/evm"
+                    }
+                  }
+                }
+              }
+            },
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            }
+          },
+          "400": {
+            "description": "bad_period or bad_hash",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_report: nothing signed yet for this index and period. not_found: no index with that ticker",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "misread: Tickerz signed this number in error, so it is not handed out to be carried",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "halted: the record cannot be read",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/indices/{ticker}/receipt": {
       "get": {
         "x-mcp-tool": "get_receipt",
@@ -4915,6 +5124,11 @@
                           "driver_tag": "volume",
                           "driver_confidence": 12.5,
                           "vol_mult": 12.5,
+                          "odds": {
+                            "as_rare": 3,
+                            "of_days": 91,
+                            "one_in": 30
+                          },
                           "stale": false,
                           "sector": "Technology"
                         }
@@ -4924,7 +5138,8 @@
                         "scored": 50,
                         "share": 0.24,
                         "band": "mid"
-                      }
+                      },
+                      "odds_record": []
                     }
                   }
                 }
@@ -4987,7 +5202,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), scores_30d (30 days of Virgil score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), unusual_hours_7d: day (yesterday, UTC), hours (hourly readings at 70 or more in that day and the 6 before it, 0 to 168), readings (the hourly readings those 7 days hold), rule_hash and rule, counted by the tock rule $HOURS70, or null unless each of the 7 days holds at least 20 readings, open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Deprecated aliases with the same values, remaining until at least 2026-12-31: heat_7d (the same readings as scores_30d in the old shape, each ts and heat) and peak_heat on events. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
+            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), odds (Virgil's odds: how often this asset trades this unusually, about 1 in one_in days, or null), scores_30d (30 days of Virgil score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), unusual_hours_7d: day (yesterday, UTC), hours (hourly readings at 70 or more in that day and the 6 before it, 0 to 168), readings (the hourly readings those 7 days hold), rule_hash and rule, counted by the tock rule $HOURS70, or null unless each of the 7 days holds at least 20 readings, open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Deprecated aliases with the same values, remaining until at least 2026-12-31: heat_7d (the same readings as scores_30d in the old shape, each ts and heat) and peak_heat on events. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -8893,6 +9108,181 @@
         "security": []
       }
     },
+    "/pumps": {
+      "get": {
+        "tags": [
+          "Indexes"
+        ],
+        "summary": "France's official petrol price, estimated before it is published",
+        "operationId": "getPumps",
+        "description": "French stations must report their prices. Each night Tickerz averages the mainland stations with an SP95-E10 price from the last 30 days, and after a Friday it estimates the official average price the ministry publishes on Monday: the last official price plus how far the average station moved since. The answer holds the newest count, every call with the official price once published, and the test on past weeks. Not a signed reading and not for settlement; the official price is the LITRE index.",
+        "parameters": [
+          {
+            "name": "call",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+            },
+            "example": "2027-01-01",
+            "description": "One call's text, byte for byte as it was timestamped. A Friday"
+          },
+          {
+            "name": "proof",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+            },
+            "example": "2027-01-01",
+            "description": "The OpenTimestamps file for a call, over the SHA-256 of its text (also in the X-Digest-Sha256 header)"
+          },
+          {
+            "name": "file",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^20\\d\\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\\d|3[01])$"
+            },
+            "example": "2027-01-01",
+            "description": "The ministry's daily file as Tickerz counted it. Send sha256 with it"
+          },
+          {
+            "name": "sha256",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "example": "93b38b883a6e8913acc7fb6738db8b0bde9d3c24afc6650db72304cf94ba87dc",
+            "description": "With file: the file's digest, from the count's record"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The count, the calls and the test; or one call's text, its proof or a daily file",
+            "content": {
+              "application/json": {
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "index": "LITRE",
+                      "rule": "pumps-1",
+                      "how": "The last official price plus how far the average station moved since.",
+                      "read": "ok",
+                      "latest": {
+                        "day": "2027-01-01",
+                        "stations": 7600,
+                        "average": "1.900000",
+                        "says": "1.8900",
+                        "within": "0.0040",
+                        "call": true
+                      },
+                      "calls": [
+                        {
+                          "day": "2027-01-01",
+                          "says": "1.8900",
+                          "within": "0.0040",
+                          "sha256": "0000000000000000000000000000000000000000000000000000000000000000",
+                          "proof": "in_time",
+                          "bitcoin_height": null,
+                          "score": null
+                        }
+                      ],
+                      "test": {
+                        "chosen_on": "2020 to 2024",
+                        "scored_from": 2025
+                      },
+                      "source": "Prix des carburants en France, Licence Ouverte 2.0"
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "index": {
+                      "type": "string"
+                    },
+                    "rule": {
+                      "type": "string"
+                    },
+                    "how": {
+                      "type": "string"
+                    },
+                    "read": {
+                      "type": "string",
+                      "enum": [
+                        "ok",
+                        "unavailable"
+                      ]
+                    },
+                    "latest": {
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "description": "The newest count: day, stations, average, the file it came from, and the official price it moves from"
+                    },
+                    "calls": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      },
+                      "description": "Newest first: says, within, the text's sha256, proof (in_time, late or none), its Bitcoin block, and score once the ministry has published"
+                    },
+                    "test": {
+                      "type": "object",
+                      "description": "Average miss in cents a litre on past weeks, beside repeating last week's price"
+                    },
+                    "source": {
+                      "type": "string"
+                    }
+                  }
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/zip": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a day is not YYYY-MM-DD, or file was sent without its sha256",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no call, proof or file on record for that day",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        },
+        "security": []
+      }
+    },
     "/publisher-notes": {
       "get": {
         "tags": [
@@ -10106,6 +10496,62 @@
               "$ref": "#/components/schemas/BoardAsset"
             }
           },
+          "odds_record": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "description": "How often Virgil's odds have held up, by class. The odds shown are counted hourly: how many said 1 in 10 or rarer (in10) and 1 in 30 or rarer (in30), beside how many accurate odds would say (exact10, exact30). Empty until coins or stocks have 90 days of counts, null when it could not be read.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "class": {
+                  "type": "string",
+                  "enum": [
+                    "crypto",
+                    "equity"
+                  ]
+                },
+                "first_day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "last_day": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "days": {
+                  "type": "integer"
+                },
+                "readings": {
+                  "type": "integer"
+                },
+                "in10": {
+                  "type": "integer"
+                },
+                "in30": {
+                  "type": "integer"
+                },
+                "exact10": {
+                  "type": "number"
+                },
+                "exact30": {
+                  "type": "number"
+                }
+              },
+              "required": [
+                "class",
+                "first_day",
+                "last_day",
+                "days",
+                "readings",
+                "in10",
+                "in30",
+                "exact10",
+                "exact30"
+              ]
+            }
+          },
           "breadth": {
             "type": [
               "object",
@@ -10250,6 +10696,29 @@
               "null"
             ],
             "description": "Classifier confidence for driver_tag, 0 to 1. Null when a rule set the tag."
+          },
+          "odds": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "description": "Virgil's odds: the asset's volume and move over the last 24 hours, ranked among the same two read at the same UTC hour on its own last 90 days. Of of_days days, today included, as_rare were at least this unusual: about 1 in one_in days. When as_rare is 1, no counted day matched it, and one_in is only the number of days. Nothing is fitted. Null under 60 earlier days, without a reading at that hour the day before, for a stock on a day its market is closed or before 21:00 UTC on the first trading day after one, and when the count is over 45 minutes old.",
+            "properties": {
+              "as_rare": {
+                "type": "integer"
+              },
+              "of_days": {
+                "type": "integer"
+              },
+              "one_in": {
+                "type": "integer"
+              }
+            },
+            "required": [
+              "as_rare",
+              "of_days",
+              "one_in"
+            ]
           },
           "vol_mult": {
             "type": [
