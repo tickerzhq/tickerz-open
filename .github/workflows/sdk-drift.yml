@@ -32,7 +32,6 @@ jobs:
     outputs:
       changed: ${{ steps.drift.outputs.changed }}
       reached: ${{ steps.drift.outputs.reached }}
-      released: ${{ steps.version.outputs.released }}
       summary: ${{ steps.update.outputs.summary }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

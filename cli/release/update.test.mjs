@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { changelog, code, describe, nextVersion } from "./update.mjs";
 
@@ -33,7 +33,7 @@ assert.equal(changelog(log, "1.4.2", "1.5.0", "- Two.", "2026-12-30"), log.repla
 // The whole update, on a copy: a new operation after a release gives one new version in every file, and both clients have it.
 const cli = fileURLToPath(new URL("..", import.meta.url));
 const dir = mkdtempSync(join(tmpdir(), "sdk-"));
-cpSync(cli, join(dir, "cli"), { recursive: true, filter: (p) => !/node_modules|__pycache__|\.egg-info|[/\\]dist$/.test(p) });
+cpSync(cli, join(dir, "cli"), { recursive: true, filter: (p) => !["node_modules", "__pycache__", "dist", "tickerz.egg-info"].includes(basename(p)) });
 const at = (p) => join(dir, "cli", p);
 const run = (...args) => spawnSync("node", [at("release/update.mjs"), ...args], { encoding: "utf8" });
 const grown = JSON.parse(readFileSync(at("openapi.json"), "utf8"));
