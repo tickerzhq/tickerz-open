@@ -9,4 +9,6 @@ shasum -a 256 sealed-forecasts/YYYY-MM-DD.json
 npm run receipt -- MINTS YYYY-MM-DD --forecast
 ```
 
-A file holds Virgil's forecast of an index's next number as `p10`, `p50` and `p90`, whole numbers in text, in millionths of the unit: the number is expected between `p10` and `p90` 8 times in 10. It also holds the hash of the readings the model saw, the rule, the model version and the time the forecasts were made. Not every index is in every file: one is left out when Tickerz already had the number, or when Virgil made no forecast it can sign.
+A file holds, for each index, Virgil's forecast of the first number Tickerz did not have yet: the next one or the one after. It is written as `p10`, `p50` and `p90`, whole numbers in text, in millionths of the unit: the number is expected between `p10` and `p90` 8 times in 10. It also holds the hash of the readings the model saw, the rule, the model version and the time the forecasts were made. Not every index is in every file: one is left out when Tickerz already had both numbers, when its price is public before the proof (`MWH` and `H100`), or when Virgil made no forecast it can sign.
+
+A daily index's forecast can be stamped when its day is partly over.
