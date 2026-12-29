@@ -16,7 +16,7 @@ tz = Tickerz()
 mints = tz.get_index("MINTS")              # one index: every period, as first published and revised
 answer = tz.get_number(q="how many memecoins launched yesterday")
 check = tz.check_number(claim="64k", ticker="JOBS")   # match, match_rounded, no_match, unverified
-board = tz.get_board()                     # the Terminal: unusual trading score on every asset
+board = tz.get_board()                     # the Terminal: the Virgil score, how unusual trading is, on every asset
 rule = tz.get_index_rule("JOBS")           # the counting rule, its version and hash
 report = tz.get_index_report("JOBS")       # the signed report of the newest print
 csv = tz.get_index_history_csv("CPI")      # one row per complete period
@@ -47,7 +47,7 @@ python -m tickerz cpi
 
 `tickerz --help` lists every command. `--json` on any command prints the API's answer. `check` exits 3 when the claim does not match; a paid route exits 4. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
-The forecast is display only. The unusual trading score says how unusual trading is, not whether an asset is good.
+The forecast is display only. The Virgil score says how unusual trading is, not whether an asset is good.
 
 The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli). A daily check compares the spec copy with tickerz.com/openapi.json and opens an issue labelled `sdk-drift` while they differ. The same client for TypeScript is in [cli/node](https://github.com/tickerzhq/tickerz-open/tree/main/cli/node).
 

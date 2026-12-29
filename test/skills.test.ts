@@ -198,4 +198,10 @@ check("the plugin README and the repo README name every skill", () => {
   }
 });
 
+check("the Terminal's score is the Virgil score wherever a reader meets it", () => {
+  const texts = ["README.md", "METHODOLOGY.md", ".claude-plugin/marketplace.json", "plugin/README.md", ...folders.map((f) => `skills/${f}/SKILL.md`),
+    "cli/node/README.md", "cli/node/src/cli.ts", "cli/node/src/core.ts", "cli/node/src/client.ts", "cli/python/README.md", "cli/python/src/tickerz/cli.py", "cli/python/src/tickerz/client.py"];
+  for (const file of texts) assert.doesNotMatch(readFileSync(path.join(root, file), "utf8"), /unusual[- ]trading[- ]scores?\b/i, file);
+});
+
 console.log(`\n${passed} passed`);

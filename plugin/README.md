@@ -7,7 +7,7 @@ Verifiable reality for markets and AI, inside Claude. Ask for a number and Claud
   - `tickerz-index`: which tool answers which question, how to check a draft, a past day or a revision, and how to state a number.
   - `verify-a-tickerz-number`: the signed report, the recount and the day's Bitcoin proof.
   - `list-a-market-on-tickerz`: rules, settlement rights, listing kits and the number a market settles on.
-  - `unusual-trading-terminal`: the unusual trading score, base rates and receipts. Not advice.
+  - `unusual-trading-terminal`: the Virgil score (how unusual trading is), base rates and receipts. Not advice.
   - `forecast-the-next-print`: the forecast engine's range (display only) and the open Arena questions.
   - `request-a-new-number`: send a request for a new index with `name_a_number`.
 
@@ -21,7 +21,7 @@ Verifiable reality for markets and AI, inside Claude. Ask for a number and Claud
 
 Browse the [current indexes](https://tickerz.com/x). `find_index` searches for an index from a plain question. See the [methodology](https://tickerz.com/methodology) for how readings are counted and scored.
 
-The Terminal's unusual trading scores compare current activity with each asset's trading history for crypto and US stocks. The server also provides Tickerz research.
+The Terminal's Virgil scores compare current activity with each asset's trading history for crypto and US stocks. The server also provides Tickerz research.
 
 ## What it connects to and sends
 
