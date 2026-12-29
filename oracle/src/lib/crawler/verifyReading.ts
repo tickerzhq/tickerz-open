@@ -22,6 +22,7 @@ import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 export const PINNED_COMPANY_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
 const CONTEXT = "tickerz-factory-close-v1";
 const EXTRACT = "socrata-daily-count/1";
+const EXTRACT_LAYER = "arcgis-daily-count/1";
 const OTS_MAGIC = "004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e89294";
 
 export type Status = "pass" | "fail" | "skip" | "pending";
@@ -80,6 +81,25 @@ export function extractCount(body: string, day: string): number | null {
   return typeof v === "number" && Number.isSafeInteger(v) && v >= 0 ? v : null;
 }
 
+/** The extraction rule arcgis-daily-count/1, written again from its sentence. */
+export function extractLayerCount(body: string, day: string): number | null {
+  let features: unknown;
+  try {
+    features = JSON.parse(body)?.features;
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(features)) return null;
+  const hits = features.flatMap((f) => {
+    const a: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(f?.attributes ?? {})) a[k.toLowerCase().replace(/_/g, "")] = v;
+    const date = [a.expr1, a.expr2, a.expr3].map((x, i) => String(x).padStart(i ? 2 : 4, "0")).join("-");
+    return date === day ? [a.n] : [];
+  });
+  const n = hits.length === 1 ? hits[0] : null;
+  return typeof n === "number" && Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
 /** The file digest an OpenTimestamps proof commits to: magic, version 1, sha256 op, 32 bytes. */
 export function otsDigest(b64: string): string | null {
   let b: Uint8Array;
@@ -120,13 +140,20 @@ export async function verifyReading(p: ServedProof, sourceBytes: Uint8Array | nu
       u = null;
     }
     // The GET counts the same column the signed recount query counts by.
-    const field = /\$where=([a-z_][a-z0-9_]*) >= /i.exec(leaf.recount)?.[1];
-    add("source_url", !!u && !!field && u.protocol === "https:" && u.hostname === leaf.domain && u.pathname === `/resource/${leaf.resource}.json` &&
-      u.searchParams.get("$select") === `date_trunc_ymd(${field}) as d, count(*) as n`,
-      `read from ${leaf.domain}, dataset ${leaf.resource}, counted by ${field}, at ${src.fetched_at}`, "the source address is not the leaf's dataset and column");
-    const value = got === src.sha256 && src.extract === EXTRACT ? extractCount(utf8(sourceBytes!), leaf.period) : null;
-    add("extract", value === leaf.value, `${EXTRACT} reads ${leaf.value} for ${leaf.period} out of the bytes`,
-      src.extract !== EXTRACT ? `unknown extraction rule ${src.extract}` : `the bytes give ${value ?? "no count"} for ${leaf.period}, not ${leaf.value}`);
+    const field = /[?&]\$?where=([a-z_][a-z0-9_]*) >= /i.exec(leaf.recount)?.[1];
+    // An ArcGIS layer's id is its address, so its counts and its recount must both be read there. A Socrata id is domain/dataset.
+    const layer = /\/(?:FeatureServer|MapServer)\/\d+$/i.test(leaf.id);
+    const from = layer
+      ? !!u && `${u.hostname}${u.pathname}` === `${leaf.id}/query` && leaf.recount.startsWith(`GET https://${leaf.id}/query?`) &&
+        u.searchParams.get("groupByFieldsForStatistics") === `EXTRACT(YEAR FROM ${field}),EXTRACT(MONTH FROM ${field}),EXTRACT(DAY FROM ${field})`
+      : !!u && u.hostname === leaf.domain && u.pathname === `/resource/${leaf.resource}.json` &&
+        u.searchParams.get("$select") === `date_trunc_ymd(${field}) as d, count(*) as n`;
+    add("source_url", from && !!field && u?.protocol === "https:",
+      `read from ${layer ? leaf.id : `${leaf.domain}, dataset ${leaf.resource}`}, counted by ${field}, at ${src.fetched_at}`, "the source address is not the leaf's dataset and column");
+    const extract = layer ? EXTRACT_LAYER : EXTRACT;
+    const value = got === src.sha256 && src.extract === extract ? (layer ? extractLayerCount : extractCount)(utf8(sourceBytes!), leaf.period) : null;
+    add("extract", value === leaf.value, `${extract} reads ${leaf.value} for ${leaf.period} out of the bytes`,
+      src.extract !== extract ? `unknown extraction rule ${src.extract}` : `the bytes give ${value ?? "no count"} for ${leaf.period}, not ${leaf.value}`);
   }
 
   add("rule", leaf.rule === undefined ? "skip" : (await sha256(leaf.rule)) === leaf.rule_sha256, "the rule sentence hashes to the signed rule_sha256",

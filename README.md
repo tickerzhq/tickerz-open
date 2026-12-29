@@ -118,6 +118,16 @@ Match: the recount equals the signed value.
 
 That fetched the signed $JOBS report, checked its hash, the publisher's signature and this repo's co-signature, and counted October payrolls again from the Bureau of Labor Statistics. Try `UNEMP`, `CPI`, `CORECPI`, `LAYOFFS` or `MINTS`, or name a period: `npm run recount -- MINTS 2026-11-17` reads that day from the Solana chain over the public RPC in a few minutes, and matched the signed 48,226 coins.
 
+### Count it from what the source said on the day
+
+A source can change its file after Tickerz reads it. From Dec 30 2026 Tickerz keeps the source's own answers behind each new signed number, where the source's terms allow a copy, and lists them at `https://tickerz.com/api/indices/{ticker}/evidence`.
+
+```
+npm run replay -- TENTS
+```
+
+It checks the publisher's signature, then runs the same reader on the kept files alone. The number and the hash it has to reach come from the signed report. It exits 0 on a match, 1 on a mismatch or a bad signature, and 2 when no file was kept, which shows nothing wrong. The files prove what Tickerz read and how it counted. They do not prove that the source sent them: for that, ask the source again with `npm run recount`.
+
 ## What is in this repo
 
 | Folder | What it does | When it runs |
@@ -423,6 +433,7 @@ Report a security problem to desk@tickerz.com, not in an issue: [SECURITY.md](SE
 oracle/
   src/lib/oracle/   The recount (cosign.ts, recount.ts), the signed report and its checks (report.ts, canonical.ts, canonicalCore.ts).
   scripts/cosign.ts   The daily co-signing job. scripts/recount.ts: npm run recount, the same check with no key.
+                    scripts/replay.ts: npm run replay, the count again from the source's kept answers (evidence.ts).
 src/
   mints.ts          $MINTS: the Solana counter. Pages getSignaturesForAddress on pump.fun's mint authority and
                     migrator, counts successful signatures per UTC day of block time, and keeps a cursor so a

@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### Count a signed number again from the source's kept answers
+
+- `npm run replay -- TICKER [YYYY-MM-DD]` checks a signed report, then counts the number again from the source answers Tickerz kept, without asking the source. It works after a source has changed its file. Files are kept for numbers read on or after Dec 30 2026, where the source's terms allow a copy ([#265](https://github.com/tickerzhq/tickerz-open/issues/265)).
+- `oracle/` matches production again: `ed25519.ts`, `report.ts`, `solanaFeed.ts` and the crawler's `verifyReading.ts`, which now also reads ArcGIS layers.
+
 ### The README, the skills and the desk displays name only live indexes
 
 - The TRMNL and Tidbyt apps offered $GIGS, $WAGE, $TRENCHES and $YESNO, which are retired. They now offer $SHELTER, $TILT, $ICE and $TSA instead, and write weekly numbers, prices and exchange rates the way the site does.

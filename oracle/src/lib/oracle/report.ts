@@ -12,7 +12,8 @@
  * on chain) can follow without a new key. EVM contracts verify secp256k1; an EIP-712 signature (evm.ts) is added to
  * the envelope once a secp256k1 key sits in a managed key service (a founder ask: it costs money).
  */
-import { createHash, createPublicKey, verify as edVerify } from "node:crypto";
+import { createHash } from "node:crypto";
+import { edVerify } from "../ed25519";
 import { base58Decode, base58Encode, keypairFromSecret, signBytes } from "../solanaTx";
 import { canonicalJson, sha256Bytes } from "./canonical";
 import { b64decode, b64encode, pqKeysFromSeed, pqSign, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, PQ_SEED_ENV, type PqSigned } from "./pq";
@@ -182,16 +183,10 @@ export function cosign(hash: string, secret: string): Signed {
   return { by: kp.address, signature: base58Encode(signBytes(kp.privateKey, signingMessage(hash, COSIGN_PREFIX))) };
 }
 
-const SPKI_ED25519 = Buffer.from("302a300506032b6570032100", "hex");
-
 /** Whether `sig` is `by`'s Ed25519 signature over the report hash with this prefix. Never throws. */
 export function verifySigned(hash: string, sig: Signed, prefix: string = REPORT_PREFIX): boolean {
   try {
-    const pub = base58Decode(sig.by);
-    const s = base58Decode(sig.signature);
-    if (pub.length !== 32 || s.length !== 64) return false;
-    const key = createPublicKey({ key: Buffer.concat([SPKI_ED25519, Buffer.from(pub)]), format: "der", type: "spki" });
-    return edVerify(null, signingMessage(hash, prefix), key, s);
+    return edVerify(base58Decode(sig.signature), signingMessage(hash, prefix), base58Decode(sig.by));
   } catch {
     return false;
   }

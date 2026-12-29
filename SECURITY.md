@@ -47,4 +47,6 @@ npm run recount -- JOBS              # or UNEMP, CPI, CORECPI, LAYOFFS, MINTS; a
 
 It fetches the report from `https://tickerz.com/api/indices/{ticker}/report`, checks that the hash is the report's, that the publisher signed it and that this repo co-signed it, then counts the period again from the source. The code is `oracle/scripts/recount.ts` and `verifyEnvelope` in `oracle/src/lib/oracle/report.ts`. A report you think verifies wrongly: send its URL and that output.
 
+For a number read on or after Dec 30 2026, `npm run replay -- JOBS` counts it again from the source's kept answers, where the source's terms allow a copy, without asking the source.
+
 The daily Bitcoin seal is checked with `npm run verify -- YYYY-MM-DD` and then `ots verify` (see the README).

@@ -3,7 +3,7 @@
  * src/lib/solanaTx.ts writes memos: program addresses (PDAs), the Anchor instructions, a legacy transaction with
  * several accounts, and the feed account decoded from its bytes.
  *
- * One feed per ticker holds the newest print and the 16 before it. Only the publisher (the config's authority) may
+ * One feed per ticker holds the 16 newest prints. Only the publisher (the config's authority) may
  * write. Any program, or anyone with an RPC, reads it. Layout: the header of lib.rs.
  */
 import { createHash } from "node:crypto";
@@ -261,7 +261,7 @@ export function decodeFeed(data: Uint8Array): FeedState {
   };
 }
 
-/** The print a market settles on for a period: the newest final or corrected one, on a settleable feed. */
+/** What the program's `settled` read returns for a period: the newest print, when it is final or corrected, on a settleable feed. A contract that settles on the number as first published (facts.ts SETTLES_ON) finds a corrected period's first report by its hash. */
 export function settledPrint(feed: FeedState, periodStart: number): FeedPrint | null {
   if (!feed.settleable) return null;
   return feed.prints.find((p) => p.periodStart === periodStart && p.status !== "provisional") ?? null;
