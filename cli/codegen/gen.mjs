@@ -64,6 +64,7 @@ const FORMAT_RESPONSES = {
   csv: { kind: "text", media: ["text/csv"] },
   md: { kind: "text", media: ["text/markdown"] },
   ots: { kind: "binary", media: ["application/octet-stream", "application/vnd.opentimestamps.ots"] },
+  tsr: { kind: "binary", media: ["application/timestamp-reply"] },
 };
 const ops = [];
 for (const [path, item] of Object.entries(spec.paths)) {
@@ -92,11 +93,15 @@ for (const [path, item] of Object.entries(spec.paths)) {
           const representation = FORMAT_RESPONSES[format];
           if (representation?.media?.some((type) => r.content[type])) formatResponses.push([format, representation.kind]);
         }
+        // Text that no known format asks for (a page by default, a file for ?as=): the answer's own type says which it is.
+        const asked = formats.flatMap((format) => FORMAT_RESPONSES[format]?.media ?? []);
+        if (Object.keys(r.content).some((type) => type.startsWith("text/") && !asked.includes(type))) okType = "mixed";
         break;
       }
       const text = Object.keys(r.content).find((k) => k.startsWith("text/"));
       if (text) { okType = "text"; break; }
-      if (Object.keys(r.content).some((k) => k === "application/octet-stream" || k.startsWith("image/"))) { okType = "binary"; break; }
+      // A file of any other kind (a Parquet file, say) is bytes when its schema says so, whatever its media type.
+      if (Object.entries(r.content).some(([k, c]) => k === "application/octet-stream" || k.startsWith("image/") || c.schema?.format === "binary")) { okType = "binary"; break; }
     }
     const jsonFormats = formats.filter((f) => !formatResponses.some(([alternate]) => f === alternate));
     ops.push({ id: o.operationId, method: m.toUpperCase(), path, summary: (o.summary ?? "").trim(), paid: o["x-payment-info"]?.price?.amount ?? null, pathParams, query, body, bodyRequired: Boolean(o.requestBody?.required), ok, okType, ndjson, formatResponses, jsonFormats });
@@ -194,7 +199,7 @@ function genTs() {
     }
     let bodyArg = "";
     if (o.body) { args.push(`body${o.bodyRequired ? "" : "?"}: ${tsType(o.body, 1)}`); bodyArg = "body"; }
-    const ret = o.okType === "text" ? "string" : o.okType === "binary" ? "Uint8Array" : o.ok ? tsType(o.ok, 1) + (o.ndjson ? " | unknown[]" : "") : "unknown";
+    const ret = o.okType === "text" ? "string" : o.okType === "binary" ? "Uint8Array" : o.ok ? tsType(o.ok, 1) + (o.ndjson ? " | unknown[]" : "") + (o.okType === "mixed" ? " | string" : "") : "unknown";
     const parts = [];
     if (pathObj.length) parts.push(`path: { ${pathObj.join(", ")} }`);
     if (queryArg) parts.push(queryArg);
@@ -242,7 +247,8 @@ function pyType(s) {
   if (parts.length === 0) return s.properties ? "Dict[str, Any]" : "Any";
   return parts.length === 1 ? parts[0] : `Union[${parts.join(", ")}]`;
 }
-const PY_RESERVED = new Set(["class", "from", "import", "global", "type", "id", "format", "def", "return", "in", "is", "not", "and", "or", "pass", "None", "True", "False", "lambda", "with", "yield"]);
+/** Python's keywords, and three of its functions a parameter would hide. */
+const PY_RESERVED = new Set(["False", "None", "True", "and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield", "type", "id", "format"]);
 const pyArg = (n) => { const s = snake(n); return PY_RESERVED.has(s) ? `${s}_` : s; };
 const pyDoc = (s) => oneLine(s).replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').replace(/"$/, '\\"');
 
@@ -301,7 +307,7 @@ function genPy() {
     if (opt.length) args.push("*");
     for (const p of opt) { args.push(`${pyArg(p.name)}: Optional[${pyType(p.schema)}] = None`); queryKw.push(`${JSON.stringify(p.name)}: ${pyArg(p.name)}`); }
     if (args[args.length - 1] === "*") args.pop();
-    const ret = o.okType === "text" ? "str" : o.okType === "binary" ? "bytes" : o.ndjson ? "Any" : o.ok?.$ref ? `"${o.ok.$ref.split("/").pop()}"` : o.ok ? "Dict[str, Any]" : "Any";
+    const ret = o.okType === "text" ? "str" : o.okType === "binary" ? "bytes" : o.okType === "mixed" ? "Union[Dict[str, Any], str]" : o.ndjson ? "Any" : o.ok?.$ref ? `"${o.ok.$ref.split("/").pop()}"` : o.ok ? "Dict[str, Any]" : "Any";
     const doc = [o.summary || o.id, `${o.method} ${o.path}`];
     if (o.paid) doc.push(`Paid: $${o.paid} a call over x402 or MPP. Without payment it raises PaymentRequiredError with the price.`);
     const call = [`${JSON.stringify(o.id)}`];

@@ -6,6 +6,17 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The SDK generator keeps a file as bytes
+
+- A response whose schema is a binary string is returned as bytes whatever its media type, and `?format=tsr` returns the RFC 3161 token's bytes. The generator read both as JSON.
+- An address that answers text or JSON gives back whichever came, as its own content type says.
+- A query named after any Python keyword makes a client that compiles. `as` did not. `cli/codegen/clients.test.mjs` generates both clients with every keyword and checks them.
+
+### Count a signed number again from the source's kept answers
+
+- `npm run replay -- TICKER [YYYY-MM-DD]` checks a signed report, then counts the number again from the source answers Tickerz kept, without asking the source. It works after a source has changed its file. Files are kept for numbers read on or after Dec 30 2026, where the source's terms allow a copy ([#265](https://github.com/tickerzhq/tickerz-open/issues/265)).
+- `oracle/` matches production again: `ed25519.ts`, `report.ts`, `solanaFeed.ts` and the crawler's `verifyReading.ts`, which now also reads ArcGIS layers.
+
 ### The README, the skills and the desk displays name only live indexes
 
 - The TRMNL and Tidbyt apps offered $GIGS, $WAGE, $TRENCHES and $YESNO, which are retired. They now offer $SHELTER, $TILT, $ICE and $TSA instead, and write weekly numbers, prices and exchange rates the way the site does.
