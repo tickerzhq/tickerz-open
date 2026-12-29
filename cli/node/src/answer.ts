@@ -3,7 +3,7 @@
  * headers: Content-Location, the address it is for, and Unencoded-Digest, the SHA-256 of its body. Whoever holds a copy
  * can check that Tickerz sent it and that nothing changed. It does not say that a number is right.
  *
- * Web Crypto only, no dependency: Node 20 or later and current browsers.
+ * Web Crypto only, no dependency: Node 18 or later and current browsers.
  */
 
 /** Where the public key is. Fetch it from here, or keep the one you fetched: a key that came with a copy proves nothing. */
@@ -49,10 +49,20 @@ function parts(address: string): string | null {
   }
 }
 
+/** Web Crypto: a global in browsers and in Node 20, only inside node:crypto in Node 18. Bundlers leave the import alone. */
+async function webCrypto(): Promise<SubtleCrypto> {
+  if (globalThis.crypto?.subtle) return globalThis.crypto.subtle;
+  if (typeof process !== "undefined" && process.versions?.node) {
+    const name = "node:crypto";
+    const node = (await import(/* webpackIgnore: true */ /* @vite-ignore */ name)) as { webcrypto: { subtle: SubtleCrypto } };
+    return node.webcrypto.subtle;
+  }
+  throw new Error("tickerz: checking an answer needs Web Crypto, which a browser has only on a page served over https");
+}
+
 /** Checks a copy against keys you trust. No request is made. */
 export async function checkAnswer(saved: SavedAnswer, keys: readonly AnswerKey[]): Promise<AnswerCheck> {
-  const subtle = globalThis.crypto?.subtle;
-  if (!subtle) throw new Error("tickerz: checking an answer needs Web Crypto (Node 20 or later, or a page served over https)");
+  const subtle = await webCrypto();
   const h = new Map(Object.entries(saved.headers).map(([k, v]) => [k.toLowerCase(), v]));
   const address = h.get("content-location"), digest = h.get("unencoded-digest");
   const [, params, created, kid] = INPUT.exec(h.get("signature-input") ?? "") ?? [];

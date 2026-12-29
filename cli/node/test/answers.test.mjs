@@ -62,4 +62,11 @@ await assert.rejects(client(json, [[]]).tz.requestSigned("getNumber", { query })
 await assert.rejects(client(json, [[file.key]]).tz.requestSigned("checkDraft", {}), TypeError);
 passed += 2;
 
+{
+  // A browser's fetch throws "Illegal invocation" when it runs as another object's method.
+  const strict = async function () { if (this !== undefined) throw new TypeError("Illegal invocation"); return new Response("{}"); };
+  assert.deepEqual(await new Tickerz({ fetch: strict, maxRetries: 0 }).getStatus(), {});
+  passed++;
+}
+
 console.log(`${passed} passed`);

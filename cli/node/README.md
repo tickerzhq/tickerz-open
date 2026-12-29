@@ -45,7 +45,7 @@ const { data, saved, key } = await tz.requestSigned("getNumber", { query: { q: "
 (await checkAnswer(saved, [key])).ok;   // any time later, with no request
 ```
 
-An answer that is unsigned, changed or for another address throws `AnswerCheckError` with the `reason`. Some answers are never signed, such as CSV and errors. `tz.answerKeys()` reads the current key from tickerz.com. Do not trust a key that came with someone else's copy. The signature proves Tickerz sent the answer, not that a number is right. The check needs Node 20 or later, or a current browser.
+An answer that is unsigned, changed or for another address throws `AnswerCheckError` with the `reason`. Some answers are never signed, such as CSV and errors. `tz.answerKeys()` reads the current key from tickerz.com. Do not trust a key that came with someone else's copy. The signature proves Tickerz sent the answer, not that a number is right.
 
 ## The command
 

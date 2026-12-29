@@ -19,6 +19,7 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
   - For `checkNumber`, a null verdict means the index is ambiguous. Resolve it before comparing the claim. Keep the existing branch for an omitted verdict.
   - Handle `late` separately in `listSignedNumbers` and in number and check verification. A late recount cannot establish agreement or a dispute.
 - New: signed answers. `requestSigned` / `request_signed` calls an operation, checks Tickerz's signature on the answer and gives back a copy to keep. `checkAnswer` / `check_answer` checks that copy later with no request. Both throw or return a reason when an answer is unsigned, changed or for another address. No new dependency.
+- Fixed: the TypeScript client works in a browser. Every request failed there with "Illegal invocation".
 - The Terminal's score is named the Virgil score in the docs and in what `tickerz board` prints. The fields and the numbers did not change.
 - The JSON page returned by `getGym` now has required fields matching the spec. Typed mocks need a complete page, including `license` and `set`.
 - Updated the listed prices for the same four paid reads. The spec lists $0.05 for board snapshots and $0.10 each for history, full receipts and Gym.
