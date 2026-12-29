@@ -6,8 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
-### The SDKs release themselves
+### The SDKs update and release themselves
 
+- Once a day `sdk-drift.yml` compares the SDKs with tickerz.com/openapi.json. When the API has changed it regenerates both clients, tests them, gives them a version and releases them. A breaking change stops it and opens an issue. Before, it only opened an issue.
+- The generator refuses a spec whose names are not names, because it writes them into code people install.
 - `cli-release.yml` runs when a new version number for the SDKs merges to main. It publishes to npm and PyPI with no stored password or token, installs both back from the registries, then tags the commit.
 
 ### Contracts that read a signed number on an EVM chain
