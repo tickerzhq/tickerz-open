@@ -49,6 +49,6 @@ python -m tickerz cpi
 
 The forecast is display only. The Virgil score says how unusual trading is, not whether an asset is good.
 
-The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli). A daily check compares the spec copy with tickerz.com/openapi.json and opens an issue labelled `sdk-drift` while they differ. The same client for TypeScript is in [cli/node](https://github.com/tickerzhq/tickerz-open/tree/main/cli/node).
+The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli). Once a day a job compares the spec with tickerz.com/openapi.json and, when they differ, updates and releases both clients. A change that would break a program stops it and opens an issue labelled `sdk-drift`. The same client for TypeScript is in [cli/node](https://github.com/tickerzhq/tickerz-open/tree/main/cli/node).
 
 MIT licence.

@@ -13,6 +13,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { checkNames } from "./names.mjs";
 import { diffSpecs } from "./specdiff.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -52,6 +53,7 @@ if (process.argv.includes("--fetch")) {
 }
 
 const spec = JSON.parse(readFileSync(specPath, "utf8"));
+checkNames(spec);
 const schemas = spec.components?.schemas ?? {};
 const sharedResponses = spec.components?.responses ?? {};
 
@@ -242,7 +244,7 @@ function pyType(s) {
 }
 const PY_RESERVED = new Set(["class", "from", "import", "global", "type", "id", "format", "def", "return", "in", "is", "not", "and", "or", "pass", "None", "True", "False", "lambda", "with", "yield"]);
 const pyArg = (n) => { const s = snake(n); return PY_RESERVED.has(s) ? `${s}_` : s; };
-const pyDoc = (s) => oneLine(s).replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"');
+const pyDoc = (s) => oneLine(s).replace(/\\/g, "\\\\").replace(/"""/g, '\\"\\"\\"').replace(/"$/, '\\"');
 
 function genPy() {
   const out = [];
