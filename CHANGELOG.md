@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### A recount's signature counts only for the number it signed
+
+- `npm run receipt`, `npm run recount`, `npm run replay`, the settlement check, the cookbook's `check-a-signed-report` and `cre/tickerz-receipt` write the provisional report again from a final one and compare it with the hash the recount signed. Before, a final report was called recounted when it only named that hash. It took the publisher's key to misuse, and no number on record does.
+- A signed report from tickerz.com now carries `provisional_at`, which that check needs. A copy saved earlier reads as not recounted until it is fetched again.
+
 ### Settle a question from the signed reports alone
 
 - `npm run settle -- question.json reports.json` says what a yes or no question on a signed number pays: yes, no, void or open, with the reason. It checks both signatures and uses no network. `npm run -s settle -- reports JOBS 2026-11-01` prints the signed reports of a period.

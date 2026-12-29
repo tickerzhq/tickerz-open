@@ -82,6 +82,9 @@ export type ReportEnvelope = {
 export const reportBytes = (r: Report) => Buffer.from(canonicalJson(r), "utf8");
 export const reportHash = (r: Report) => sha256Bytes(reportBytes(r)).toString("hex");
 
+/** recountIsOf in words. Every page and file that says how to check a recount says this too (recountTie.test.ts). */
+export const RECOUNT_STEP = "On a final report, check that the recount signed this number: set status to provisional, finalizes to null and published_at to the envelope's provisional_at. The sha256 of that canonical JSON must equal finalizes.";
+
 /**
  * Whether a co-signature on this envelope is over this number. The recount signs the provisional report, and a final
  * report only names that one's hash, so anyone with the publisher's key could name a hash the recount signed for another
