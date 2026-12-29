@@ -49,7 +49,7 @@ pub struct Report {
 impl Report {
     /// The pieces of the canonical text, in order.
     pub fn text(&self) -> Result<Vec<u8>> {
-        require!((2..=20).contains(&self.ticker.len()) && self.ticker.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'.'), NumbersError::NotAReport);
+        require!(is_ticker(&self.ticker), NumbersError::NotAReport);
         require!(plain(&self.period) && plain(&self.agreement) && plain(&self.unit), NumbersError::NotAReport);
         require!(self.decimals <= 12 && self.published_ms < YEAR_10000_MS, NumbersError::NotAReport);
         // A period start past the largest i64 is no time, and every reader keeps it as one.
@@ -102,6 +102,11 @@ impl Report {
     pub fn published_at(&self) -> i64 {
         (self.published_ms / 1000) as i64
     }
+}
+
+/// 2 to 20 capital letters, digits and dots.
+pub fn is_ticker(s: &str) -> bool {
+    (2..=20).contains(&s.len()) && s.bytes().all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == b'.')
 }
 
 /// Text that stands in a JSON string as it is.

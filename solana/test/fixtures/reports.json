@@ -247,5 +247,262 @@
    "signature": "3gV8CW25SW74Rx455gEDtK31m7pi5dgQkpvxUWNbFPF7xdfYFFkckMWV6LNE1ZpF8VZbEj12kZ9tqwovyGmRpSwq"
   },
   "cosignatures": []
+ },
+ "LAYOFFS 2026-12-19": {
+  "report": {
+   "kind": "index",
+   "rule": {
+    "hash": "366fbd018f1631f043a6a21e4145e4ec60296b35de6c89c6f43bbf34f429018f",
+    "version": 1
+   },
+   "unit": "claims",
+   "value": "219234",
+   "period": "2026-12-19",
+   "schema": "tickerz-report/1",
+   "status": "provisional",
+   "ticker": "LAYOFFS",
+   "cadence": "week",
+   "sources": [
+    {
+     "parts": {
+      "by": "st",
+      "of": "c3",
+      "rows": [
+       [
+        "AK",
+        "502"
+       ],
+       [
+        "AL",
+        "1544"
+       ],
+       [
+        "AR",
+        "1364"
+       ],
+       [
+        "AZ",
+        "1665"
+       ],
+       [
+        "CA",
+        "42742"
+       ],
+       [
+        "CO",
+        "3978"
+       ],
+       [
+        "CT",
+        "4852"
+       ],
+       [
+        "DC",
+        "597"
+       ],
+       [
+        "DE",
+        "648"
+       ],
+       [
+        "FL",
+        "4566"
+       ],
+       [
+        "GA",
+        "2341"
+       ],
+       [
+        "HI",
+        "1136"
+       ],
+       [
+        "IA",
+        "3696"
+       ],
+       [
+        "ID",
+        "1827"
+       ],
+       [
+        "IL",
+        "14744"
+       ],
+       [
+        "IN",
+        "3353"
+       ],
+       [
+        "KS",
+        "1732"
+       ],
+       [
+        "KY",
+        "1967"
+       ],
+       [
+        "LA",
+        "1070"
+       ],
+       [
+        "MA",
+        "7581"
+       ],
+       [
+        "MD",
+        "2194"
+       ],
+       [
+        "ME",
+        "1104"
+       ],
+       [
+        "MI",
+        "9540"
+       ],
+       [
+        "MN",
+        "7064"
+       ],
+       [
+        "MO",
+        "2544"
+       ],
+       [
+        "MS",
+        "0"
+       ],
+       [
+        "MT",
+        "1024"
+       ],
+       [
+        "NC",
+        "2458"
+       ],
+       [
+        "ND",
+        "990"
+       ],
+       [
+        "NE",
+        "1236"
+       ],
+       [
+        "NH",
+        "427"
+       ],
+       [
+        "NJ",
+        "12641"
+       ],
+       [
+        "NM",
+        "739"
+       ],
+       [
+        "NV",
+        "3724"
+       ],
+       [
+        "NY",
+        "9930"
+       ],
+       [
+        "OH",
+        "7907"
+       ],
+       [
+        "OK",
+        "1467"
+       ],
+       [
+        "OR",
+        "5531"
+       ],
+       [
+        "PA",
+        "12432"
+       ],
+       [
+        "PR",
+        "1143"
+       ],
+       [
+        "RI",
+        "1251"
+       ],
+       [
+        "SC",
+        "2140"
+       ],
+       [
+        "SD",
+        "509"
+       ],
+       [
+        "TN",
+        "3113"
+       ],
+       [
+        "TX",
+        "8231"
+       ],
+       [
+        "UT",
+        "1845"
+       ],
+       [
+        "VA",
+        "2473"
+       ],
+       [
+        "VI",
+        "21"
+       ],
+       [
+        "VT",
+        "555"
+       ],
+       [
+        "WA",
+        "6583"
+       ],
+       [
+        "WI",
+        "4729"
+       ],
+       [
+        "WV",
+        "1316"
+       ],
+       [
+        "WY",
+        "468"
+       ]
+      ],
+      "sha256": "795fdb58cb9ffbe935e64084492fe2b5d1d19c80b9c5a53350b2e36fe0fac1be"
+     },
+     "value": "219234",
+     "provider": "dol-ar539",
+     "fetched_at": "2026-12-29T15:10:12.823Z",
+     "snapshot_sha256": "a416c55bef707aa6e742528d9df5fe9f67cc6d0c8b8ce67ba210f5bf0d680697"
+    }
+   ],
+   "corrects": null,
+   "decimals": 0,
+   "agreement": "official",
+   "finalizes": null,
+   "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+   "settleable": true,
+   "period_start": 1797120000,
+   "published_at": "2026-12-29T15:10:12.744Z"
+  },
+  "hash": "b593c4f85a07ac07d4a0272e3736f55f5cf1089cc034c80416f7e20fa9cf0ec8",
+  "signature": {
+   "by": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+   "signature": "4XrxE6sQCZaB7jp3xqDh9qZu6UNPqYGwVHZbQNt639AVJByxT2vyAzXatUdeye1N4yrJMFpf14bDRs9CpdCvrqug"
+  },
+  "cosignatures": []
  }
 }

@@ -2,19 +2,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PUBLISHER, RECOUNT, carry, fields, newestAddress, periodAddress, recount, signatureIx, type Envelope, type Ix, type Report } from "../carry.ts";
-import { load, newest, period, start } from "./chain.ts";
+import { about, load, newest, period, start } from "./chain.ts";
 
 const reports = load<Record<string, Envelope>>("reports");
 const jobs = load<{ provisional: Envelope; final: Envelope }>("jobs-2026-11-01");
 const NOW = Date.parse("2026-12-30T00:00:00Z") / 1000;
 const keyOf = (r: Report) => ({ ticker: r.ticker, ruleHash: r.rule.hash, periodStart: r.period_start });
 
-test("every kind of signed report is kept as signed, in one ordinary transaction", async () => {
+test("every kind of signed report is kept as signed, in one transaction", async () => {
   const c = await start(NOW);
   for (const [name, e] of [...Object.entries(reports), ["JOBS", jobs.provisional] as const]) {
     const r = await c.send(carry(e, c.payer.address));
     assert.ok(r.ok, `${name}: ${r.why}`);
-    assert.ok(r.size <= 1232, `${name}: ${r.size} bytes`);
+    assert.equal(r.large, name === "LAYOFFS 2026-12-19", `${name}: ${r.size} bytes`);
+    const { periodStart, ...of } = keyOf(e.report), held = c.data(periodAddress(keyOf(e.report)))!;
+    assert.deepEqual([about(held), Number(held.readBigInt64LE(60)), about(c.data(newestAddress(keyOf(e.report)))!)], [of, periodStart, of]);
     const [n, more] = period(c.data(periodAddress(keyOf(e.report)))!);
     assert.equal(more, undefined);
     assert.deepEqual(n, {
@@ -78,7 +80,7 @@ test("any changed field is another report, and is refused", async () => {
     // The accounts follow the changed fields, so only the signature can stop it.
     const [sig, ix] = carry(base, c.payer.address);
     const accounts = ix.accounts.map((a, i) => (i === 1 ? { ...a, address: periodAddress(keyOf(report)) } : i === 2 ? { ...a, address: newestAddress(keyOf(report)) } : a));
-    const data = Uint8Array.from([...ix.data.slice(0, 8), ...fields(report), 0]);
+    const data = Uint8Array.from([...ix.data.slice(0, 8), ...fields(report), 0, 0]);
     const r = await c.send([sig, { ...ix, accounts, data }]);
     assert.match(r.why, /NotSigned|NotAReport/, name);
   }
@@ -89,12 +91,12 @@ test("a quote or a backslash in a field is refused before anything is hashed", a
   // The same signed text, cut in another place: the agreement swallows the cadence.
   const [sig, ix] = carry(jobs.final, c.payer.address);
   for (const agreement of ['official","cadence":"month', "official\\", "official\n"]) {
-    const data = Uint8Array.from([...ix.data.slice(0, 8), ...fields({ ...jobs.final.report, agreement }), 0]);
+    const data = Uint8Array.from([...ix.data.slice(0, 8), ...fields({ ...jobs.final.report, agreement }), 0, 0]);
     assert.match((await c.send([sig, { ...ix, data }])).why, /NotAReport/);
   }
   // A provisional report's text says it replaces nothing, so a field that says otherwise is signed by nobody.
   const [first, keep] = carry(jobs.provisional, c.payer.address);
-  const data = Uint8Array.from([...keep.data.slice(0, 8), ...fields({ ...jobs.provisional.report, finalizes: "1".repeat(64) }), 0]);
+  const data = Uint8Array.from([...keep.data.slice(0, 8), ...fields({ ...jobs.provisional.report, finalizes: "1".repeat(64) }), 0, 0]);
   assert.match((await c.send([first, { ...keep, data }])).why, /NotAReport/);
 });
 

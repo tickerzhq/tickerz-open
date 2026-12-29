@@ -2,7 +2,7 @@
  * Prints the instructions that carry one signed number, for you to send with your own wallet. It holds no key and sends nothing.
  *   npm run carry -- JOBS <your address> [2026-11-01]
  */
-import { carry, newestAddress, periodAddress, recount, type Envelope, type Ix } from "./carry.ts";
+import { LIMITS, carry, newestAddress, periodAddress, recount, type Envelope, type Ix } from "./carry.ts";
 
 const [ticker, payer, period] = process.argv.slice(2);
 if (ticker && payer) {
@@ -16,7 +16,8 @@ if (ticker && payer) {
   console.log(JSON.stringify({
     ticker: r.ticker, period: r.period, value: r.value, decimals: r.decimals, status: r.status, recounted: !!provisional,
     accounts: { period: periodAddress(key), newest: newestAddress(key) },
-    // One transaction each, in this order.
+    // One transaction each, in this order. Over 1,232 bytes it has to be a version 1 transaction with these limits.
+    limits: LIMITS,
     transactions: [show(carry(report, payer)), ...(provisional ? [show(recount(provisional))] : [])],
   }, null, 2));
 } else {

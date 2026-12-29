@@ -19,7 +19,9 @@ There is no owner, admin or fee. Tickerz cannot stop a number from being carried
 | `recount` | Marks a final number when the recount signed the same one |
 | `resolve` | Settles a yes or no market on [MetaDAO's conditional vault](https://github.com/metaDAOproject/programs) |
 
-`npm run carry -- JOBS YOUR_ADDRESS` prints the instructions that carry the newest $JOBS number, for your own wallet to send. `carry.ts` makes them from any signed report. Neither holds a key or sends anything. Every real report in the tests fits one ordinary transaction, 985 bytes at most of the 1,232 allowed, and takes about 30,000 compute units.
+`npm run carry -- JOBS YOUR_ADDRESS` prints the instructions that carry the newest $JOBS number, for your own wallet to send. `carry.ts` makes them from any signed report. Neither holds a key or sends anything. A number takes about 30,000 compute units.
+
+Most reports fit an ordinary transaction, which holds 1,232 bytes. $LAYOFFS does not: since Dec 24, 2026 it signs the 53 state and territory counts it adds up. Send it in a [version 1 transaction](https://solana.com/upgrades/larger-transaction-sizes) (4,096 bytes) with the limits in `carry.ts`.
 
 ### What it costs
 
@@ -29,11 +31,11 @@ Rent on mainnet on Dec 29, 2026, paid once by whoever carries. Each transaction 
 |---|---|
 | The first number of a ticker, for the account that holds its newest | 0.00123 |
 | Each period, with its provisional and final number | 0.00122 |
-| Deploying the program, once | 0.529 |
+| Deploying the program, once | 0.560 |
 
 ### Read a number
 
-`newestAddress` in `carry.ts` gives one address per ticker and counting rule, which never changes. `periodAddress` gives the address with every number of one period. A number is filed under the hash of its rule, so a program that names a rule is never handed a number counted another way.
+`newestAddress` in `carry.ts` gives one address per ticker and counting rule, which never changes. `periodAddress` gives the address with every number of one period. A number is filed under the hash of its rule, so a program that names a rule is never handed a number counted another way. The exception is a correction made because the rule was wrong. It is signed under the new rule and filed with the number it corrects, with status 2 and the new rule's version.
 
 The newest account, little endian, after its 8 byte tag: ticker (20 bytes, zero padded), rule hash (32), then two entries of 144 bytes, the newest number and the newest one the recount signed. An entry is the period's start (8), then the number:
 
@@ -56,14 +58,15 @@ When the newest recounted number is corrected, its entry holds the correction an
 
 ### Settle a market
 
-A market is a question on the vault with two outcomes, yes then no, and this program as its oracle. The question names the number, the period, the threshold and a deadline. `openMarket` makes it. Anyone can call `resolve`.
+A market is a question on the vault with two outcomes, yes then no, and this program as its oracle. The question names the number, the period, the threshold and a deadline. `openMarket` makes it, and refuses one that no number could settle. Anyone can call `resolve`.
 
-It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the program with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. Until the deadline, anything else waits. After it, the market is void and pays both sides half.
+It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the program with the recount's signature before the deadline. It waits a day after that, so anyone can carry a correction. When the day is over the answer is fixed. Until the deadline, anything else waits. After it, the market is void and pays both sides half.
 
 Carry the final number together with its recount before the deadline. One that was signed but never carried counts as one that never came, and the market is void.
 
 What it cannot do:
 
+- The vault lets anyone open any question, one that can only be void included. Before you buy a side, run `checkQuestion` from `carry.ts` on the question with a report Tickerz signed.
 - It knows only what has been carried. It cannot see a correction nobody brings, a number Tickerz has put on hold, or one it has withdrawn without signing a correction. `GET /api/indices/{ticker}/build` on tickerz.com answers those.
 - MetaDAO can upgrade the vault, and the vault holds the money.
 
@@ -79,7 +82,7 @@ The tests run the compiled program in a Solana VM on your machine, with no netwo
 
 - real signed reports from tickerz.com, provisional and final, and the recount's real signature
 - every field of a real report changed, one at a time
-- 250 generated reports, and corrections, signed by keys that replace the two pinned ones in the compiled file. The program has no test switch
+- 250 generated reports, 400 numbers in one period, and corrections, signed by keys that replace the two pinned ones in the compiled file. The program has no test switch
 - whole markets on the vault's mainnet bytes: tokens in, the number settles it, the winning side is paid
 - `npm run vault` compares those bytes with mainnet
 

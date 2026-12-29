@@ -39,7 +39,7 @@ export function envelope(part: Partial<Report>): Envelope {
   const hash = Buffer.from(sha256(new Uint8Array(Buffer.from(canonical(report))))).toString("hex");
   return { report, hash, signature: sign(publisher, "tickerz-report-v1:", hash), cosignatures: [sign(counter, "tickerz-cosign-v1:", hash)] };
 }
-export const bring = (e: Envelope, payer: string): Ix[] => carry(e, payer);
+export const bring = (e: Envelope, payer: string, under?: string): Ix[] => carry(e, payer, 0, under);
 /** The publisher's key on the recount's words, and the recount's on the publisher's: good signatures on the wrong thing. */
 export const crossed = (e: Envelope) => ({ carry: signatureIx(sign(publisher, "tickerz-cosign-v1:", e.hash), e.hash, "tickerz-cosign-v1:"), recount: signatureIx(sign(counter, "tickerz-report-v1:", e.hash), e.hash, "tickerz-report-v1:") });
 /** `recount` looks for the real recount's key, so the instruction is made with its name and sent with the test's signature. */

@@ -1,8 +1,8 @@
 /** What no real report shows yet: corrections, odd values and times, on the program with a test's own keys in place of the pinned ones. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, marketAddress, newestAddress, openMarket, periodAddress, resolve, type Envelope, type Question, type Report } from "../carry.ts";
-import { load, newest, period, start, type Chain } from "./chain.ts";
+import { RESOLVER, checkQuestion, marketAddress, questionFields, newestAddress, periodAddress, resolve, type Envelope, type Question, type Report } from "../carry.ts";
+import { about, load, newest, openAnyway, period, start, type Chain } from "./chain.ts";
 import { bring, crossed, envelope, show, swapped } from "./keys.ts";
 
 const NOW = Date.parse("2026-12-05T00:00:00Z") / 1000, DAY = 86_400;
@@ -59,7 +59,7 @@ test("money sent to an address before anything is there stops nothing", async ()
   const k = keyOf(first.report);
   const give = (to: string) => ({ program: "11111111111111111111111111111111", data: Uint8Array.from([2, 0, 0, 0, 64, 66, 15, 0, 0, 0, 0, 0]), accounts: [{ address: c.payer.address, writable: true, signer: true }, { address: to, writable: true, signer: false }] });
   for (const to of [periodAddress(k), newestAddress(k), RESOLVER]) await ok(c, [give(to)]);
-  await ok(c, [openMarket(question, c.payer.address)]);
+  await ok(c, [openAnyway(question, c.payer.address)]);
   await no(c, [resolve(question)], /NotReady/);
   for (const e of [first, final]) await carry(c, e);
   await ok(c, show(first));
@@ -67,7 +67,7 @@ test("money sent to an address before anything is there stops nothing", async ()
   assert.deepEqual(await settle(c), [1, 0]);
   // And an address with money and no number is a period nobody brought.
   const empty = await begin();
-  await ok(empty, [openMarket(question, empty.payer.address), { ...give(periodAddress(k)), accounts: [{ address: empty.payer.address, writable: true, signer: true }, { address: periodAddress(k), writable: true, signer: false }] }]);
+  await ok(empty, [openAnyway(question, empty.payer.address), { ...give(periodAddress(k)), accounts: [{ address: empty.payer.address, writable: true, signer: true }, { address: periodAddress(k), writable: true, signer: false }] }]);
   empty.setTime(question.deadline);
   assert.deepEqual(await settle(empty), [1, 1]);
 });
@@ -90,9 +90,9 @@ test("a correction names the number it corrects, and only the newest one", async
   assert.deepEqual(period(c.data(periodAddress(k))!).map((n) => [n.value, n.status, n.recountedAt > 0]), [[100n, 0, false], [100n, 1, true], [90n, 2, false], [80n, 2, false]]);
 });
 
-test("a correction brought within the day stops the market, and one brought later changes nothing", async () => {
+test("a correction brought within the day stops the market, and one brought after it is settled changes nothing", async () => {
   const early = await begin();
-  await ok(early, [openMarket(question, early.payer.address)]);
+  await ok(early, [openAnyway(question, early.payer.address)]);
   for (const e of [first, final]) await carry(early, e);
   await ok(early, show(first));
   early.setTime(NOW + DAY - 1);
@@ -103,7 +103,7 @@ test("a correction brought within the day stops the market, and one brought late
   assert.deepEqual(await settle(early), [1, 1]);
 
   const late = await begin();
-  await ok(late, [openMarket(question, late.payer.address)]);
+  await ok(late, [openAnyway(question, late.payer.address)]);
   for (const e of [first, final]) await carry(late, e);
   await ok(late, show(first));
   late.setTime(NOW + DAY);
@@ -120,7 +120,7 @@ test("a market settles only on a number that fits the question", async () => {
   for (const [note, report, ask] of cases) {
     const c = await begin();
     const q = { ...question, ...ask };
-    await ok(c, [openMarket(q, c.payer.address)]);
+    await ok(c, [openAnyway(q, c.payer.address)]);
     const p = envelope(report), f = envelope({ ...report, status: "final", finalizes: p.hash, published_at: "2026-12-03T10:00:00.000Z" });
     for (const e of [p, f]) await carry(c, e);
     await ok(c, show(p));
@@ -179,13 +179,106 @@ test("the text is written as Tickerz writes it, for any report", async () => {
   }
 });
 
-test("a period can hold many numbers, and each costs only its own rent", async () => {
+test("a recount shown after the correction marks the final number, and the period still stands at the correction", async () => {
   const c = await begin();
+  const k = keyOf(first.report);
+  for (const e of [first, final, correction]) await carry(c, e);
+  await ok(c, show(first));
+  assert.deepEqual(period(c.data(periodAddress(k))!).map((n) => n.recountedAt), [0, NOW, 0]);
+  const both = newest(c.data(newestAddress(k))!);
+  assert.deepEqual([both.newest.value, both.recounted.value, both.recounted.recountedAt], [90n, 90n, 0]);
+});
+
+test("a correction signed under a new rule is filed with the number it corrects", async () => {
+  const c = await begin();
+  const k = keyOf(first.report);
+  await ok(c, [openAnyway(question, c.payer.address)]);
+  const rule = { hash: "cd".repeat(32), version: 2 };
+  const fix = envelope({ status: "corrected", corrects: final.hash, value: "90", published_at: "2026-12-04T10:00:00.000Z", rule });
+  const under = (e: Envelope, hash = first.report.rule.hash) => bring(e, c.payer.address, hash);
+  await carry(c, first);
+  await no(c, under(fix), /NotTheOneItCorrects/, "the number it names is not held");
+  await carry(c, final);
+  await ok(c, show(first));
+  await no(c, bring(fix, c.payer.address), /NotTheOneItCorrects/, "its own rule holds nothing to correct");
+  await no(c, under(fix, "ef".repeat(32)), /NotTheOneItCorrects/, "nor does a third one");
+  // Only a correction can be filed under another rule, because only a correction names the number it belongs with.
+  const other = envelope({ rule });
+  await no(c, under(other), /NotTheOneItCorrects/, "a provisional number");
+  await no(c, under(envelope({ rule, status: "final", finalizes: other.hash })), /NotTheOneItCorrects/, "a final number");
+  await ok(c, under(fix));
+  await ok(c, under(fix), "sent again");
+  assert.deepEqual(period(c.data(periodAddress(k))!).map((n) => [n.value, n.status, n.ruleVersion]), [[100n, 0, 1], [100n, 1, 1], [90n, 2, 2]]);
+  assert.equal(c.data(periodAddress({ ...k, ruleHash: rule.hash })), null);
+  for (const a of [periodAddress(k), newestAddress(k)]) assert.deepEqual(about(c.data(a)!), { ticker: k.ticker, ruleHash: k.ruleHash });
+  assert.equal(newest(c.data(newestAddress(k))!).newest.value, 90n);
+  // The market does not pay on the number it corrects.
+  c.setTime(NOW + DAY);
+  await no(c, [resolve(question)], /NotReady/);
+  c.setTime(question.deadline);
+  assert.deepEqual(await settle(c), [1, 1]);
+});
+
+test("once the day is over the answer is fixed, whoever comes first", async () => {
+  for (const [after, pays] of [[DAY - 1, [1, 1]], [DAY, [1, 0]], [DAY + 5, [1, 0]]] as const) {
+    const c = await begin();
+    await ok(c, [openAnyway(question, c.payer.address)]);
+    for (const e of [first, final]) await carry(c, e);
+    await ok(c, show(first));
+    c.setTime(NOW + after);
+    await carry(c, correction);
+    c.setTime(question.deadline);
+    assert.deepEqual(await settle(c), pays, `corrected ${after} seconds after the recount`);
+  }
+});
+
+test("a question no report can answer still closes, void, and the client does not make one", async () => {
+  for (const ticker of ["", "A", "jobs", "JOBS (US jobs)", "A".repeat(20), "A".repeat(21), "JOBS (US jobs, as first published)"]) {
+    const c = await begin();
+    const q = { ...question, ticker };
+    await ok(c, [openAnyway(q, c.payer.address)]);
+    // No address stands for such a ticker, so any account may be named in its place, one that holds a number included.
+    for (const e of [first, final]) await carry(c, e);
+    await ok(c, show(first));
+    const ix = resolve({ ...question, above: 0n });
+    const asked = { ...ix, data: Uint8Array.from([...ix.data.slice(0, 8), ...questionFields(q)]), accounts: ix.accounts.map((a, i) => (i === 2 ? { ...a, address: marketAddress(q) } : i === 0 && ticker.length === 20 ? { ...a, address: periodAddress(q) } : a)) };
+    c.setTime(NOW + 2 * DAY);
+    await no(c, [asked], /NotReady/, ticker);
+    c.setTime(q.deadline);
+    await ok(c, [asked], ticker);
+    assert.deepEqual(payouts(c, q), [1, 1], ticker);
+    assert.throws(() => checkQuestion(q, first), /cannot_settle/);
+  }
+  assert.throws(() => periodAddress({ ...keyOf(first.report), ticker: "A".repeat(33) }), /seed_too_long/);
+});
+
+test("a number that signs every part of its total is kept, in a version 1 transaction", async () => {
+  const c = await begin();
+  const rows = Array.from({ length: 53 }, (_, i) => [String.fromCharCode(65 + (i % 26), 65 + Math.floor(i / 26)), String(1000 + i * 731)]);
+  const sources = [{ parts: { by: "st", of: "c3", rows }, url: "https://example.com" }];
+  const p = envelope({ sources }), f = envelope({ sources, status: "final", finalizes: p.hash, published_at: "2026-12-03T10:00:00.000Z" });
+  for (const ixs of [bring(p, c.payer.address), bring(f, c.payer.address), show(p)]) assert.ok((await ok(c, ixs)).large);
+  assert.ok(period(c.data(periodAddress(keyOf(p.report)))!)[1].recountedAt > 0);
+});
+
+test("a period takes any number of numbers, and a final one, its recount and a correction still follow", async () => {
+  const c = await begin();
+  await ok(c, [openAnyway(question, c.payer.address)]);
+  // Read whole, 120 numbers filled the program's memory, and nothing could follow them.
   const units: number[] = [];
-  for (let i = 0; i < 40; i++) units.push((await carry(c, envelope({ value: String(i), published_at: iso(NOW + i) }))).units);
   const at = periodAddress(keyOf(first.report));
-  assert.equal(period(c.data(at)!).length, 40);
+  let last = first;
+  for (let i = 0; i < 400; i++) units.push((await carry(c, last = envelope({ value: String(i), published_at: iso(NOW - 3 * DAY + i) }))).units);
+  assert.equal(period(c.data(at)!).length, 400);
+  const f = envelope({ value: "399", status: "final", finalizes: last.hash, published_at: iso(NOW - DAY) });
+  await carry(c, f);
+  await ok(c, show(last));
+  c.setTime(NOW + DAY - 1);
+  const fixed = await carry(c, envelope({ value: "1", status: "corrected", corrects: f.hash, published_at: iso(NOW) }));
+  assert.deepEqual(period(c.data(at)!).slice(-2).map((n) => [n.value, n.recountedAt]), [[399n, NOW], [1n, 0]]);
   assert.equal(c.rent(at), c.svm.minimumBalanceForRentExemption(BigInt(c.data(at)!.length)));
-  console.log(`  the first: ${units[0]} compute units, the 40th: ${units[39]}`);
-  assert.ok(units[39] < 200_000);
+  c.setTime(question.deadline);
+  assert.deepEqual(await settle(c), [1, 1]);
+  console.log(`  compute units: the first ${units[0]}, the 40th ${units[39]}, the 400th ${units[399]}, a correction after 401 ${fixed.units}`);
+  assert.ok(fixed.units < 200_000);
 });

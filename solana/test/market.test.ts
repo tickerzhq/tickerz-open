@@ -1,7 +1,7 @@
 /** A yes or no market on MetaDAO's conditional vault, from the first token in to the last one paid out, settled by a signed number. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, VAULT, base58Decode, carry, derive, marketAddress, openMarket, periodAddress, recount, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
+import { RESOLVER, VAULT, base58Decode, carry, checkQuestion, derive, marketAddress, openMarket, periodAddress, recount, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
 import { load, place, randomAddress, start, type Chain } from "./chain.ts";
 
 const jobs = load<{ provisional: Envelope; final: Envelope }>("jobs-2026-11-01");
@@ -26,7 +26,7 @@ const payouts = (c: Chain, q: Question) => { const d = c.data(marketAddress(q))!
 async function ready(c: Chain) {
   for (const ixs of [carry(jobs.final, c.payer.address), recount(jobs.provisional)]) { const x = await c.send(ixs); assert.ok(x.ok, x.why); }
 }
-async function open(c: Chain, q: Question) { const x = await c.send([openMarket(q, c.payer.address)]); assert.ok(x.ok, x.why); }
+async function open(c: Chain, q: Question) { const x = await c.send([openMarket(q, c.payer.address, jobs.final)]); assert.ok(x.ok, x.why); }
 
 test("money in, the number settles it, and the right side is paid", async () => {
   // The number is -6,000: above -10,000, not above 0, and not above itself.
@@ -124,7 +124,7 @@ test("one question's answer cannot settle another market, and no other program g
   const ix = resolve(question);
   const swap = (i: number, address: string) => ({ ...ix, accounts: ix.accounts.map((a, k) => (k === i ? { ...a, address } : a)) });
   assert.match((await c.send([swap(2, marketAddress(other))])).why, /AnotherMarket/, "another question's market");
-  assert.match((await c.send([swap(0, periodAddress({ ...question, periodStart: question.periodStart + 1 }))])).why, /ConstraintSeeds/, "an empty period");
+  assert.match((await c.send([swap(0, periodAddress({ ...question, periodStart: question.periodStart + 1 }))])).why, /AnotherPeriod/, "an empty period");
   assert.match((await c.send([swap(4, TOKEN)])).why, /ConstraintAddress/, "another program in the vault's place");
   assert.match((await c.send([swap(1, c.payer.address)])).why, /ConstraintSeeds/, "another resolver");
   assert.equal(ix.accounts[1].address, RESOLVER);
@@ -132,4 +132,20 @@ test("one question's answer cannot settle another market, and no other program g
   const byHand = { program: VAULT, data: cat(named("resolve_question"), Uint8Array.of(2, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0)), accounts: [at(marketAddress(question), true), at(c.payer.address, true, true), at(EVENTS), at(VAULT)] };
   assert.equal((await c.send([byHand])).ok, false);
   assert.deepEqual([payouts(c, question), payouts(c, other)], [[0, 0, 0], [0, 0, 0]]);
+});
+
+test("a market that could only be void is not opened", () => {
+  const like = jobs.provisional, end = question.periodEnd;
+  checkQuestion(question, like);
+  checkQuestion({ ...question, periodStart: time("2027-01-01T00:00:00Z"), periodEnd: time("2027-02-01T00:00:00Z"), deadline: time("2027-03-01T00:00:00Z") }, like);
+  const bad: [string, Partial<Question>, RegExp][] = [
+    ["another ticker", { ticker: "jobs" }, /the number is JOBS/], ["a look-alike letter", { ticker: "J\u041eBS" }, /the number is JOBS/], ["another rule", { ruleHash: "ab".repeat(32) }, /the rule is/],
+    ["a rule written with 0x", { ruleHash: `0x${question.ruleHash}` }, /the rule is/], ["other decimals", { decimals: 1 }, /has 0 decimals/], ["a day in the month", { periodStart: question.periodStart + DAY }, /no month/],
+    ["milliseconds", { periodStart: question.periodStart * 1000 }, /no month|ends at/], ["the period's end too late", { periodEnd: end + 1 }, /ends at/], ["and before it began", { periodEnd: question.periodStart }, /ends at/],
+    ["no time for a final number", { deadline: end + DAY }, /no final number/], ["a deadline in milliseconds", { deadline: question.deadline * 1000 }, /400 days/],
+  ];
+  for (const [note, part, why] of bad) assert.throws(() => openMarket({ ...question, ...part }, SYSTEM, like), why, note);
+  // Nothing is cut to size: these used to make another question without a word.
+  for (const part of [{ above: 2n ** 63n }, { decimals: 256 }, { ruleHash: question.ruleHash.slice(1) }]) assert.throws(() => resolve({ ...question, ...part }), /does_not_fit|not_a_hash/);
+  assert.throws(() => checkQuestion(question, { ...like, report: { ...like.report, settleable: false } }), /hash_mismatch/);
 });

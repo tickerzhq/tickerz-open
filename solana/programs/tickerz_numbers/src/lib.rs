@@ -7,7 +7,8 @@
 //! was not signed, and nothing is written over: a final number sits after the provisional one, and a correction after both.
 //!
 //! A number is filed under its ticker, the hash of the rule it was counted under and its period, so a reader that names a
-//! rule is never handed a number counted another way.
+//! rule is never handed a number counted another way. The one exception is a correction made because the rule was wrong:
+//! it is signed under the new rule and filed with the number it corrects, and `rule_version` says so.
 //!
 //! `resolve` settles a yes or no market on MetaDAO's conditional vault from a number held here, with nobody in between.
 //! Tickerz publishes the number and never runs a market.
@@ -24,7 +25,7 @@ use anchor_lang::solana_program::{
 use anchor_lang::system_program::{transfer, Transfer};
 
 pub mod report;
-use report::{Report, CORRECTED, FINAL, PROVISIONAL};
+use report::{is_ticker, Report, CORRECTED, FINAL, PROVISIONAL};
 
 declare_id!("HuoQcPiqEjRaAUKMrWufGKV8oCtNPzZJ51tvEAU9nWsA");
 
@@ -59,23 +60,30 @@ pub mod tickerz_numbers {
 
     /// Keep a signed number. Anyone can send it. One that is already here changes nothing.
     /// `signature` is the index, in this transaction, of the Ed25519 instruction with the publisher's signature.
-    pub fn carry(ctx: Context<Carry>, report: Report, signature: u8) -> Result<()> {
+    /// `under` is for a correction signed under another rule than the number it corrects: that number's rule.
+    pub fn carry(ctx: Context<Carry>, report: Report, signature: u8, under: Option<[u8; 32]>) -> Result<()> {
         let hash = signed(&report, &PUBLISHER, PUBLISHER_SIGNS, &ctx.accounts.instructions, signature)?;
-        let now = Clock::get()?.unix_timestamp;
+        require!(under.is_none() || report.status == CORRECTED, NumbersError::NotTheOneItCorrects);
         let period = &mut ctx.accounts.period;
-        if period.numbers.is_empty() {
+        let info = period.to_account_info();
+        let count = period.count as usize;
+        if count == 0 {
             period.ticker = padded(&report.ticker);
-            period.rule_hash = report.rule_hash;
+            period.rule_hash = under.unwrap_or(report.rule_hash);
             period.period_start = report.period_start as i64;
         }
-        if period.numbers.iter().any(|n| n.report_hash == hash) {
-            return Ok(());
-        }
-        may_follow(period.numbers.last(), &report)?;
+        let (last, recounted) = {
+            let data = info.try_borrow_data()?;
+            if Number::find(&data, count, |n| n[REPORT_HASH] == hash).is_some() {
+                return Ok(());
+            }
+            (count.checked_sub(1).map(|i| Number::read(&data, i)).transpose()?, Number::find(&data, count, is_recounted).is_some())
+        };
+        may_follow(last.as_ref(), &report)?;
         let number = Number {
             value: report.value,
             published_at: report.published_at(),
-            carried_at: now,
+            carried_at: Clock::get()?.unix_timestamp,
             recounted_at: 0,
             report_hash: hash,
             replaces: report.replaces,
@@ -86,20 +94,20 @@ pub mod tickerz_numbers {
             cadence: report.cadence,
             settleable: report.settleable,
         };
-        period.numbers.push(number);
 
-        let info = period.to_account_info();
-        let len = Period::space(period.numbers.len());
+        let len = Period::space(count + 1);
         let short = Rent::get()?.minimum_balance(len).saturating_sub(info.lamports());
         if short > 0 {
             transfer(CpiContext::new(ctx.accounts.system_program.key(), Transfer { from: ctx.accounts.payer.to_account_info(), to: info.clone() }), short)?;
         }
         info.resize(len)?;
+        number.write(&mut info.try_borrow_mut_data()?, count)?;
+        period.count += 1;
 
         let newest = &mut ctx.accounts.newest;
         newest.ticker = period.ticker;
         newest.rule_hash = period.rule_hash;
-        newest.follow(period);
+        newest.follow(period.period_start, number, recounted);
         emit!(Carried { ticker: period.ticker, rule_hash: period.rule_hash, period_start: period.period_start, value: number.value, decimals: number.decimals, status: number.status, report_hash: hash });
         Ok(())
     }
@@ -110,17 +118,19 @@ pub mod tickerz_numbers {
     pub fn recount(ctx: Context<Recount>, provisional: Report, signature: u8) -> Result<()> {
         require!(provisional.status == PROVISIONAL, NumbersError::RecountIsOfAnotherNumber);
         let hash = signed(&provisional, &RECOUNT, RECOUNT_SIGNS, &ctx.accounts.instructions, signature)?;
-        let now = Clock::get()?.unix_timestamp;
-        let period = &mut ctx.accounts.period;
-        let n = period.numbers.iter_mut().find(|n| n.status == FINAL && n.replaces == hash).ok_or(NumbersError::RecountIsOfAnotherNumber)?;
-        same_number(n, &provisional)?;
+        let period = &ctx.accounts.period;
+        let (info, count) = (period.to_account_info(), period.count as usize);
+        let mut data = info.try_borrow_mut_data()?;
+        let at = Number::find(&data, count, |n| n[STATUS] == FINAL && n[REPLACES] == hash).ok_or(NumbersError::RecountIsOfAnotherNumber)?;
+        let mut n = Number::read(&data, at)?;
+        same_number(&n, &provisional)?;
         if n.recounted_at != 0 {
             return Ok(());
         }
-        n.recounted_at = now;
-        let (report_hash, period_start) = (n.report_hash, period.period_start);
-        ctx.accounts.newest.follow(period);
-        emit!(Recounted { ticker: period.ticker, rule_hash: period.rule_hash, period_start, report_hash });
+        n.recounted_at = Clock::get()?.unix_timestamp;
+        n.write(&mut data, at)?;
+        ctx.accounts.newest.follow(period.period_start, Number::read(&data, count - 1)?, true);
+        emit!(Recounted { ticker: period.ticker, rule_hash: period.rule_hash, period_start: period.period_start, report_hash: n.report_hash });
         Ok(())
     }
 
@@ -133,8 +143,15 @@ pub mod tickerz_numbers {
         let (market, _) = Pubkey::find_program_address(&[b"question", &id, oracle.as_ref(), &[2]], &VAULT);
         require_keys_eq!(market, ctx.accounts.market.key(), NumbersError::AnotherMarket);
 
-        let held = Period::held(&ctx.accounts.period)?;
-        let (yes, no, report_hash) = question.answer(held.as_ref(), Clock::get()?.unix_timestamp)?;
+        // A ticker no report can have names no address, and no number. Without this its market could never be closed.
+        let counted = if is_ticker(&question.ticker) {
+            let (period, _) = Pubkey::find_program_address(&[PERIOD_SEED, question.ticker.as_bytes(), &question.rule_hash, &question.period_start.to_le_bytes()], &crate::ID);
+            require_keys_eq!(period, ctx.accounts.period.key(), NumbersError::AnotherPeriod);
+            Period::counted(&ctx.accounts.period)?
+        } else {
+            None
+        };
+        let (yes, no, report_hash) = question.answer(counted, Clock::get()?.unix_timestamp)?;
         let mut data = RESOLVE_QUESTION.to_vec();
         for n in [2, yes, no] {
             data.extend_from_slice(&n.to_le_bytes());
@@ -227,14 +244,46 @@ pub struct Number {
     pub settleable: bool,
 }
 
-/// Every number held for one period, in the order it was signed. The last one is what the period stands at.
+/// Where a number's fields sit in its 136 bytes.
+const RECOUNTED_AT: std::ops::Range<usize> = 24..32;
+const REPORT_HASH: std::ops::Range<usize> = 32..64;
+const REPLACES: std::ops::Range<usize> = 64..96;
+const STATUS: usize = 133;
+
+fn is_recounted(n: &[u8]) -> bool {
+    n[RECOUNTED_AT] != [0; 8]
+}
+
+/// Numbers are read and written in place, one at a time. A program has 32 KB of memory for a whole transaction, and a
+/// list read whole would fill it at 60 to 120 numbers, after which nothing could follow, a correction included.
+impl Number {
+    fn slot(i: usize) -> std::ops::Range<usize> {
+        Period::space(i)..Period::space(i + 1)
+    }
+
+    fn read(period: &[u8], i: usize) -> Result<Number> {
+        Ok(Number::deserialize(&mut &period[Self::slot(i)])?)
+    }
+
+    fn write(&self, period: &mut [u8], i: usize) -> Result<()> {
+        Ok(self.serialize(&mut &mut period[Self::slot(i)])?)
+    }
+
+    /// The place of the first of `count` numbers whose bytes are what `is` looks for.
+    fn find(period: &[u8], count: usize, is: impl Fn(&[u8]) -> bool) -> Option<usize> {
+        period[Period::space(0)..Period::space(count)].chunks_exact(136).position(is)
+    }
+}
+
+/// Every number held for one period, in the order it was signed: after these fields come `count` numbers of 136 bytes.
+/// The last one is what the period stands at.
 #[account]
 #[derive(Debug, PartialEq, Eq)]
 pub struct Period {
     pub ticker: [u8; 20],
     pub rule_hash: [u8; 32],
     pub period_start: i64,
-    pub numbers: Vec<Number>,
+    pub count: u32,
 }
 
 impl Period {
@@ -242,13 +291,18 @@ impl Period {
         8 + 20 + 32 + 8 + 4 + 136 * numbers
     }
 
-    /// The account at a period's address, or none when nobody has carried a number there. The address itself is checked
-    /// by the caller, so an empty account means no number and never a wrong one.
-    fn held(info: &AccountInfo) -> Result<Option<Period>> {
+    /// The final number the recount signed and when a correction of it was carried, if one was. None while there is no
+    /// such number. The address is checked by the caller, so an empty account means no number and never a wrong one.
+    fn counted(info: &AccountInfo) -> Result<Option<(Number, Option<i64>)>> {
         if info.owner != &crate::ID {
             return Ok(None);
         }
-        Ok(Some(Period::try_deserialize(&mut &info.try_borrow_data()?[..])?))
+        let data = info.try_borrow_data()?;
+        let count = Period::try_deserialize(&mut &data[..])?.count as usize;
+        let Some(i) = Number::find(&data, count, is_recounted) else { return Ok(None) };
+        // Only corrections come after a final number.
+        let corrected = if i + 1 < count { Some(Number::read(&data, i + 1)?.carried_at) } else { None };
+        Ok(Some((Number::read(&data, i)?, corrected)))
     }
 }
 
@@ -275,14 +329,14 @@ pub struct Newest {
 impl Newest {
     pub const SPACE: usize = 8 + 20 + 32 + 2 * (8 + 136);
 
-    pub fn follow(&mut self, p: &Period) {
-        let Some(number) = p.numbers.last().copied() else { return };
-        let now = Current { period_start: p.period_start, number };
-        let reaches = |c: &Current| c.number.carried_at == 0 || p.period_start >= c.period_start;
+    /// `number` is what the period stands at now, and `recounted` says whether the recount signed one of its numbers.
+    fn follow(&mut self, period_start: i64, number: Number, recounted: bool) {
+        let now = Current { period_start, number };
+        let reaches = |c: &Current| c.number.carried_at == 0 || period_start >= c.period_start;
         if reaches(&self.newest) {
             self.newest = now;
         }
-        if p.numbers.iter().any(|n| n.recounted_at != 0) && reaches(&self.recounted) {
+        if recounted && reaches(&self.recounted) {
             self.recounted = now;
         }
     }
@@ -316,17 +370,19 @@ impl Question {
     ///
     /// It settles only on a number that is final, marked settleable by its rule and signed by the public recount, that
     /// reached this chain with the recount's signature before the deadline, and only a day after it did. The day is there
-    /// so that anyone can carry a correction first. This program knows only what has been carried: a correction nobody
-    /// brings within the day is not seen, and neither is a doubt Tickerz has raised without signing a correction.
+    /// so that anyone can carry a correction. When it is over the answer is fixed: a correction carried later changes
+    /// nothing, so nobody gains by sending one just ahead of `resolve`. This program knows only what has been carried: a
+    /// correction nobody brings within the day is not seen, and neither is a doubt Tickerz has raised without signing one.
     ///
     /// A number that never comes, comes without its recount, or was corrected in time does not settle as no. After the
     /// deadline the question is void and pays both sides half.
-    pub fn answer(&self, held: Option<&Period>, now: i64) -> Result<(u32, u32, [u8; 32])> {
-        if let Some(n) = held.and_then(|p| p.numbers.last()) {
-            let in_time = n.recounted_at != 0 && n.recounted_at < self.deadline;
-            if in_time && n.settleable && n.decimals == self.decimals && n.published_at >= self.period_end {
+    pub fn answer(&self, counted: Option<(Number, Option<i64>)>, now: i64) -> Result<(u32, u32, [u8; 32])> {
+        if let Some((n, corrected)) = counted {
+            let fixed = n.recounted_at + WAIT;
+            let stands = n.recounted_at < self.deadline && corrected.is_none_or(|at| at >= fixed);
+            if stands && n.settleable && n.decimals == self.decimals && n.published_at >= self.period_end {
                 // A number that came in time is waited for, even past the deadline.
-                require!(now >= n.recounted_at + WAIT, NumbersError::NotReady);
+                require!(now >= fixed, NumbersError::NotReady);
                 return Ok(if n.value > self.above { (1, 0, n.report_hash) } else { (0, 1, n.report_hash) });
             }
         }
@@ -336,14 +392,14 @@ impl Question {
 }
 
 #[derive(Accounts)]
-#[instruction(report: Report)]
+#[instruction(report: Report, signature: u8, under: Option<[u8; 32]>)]
 pub struct Carry<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
     // It grows with each number, so an account that is there already keeps the size it has.
-    #[account(init_if_needed, payer = payer, space = Period::space(0).max(period.to_account_info().data_len()), seeds = [PERIOD_SEED, report.ticker.as_bytes(), &report.rule_hash, &report.period_start.to_le_bytes()], bump)]
+    #[account(init_if_needed, payer = payer, space = Period::space(0).max(period.to_account_info().data_len()), seeds = [PERIOD_SEED, report.ticker.as_bytes(), &under.unwrap_or(report.rule_hash), &report.period_start.to_le_bytes()], bump)]
     pub period: Account<'info, Period>,
-    #[account(init_if_needed, payer = payer, space = Newest::SPACE, seeds = [NEWEST_SEED, report.ticker.as_bytes(), &report.rule_hash], bump)]
+    #[account(init_if_needed, payer = payer, space = Newest::SPACE, seeds = [NEWEST_SEED, report.ticker.as_bytes(), &under.unwrap_or(report.rule_hash)], bump)]
     pub newest: Account<'info, Newest>,
     /// CHECK: the instructions sysvar, by address.
     #[account(address = INSTRUCTIONS)]
@@ -364,10 +420,8 @@ pub struct Recount<'info> {
 }
 
 #[derive(Accounts)]
-#[instruction(question: Question)]
 pub struct Resolve<'info> {
-    /// CHECK: the period's own address. It may hold nothing, which is an answer too once the deadline has passed.
-    #[account(seeds = [PERIOD_SEED, question.ticker.as_bytes(), &question.rule_hash, &question.period_start.to_le_bytes()], bump)]
+    /// CHECK: the period's own address, derived in `resolve`. It may hold nothing, which is an answer too once the deadline has passed.
     pub period: UncheckedAccount<'info>,
     /// CHECK: an address with no account, which signs for this program.
     #[account(seeds = [RESOLVER_SEED], bump)]
@@ -429,4 +483,6 @@ pub enum NumbersError {
     NotReady,
     #[msg("That market is not this question's.")]
     AnotherMarket,
+    #[msg("That account is not where the question's number is kept.")]
+    AnotherPeriod,
 }
