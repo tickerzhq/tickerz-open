@@ -20,16 +20,16 @@ custom_fields:
 - keyname: index
   field_type: select
   name: Index
-  description: "The Close is the day's six daily numbers. Or pick one index."
+  description: "The Close shows its first six numbers. Or pick one index."
   default: close
   options:
   - The Tickerz Close: close
   - "$LAYOFFS: US jobless claims, weekly": layoffs
   - "$MINTS: memecoin launches on Solana, daily": mints
-  - "$GIGS: paid AI agent calls on Base, daily": gigs
-  - "$WAGE: median price of one of those calls, daily": wage
-  - "$TRENCHES: memecoin launchpad fees, daily": trenches
-  - "$YESNO: prediction market volume, daily": yesno
+  - "$SHELTER: people in New York City shelters, daily": shelter
+  - "$TILT: New York online sports betting, weekly": tilt
+  - "$ICE: Arctic sea ice, square kilometres, daily": ice
+  - "$TSA: people screened at US airports a day, weekly": tsa
   - "$JOBS: US nonfarm payrolls, monthly": jobs
   - "$UNEMP: US unemployment rate, monthly": unemp
   - "$CPI: US consumer prices, month over month": cpi

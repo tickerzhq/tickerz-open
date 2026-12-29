@@ -23,19 +23,20 @@ STONE = "#A3A3A3"
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 # The Close's rows carry only a ticker, so its format and period come from here. One index brings its own unit and step.
-DOLLARS = ["YESNO", "TRENCHES", "WAGE"]
+DOLLARS = ["TILT", "H100"]
 PERCENT = ["UNEMP", "CPI", "CORECPI"]
+DECIMALS = {"H100": 2, "MWH": 2, "NAIRA": 2, "REAIS": 4}
 MONTHLY = ["JOBS", "UNEMP", "CPI", "CORECPI"]
-WEEKLY = ["LAYOFFS"]
+DAILY = ["SHELTER", "DARKWEB", "ICE", "MWH", "H100", "NAIRA", "REAIS", "MINTS"]
 
 INDEXES = [
     ("The Tickerz Close", "close"),
     ("$LAYOFFS: US jobless claims, weekly", "layoffs"),
     ("$MINTS: memecoin launches on Solana", "mints"),
-    ("$GIGS: paid AI agent calls on Base", "gigs"),
-    ("$WAGE: median price of one of those calls", "wage"),
-    ("$TRENCHES: memecoin launchpad fees", "trenches"),
-    ("$YESNO: prediction market volume", "yesno"),
+    ("$SHELTER: people in New York City shelters", "shelter"),
+    ("$TILT: New York online sports betting, weekly", "tilt"),
+    ("$ICE: Arctic sea ice, square kilometres", "ice"),
+    ("$TSA: people screened at US airports a day, weekly", "tsa"),
     ("$JOBS: US nonfarm payrolls, monthly", "jobs"),
     ("$UNEMP: US unemployment rate, monthly", "unemp"),
     ("$CPI: US consumer prices, month over month", "cpi"),
@@ -63,8 +64,8 @@ def fixed(a, digits):
         return whole
     return whole + "." + ("0000" + str(n % p))[-digits:]
 
-def fmt_value(v, kind):
-    """As the site writes a level: 170,732; $584.41M; $3.55M; $0.0100; 4.2%."""
+def fmt_value(v, kind, digits = 0):
+    """As the site writes a level: 170,732; $584.41M; $2.49; 1,391.25; 4.2%."""
     if v == None:
         return "--"
     sign = "-" if v < 0 else ""
@@ -79,8 +80,11 @@ def fmt_value(v, kind):
         if a >= 1000:
             return sign + "$" + fixed(a / 1000, 1) + "K"
         if a >= 1 or a == 0:
-            return sign + "$" + fixed(a, 0)
+            return sign + "$" + fixed(a, digits)
         return sign + "$" + fixed(a, 4)
+    if digits > 0:
+        whole, part = fixed(a, digits).split(".")
+        return sign + comma(int(whole)) + "." + part
     return sign + comma(int(a + 0.5))
 
 def fmt_period(period, step):
@@ -125,9 +129,7 @@ def kind_of(ticker, unit):
 def step_of(ticker):
     if ticker in MONTHLY:
         return "month"
-    if ticker in WEEKLY:
-        return 7
-    return 1
+    return 1 if ticker in DAILY else 7
 
 def main(config):
     slug = config.str("index", "close")
@@ -140,7 +142,7 @@ def main(config):
         frames = []
         for row in data.get("rows", []):
             t = row.get("ticker", "")
-            frames.append(reading(t, fmt_value(row.get("value"), kind_of(t, None)), fmt_period(row.get("period"), step_of(t))))
+            frames.append(reading(t, fmt_value(row.get("value"), kind_of(t, None), DECIMALS.get(t, 0)), fmt_period(row.get("period"), step_of(t))))
         if not frames:
             return render.Root(child = reading("TKRZ", "--", "No reading"))
         return render.Root(delay = 2500, child = render.Animation(children = frames))
@@ -148,7 +150,7 @@ def main(config):
     # One index: its newest complete reading, never a day still being counted.
     latest = data.get("latest_complete") or {}
     t = data.get("ticker", slug.upper())
-    value = fmt_value(latest.get("value"), kind_of(t, data.get("unit")))
+    value = fmt_value(latest.get("value"), kind_of(t, data.get("unit")), DECIMALS.get(t, 0))
     return render.Root(delay = 60, child = reading(t, value, fmt_period(latest.get("period"), data.get("step"))))
 
 def get_schema():
@@ -158,7 +160,7 @@ def get_schema():
             schema.Dropdown(
                 id = "index",
                 name = "Index",
-                desc = "The Close cycles through the day's six daily numbers. Or pick one index.",
+                desc = "The Close cycles through its numbers. Or pick one index.",
                 icon = "chartLine",
                 default = "close",
                 options = [schema.Option(display = d, value = v) for d, v in INDEXES],
