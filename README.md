@@ -150,6 +150,7 @@ The command moves no money. The contract that follows the same rule is not deplo
 | [`oracle/`](oracle) | The public recount: checks each signed report, counts the period again from its source, co-signs on an exact match | Daily (`cosign.yml`) |
 | [`cosigns/`](cosigns), [`disputes/`](disputes), [`late/`](late) | Its output: one file per co-signed report, one per disagreement read in time, one per different count read past the limit | Daily |
 | `finals/`, from Dec 30 2026 | The recount's signature on each final report it stands behind, one a period | Daily |
+| `signatures/`, from Dec 30 2026 | The signature log: every Ed25519 signature on a number, stamped in Bitcoin, so a report made later with an old date on it shows | After each recount (`signature-log.yml`) |
 | [`notary/`](notary), [`tls-proofs/`](tls-proofs) | The independent Notary: TLSNotary proofs that the $TARIFF, $REFUNDS and $GIFT inputs came, unaltered, from api.fiscaldata.treasury.gov, attested to this workflow by Sigstore. One file per ticker and month | Daily (`tls-notary.yml`), proves only a new month |
 | [`verifier/`](verifier) | The wasm verifier tickerz.com runs on those proofs, rebuilt here byte for byte from source and attested | On every change (`wasm-verifier.yml`) |
 | [`outcomes/`](outcomes) | Tickerz's written answer to each dispute, with the evidence | When a dispute is answered |
@@ -202,6 +203,21 @@ Both are listed, with the exact bytes each one signs, at https://tickerz.com/.we
 The $MINTS day count and the co-sign rule are also proved in Lean. The proof shows that the paged count of a newest-first chain equals the rule's count, and that a co-signed value equals the recount. A differential test runs the Lean model and the TypeScript on the same chains. [lean/README.md](lean/README.md) lists the theorems and what they assume.
 
 `oracle/` is copied from Tickerz's production code so anyone can read exactly what co-signs. Every signed number is listed at https://oracle.tickerz.com and https://tickerz.com/signed. The oracle's Solana program is live on mainnet since Dec 2 2026 ([solana/README.md](solana/README.md)) and holds the newest numbers of some indexes. The signed report is the record for every index.
+
+### When was it signed?
+
+A signature carries no time, and whoever holds a key can write any time in a report. So each time the daily recount has run, `.github/workflows/signature-log.yml` writes each new signature to a file in `signatures/` and stamps the file in Bitcoin. A signature in the file existed before that block.
+
+```
+npm run logged                    # checks every signature in the log, and that a Bitcoin block holds each file
+npm run logged -- <report hash>   # when the signatures on one report were logged
+```
+
+Each file names the hash of the one before it, so changing or dropping a line changes every hash after it. The newest file has none after it: keep its hash if you want to be sure of it later.
+
+Each run reads the whole list of signed reports. It warns when a new one says it was signed more than two days ago, and when a period has two final reports. It holds no key.
+
+The log starts on Dec 30 2026. Its first file holds the signatures made before, and proves only that they existed by that day. The post-quantum signature on newer reports is not in the log. `npm run logged` asks a public Bitcoin explorer for the block, so look the block up yourself if you do not want to trust one.
 
 ## The indexes
 

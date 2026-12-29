@@ -51,6 +51,7 @@ Nothing in CI runs the whole of `npm test` or `models/test_forecast.py`. Run the
 - `sdk-drift.yml`, 06:41 UTC: reads tickerz.com/openapi.json once. When it differs from `cli/openapi.json`, `cli/release/update.mjs` regenerates both clients, picks the version and writes the changelog line; the job tests both, commits `cli/` and starts `cli-release.yml`. It stops and keeps one issue labelled `sdk-drift` open when oasdiff finds a breaking change, a name in the spec is not a name (`cli/codegen/names.mjs`) or a test fails. It also starts the release of any version on main that is not out yet.
 - `forecast.yml`, 14:10 UTC: runs `models/forecast.py` and commits `forecasts/`.
 - `cosign.yml`, 16:40 UTC: runs `oracle/scripts/cosign.ts` and commits `cosigns/`, `disputes/`, `late/` and `finals/`.
+- `signature-log.yml`, each time `cosign.yml` has run: runs `scripts/signature-log.ts` and commits `signatures/`. It pushes only one new file that follows the last one, and proofs that Bitcoin now holds.
 
 GitHub starts these `schedule` runs hours late, or drops them: in the two weeks to Dec 15 2026, uptime.yml ran 27 times of 1,344, and the daily jobs started a median of 7 to 8 hours late. `clock.yml` starts each one on time with `workflow_dispatch`, which its own GITHUB_TOKEN may send: `scheduler/clock.ts` ticks every 15 minutes for 5 h 40 min, then starts the next clock run. `scheduler/worker.ts` holds the timetable, and can also run as a Cloudflare Worker. Each job is safe to run twice. `test/scheduler.test.ts` fails if a workflow's cron changes without `scheduler/worker.ts`.
 
@@ -62,7 +63,7 @@ The SDKs in `cli/` are released from here. `cli-release.yml` publishes to npm an
 
 ## Gotchas
 
-- Never edit by hand: `prints/`, `daily-proofs/`, `sealed-forecasts/`, `cosigns/`, `disputes/`, `late/*.json`, `finals/`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
+- Never edit by hand: `prints/`, `daily-proofs/`, `sealed-forecasts/`, `cosigns/`, `disputes/`, `late/*.json`, `finals/`, `signatures/`, `forecasts/` and `floor/*.json`. Jobs write them, and a PR that changes them is closed.
 - `outcomes/*.json` are Tickerz's answers to the disputes. They are copied from production with `oracle/`, never written here. `test/outcomes.test.ts` fails when a dispute more than 7 days old has none.
 - `python3 models/forecast.py --dry` reads tickerz.com and rewrites `forecasts/latest.json` (and `shadow.json`). Discard that change before committing.
 - `skills/` is the source of the agent skills. `plugin/skills/` is a copy, because Claude Code refuses a plugin path or symlink that leads outside the plugin folder. `skills.json` holds the same skills in one file, and tickerz.com/mcp reads them from main every ten minutes, so a merge here reaches people's agents. After any change to `skills/`, run `npx tsx scripts/sync-plugin-skills.ts`, which writes both. `test/skills.test.ts` fails while they differ.

@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### When each signature was made
+
+- `signatures/` holds the Ed25519 signatures of the publisher and the recount, written after each recount and stamped in Bitcoin. A report made with a stolen key and an old date shows, because its first line there is late.
+- `npm run logged` checks the log. `npm run logged -- <report hash>` says when one report's signatures were logged.
+
 ### The recount signs the final report too
 
 - Once a number the recount co-signed is final, the daily job signs that final report's own hash and writes `finals/<report hash>.json`, one a period. The signature on the provisional report cannot say which final report is the real one: someone with the publisher's key could sign a second one. No period on record has two ([#273](https://github.com/tickerzhq/tickerz-open/issues/273)).
