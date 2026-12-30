@@ -1,7 +1,7 @@
 /** The signed reports of one period, asked of tickerz.com, the moment up to which they are known, and when the recount signed. */
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { type Envelope } from "./carry";
+import { textOf, type Envelope } from "./carry";
 import { PUBLISHER, RECOUNT } from "./keys";
 import { dated, seenBy, type OnFile } from "./recounts";
 import { seconds, type Seen } from "./settle";
@@ -51,7 +51,12 @@ export async function reports(ticker: string, day: string): Promise<{ entries: E
 export const knownUntil = (entries: readonly Entry[], today: number): number =>
   Math.min(today, ...entries.flatMap((e) => (e.read_at === undefined ? [] : [seconds(e.read_at) - RUN])));
 
-const isFinal = ({ report }: Pick<Entry, "report">) => report?.report?.status === "final" && /^[0-9a-f]{64}$/.test(report.hash);
+/** Read from the signed text, as settle reads it. An entry that is no report is not one: settle refuses it and says why. */
+function isFinal({ report }: Pick<Entry, "report">): boolean {
+  try {
+    return /^[0-9a-f]{64}$/.test(report.hash) && (JSON.parse(textOf(report)) as { status?: unknown }).status === "final";
+  } catch { return false; }
+}
 /** The recount's file on a final report in this copy of the repo (../finals), or null. */
 function here(hash: string): OnFile | null {
   const file = fileURLToPath(new URL(`../finals/${hash}.json`, import.meta.url));
@@ -93,7 +98,8 @@ export async function withRecounts(entries: readonly Entry[]): Promise<Entry[]> 
 
 /**
  * What a file of reports says of Tickerz's recount, for seenBy. No network: a signature with no time is an error, as above.
- * The same report can be there more than once, with the signature and without, so every copy is read. Two times are an error too.
+ * The same report can be there more than once, with the signature and without, so every copy is read. Two times are an error too,
+ * and so is one that is not the time in ../finals: nobody signs `recounted_at`, so a changed one is seen only there.
  */
 export function recountIn(entries: readonly Entry[]): (hash: string) => OnFile | null {
   const signed = entries.filter((e) => isFinal(e) && e.report.final_cosignature?.by === RECOUNT);
@@ -102,7 +108,7 @@ export function recountIn(entries: readonly Entry[]): (hash: string) => OnFile |
     if (!copies.length) return null;
     const files = copies.flatMap(({ report, recounted_at }) =>
       recounted_at === undefined ? [] : [dated(JSON.stringify({ signature: report.final_cosignature!.signature, at: recounted_at }), RECOUNT, hash, "recounted_at in the reports file")]);
-    const file = files[0] ?? here(hash);
+    const local = here(hash), file = local ?? files[0];
     if (!file) throw new Error(`the reports file does not say when the recount signed ${hash}: ask for them again`);
     if (files.some((f) => f.at !== file.at)) throw new Error(`the reports file gives two times for the recount of ${hash}: ask for them again`);
     return file;
