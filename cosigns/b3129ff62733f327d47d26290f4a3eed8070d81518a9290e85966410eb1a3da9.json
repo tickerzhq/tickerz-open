@@ -1,0 +1,11 @@
+{
+  "report_hash": "b3129ff62733f327d47d26290f4a3eed8070d81518a9290e85966410eb1a3da9",
+  "ticker": "GALLON",
+  "period": "2026-12-28",
+  "value": "3318",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "58H7HZLajL3W184BPhNe4VJtVhhgxKxAAEsTjJX33FX3P7DvNBf7L8u3auvmhd3eAe23B8zfYB1BrKYzzxShbTp3",
+  "how": "US Energy Information Administration, Weekly U.S. Regular All Formulations Retail Gasoline Prices (series EMM_EPMR_PTE_NUS_DPG, form EIA-878), read again (eia_gasoline_weekly)",
+  "at": "2026-12-30T16:53:53.201Z"
+}

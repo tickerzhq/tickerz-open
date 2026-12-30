@@ -1,0 +1,11 @@
+{
+  "report_hash": "ab365225636680ab215d9821e9f8cad5274d597d0e93e72a49100257f703eb75",
+  "finalizes": "bef250ed00d5142b76c59f8feffb9167abb706d6c29220585fc056ceafa6cbcf",
+  "ticker": "CPI",
+  "period": "2026-09-01",
+  "value": "6",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "SL727aByzGCCwh9MEDhV7Dm8dqcCho8aTwCUQ3uUeGo2RycZGSw7hdML5SRrdFHVdKqiA6NsCMF4bnrDXLdNuDJ",
+  "at": "2026-12-30T16:53:13.376Z"
+}
