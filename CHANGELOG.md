@@ -9,6 +9,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 ### The signature log follows every recount
 
 - `cosign.yml` starts `signature-log.yml` itself. Before, the log waited for GitHub's `workflow_run` event, which GitHub does not send after a run started by a workflow's own token. The recount of 16:52 UTC on Dec 30 2026 was started that way, and no log followed it.
+### A real number settles a market, on real chains, in simulation
+
+- `evm/market.ts` runs a whole market in one simulated call: a stake on a Conditional Tokens contract already on the chain, a number signed by Tickerz and the recount, a refusal before a day has passed, and the payout. Nothing is sent and nothing is deployed.
+- `evm/simulate.ts` and the tests carry a real recounted number, the US unemployment rate for October 2026. The recount signed its first final numbers on Dec 30 2026.
 
 ### The market skill reads the answer itself
 

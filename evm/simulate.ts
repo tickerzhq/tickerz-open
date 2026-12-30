@@ -1,6 +1,6 @@
 /**
- * The whole path on a real chain, without sending anything: deploy, carry the real $JOBS number, deploy its feed and
- * read it both ways, in one eth_simulateV1 call against the chain's latest state.
+ * The whole path on a real chain, without sending anything: deploy, carry a real number the recount signed ($UNEMP,
+ * October 2026), deploy its feed and read it both ways, in one eth_simulateV1 call against the chain's latest state.
  *   npx tsx simulate.ts https://mainnet.base.org
  */
 import { readFileSync } from "node:fs";
@@ -34,14 +34,19 @@ export async function wholePath(report: Envelope, send: Send, publisher = PUBLIS
   return { value: round[1]!, deploy: out.slice(0, n).reduce((a, r) => a + r.gas, 0n), carry: out[n]!.gas, feed: out[n + 1]!.gas };
 }
 
+/** A real final report with the recount's real signature on it: $UNEMP for October 2026, 4.1 percent. */
+export const unemployment = () => JSON.parse(readFileSync(new URL("test/fixtures/unemp-2026-10-01.json", import.meta.url), "utf8")) as Envelope;
+
+/** Asks a node, and throws what it says went wrong. */
+export const rpcCall = (rpc: string) => async (method: string, params: unknown[]) => {
+  const res = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
+  const { result, error } = (await res.json()) as { result: any; error?: { message: string } };
+  if (error) throw new Error(`${method}: ${error.message}`);
+  return result;
+};
+
 async function main(rpc: string) {
-  const call = async (method: string, params: unknown[]) => {
-    const res = await fetch(rpc, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method, params }) });
-    const { result, error } = (await res.json()) as { result: any; error?: { message: string } };
-    if (error) throw new Error(`${method}: ${error.message}`);
-    return result;
-  };
-  const report = (JSON.parse(readFileSync(new URL("test/fixtures/jobs-2026-11-01.json", import.meta.url), "utf8")) as { final: Envelope }).final;
+  const call = rpcCall(rpc), report = unemployment();
   const gas = await wholePath(report, async (calls) => {
     // One block per call: together they pass the gas some nodes allow a simulated block.
     const blocks = await call("eth_simulateV1", [{ blockStateCalls: calls.map((c) => ({ calls: [{ from: "0x00000000000000000000000000000000000000aa", to: c.to, input: c.data, gas: "0xf42400" }] })) }, "latest"]);

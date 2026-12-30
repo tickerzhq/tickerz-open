@@ -1,0 +1,48 @@
+{
+ "report": {
+  "kind": "index",
+  "rule": {
+   "hash": "4b17d1f22013f9b44f044929eed136f4e108854a087e6b34620edbdf915ad556",
+   "version": 1
+  },
+  "unit": "percent",
+  "value": "41",
+  "period": "2026-10-01",
+  "schema": "tickerz-report/1",
+  "status": "final",
+  "ticker": "UNEMP",
+  "cadence": "month",
+  "sources": [
+   {
+    "value": "41",
+    "provider": "bls-api",
+    "fetched_at": "2026-11-06T15:10:12.289Z",
+    "snapshot_sha256": "19e226090a26f0e178691a1732f0787bd0685e1a564e6492ea1fcfff53aea8a6"
+   }
+  ],
+  "corrects": null,
+  "decimals": 1,
+  "agreement": "official",
+  "finalizes": "29c518e083be3380d3a4fc7e7f7b5ca41899a9cc7d04d12457072f3c818bc06f",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "settleable": true,
+  "period_start": 1790812800,
+  "published_at": "2026-11-07T15:10:12.513Z"
+ },
+ "hash": "7955005338e465a34a065b1e8c448d70e7aaceeabef6da0957d6d29b25e629f8",
+ "signature": {
+  "by": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "signature": "4GVPzWNH39csreD6azz2JALKFZt8c7kSTZUZEpGBkrnFvYAf4oSjRGSGdkAdwnwf7brWaRYkAMH9dm5bra1SmcX"
+ },
+ "cosignatures": [
+  {
+   "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+   "signature": "39pdD6i3W6rd9fiyxfcsWGiwUZS5Uge23SKouYjUxz3wTrnrN8q4dsN7xLWzzyHBiT2Kc32unbohR6JgWHpqLiVE"
+  }
+ ],
+ "provisional_at": "2026-11-06T15:10:12.289Z",
+ "final_cosignature": {
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "63JeXvBvueRzDHNvoeLpq7uXccvCRWbB4S2snDZA1BcwxW9D1QkabAa1AWpLZnXyWxNXPy6BNrvE32b2vV8yvnzd"
+ }
+}

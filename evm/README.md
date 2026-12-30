@@ -2,7 +2,7 @@
 
 Contracts that take a number Tickerz signed, check its signatures and hand it to other contracts through calls they already make, `latestRoundData()` or `getPriceNoOlderThan()`. One of them settles prediction markets.
 
-**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. The tests run the whole path in an EVM on your machine. `simulate.ts` runs it against a real chain's latest state and sends nothing. It needs a final report the recount has signed, and the recount signs the first ones on Dec 30 2026.
+**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. The tests run the whole path in an EVM on your machine. `simulate.ts` runs it against a real chain's latest state and sends nothing.
 
 These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and neither company runs, lists or endorses them.
 
@@ -94,6 +94,7 @@ cd evm && npm ci
 npm run deploy             # first: the transactions that deploy the shared contracts
 npm run carry -- JOBS      # then: the one that carries the newest $JOBS number, and the one that deploys its feed
 npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain, nothing sent
+npx tsx market.ts https://mainnet.base.org     # a whole market on a real chain, from the stake to the payout, nothing sent
 ```
 
 The first two print transactions for your own wallet. Nothing here holds a key.
@@ -117,7 +118,7 @@ To demand two keys on a chain, deploy a set for each, and have the market pay on
 - all 198 Wycheproof Ed25519 vectors with a 64 byte signature
 - 250 generated reports of every shape, read field by field against their JSON, and 700 with one byte changed
 - reports in any other form than the one Tickerz writes: escapes, -0, days that do not exist
-- the whole path of `simulate.ts`, from the deployer to the number read back
+- the whole path of `simulate.ts`, from the deployer to the number read back, also with a real number under the two live keys, and refused when one character of the recount's signature changes
 - the order numbers arrive in, one key without the other, and the recount's signature on a provisional report, which counts for nothing here
 - a second final report under the publisher's key, before and after the real one and its correction
 - false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer
@@ -125,5 +126,22 @@ To demand two keys on a chain, deploy a set for each, and have the market pay on
 - markets that resolve yes, no on a tie, and void
 - two sets with two recount keys: each takes its own key's signature and refuses the other's, and the two resolvers read together answer as `npm run settle` does with both keys named
 - every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`
+
+`simulate.ts` ran on four chains on Dec 30 2026, with the US unemployment rate for October 2026 (4.1 percent, signed by Tickerz and by the recount). Each gave the number back through both calls. Nothing was sent.
+
+| Chain | Deploy the shared contracts | Carry one number | Deploy its feed |
+|---|---|---|---|
+| Base, Ethereum, Arbitrum One, OP Mainnet | 7,369,676 gas | 1,732,800 gas | 640,156 gas |
+
+That is the gas of running the code, the same on all four. The price of gas differs, and three of them also charge for posting the data to Ethereum, which this run leaves out: Arbitrum One as more gas, Base and OP Mainnet as a fee of its own.
+
+`market.ts` ran the same day on Base, Ethereum and Polygon, on a copy of Gnosis's Conditional Tokens contract already there: Gnosis's own on Ethereum, the one Limitless lists on Base, and on Polygon the one Polymarket lists for its first protocol. Polymarket opens new markets on its second, which this does not cover. None of the three has a part in this or has listed a Tickerz market. One wrapped coin went behind the question, and the clock was moved two days on:
+
+| Question on that number | Before a day | Yes pays | No pays |
+|---|---|---|---|
+| above 4.0 | refused | 1 | 0 |
+| above 4.1, a tie | refused | 0 | 1 |
+
+`resolve` took 100,686 to 127,576 gas. No test runs `market.ts`, since it needs a node; `npm test` puts the same `TickerzResolver` through yes, no on a tie, void and too early on your machine, with a small stand-in for Conditional Tokens.
 
 The curve code in `vendor/scl` is [Smooth Crypto Library](https://github.com/get-smooth/crypto-lib) at commit d714e98 (MIT), whose Ed25519 code Veridise audited in 2024. Two things differ, and a test checks that nothing else does: its library functions are `internal`, and one import names the Ed25519 field.
