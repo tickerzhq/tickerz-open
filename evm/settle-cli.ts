@@ -8,7 +8,7 @@
  *
  * npm run -s settle -- reports JOBS 2026-11-01 > reports.json
  *
- * Asks tickerz.com for the signed reports of one period, named by its first day, and prints them.
+ * Asks tickerz.com for the signed reports of one period and prints them. A month is named by its first day, a week by its last.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -22,7 +22,7 @@ type Entry = { report: Envelope };
 
 /** The signed reports that can decide a period: the newest, and each one it corrects. */
 async function reports(ticker: string, day: string): Promise<Entry[]> {
-  if (!/^[A-Z0-9.]{2,20}$/.test(ticker) || !/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error("name a ticker and the first day of its period: reports JOBS 2026-11-01");
+  if (!/^[A-Z0-9.]{2,20}$/.test(ticker) || !/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error("name a ticker and its period, a month by its first day and a week by its last: reports JOBS 2026-11-01");
   const get = async (query: string): Promise<Entry | null> => {
     const url = `https://tickerz.com/api/indices/${ticker.toLowerCase()}/evm?${query}`;
     const res = await fetch(url, { headers: { "User-Agent": "tickerz-open-settle" } });
