@@ -1,6 +1,6 @@
 {
   "name": "tickerz",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "The Tickerz API for TypeScript and JavaScript, and the tickerz command: every index, the Terminal, signed reports and checks, from the public API with no key.",
   "keywords": [
     "tickerz",

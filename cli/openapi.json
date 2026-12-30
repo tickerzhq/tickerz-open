@@ -2365,7 +2365,7 @@
           {
             "in": "query",
             "name": "rule",
-            "description": "The current Oracle rule hash pinned when the question was written.",
+            "description": "The hash of the counting rule the question named when it was written.",
             "schema": {
               "type": "string",
               "pattern": "^[0-9a-f]{64}$"
@@ -2714,7 +2714,7 @@
         ],
         "summary": "The signed report of an index's print",
         "operationId": "getIndexReport",
-        "description": "The newest signed report, or the one for ?period=: the report (value as a scaled integer with decimals, status provisional, final or corrected, the rule version and hash, each provider's read with its snapshot hash, settleable), its hash, the publisher's Ed25519 signature, the public recount's co-signatures, and feed: the Solana account that holds the print. A final report also carries provisional_at. Its co-signatures sign the provisional report named in finalizes. To check that report is this number, set status to provisional, finalizes to null and published_at to provisional_at. The hash must equal finalizes. final_cosignature is the recount's signature on the final report itself, once it has given one. How to verify: /.well-known/tickerz-signer.json.",
+        "description": "The newest signed report, or the one for ?period=: the report (value as a scaled integer with decimals, status provisional, final or corrected, the rule version and hash, each provider's read with its snapshot hash, settleable), its hash, the publisher's Ed25519 signature, the public recount's co-signatures, and feed: the Solana account that holds the print. A final report also carries provisional_at. Its co-signatures sign the provisional report named in finalizes. To check that report is this number, set status to provisional, finalizes to null and published_at to provisional_at. The hash must equal finalizes. final_cosignature is the recount's signature on the final report itself, once it has given one. links holds the addresses of the rule and, for the same period, the source's own answers and the receipt. How to verify: /.well-known/tickerz-signer.json.",
         "parameters": [
           {
             "name": "ticker",
@@ -11276,7 +11276,7 @@
         ],
         "summary": "The settlement feed for one index",
         "operationId": "getIndexSettlementFeed",
-        "description": "What a market needs to settle on an index: the rule and its hash, the source and its rights, how late the source publishes, the revision policy, and up to 24 signed numbers made under the current rule, newest first. settles is true once a number is final, recounted in public, not a correction, not disputed and not late. An index with no settlement feed answers 404 and names the ones that have one. Using it to settle a market takes a license.",
+        "description": "What a market needs to settle on an index: the rule to paste into its own terms, the counting rule and its hash, the source and its rights, how late the source publishes, the revision policy, and up to 24 signed numbers made under the current rule, newest first. Every index whose rule allows settlement has one. settles is true once a number is final, recounted in public, not a correction, not disputed, not late, not held and not a number Tickerz misread or withdrew. A read made after a number is final never holds it. Any other index answers 404 and names the ones that have one. Using it to settle a market takes a license.",
         "security": [],
         "parameters": [
           {
@@ -11304,6 +11304,7 @@
                     "prints",
                     "prints_other_rules",
                     "hip3_check",
+                    "wait",
                     "read_at",
                     "verify"
                   ],
@@ -11396,6 +11397,41 @@
                         "packet_hash": {
                           "type": "string",
                           "description": "SHA-256 of the packet without this field"
+                        },
+                        "market_rule": {
+                          "type": "object",
+                          "description": "The rule in words a market pastes into its own terms",
+                          "required": [
+                            "text",
+                            "blanks",
+                            "period",
+                            "answer",
+                            "both_keys"
+                          ],
+                          "properties": {
+                            "text": {
+                              "type": "string"
+                            },
+                            "blanks": {
+                              "type": "object",
+                              "additionalProperties": {
+                                "type": "string"
+                              },
+                              "description": "Each word in brackets the market fills in, and how to fill it"
+                            },
+                            "period": {
+                              "type": "string",
+                              "description": "The next period that has not begun, which the text names"
+                            },
+                            "answer": {
+                              "type": "string",
+                              "description": "The address that answers yes or no once the period is final"
+                            },
+                            "both_keys": {
+                              "type": "string",
+                              "description": "Who holds the two signing keys"
+                            }
+                          }
                         }
                       },
                       "description": "The terms a market would settle on"
@@ -11412,6 +11448,7 @@
                           "disputed",
                           "late",
                           "corrected",
+                          "held",
                           "settles",
                           "published_at",
                           "report",
@@ -11445,6 +11482,10 @@
                           },
                           "corrected": {
                             "type": "boolean"
+                          },
+                          "held": {
+                            "type": "boolean",
+                            "description": "A read since the signing did not match, or gave no number, and stops it. A read made after the final report does not"
                           },
                           "settles": {
                             "type": "boolean"
@@ -11529,6 +11570,32 @@
                     "verify": {
                       "type": "string",
                       "description": "How to check an envelope"
+                    },
+                    "wait": {
+                      "type": "object",
+                      "description": "Days from the end of a period to its final number, over the numbers here that settle",
+                      "required": [
+                        "settled",
+                        "shortest_days",
+                        "longest_days"
+                      ],
+                      "properties": {
+                        "settled": {
+                          "type": "integer"
+                        },
+                        "shortest_days": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        },
+                        "longest_days": {
+                          "type": [
+                            "number",
+                            "null"
+                          ]
+                        }
+                      }
                     }
                   }
                 },
@@ -11541,7 +11608,18 @@
                       "packet": {
                         "schema": "tickerz-venue-packet/1",
                         "ticker": "JOBS",
-                        "packet_hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e"
+                        "packet_hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                        "market_rule": {
+                          "text": "This market resolves to Yes if $JOBS for the month 2027-01 is above [STRIKE] jobs, and to No if it is equal or lower.\nWhat $JOBS counts: The monthly change in total nonfarm payroll employment in the United States, seasonally adjusted, in jobs. The Bureau of Labor Statistics publishes the level in thousands. This index stores the change from the previous month, in jobs.\nThe number is the value in Tickerz's final signed report for period 2027-01-01 under counting rule fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3. A report is final only if 24 hours or more have passed since Tickerz first signed it and the public recount has signed exactly the same number. The recount is public code that counts the source again.\nThe answer is decision.result, yes or no, at https://tickerz.com/api/indices/jobs/build?period=2027-01-01&rule=fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3&above=[STRIKE] once decision.state there reads resolved.\nRevisions the source makes after the report is final do not count. If Tickerz corrects its own error before the market pays out, the market reviews the correction.\nIf decision.state does not read resolved by [DEADLINE], [WHAT HAPPENS THEN].",
+                          "blanks": {
+                            "[STRIKE]": "A whole number in digits, no commas. A minus sign is allowed. Write it the same way in both places.",
+                            "[DEADLINE]": "A date and a time in UTC. Leave more than the longest_days in wait.",
+                            "[WHAT HAPPENS THEN]": "What the market does with no answer, such as refund every trade. It can happen: a source can skip a period."
+                          },
+                          "period": "2027-01-01",
+                          "answer": "https://tickerz.com/api/indices/jobs/build?period=2027-01-01&rule=fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3&above=[STRIKE]",
+                          "both_keys": "Tickerz holds both signing keys, so the recount is not a second company. Its code is public and a market can run it."
+                        }
                       },
                       "prints": [
                         {
@@ -11552,6 +11630,7 @@
                           "disputed": false,
                           "late": false,
                           "corrected": false,
+                          "held": false,
                           "settles": true,
                           "published_at": "2026-12-04T13:45:00Z",
                           "report": "/api/indices/jobs/report?period=2026-11-01",
@@ -11575,7 +11654,12 @@
                         "seconds_to_walk": null
                       },
                       "read_at": "2026-12-04T14:00:00Z",
-                      "verify": "Each envelope verifies on its own: hash is the sha256 of report as canonical JSON."
+                      "verify": "Each envelope verifies on its own: hash is the sha256 of report as canonical JSON.",
+                      "wait": {
+                        "settled": 1,
+                        "shortest_days": 34.6,
+                        "longest_days": 34.6
+                      }
                     }
                   }
                 }
@@ -12853,7 +12937,7 @@
                               866,
                               1079
                             ],
-                            "blood": [
+                            "every": [
                               539.14,
                               803.126,
                               1205.73
@@ -13076,7 +13160,7 @@
                         "last": 1016694,
                         "theta": 1006816,
                         "ets": 989753,
-                        "blood": 978322,
+                        "every": 978322,
                         "season": 955391,
                         "you": 909015
                       },
@@ -17182,6 +17266,270 @@
           },
           "404": {
             "description": "not_found: no such study, or no file of that name; the answer lists the names",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/proofs/artifacts/{id}": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "The proof that a file's bytes existed by a given time",
+        "operationId": "getArtifactProof",
+        "description": "A file at one commit of a public repository, stamped by its own SHA-256 with two RFC 3161 time authorities and OpenTimestamps. sha256sum on file_url prints digest_sha256. facts are counts read from the file when it was stamped. With digest and format, one timestamp file.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            },
+            "example": "tock-distance-records",
+            "description": "The artifact's id"
+          },
+          {
+            "name": "digest",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "description": "The hash whose timestamp to download. Needed with format."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tsr",
+                "ots"
+              ]
+            },
+            "description": "tsr for an RFC 3161 timestamp, ots for the Bitcoin proof"
+          },
+          {
+            "name": "tsa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sigstore",
+                "freetsa"
+              ]
+            },
+            "description": "Which timestamp service. Needed with format=tsr."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The timestamps and how to check them, or one timestamp file",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "id",
+                    "what",
+                    "seals",
+                    "verify"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "what": {
+                      "type": "string"
+                    },
+                    "seals": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "title",
+                          "about",
+                          "digest_sha256",
+                          "sealed_at",
+                          "repo",
+                          "commit",
+                          "path",
+                          "git_blob_sha1",
+                          "bytes",
+                          "facts",
+                          "file_url",
+                          "source_url",
+                          "rfc3161",
+                          "ots_url",
+                          "bitcoin_height"
+                        ],
+                        "properties": {
+                          "title": {
+                            "type": "string"
+                          },
+                          "about": {
+                            "type": "string"
+                          },
+                          "digest_sha256": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{64}$",
+                            "description": "The SHA-256 of the file's bytes"
+                          },
+                          "sealed_at": {
+                            "type": "string",
+                            "format": "date-time"
+                          },
+                          "repo": {
+                            "type": "string"
+                          },
+                          "commit": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$",
+                            "example": "872a29d9e1d0b76784b71d0a9db2a9ae48c0acc9"
+                          },
+                          "path": {
+                            "type": "string"
+                          },
+                          "git_blob_sha1": {
+                            "type": "string",
+                            "pattern": "^[0-9a-f]{40}$",
+                            "description": "Git's object id of the file at the commit",
+                            "example": "aaff7002356824eb2126c76ad909097c89adecee"
+                          },
+                          "bytes": {
+                            "type": "integer"
+                          },
+                          "facts": {
+                            "type": "object",
+                            "additionalProperties": {
+                              "type": "number"
+                            }
+                          },
+                          "file_url": {
+                            "type": "string"
+                          },
+                          "source_url": {
+                            "type": "string"
+                          },
+                          "rfc3161": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "required": [
+                                "tsa",
+                                "gen_time",
+                                "tsr_url",
+                                "chain_url"
+                              ],
+                              "properties": {
+                                "tsa": {
+                                  "type": "string"
+                                },
+                                "gen_time": {
+                                  "type": "string",
+                                  "format": "date-time"
+                                },
+                                "tsr_url": {
+                                  "type": "string"
+                                },
+                                "chain_url": {
+                                  "type": "string"
+                                }
+                              }
+                            }
+                          },
+                          "ots_url": {
+                            "type": "string"
+                          },
+                          "bitcoin_height": {
+                            "type": [
+                              "integer",
+                              "null"
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    "verify": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "id": "item_1",
+                      "what": "string",
+                      "seals": [
+                        {
+                          "title": "Daily series",
+                          "about": "string",
+                          "digest_sha256": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
+                          "sealed_at": "2026-12-14T21:00:00Z",
+                          "repo": "string",
+                          "commit": "872a29d9e1d0b76784b71d0a9db2a9ae48c0acc9",
+                          "path": "string",
+                          "git_blob_sha1": "aaff7002356824eb2126c76ad909097c89adecee",
+                          "bytes": 12,
+                          "facts": {
+                            "item": 12.5
+                          },
+                          "file_url": "https://tickerz.com/x/mints",
+                          "source_url": "https://tickerz.com/x/mints",
+                          "rfc3161": [
+                            {
+                              "tsa": "string",
+                              "gen_time": "2026-12-14T21:00:00Z",
+                              "tsr_url": "https://tickerz.com/x/mints",
+                              "chain_url": "https://tickerz.com/x/mints"
+                            }
+                          ],
+                          "ots_url": "https://tickerz.com/api/v1/indices/proof?ticker=MINTS&period=2026-12-14&format=ots",
+                          "bitcoin_height": 12
+                        }
+                      ],
+                      "verify": [
+                        "Save the file from file_url and run sha256sum: it prints digest_sha256."
+                      ]
+                    }
+                  }
+                }
+              },
+              "application/timestamp-reply": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No artifact with that id, or no timestamp for that digest",
             "content": {
               "application/problem+json": {
                 "schema": {
