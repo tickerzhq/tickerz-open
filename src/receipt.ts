@@ -37,7 +37,7 @@ const CLOSE_CONTEXT = "tickerz-factory-close-v1";
 /** The file of the day's forecasts that a daily seal stamps, and the format of its text. */
 const FORECASTS_FILE = "virgil-forecasts.json";
 const FORECASTS_SCHEMA = "tickerz-virgil-forecasts/1";
-const CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
+export const CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
 
 export type SealedNumber = { seal_day: string; seal_digest_sha256: string; value: number };
 type ReceiptOf<Kind extends string, Proof> = {
@@ -363,7 +363,7 @@ function checkFactory(r: FactoryReceipt, opts: ReceiptOptions, add: Add, test: T
   test("signature", signed, "the Tickerz company key signed the close (ML-DSA-65)", "the close is not signed by the Tickerz company key");
   const v = r.vintage;
   const same = (leaf.code ?? leaf.id) === r.subject.ticker && leaf.period === r.subject.period && r.subject.cadence === "day" &&
-    String(leaf.value) === r.value.scaled && r.value.decimals === 0 && r.value.unit === "rows" && leaf.rule_sha256 === r.rule.hash && r.rule.version === 1 &&
+    typeof leaf.value === "number" && String(leaf.value) === r.value.scaled && r.value.decimals === 0 && r.value.unit === "rows" && leaf.rule_sha256 === r.rule.hash && r.rule.version === 1 &&
     v.status === "counted" && v.revisions === 0 && v.corrects === null && v.finalizes === null;
   test("fields_match", same, "the count, day and rule are the signed ones", "a field is not what the signed close says");
   test("recount", isText(leaf.recount) && r.source.recount === leaf.recount, "the query to count it again is the signed one", "the query to count it again is not the signed one");

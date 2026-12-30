@@ -47,6 +47,32 @@ check_answer(a.saved, [a.key]).ok   # any time later, with no request
 
 An answer that is unsigned, changed or for another address raises `AnswerCheckError` with the `reason`. Some answers are never signed, such as CSV and errors. `tz.answer_keys()` reads the current key from tickerz.com. Do not trust a key that came with someone else's copy. The signature proves Tickerz sent the answer, not that a number is right.
 
+## Check a number yourself
+
+```
+tickerz verify mints                          the newest number
+tickerz verify mints 2026-12-26               one day's
+tickerz verify mints --forecast               the forecast of the next one
+tickerz verify --series EPR                   a dataset's daily count
+tickerz verify mints --save receipt.json      keep the receipt
+tickerz verify receipt.json --offline         check it with no request
+```
+
+`verify` checks a number on your machine: the publisher's Ed25519 and ML-DSA-65 signatures, the recount's signature, the daily seal, and the OpenTimestamps proof down to its Bitcoin block. The keys are in the package, so it takes no word from tickerz.com. It reads the seal's copy from GitHub and the block from blockstream.info. Each check prints pass, fail or skip with its reason. A receipt can be accepted with a part left out, so name what you need: `--require bitcoin_stamp,cosignatures`.
+
+It shows who published the number, when, and that it has not changed. It does not show that the source was right. To count a number again from its source, use [`npm run receipt`](https://github.com/tickerzhq/tickerz-open#check-a-receipt).
+
+```python
+from tickerz import check_receipt
+from tickerz.receipt import RECOUNT_KEYS
+
+r = tz.get_index_receipt("MINTS")["receipt"]
+v = check_receipt(r, recount_keys=RECOUNT_KEYS, require=["seal_entry"])
+v.ok, v.checks   # each check: id, status (pass, fail or skip), detail
+```
+
+`confirm_receipt` adds the two online steps.
+
 ## The command
 
 ```
@@ -54,6 +80,9 @@ tickerz mints
 tickerz list
 tickerz ask "how many people were in nyc shelters"
 tickerz check jobs 64k
+tickerz at jobs 2026-12-10
+tickerz verify mints
+tickerz wait mints && ./my-script
 tickerz search evictions
 tickerz board --class crypto
 tickerz status
@@ -62,7 +91,18 @@ tickerz api getIndexRule ticker=jobs
 python -m tickerz cpi
 ```
 
-`tickerz --help` lists every command. `--json` on any command prints the API's answer. `check` exits 3 when the claim does not match; a paid route exits 4. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
+`tickerz --help` lists every command. `--json` on any command prints one JSON document. A script can branch on the exit code:
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Yes, or done |
+| 1 | Not found, not clear which index, or the command was written wrong |
+| 2 | It could not be read |
+| 3 | `check`: the claim does not match. `verify`: refused |
+| 4 | The route is paid |
+| 5 | `wait`: no new number in time |
+
+`at` gives the number as it stood on a past day, and what it was changed to since. `wait` reads an index every five minutes and returns when its next number is out; `--every` and `--timeout` are in seconds, and `--period 2027-01` waits for that one. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
 The forecast is display only. The Virgil score says how unusual trading is, not whether an asset is good.
 

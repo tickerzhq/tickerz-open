@@ -117,7 +117,7 @@ const noTicker = await cli(["ask", "how many unicorns"], { [`${B}/number?q=how+m
 ok(() => assert.match(noTicker.out, /No ticker counts that yet/));
 const chk = await cli(["check", "$JOBS", "64k"], { [`${B}/check?ticker=JOBS&claim=64k`]: { status: 200, body: { ticker: "JOBS", period: "2026-11-01", verdict: "match_rounded", matches: "first_print", page: "https://tickerz.com/x/jobs" } } });
 ok(() => assert.equal(chk.code, 0));
-ok(() => assert.match(chk.out, /Matches once rounded  \$JOBS 2026-11-01\nagainst the first print/));
+ok(() => assert.match(chk.out, /Matches once rounded  \$JOBS 2026-11-01\nagainst the number first published/));
 const miss = await cli(["check", "jobs", "1", "--period", "2026-11-01"], { [`${B}/check?ticker=jobs&claim=1&period=2026-11-01`]: { status: 200, body: { ticker: "JOBS", verdict: "no_match" } } });
 ok(() => assert.equal(miss.code, 3, "a claim that does not match exits 3, so scripts can branch on it"));
 const srch = await cli(["search", "evictions"], { [`${B}/indices/search?q=evictions`]: { status: 200, body: { indices: [{ ticker: "EVICTED", name: "NYC evictions", counts: "evictions carried out" }] } } });
@@ -152,7 +152,7 @@ ok(() => assert.equal(badOp.code, 1));
 const readme = readFileSync(new URL("../README.md", import.meta.url), "utf8");
 for (const m of [...readme.matchAll(/^tickerz ([a-z]+)/gm)]) {
   const word = m[1];
-  ok(() => assert.ok(["list", "ask", "check", "search", "board", "asset", "rule", "report", "listing", "status", "ops", "api", "mints", "jobs", "cpi"].includes(word), `README names "${word}"`));
+  ok(() => assert.ok(["list", "ask", "check", "verify", "at", "wait", "search", "board", "asset", "rule", "report", "listing", "status", "ops", "api", "mints", "jobs", "cpi"].includes(word), `README names "${word}"`));
 }
 
 // The client.

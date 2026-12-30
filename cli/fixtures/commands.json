@@ -1,0 +1,916 @@
+[
+ {
+  "name": "a print, checked online",
+  "argv": [
+   "verify",
+   "mints",
+   "2026-12-26"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt?period=2026-12-26": {
+    "receipt": "mints-2026-12-26"
+   },
+   "https://blockstream.info/api/block-height/981835": {
+    "text": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
+   },
+   "https://blockstream.info/api/block/00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b": {
+    "json": {
+     "id": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b",
+     "height": 981835,
+     "merkle_root": "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1",
+     "timestamp": 1798375698
+    }
+   },
+   "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs/2026-12-27.json": {
+    "seal": "mints-2026-12-26"
+   }
+  },
+  "code": 0,
+  "out": "$MINTS  65,240 coins   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\npass  fields_match     the number, unit, period, rule and status are the signed ones\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\npass  seal_mirrored    the seal is the one kept in tickerzhq/tickerz-open\npass  seal_entry       the seal holds this number\npass  first_recorded   the number first recorded is the one in this seal, never revised\npass  revisions        the number of revisions is the seal's\npass  bitcoin_stamp    Bitcoin block 981835, timed 2026-12-27 12:48 UTC, holds the digest\nskip  first_published  the seals before this one were not read, so nothing shows the period was recorded as it came out\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nAccepted. Tickerz signed this number and no check failed. A Bitcoin block holds it. 4 skipped, with the reason beside each.\nThis shows who published the number, when, and that it has not changed. It does not show that the source was right.",
+  "err": ""
+ },
+ {
+  "name": "the same, as JSON",
+  "argv": [
+   "verify",
+   "$MINTS",
+   "--period",
+   "2026-12-26",
+   "--json"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt?period=2026-12-26": {
+    "receipt": "mints-2026-12-26"
+   },
+   "https://blockstream.info/api/block-height/981835": {
+    "text": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
+   },
+   "https://blockstream.info/api/block/00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b": {
+    "json": {
+     "id": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b",
+     "height": 981835,
+     "merkle_root": "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1",
+     "timestamp": 1798375698
+    }
+   },
+   "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs/2026-12-27.json": {
+    "seal": "mints-2026-12-26"
+   }
+  },
+  "code": 0,
+  "out": "{\n  \"ok\": true,\n  \"anchored\": true,\n  \"kind\": \"print\",\n  \"subject\": {\n    \"ticker\": \"MINTS\",\n    \"period\": \"2026-12-26\",\n    \"cadence\": \"day\"\n  },\n  \"value\": {\n    \"scaled\": \"65240\",\n    \"decimals\": 0,\n    \"unit\": \"coins\"\n  },\n  \"status\": \"final\",\n  \"checks\": [\n    {\n      \"id\": \"shape\",\n      \"status\": \"pass\",\n      \"detail\": \"every part of the receipt is there\"\n    },\n    {\n      \"id\": \"report_hash\",\n      \"status\": \"pass\",\n      \"detail\": \"the report hashes to its stated SHA-256\"\n    },\n    {\n      \"id\": \"signature\",\n      \"status\": \"pass\",\n      \"detail\": \"the Tickerz publisher key signed the report (Ed25519)\"\n    },\n    {\n      \"id\": \"pq_signature\",\n      \"status\": \"pass\",\n      \"detail\": \"the publisher's ML-DSA-65 key signed it too\"\n    },\n    {\n      \"id\": \"cosignatures\",\n      \"status\": \"pass\",\n      \"detail\": \"co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\"\n    },\n    {\n      \"id\": \"fields_match\",\n      \"status\": \"pass\",\n      \"detail\": \"the number, unit, period, rule and status are the signed ones\"\n    },\n    {\n      \"id\": \"sources_match\",\n      \"status\": \"pass\",\n      \"detail\": \"the source reads and their hashes are the signed ones\"\n    },\n    {\n      \"id\": \"source_tls\",\n      \"status\": \"skip\",\n      \"detail\": \"no TLS proof of the source on this receipt\"\n    },\n    {\n      \"id\": \"snapshots\",\n      \"status\": \"skip\",\n      \"detail\": \"the raw source responses are not in the receipt, only their hashes\"\n    },\n    {\n      \"id\": \"seal_digest\",\n      \"status\": \"pass\",\n      \"detail\": \"the seal hashes to its digest\"\n    },\n    {\n      \"id\": \"seal_mirrored\",\n      \"status\": \"pass\",\n      \"detail\": \"the seal is the one kept in tickerzhq/tickerz-open\"\n    },\n    {\n      \"id\": \"seal_entry\",\n      \"status\": \"pass\",\n      \"detail\": \"the seal holds this number\"\n    },\n    {\n      \"id\": \"first_recorded\",\n      \"status\": \"pass\",\n      \"detail\": \"the number first recorded is the one in this seal, never revised\"\n    },\n    {\n      \"id\": \"revisions\",\n      \"status\": \"pass\",\n      \"detail\": \"the number of revisions is the seal's\"\n    },\n    {\n      \"id\": \"bitcoin_stamp\",\n      \"status\": \"pass\",\n      \"detail\": \"Bitcoin block 981835, timed 2026-12-27 12:48 UTC, holds the digest\"\n    },\n    {\n      \"id\": \"first_published\",\n      \"status\": \"skip\",\n      \"detail\": \"the seals before this one were not read, so nothing shows the period was recorded as it came out\"\n    },\n    {\n      \"id\": \"vintage\",\n      \"status\": \"pass\",\n      \"detail\": \"status final agrees with its report hashes\"\n    },\n    {\n      \"id\": \"rule_hash\",\n      \"status\": \"skip\",\n      \"detail\": \"no rule hash was given to compare\"\n    }\n  ]\n}",
+  "err": ""
+ },
+ {
+  "name": "a check that is required and was skipped",
+  "argv": [
+   "verify",
+   "mints",
+   "2026-12-26",
+   "--require",
+   "source_tls"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt?period=2026-12-26": {
+    "receipt": "mints-2026-12-26"
+   },
+   "https://blockstream.info/api/block-height/981835": {
+    "text": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
+   },
+   "https://blockstream.info/api/block/00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b": {
+    "json": {
+     "id": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b",
+     "height": 981835,
+     "merkle_root": "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1",
+     "timestamp": 1798375698
+    }
+   },
+   "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs/2026-12-27.json": {
+    "seal": "mints-2026-12-26"
+   }
+  },
+  "code": 3,
+  "out": "$MINTS  65,240 coins   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\npass  fields_match     the number, unit, period, rule and status are the signed ones\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\npass  seal_mirrored    the seal is the one kept in tickerzhq/tickerz-open\npass  seal_entry       the seal holds this number\npass  first_recorded   the number first recorded is the one in this seal, never revised\npass  revisions        the number of revisions is the seal's\npass  bitcoin_stamp    Bitcoin block 981835, timed 2026-12-27 12:48 UTC, holds the digest\nskip  first_published  the seals before this one were not read, so nothing shows the period was recorded as it came out\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nRefused. You required source_tls (no TLS proof of the source on this receipt).",
+  "err": ""
+ },
+ {
+  "name": "nothing but the API answers",
+  "argv": [
+   "verify",
+   "mints",
+   "2026-12-26"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt?period=2026-12-26": {
+    "receipt": "mints-2026-12-26"
+   }
+  },
+  "code": 0,
+  "out": "$MINTS  65,240 coins   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\npass  fields_match     the number, unit, period, rule and status are the signed ones\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\nskip  seal_mirrored    tickerzhq/tickerz-open has no copy of that day's seal yet, or it could not be read\npass  seal_entry       the seal holds this number\nskip  first_recorded   the number first recorded is the one in this seal, but nothing here shows Tickerz made the seal\npass  revisions        the number of revisions is the seal's\nskip  bitcoin_stamp    the Bitcoin block could not be read (blockstream.info answered 404)\nskip  first_published  the seals before this one were not read, so nothing shows the period was recorded as it came out\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nAccepted. Tickerz signed this number and no check failed. 7 skipped, with the reason beside each.\nThis shows who published the number, when, and that it has not changed. It does not show that the source was right.",
+  "err": ""
+ },
+ {
+  "name": "a genuine receipt for another index",
+  "argv": [
+   "verify",
+   "jobs"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/jobs/receipt": {
+    "receipt": "mints-2026-12-26"
+   },
+   "https://blockstream.info/api/block-height/981835": {
+    "text": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
+   },
+   "https://blockstream.info/api/block/00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b": {
+    "json": {
+     "id": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b",
+     "height": 981835,
+     "merkle_root": "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1",
+     "timestamp": 1798375698
+    }
+   },
+   "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs/2026-12-27.json": {
+    "seal": "mints-2026-12-26"
+   }
+  },
+  "code": 3,
+  "out": "$MINTS  65,240 coins   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\npass  fields_match     the number, unit, period, rule and status are the signed ones\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\npass  seal_mirrored    the seal is the one kept in tickerzhq/tickerz-open\npass  seal_entry       the seal holds this number\npass  first_recorded   the number first recorded is the one in this seal, never revised\npass  revisions        the number of revisions is the seal's\npass  bitcoin_stamp    Bitcoin block 981835, timed 2026-12-27 12:48 UTC, holds the digest\nskip  first_published  the seals before this one were not read, so nothing shows the period was recorded as it came out\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nRefused. You asked for $JOBS and this receipt is for $MINTS 2026-12-26.",
+  "err": ""
+ },
+ {
+  "name": "a genuine receipt for another day",
+  "argv": [
+   "verify",
+   "mints",
+   "2026-12-25"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt?period=2026-12-25": {
+    "receipt": "mints-2026-12-26"
+   },
+   "https://blockstream.info/api/block-height/981835": {
+    "text": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
+   },
+   "https://blockstream.info/api/block/00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b": {
+    "json": {
+     "id": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b",
+     "height": 981835,
+     "merkle_root": "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1",
+     "timestamp": 1798375698
+    }
+   },
+   "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs/2026-12-27.json": {
+    "seal": "mints-2026-12-26"
+   }
+  },
+  "code": 3,
+  "out": "$MINTS  65,240 coins   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\npass  fields_match     the number, unit, period, rule and status are the signed ones\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\npass  seal_mirrored    the seal is the one kept in tickerzhq/tickerz-open\npass  seal_entry       the seal holds this number\npass  first_recorded   the number first recorded is the one in this seal, never revised\npass  revisions        the number of revisions is the seal's\npass  bitcoin_stamp    Bitcoin block 981835, timed 2026-12-27 12:48 UTC, holds the digest\nskip  first_published  the seals before this one were not read, so nothing shows the period was recorded as it came out\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nRefused. You asked for $MINTS 2026-12-25 and this receipt is for $MINTS 2026-12-26.",
+  "err": ""
+ },
+ {
+  "name": "a number that was changed",
+  "argv": [
+   "verify",
+   "mints",
+   "2026-12-26"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt?period=2026-12-26": {
+    "receipt": "mints-2026-12-26",
+    "set": [
+     {
+      "path": [
+       "value",
+       "scaled"
+      ],
+      "value": "99999"
+     },
+     {
+      "path": [
+       "value",
+       "unit"
+      ],
+      "value": "coins\u001b[2J\npass  signature"
+     }
+    ]
+   },
+   "https://blockstream.info/api/block-height/981835": {
+    "text": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
+   },
+   "https://blockstream.info/api/block/00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b": {
+    "json": {
+     "id": "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b",
+     "height": 981835,
+     "merkle_root": "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1",
+     "timestamp": 1798375698
+    }
+   },
+   "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs/2026-12-27.json": {
+    "seal": "mints-2026-12-26"
+   }
+  },
+  "code": 3,
+  "out": "$MINTS  99,999 coins?[2J?pass  signature   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\nfail  fields_match     a field is not what the signed report says\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\npass  seal_mirrored    the seal is the one kept in tickerzhq/tickerz-open\nskip  seal_entry       no value to compare with the seal's row\nfail  first_recorded   the number first recorded cannot be compared with the seal\npass  revisions        the number of revisions is the seal's\npass  bitcoin_stamp    Bitcoin block 981835, timed 2026-12-27 12:48 UTC, holds the digest\nfail  first_published  the number as first published is not the number first recorded\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nRefused. Failed: fields_match, first_recorded, first_published.",
+  "err": ""
+ },
+ {
+  "name": "a file on standard input",
+  "argv": [
+   "verify",
+   "-",
+   "--offline"
+  ],
+  "routes": {},
+  "stdin": {
+   "receipt": "mints-2026-12-26"
+  },
+  "code": 0,
+  "out": "$MINTS  65,240 coins   Dec 26 2026, final\n\npass  shape            every part of the receipt is there\npass  report_hash      the report hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the report (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  cosignatures     co-signed by the public recount key 7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3\npass  fields_match     the number, unit, period, rule and status are the signed ones\npass  sources_match    the source reads and their hashes are the signed ones\nskip  source_tls       no TLS proof of the source on this receipt\nskip  snapshots        the raw source responses are not in the receipt, only their hashes\npass  seal_digest      the seal hashes to its digest\npass  seal_entry       the seal holds this number\npass  first_recorded   the number first recorded is the one in this seal, never revised\npass  revisions        the number of revisions is the seal's\nskip  bitcoin_stamp    the proof names Bitcoin block 981835, which was not read\nskip  first_published  the seals before this one were not read, so nothing shows the period was recorded as it came out\npass  vintage          status final agrees with its report hashes\nskip  rule_hash        no rule hash was given to compare\n\nAccepted. Tickerz signed this number and no check failed. 5 skipped, with the reason beside each.\nThis shows who published the number, when, and that it has not changed. It does not show that the source was right.",
+  "err": ""
+ },
+ {
+  "name": "standard input that is not JSON",
+  "argv": [
+   "verify",
+   "-"
+  ],
+  "routes": {},
+  "stdin": {
+   "text": "{"
+  },
+  "code": 1,
+  "out": "",
+  "err": "tickerz: standard input is not JSON."
+ },
+ {
+  "name": "standard input that is no receipt",
+  "argv": [
+   "verify",
+   "-",
+   "--offline"
+  ],
+  "routes": {},
+  "stdin": {
+   "json": {
+    "schema": "tickerz-receipt/1"
+   }
+  },
+  "code": 3,
+  "out": "fail  shape            schema (this reads tickerz-receipt/2) is missing or malformed\n\nRefused. Failed: shape.",
+  "err": ""
+ },
+ {
+  "name": "a file that is not there",
+  "argv": [
+   "verify",
+   "nowhere/receipt.json"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: nowhere/receipt.json could not be opened."
+ },
+ {
+  "name": "a forecast with no seal yet",
+  "argv": [
+   "verify",
+   "mints",
+   "--forecast"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/virgil/receipt/mints": {
+    "virgil": "forecast-mints-2026-12-28"
+   }
+  },
+  "code": 0,
+  "out": "$MINTS  57,688.1   Dec 28 2026, forecast\n8 in 10: 49,851.1 to 67,799.1\n\npass  shape            every part of the receipt is there\npass  report_hash      the forecast hashes to its stated SHA-256\npass  signature        the Tickerz publisher key signed the forecast (Ed25519)\npass  pq_signature     the publisher's ML-DSA-65 key signed it too\npass  fields_match     the median, period and rule are the signed ones; the unit is not part of what was signed\nskip  anchor           no daily seal on this receipt, so nothing here dates the forecast\npass  sources_match    the receipt claims no source its record does not sign\npass  vintage          status forecast\nskip  rule_hash        no rule hash was given to compare\n\nAccepted. Tickerz signed this forecast and no check failed. 2 skipped, with the reason beside each.\nThis shows who published the number, when, and that it has not changed. It does not show that the source was right.",
+  "err": ""
+ },
+ {
+  "name": "a dataset's count under a key that is not Tickerz's",
+  "argv": [
+   "verify",
+   "--series",
+   "data.example.gov/abcd-0003"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/crawler/close?series=data.example.gov%2Fabcd-0003": {
+    "close": "factory-test-key"
+   }
+  },
+  "code": 3,
+  "out": "$T3  103 rows   Dec 8 2026, counted\n\npass  shape            every part of the receipt is there\npass  leaf_in_root     the count is in the signed close, by its inclusion proof\nfail  signature        the close is not signed by the Tickerz company key\npass  fields_match     the count, day and rule are the signed ones\npass  recount          the query to count it again is the signed one\npass  run_root         the crawl run is the signed one\npass  seal_digest      the timestamped digest is the signed close's\nskip  bitcoin_stamp    the Bitcoin block could not be read (blockstream.info answered 404)\npass  sources_match    the receipt claims no source its record does not sign\npass  vintage          status counted\nskip  rule_hash        no rule hash was given to compare\n\nRefused. Failed: signature.",
+  "err": ""
+ },
+ {
+  "name": "an answer with no receipt in it",
+  "argv": [
+   "verify",
+   "mints"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt": {
+    "json": {
+     "checked": []
+    }
+   }
+  },
+  "code": 3,
+  "out": "fail  shape            the receipt is missing or malformed\n\nRefused. Failed: shape.",
+  "err": ""
+ },
+ {
+  "name": "an answer that is not JSON",
+  "argv": [
+   "verify",
+   "mints"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints/receipt": {
+    "text": "<html>"
+   }
+  },
+  "code": 3,
+  "out": "fail  shape            the receipt is missing or malformed\n\nRefused. Failed: shape.",
+  "err": ""
+ },
+ {
+  "name": "a forecast with nothing signed",
+  "argv": [
+   "verify",
+   "mints",
+   "--forecast"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/virgil/receipt/mints": {
+    "json": {}
+   }
+  },
+  "code": 3,
+  "out": "fail  shape            the receipt is missing or malformed\n\nRefused. Failed: shape.",
+  "err": ""
+ },
+ {
+  "name": "a count with no leaf",
+  "argv": [
+   "verify",
+   "--series",
+   "EPR"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/crawler/close?series=EPR": {
+    "json": {
+     "canonical": "{}"
+    }
+   }
+  },
+  "code": 3,
+  "out": "fail  shape            the receipt is missing or malformed\n\nRefused. Failed: shape.",
+  "err": ""
+ },
+ {
+  "name": "a close signed on another day",
+  "argv": [
+   "verify",
+   "--series",
+   "T3",
+   "2026-12-08"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/crawler/close?series=T3&day=2026-12-08": {
+    "close": "factory-test-key"
+   }
+  },
+  "code": 3,
+  "out": "$T3  103 rows   Dec 8 2026, counted\n\npass  shape            every part of the receipt is there\npass  leaf_in_root     the count is in the signed close, by its inclusion proof\nfail  signature        the close is not signed by the Tickerz company key\npass  fields_match     the count, day and rule are the signed ones\npass  recount          the query to count it again is the signed one\npass  run_root         the crawl run is the signed one\npass  seal_digest      the timestamped digest is the signed close's\nskip  bitcoin_stamp    the Bitcoin block could not be read (blockstream.info answered 404)\npass  sources_match    the receipt claims no source its record does not sign\npass  vintage          status counted\nskip  rule_hash        no rule hash was given to compare\n\nRefused. Failed: signature.",
+  "err": ""
+ },
+ {
+  "name": "a ticker with no receipt",
+  "argv": [
+   "verify",
+   "nope"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: not found (HTTP 404)."
+ },
+ {
+  "name": "refused before any request: verify",
+  "argv": [
+   "verify"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: verify needs a ticker and maybe a day, or a receipt file, for example: tickerz verify mints, tickerz verify mints 2026-12-26, tickerz verify receipt.json"
+ },
+ {
+  "name": "refused before any request: verify ../x",
+  "argv": [
+   "verify",
+   "../x"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: \"../x\" is not a ticker."
+ },
+ {
+  "name": "refused before any request: verify mints yesterday",
+  "argv": [
+   "verify",
+   "mints",
+   "yesterday"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: verify needs a ticker and maybe a day, or a receipt file, for example: tickerz verify mints, tickerz verify mints 2026-12-26, tickerz verify receipt.json"
+ },
+ {
+  "name": "refused before any request: verify mints --offline",
+  "argv": [
+   "verify",
+   "mints",
+   "--offline"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: --offline needs a saved receipt: tickerz verify mints --save receipt.json, then tickerz verify receipt.json --offline"
+ },
+ {
+  "name": "refused before any request: verify mints --rule abc",
+  "argv": [
+   "verify",
+   "mints",
+   "--rule",
+   "abc"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: --rule takes a SHA-256: 64 lowercase hex characters"
+ },
+ {
+  "name": "refused before any request: verify mints --require",
+  "argv": [
+   "verify",
+   "mints",
+   "--require"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: --require takes the names of checks, for example --require bitcoin_stamp,cosignatures"
+ },
+ {
+  "name": "refused before any request: at jobs",
+  "argv": [
+   "at",
+   "jobs"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: at needs a ticker and a past day, for example: tickerz at jobs 2026-12-10"
+ },
+ {
+  "name": "refused before any request: at jobs 2026-12",
+  "argv": [
+   "at",
+   "jobs",
+   "2026-12"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: at needs a ticker and a past day, for example: tickerz at jobs 2026-12-10"
+ },
+ {
+  "name": "refused before any request: wait",
+  "argv": [
+   "wait"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: wait needs a ticker, for example: tickerz wait mints"
+ },
+ {
+  "name": "refused before any request: wait mints --every 5",
+  "argv": [
+   "wait",
+   "mints",
+   "--every",
+   "5"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: --every takes 60 seconds or more, and --timeout takes seconds"
+ },
+ {
+  "name": "refused before any request: wait mints --period soon",
+  "argv": [
+   "wait",
+   "mints",
+   "--period",
+   "soon"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: --period takes YYYY-MM-DD, or YYYY-MM for a monthly index"
+ },
+ {
+  "name": "the number on a past day",
+  "argv": [
+   "at",
+   "jobs",
+   "2026-12-10"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/number-at?ticker=jobs&as_of=2026-12-10": {
+    "json": {
+     "ticker": "JOBS",
+     "name": "US jobs added",
+     "as_of": "2026-12-10",
+     "known": true,
+     "period_words": "Nov 2026",
+     "text": "-6,000 jobs",
+     "recorded_on": "2026-12-05",
+     "as_first_published": true,
+     "proof": {
+      "stamped_at": "2026-12-05T12:40:44.509+00:00",
+      "bitcoin_height": 978891,
+      "url": "https://tickerz.com/api/indices/proof?day=2026-12-05"
+     },
+     "since": {
+      "changed": false,
+      "now": {
+       "text": "-6,000 jobs",
+       "day": "2026-12-04"
+      },
+      "changes": []
+     }
+    }
+   }
+  },
+  "code": 0,
+  "out": "$JOBS  US jobs added\n-6,000 jobs   Nov 2026, on record Dec 10 2026\nRecorded Dec 5 2026. The number first published.\nUnchanged since.\n\nIn Bitcoin block 978891. A backtest can use it from 2026-12-05 12:40 UTC.\nhttps://tickerz.com/api/indices/proof?day=2026-12-05",
+  "err": ""
+ },
+ {
+  "name": "a number that changed since",
+  "argv": [
+   "at",
+   "jobs",
+   "2026-12-10"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/number-at?ticker=jobs&as_of=2026-12-10": {
+    "json": {
+     "ticker": "JOBS",
+     "name": "US jobs added",
+     "as_of": "2026-12-10",
+     "known": true,
+     "period_words": "Nov 2026",
+     "text": "-6,000 jobs",
+     "recorded_on": "2026-12-05",
+     "as_first_published": false,
+     "proof": {
+      "stamped_at": "2026-12-05T12:40:44.509+00:00",
+      "bitcoin_height": 978891,
+      "url": "https://tickerz.com/api/indices/proof?day=2026-12-05"
+     },
+     "since": {
+      "changed": true,
+      "now": {
+       "text": "12,000 jobs",
+       "day": "2027-01-08"
+      },
+      "changes": []
+     }
+    }
+   }
+  },
+  "code": 0,
+  "out": "$JOBS  US jobs added\n-6,000 jobs   Nov 2026, on record Dec 10 2026\nRecorded Dec 5 2026. Changed since it was first published.\nNow 12,000 jobs, changed Jan 8 2027\n\nIn Bitcoin block 978891. A backtest can use it from 2026-12-05 12:40 UTC.\nhttps://tickerz.com/api/indices/proof?day=2026-12-05",
+  "err": ""
+ },
+ {
+  "name": "a day before the record",
+  "argv": [
+   "at",
+   "jobs",
+   "2026-01-01"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/number-at?ticker=jobs&as_of=2026-01-01": {
+    "json": {
+     "ticker": "JOBS",
+     "name": "US jobs added",
+     "as_of": "2026-01-01",
+     "known": false,
+     "why": "No proof shows what it said before that one was made."
+    }
+   }
+  },
+  "code": 1,
+  "out": "$JOBS  US jobs added\nNo proof shows what it said before that one was made.",
+  "err": ""
+ },
+ {
+  "name": "a claim that misses",
+  "argv": [
+   "check",
+   "jobs",
+   "64k"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/check?ticker=jobs&claim=64k": {
+    "json": {
+     "status": "checked",
+     "ticker": "JOBS",
+     "period": "2026-11-01",
+     "verdict": "no_match",
+     "matches": null,
+     "card": {
+      "period": "Nov 2026",
+      "first_print": "-6,000 jobs",
+      "current": "-6,000 jobs"
+     },
+     "recorded": {
+      "value": -6000
+     },
+     "page": "https://tickerz.com/x/jobs"
+    }
+   }
+  },
+  "code": 3,
+  "out": "Does not match  $JOBS Nov 2026\nThe number is -6,000 jobs\nhttps://tickerz.com/x/jobs",
+  "err": ""
+ },
+ {
+  "name": "a claim that matches a revised number",
+  "argv": [
+   "check",
+   "jobs",
+   "64k"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/check?ticker=jobs&claim=64k": {
+    "json": {
+     "status": "checked",
+     "ticker": "JOBS",
+     "period": "2026-11-01",
+     "verdict": "match_rounded",
+     "matches": "revised",
+     "card": {
+      "period": "Nov 2026",
+      "first_print": "-6,000 jobs",
+      "current": "64,171 jobs"
+     },
+     "recorded": {
+      "value": 64171
+     },
+     "page": "https://tickerz.com/x/jobs"
+    }
+   }
+  },
+  "code": 0,
+  "out": "Matches once rounded  $JOBS Nov 2026\nThe number is 64,171 jobs, first published as -6,000 jobs\nagainst the revised number\nhttps://tickerz.com/x/jobs",
+  "err": ""
+ },
+ {
+  "name": "a claim no index could take",
+  "argv": [
+   "check",
+   "jobs",
+   "64k"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/check?ticker=jobs&claim=64k": {
+    "json": {
+     "status": "which_index",
+     "verdict": null,
+     "candidates": [
+      {
+       "ticker": "JOBS",
+       "name": "US jobs added",
+       "counts": "The monthly change in total nonfarm payroll employment."
+      },
+      {
+       "ticker": "UNEMP",
+       "name": "US unemployment rate",
+       "counts": "The US unemployment rate, U-3."
+      }
+     ],
+     "namesake": "ADP counts private jobs only."
+    }
+   }
+  },
+  "code": 1,
+  "out": "Not compared  $JOBS\nADP counts private jobs only.\nWhich of these is it?\n$JOBS        US jobs added  The monthly change in total nonfarm payroll employment.\n$UNEMP       US unemployment rate  The US unemployment rate, U-3.",
+  "err": ""
+ },
+ {
+  "name": "the same, as JSON",
+  "argv": [
+   "check",
+   "jobs",
+   "64k",
+   "--json"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/check?ticker=jobs&claim=64k": {
+    "json": {
+     "status": "which_index",
+     "verdict": null
+    }
+   }
+  },
+  "code": 1,
+  "out": "{\n  \"status\": \"which_index\",\n  \"verdict\": null\n}",
+  "err": ""
+ },
+ {
+  "name": "a miss, as JSON",
+  "argv": [
+   "check",
+   "jobs",
+   "64k",
+   "--json"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/check?ticker=jobs&claim=64k": {
+    "json": {
+     "status": "checked",
+     "verdict": "no_match"
+    }
+   }
+  },
+  "code": 3,
+  "out": "{\n  \"status\": \"checked\",\n  \"verdict\": \"no_match\"\n}",
+  "err": ""
+ },
+ {
+  "name": "a question two indexes could answer",
+  "argv": [
+   "ask",
+   "us",
+   "jobs"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/number?q=us+jobs": {
+    "json": {
+     "status": "which_index",
+     "candidates": [
+      {
+       "ticker": "JOBS",
+       "name": "US jobs added",
+       "counts": "The monthly change in total nonfarm payroll employment."
+      },
+      {
+       "ticker": "UNEMP",
+       "name": "US unemployment rate",
+       "counts": "The US unemployment rate, U-3."
+      }
+     ]
+    }
+   }
+  },
+  "code": 0,
+  "out": "More than one index could answer that. Ask again with one ticker:\n$JOBS        US jobs added  The monthly change in total nonfarm payroll employment.\n$UNEMP       US unemployment rate  The US unemployment rate, U-3.",
+  "err": ""
+ },
+ {
+  "name": "the next number comes on the third read",
+  "argv": [
+   "wait",
+   "mints",
+   "--every",
+   "60"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints": [
+    {
+     "json": {
+      "ticker": "MINTS",
+      "name": "Memecoin launches",
+      "unit": "coins",
+      "period": "day",
+      "latest_complete": {
+       "period": "2026-12-28",
+       "value": 61000
+      },
+      "days": [],
+      "url": "https://tickerz.com/x/mints"
+     }
+    },
+    {
+     "status": 500,
+     "json": {
+      "error": "down"
+     }
+    },
+    {
+     "status": 500,
+     "json": {
+      "error": "down"
+     }
+    },
+    {
+     "json": {
+      "ticker": "MINTS",
+      "name": "Memecoin launches",
+      "unit": "coins",
+      "period": "day",
+      "latest_complete": {
+       "period": "2026-12-29",
+       "value": 64171
+      },
+      "days": [],
+      "url": "https://tickerz.com/x/mints"
+     }
+    }
+   ]
+  },
+  "code": 0,
+  "out": "$MINTS  Memecoin launches\n64,171 coins   Dec 29 2026\n\nhttps://tickerz.com/x/mints",
+  "err": "Waiting for $MINTS after Dec 28 2026, reading every 60 seconds."
+ },
+ {
+  "name": "a number already out",
+  "argv": [
+   "wait",
+   "mints",
+   "--period",
+   "2026-12-28"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints": {
+    "json": {
+     "ticker": "MINTS",
+     "name": "Memecoin launches",
+     "unit": "coins",
+     "period": "day",
+     "latest_complete": {
+      "period": "2026-12-29",
+      "value": 64171
+     },
+     "days": [],
+     "url": "https://tickerz.com/x/mints"
+    }
+   }
+  },
+  "code": 0,
+  "out": "$MINTS  Memecoin launches\n64,171 coins   Dec 29 2026\n\nhttps://tickerz.com/x/mints",
+  "err": ""
+ },
+ {
+  "name": "no new number in time",
+  "argv": [
+   "wait",
+   "mints",
+   "--every",
+   "60",
+   "--timeout",
+   "130"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints": {
+    "json": {
+     "ticker": "MINTS",
+     "name": "Memecoin launches",
+     "unit": "coins",
+     "period": "day",
+     "latest_complete": {
+      "period": "2026-12-29",
+      "value": 64171
+     },
+     "days": [],
+     "url": "https://tickerz.com/x/mints"
+    }
+   }
+  },
+  "code": 5,
+  "out": "",
+  "err": "Waiting for $MINTS after Dec 29 2026, reading every 60 seconds.\ntickerz: no new number for $MINTS in 130 seconds."
+ },
+ {
+  "name": "no index by that name",
+  "argv": [
+   "wait",
+   "nope"
+  ],
+  "routes": {},
+  "code": 1,
+  "out": "",
+  "err": "tickerz: not found (HTTP 404)."
+ }
+]

@@ -173,7 +173,7 @@ class NewCommands(unittest.TestCase):
     def test_check(self):
         code, out, _, _ = call(["check", "$JOBS", "64k"], {f"{B}/check?claim=64k&ticker=JOBS": (200, {"ticker": "JOBS", "period": "2026-11-01", "verdict": "match_rounded", "matches": "first_print", "page": "https://tickerz.com/x/jobs"})})
         self.assertEqual(code, 0)
-        self.assertIn("Matches once rounded  $JOBS 2026-11-01\nagainst the first print", out)
+        self.assertIn("Matches once rounded  $JOBS 2026-11-01\nagainst the number first published", out)
         code, _, _, _ = call(["check", "jobs", "1", "--period", "2026-11-01"], {f"{B}/check?claim=1&ticker=jobs&period=2026-11-01": (200, {"ticker": "JOBS", "verdict": "no_match"})})
         self.assertEqual(code, 3)
 

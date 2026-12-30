@@ -10,14 +10,16 @@ import json
 import os
 import re
 import sys
+import time
+import unicodedata
 import urllib.error
 import urllib.parse
 import urllib.request
-from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, NamedTuple, Optional, Sequence, Tuple
 
-from . import __version__
+from . import __version__, receipt as rc
 from .client import OPERATIONS
-from .sdk import PaymentRequiredError, Send, Tickerz, TickerzError, response_kind
+from .sdk import PaymentRequiredError, Send, Tickerz, TickerzError, response_kind, urllib_send
 
 API = "https://tickerz.com/api/v1/indices"
 SITE = "https://tickerz.com"
@@ -33,6 +35,10 @@ HELP = [
     "  tickerz search <words>           the indexes that count something",
     '  tickerz ask "<question>"         any question about a number, answered from the record',
     "  tickerz check <ticker> <number>  does a claimed number match what was recorded (--period YYYY-MM-DD)",
+    "  tickerz at <ticker> <day>        the number as it stood on a past day, before any later change (--period)",
+    "  tickerz verify <ticker> [day]    check the signatures, the daily seal and the Bitcoin block of a number (--forecast, --series ID)",
+    "  tickerz verify <file.json>       check a receipt someone gave you (--offline for no requests, - for standard input)",
+    "  tickerz wait <ticker>            return when the next number is out (--every 300, --timeout 86400, in seconds)",
     "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
     "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
     "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
@@ -43,7 +49,8 @@ HELP = [
     "  tickerz api <operation> [name=value ...] [--body JSON]   call any operation, as JSON",
     "",
     "Add --json to any command for the API's answer as JSON.",
-    'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k',
+    "Exit codes: 0 yes or done, 1 not found or unclear, 2 could not be read, 3 does not match or refused, 4 paid route, 5 still waiting.",
+    'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k, tickerz verify mints',
     f"More: {SITE}/docs",
 ]
 
@@ -83,6 +90,15 @@ def num(v: float) -> str:
     if float(v).is_integer() or abs(v) >= 100:
         return f"{round(v):,}"
     return f"{v:,.2f}".rstrip("0").rstrip(".")
+
+
+def amount(scaled: str, decimals: int, trim: bool = False) -> str:
+    """A signed whole number as people write it: "-600050" at 2 decimals is "-6,000.50". Digits are moved, never computed."""
+    digits = scaled.replace("-", "").rjust(decimals + 1, "0")
+    cut = len(digits) - decimals
+    rest = digits[cut:].rstrip("0") if trim else digits[cut:]
+    whole = re.sub(r"\B(?=(\d{3})+$)", ",", digits[:cut])
+    return ("-" if scaled.startswith("-") else "") + whole + (f".{rest}" if rest else "")
 
 
 def period_words(period: str, kind: Optional[str] = None) -> str:
@@ -184,7 +200,7 @@ def render_list(entries: Sequence[Dict[str, Any]], paint: Paint = Paint(False)) 
     return out + ["", paint.dim(f"{len(rows)} indexes. tickerz <ticker> for one. {SITE}/x")]
 
 
-VALUE_FLAGS = {"period", "class", "limit", "body", "base-url"}
+VALUE_FLAGS = {"period", "class", "limit", "body", "base-url", "series", "rule", "require", "save", "every", "timeout"}
 
 
 def parse(argv: Sequence[str]) -> Tuple[List[str], Dict[str, Any]]:
@@ -239,7 +255,275 @@ def render_board(body: Dict[str, Any], cls: Optional[str], paint: Paint) -> List
     return [paint.dim("Virgil score, 0 to 100: how unusual trading is against each asset's own 30 days. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
 
 
-def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None, write_bytes: Optional[Callable[[bytes], None]] = None) -> int:
+MATCHES = {"first_print": "number first published", "revised": "revised number", "both": "number first published, never revised since", "recorded": "number on file"}
+DAY = r"[0-9]{4}-[0-9]{2}(-[0-9]{2})?"
+
+
+def plain(s: Any) -> str:
+    """Text from a receipt or the API without control characters, so it cannot redraw the screen or add a line."""
+    return "".join("?" if unicodedata.category(c) in ("Cc", "Cf", "Cs", "Zl", "Zp") else c for c in str("" if s is None else s))
+
+
+def candidates(found: Optional[List[Dict[str, Any]]], paint: Paint) -> List[str]:
+    """The indexes an unclear question may mean, one a line."""
+    return [f"{paint.brand(('$' + str(x.get('ticker'))).ljust(12))} {x.get('name') or ''}  {paint.dim(short(x.get('counts') or ''))}" for x in found or []]
+
+
+class Command(NamedTuple):
+    tz: Tickerz
+    out: Callable[[str], None]
+    err: Callable[[str], None]
+    paint: Paint
+    json: bool
+    words: List[str]
+    flags: Dict[str, Any]
+    send: Send
+    stdin: Callable[[], str]
+    sleep: Callable[[float], None]
+
+    def text(self, k: str) -> Optional[str]:
+        v = self.flags.get(k)
+        return v if isinstance(v, str) else None
+
+    def dump(self, body: Any) -> None:
+        self.out(json.dumps(body, indent=2, ensure_ascii=False))
+
+    def read(self, url: str) -> Tuple[int, bytes]:
+        """Reads a URL in the exact bytes sent, for the parts of a receipt that are hashed."""
+        status, _, raw = self.send("GET", url, {"User-Agent": USER_AGENT}, None, 30.0)
+        return status, raw
+
+
+def answer(c: Command, op: str, **args: Any) -> Any:
+    """An answer read as plain JSON, so a part that is wrong is refused by its check, by name. None when it is not JSON."""
+    text = c.tz.request(op, text=True, **args)
+    return parts(lambda: json.loads(text))
+
+
+def parts(build: Callable[[], Any]) -> Any:
+    """A receipt made from an answer's parts, or None when one is not there."""
+    try:
+        return build()
+    except (AttributeError, KeyError, RecursionError, TypeError, ValueError):
+        return None
+
+
+def forecast_receipt(c: Command, ticker: str, day: Optional[str]) -> Optional[Dict[str, Any]]:
+    """A forecast's receipt, built from the signed forecast as https://tickerz.com/spec says, with the seal that stamps it when one does."""
+    a = answer(c, "getVirgilReceipt", path={"ticker": ticker}, query={"day": day})
+    f, seal = parts(lambda: a["receipt"]), None
+    try:
+        p = answer(c, "getIndexProof", query={"day": day})
+        status, raw = c.read(f"{c.tz.base_url}/virgil/sealed?day={urllib.parse.quote(str(p['day']), safe='')}")
+        found = {**{k: p[k] for k in ("day", "digest_sha256", "canonical_json", "ots_proof_base64", "bitcoin_height")}, "forecasts": raw.decode("utf-8", errors="replace")}
+        if status == 200 and (day or rc.holds_forecast(found, f)):
+            seal = found
+    except (TickerzError, OSError, KeyError, TypeError):
+        if day:
+            raise
+    return parts(lambda: {
+        "schema": rc.SCHEMA, "kind": "forecast", "subject": {"ticker": f["ticker"], "period": f["period"], "cadence": f["period_kind"]},
+        "value": {"scaled": f["output"]["p50"], "decimals": f["output"]["decimals"], "unit": ""}, "rule": {k: f["inputs"]["rule"][k] for k in ("version", "hash")},
+        "vintage": {"status": "forecast", "first_recorded": None, "first_published": None, "revisions": 0, "corrects": None, "finalizes": None},
+        "source": {"reads": [], "run_root": None, "recount": None}, "proof": {"virgil": {"receipt": f, "hash": a["hash"], "signature": a["signature"], **({"signature_pq": a["signature_pq"]} if a.get("signature_pq") else {})}}, "anchors": {"seal": seal, "factory_close": None},
+    })
+
+
+def series_receipt(c: Command, series: str, day: Optional[str]) -> Optional[Dict[str, Any]]:
+    """The receipt of one found series' count in the close of a day, or the newest close."""
+    a = answer(c, "getCrawlerClose", query={"series": series, "day": day})
+    leaf = parts(lambda: a["leaf"])
+    return parts(lambda: {
+        "schema": rc.SCHEMA, "kind": "factory_count", "subject": {"ticker": leaf["id"] if leaf.get("code") is None else leaf["code"], "period": leaf["period"], "cadence": "day"},
+        "value": {"scaled": str(leaf["value"]), "decimals": 0, "unit": "rows"}, "rule": {"version": 1, "hash": leaf["rule_sha256"]},
+        "vintage": {"status": "counted", "first_recorded": None, "first_published": None, "revisions": 0, "corrects": None, "finalizes": None},
+        "source": {"reads": [], "run_root": (a.get("run") or {}).get("root"), "recount": leaf["recount"]}, "proof": {"factory": {k: a[k] for k in ("canonical", "pq", "leaf", "proof")}},
+        "anchors": {"seal": None, "factory_close": {"digest_sha256": a["digest_sha256"], "opentimestamps": a["opentimestamps"], "bitcoin_height": a["bitcoin_height"]}},
+    })
+
+
+def close_day(r: Dict[str, Any]) -> str:
+    """The day a factory close was signed for, from the signed text itself."""
+    try:
+        return str(json.loads(r["proof"]["factory"]["canonical"])["day"])
+    except (ValueError, KeyError, TypeError):
+        return "an unreadable day"
+
+
+def is_other(r: Dict[str, Any], ticker: str, series: Optional[str], forecast: bool, day: Optional[str]) -> bool:
+    """Whether a genuine receipt is for something other than what was asked."""
+    if series is not None:
+        return r["kind"] != "factory_count" or series not in (r["proof"]["factory"]["leaf"].get("id"), r["proof"]["factory"]["leaf"].get("code")) or (bool(day) and close_day(r) != day)
+    if r["kind"] != ("forecast" if forecast else "print") or r["subject"]["ticker"] != ticker:
+        return True
+    return bool(day) and not ((r["anchors"]["seal"] or {}).get("day", "") if forecast else r["subject"]["period"]).startswith(str(day))
+
+
+def verify(c: Command) -> int:
+    out, err, paint = c.out, c.err, c.paint
+    series, forecast, offline = c.text("series"), c.flags.get("forecast") is True, c.flags.get("offline") is True
+    named = series is None
+    word = lambda i: c.words[i] if len(c.words) > i else None  # noqa: E731
+    what = word(0) if named else series
+    day = c.text("period") or word(1 if named else 0)
+    is_file = named and bool(what) and (what == "-" or str(what).endswith(".json"))
+    if not what or (day and (is_file or not re.fullmatch(DAY, day))) or (forecast and (is_file or not named)):
+        err("tickerz: verify needs a ticker and maybe a day, or a receipt file, for example: tickerz verify mints, tickerz verify mints 2026-12-26, tickerz verify receipt.json")
+        return 1
+    slug = "" if is_file or not named else slug_of(what)
+    if slug is None:
+        err(f'tickerz: "{what}" is not a ticker.')
+        return 1
+    rule, require = c.text("rule"), [s.strip() for s in (c.text("require") or "").split(",") if s.strip()]
+    if "rule" in c.flags and not re.fullmatch(r"[0-9a-f]{64}", rule or ""):
+        err("tickerz: --rule takes a SHA-256: 64 lowercase hex characters")
+        return 1
+    if "require" in c.flags and (not require or not all(re.fullmatch(r"[a-z_]+", x) for x in require)):
+        err("tickerz: --require takes the names of checks, for example --require bitcoin_stamp,cosignatures")
+        return 1
+    if offline and not is_file:
+        err("tickerz: --offline needs a saved receipt: tickerz verify mints --save receipt.json, then tickerz verify receipt.json --offline")
+        return 1
+
+    receipt: Any
+    if is_file:
+        try:
+            if what == "-":
+                raw = c.stdin()
+            else:
+                with open(what, encoding="utf-8") as fh:
+                    raw = fh.read()
+        except (OSError, UnicodeDecodeError):
+            err(f"tickerz: {what} could not be opened.")
+            return 1
+        try:
+            receipt = rc.read_json(raw)
+        except (ValueError, RecursionError):
+            err(f"tickerz: {'standard input' if what == '-' else what} is not JSON.")
+            return 1
+        # The API wraps a receipt; a saved file may hold either. A body that is a receipt itself is never unwrapped.
+        if isinstance(receipt, dict) and "receipt" in receipt and "schema" not in receipt:
+            receipt = receipt["receipt"]
+    elif series is not None:
+        receipt = series_receipt(c, series, day)
+    elif forecast:
+        receipt = forecast_receipt(c, slug, day)
+    else:
+        a = answer(c, "getIndexReceipt", path={"ticker": slug}, query={"period": day})
+        receipt = parts(lambda: a["receipt"])
+    save = c.text("save")
+    if save is not None:
+        try:
+            with open(save, "w", encoding="utf-8") as fh:
+                fh.write(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n")
+        except OSError:
+            err(f"tickerz: {save} could not be written.")
+            return 1
+
+    r = None if rc.shape_problem(receipt) else receipt
+    options: Dict[str, Any] = {"recount_keys": rc.RECOUNT_KEYS, "rule_hash": rule, "require": require}
+    v = rc.check_receipt(receipt, **options) if offline else rc.confirm_receipt(receipt, c.read, **options)
+    other = bool(r) and not is_file and is_other(r, slug.upper(), series, forecast, day)
+    ok = v.ok and not other
+    if c.json:
+        c.dump({"ok": ok, "anchored": v.anchored and ok, "kind": r and r["kind"], "subject": r and r["subject"], "value": r and r["value"], "status": r and r["vintage"]["status"], "checks": [x._asdict() for x in v.checks]})
+        return 0 if ok else 3
+    if r:
+        span = r["proof"]["virgil"]["receipt"]["output"] if r["kind"] == "forecast" else None
+        n = lambda s: amount(str(s), r["value"]["decimals"], bool(span))  # noqa: E731
+        when = f"{period_words(r['subject']['period'], r['subject']['cadence'])}, {r['vintage']['status']}"
+        out(f"{paint.brand(plain('$' + r['subject']['ticker']))}  {paint.bold(plain((n(r['value']['scaled']) + ' ' + r['value']['unit']).strip()))}   {paint.dim(plain(when))}")
+        if span:
+            out(paint.dim(plain(f"8 in 10: {n(span.get('p10'))} to {n(span.get('p90'))}")))
+        out("")
+    for x in v.checks:
+        out(f"{paint.up('pass') if x.status == 'pass' else paint.down('fail') if x.status == 'fail' else paint.dim('skip')}  {x.id.ljust(16)} {paint.dim(plain(x.detail))}")
+    out("")
+    failed = [x.id for x in v.checks if x.status == "fail"]
+    if other and not failed:
+        got = f"${r['subject']['ticker']} {r['subject']['period'] if named else 'in the close of ' + close_day(r)}"
+        asked = plain(series if series is not None else "$" + slug.upper()) + (f" {day}" if day else "")
+        out(f"{paint.bold('Refused.')} You asked for {asked} and this receipt is for {plain(got)}.")
+        return 3
+    if not ok:
+        out(f"{paint.bold('Refused.')} " + (f"Failed: {', '.join(failed)}." if failed else f"You required {plain('; '.join(rc.unmet(v.checks, require)))}."))
+        return 3
+    skipped = sum(x.status == "skip" for x in v.checks)
+    out(f"{paint.bold('Accepted.')} Tickerz signed this {'forecast' if r['kind'] == 'forecast' else 'number'} and no check failed.{' A Bitcoin block holds it.' if v.anchored else ''} {skipped} skipped, with the reason beside each.")
+    out(paint.dim("This shows who published the number, when, and that it has not changed. It does not show that the source was right."))
+    return 0
+
+
+def at(c: Command) -> int:
+    out, paint = c.out, c.paint
+    slug = slug_of(c.words[0]) if c.words else None
+    day = c.words[1] if len(c.words) > 1 else ""
+    if not slug or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+        c.err("tickerz: at needs a ticker and a past day, for example: tickerz at jobs 2026-12-10")
+        return 1
+    a = c.tz.request("getNumberAt", query={"ticker": slug, "as_of": day, "period": c.text("period")})
+    if c.json:
+        c.dump(a)
+        return 0 if a.get("known") is True else 1
+    out(f"{paint.brand('$' + str(a.get('ticker')))}  {a.get('name') or ''}")
+    if a.get("known") is not True:
+        out(a.get("why") or "No number is on record for that day.")
+        return 1
+    out(f"{paint.bold(a['text'])}   {paint.dim(a['period_words'] + ', on record ' + period_words(a['as_of']))}")
+    out(paint.dim(f"Recorded {period_words(a['recorded_on'])}. {'The number first published.' if a.get('as_first_published') else 'Changed since it was first published.'}"))
+    since = a.get("since") or {}
+    out(f"Now {paint.bold(since['now']['text'])}, changed {period_words(since['now']['day'])}" if since.get("changed") else "Unchanged since.")
+    out("")
+    block = f"In Bitcoin block {a['proof']['bitcoin_height']}. " if a["proof"].get("bitcoin_height") else ""
+    out(paint.dim(f"{block}A backtest can use it from {str(a['proof']['stamped_at'])[:16].replace('T', ' ')} UTC."))
+    out(paint.dim(a["proof"]["url"]))
+    return 0
+
+
+def wait(c: Command) -> int:
+    slug = slug_of(c.words[0]) if c.words else None
+    if not slug:
+        c.err("tickerz: wait needs a ticker, for example: tickerz wait mints")
+        return 1
+    count = lambda k, d: d if k not in c.flags else int(c.text(k)) if re.fullmatch(r"[0-9]{1,9}", c.text(k) or "") else 0  # noqa: E731
+    every, most = count("every", 300), count("timeout", 86_400)
+    if every < 60 or most < 1:
+        c.err("tickerz: --every takes 60 seconds or more, and --timeout takes seconds")
+        return 1
+    want = c.text("period")
+    if want and not re.fullmatch(DAY, want):
+        c.err("tickerz: --period takes YYYY-MM-DD, or YYYY-MM for a monthly index")
+        return 1
+    had: Optional[str] = None
+    waited = 0
+    while True:
+        body: Optional[Dict[str, Any]] = None
+        try:
+            body = c.tz.get_index(slug)
+        except (TickerzError, OSError) as e:
+            # One bad read in a long wait is not an answer. An unknown ticker is, and so is a first read that fails.
+            if had is None or (isinstance(e, TickerzError) and e.status == 404):
+                raise
+        period = ((body or {}).get("latest_complete") or {}).get("period") or ""
+        if body and (period[: len(want)] >= want if want else had is not None and period > had):
+            if c.json:
+                c.dump(body)
+            else:
+                for line in render_index(body, slug, c.paint):
+                    c.out(line)
+            return 0
+        if had is None:
+            had = period
+            until = want or f"after {period_words(period, (body or {}).get('period')) if period else 'its first number'}"
+            c.err(f"Waiting for ${slug.upper()} {until}, reading every {every} seconds.")
+        if waited + every > most:
+            c.err(f"tickerz: no new number for ${slug.upper()} in {most} seconds.")
+            return 5
+        c.sleep(every)
+        waited += every
+
+
+def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None, write_bytes: Optional[Callable[[bytes], None]] = None, stdin: Callable[[], str] = lambda: sys.stdin.read(), sleep: Callable[[float], None] = time.sleep) -> int:
     words, flags = parse(argv)
     as_json = bool(flags.get("json"))
     paint = Paint(color and not as_json)
@@ -253,12 +537,15 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
     bu = flags.get("base-url") if isinstance(flags.get("base-url"), str) else base_url
     tz = Tickerz(base_url=bu, headers={"User-Agent": USER_AGENT}, max_retries=1, send=send)
     cmd, rest = words[0], words[1:]
+    command = Command(tz, out, err, paint, as_json, rest, flags, send or urllib_send, stdin, sleep)
 
     def dump(body: Any) -> None:
         out(json.dumps(body, indent=2, ensure_ascii=False))
 
     flag = lambda k: flags.get(k) if isinstance(flags.get(k), str) else None  # noqa: E731
     try:
+        if cmd in ("verify", "at", "wait"):
+            return {"verify": verify, "at": at, "wait": wait}[cmd](command)
         if cmd == "list":
             body = tz.list_indices()
             if as_json:
@@ -290,6 +577,10 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
                 if a.get("page"):
                     out("")
                     out(paint.dim(a["page"]))
+            elif a.get("candidates"):
+                out("More than one index could answer that. Ask again with one ticker:")
+                for line in candidates(a["candidates"], paint):
+                    out(line)
             else:
                 out(a.get("note") or "No ticker counts that yet.")
                 out(paint.dim("Name it as a number to count: tickerz api startNumber --body '{\"q\":\"...\",\"start\":true}'"))
@@ -300,16 +591,32 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
                 return 1
             ticker, claim = rest[0].lstrip("$"), " ".join(rest[1:]).strip()
             r = tz.check_number(claim=claim, ticker=ticker, period=flag("period"))
+            v = r.get("verdict")
+            code = 0 if v in ("match", "match_rounded") else 3 if v == "no_match" else 1
             if as_json:
                 dump(r)
-                return 0
-            v = r.get("verdict")
-            out(f"{paint.bold(VERDICTS.get(v, str(v)))}  {paint.dim(('$' + (r.get('ticker') or ticker.upper()) + ' ' + (r.get('period') or '')).rstrip())}")
+                return code
+            shown = "$" + (r.get("ticker") or ticker.upper())
+            if v is None:
+                out(f"{paint.bold('Not compared')}  {paint.dim(shown)}")
+                if r.get("namesake"):
+                    out(r["namesake"])
+                if r.get("candidates"):
+                    out("Which of these is it?")
+                    for line in candidates(r["candidates"], paint):
+                        out(line)
+                return code
+            card, recorded = r.get("card") or {}, (r.get("recorded") or {}).get("value")
+            now, first = card.get("current") or (num(recorded) if isinstance(recorded, (int, float)) else None), card.get("first_print")
+            out(f"{paint.bold(VERDICTS.get(v, str(v)))}  {paint.dim((shown + ' ' + (card.get('period') or r.get('period') or '')).rstrip())}")
+            if now:
+                out(f"The number is {paint.bold(now)}" + (f", first published as {paint.bold(first)}" if first and first != now else ""))
             if r.get("matches"):
-                out(paint.dim("against the " + r["matches"].replace("_", " ")))
-            if r.get("page"):
-                out(paint.dim(r["page"]))
-            return 3 if v == "no_match" else 0
+                out(paint.dim("against the " + MATCHES.get(r["matches"], r["matches"])))
+            for k in ("namesake", "page"):
+                if r.get(k):
+                    out(paint.dim(r[k]))
+            return code
         if cmd == "search":
             q = " ".join(rest).strip()
             if len(q) < 2:

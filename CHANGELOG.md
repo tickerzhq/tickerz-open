@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The tickerz command checks a number by itself
+
+- `tickerz verify` (0.7.0, in [`cli/`](cli)) checks a receipt in Node or Python with no dependency. `test/cliReceipt.test.ts` holds both to `npm run receipt`'s answer on over a thousand damaged receipts and Bitcoin proofs, and to `@noble/post-quantum`'s on ML-DSA-65 signatures.
+- `npm run receipt` now refuses a dataset's count whose signed value is not a number.
+
 ### A recount counts from when it was signed
 
 - `npm run settle` counted Tickerz's recount from the date on the final report, so it could say yes before a contract could pay, and would have missed a correction signed before the recount. It now counts from the time in the recount's public file, as `npm run payout` does. `npm run settle -- reports` writes that time as `recounted_at`. A reports file whose signature has no time, here or in `finals/`, is refused: ask for the reports again. The same report listed twice, once without its signature, no longer hides that time.

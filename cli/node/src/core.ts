@@ -3,7 +3,7 @@
  * entry (cli.ts) does the fetching and the printing, so the tests drive everything here with fixtures.
  */
 
-export const VERSION = "0.6.0";
+export const VERSION = "0.7.0";
 export const API = "https://tickerz.com/api/v1/indices";
 export const SITE = "https://tickerz.com";
 export const USER_AGENT = `tickerz-cli/${VERSION}`;
@@ -44,6 +44,13 @@ export function sparkline(values: readonly (number | null | undefined)[]): strin
 export function num(v: number): string {
   const whole = Math.abs(v) >= 100 || Number.isInteger(v);
   return v.toLocaleString("en-US", { maximumFractionDigits: whole ? 0 : 2 });
+}
+
+/** A signed whole number as people write it: "-600050" at 2 decimals is "-6,000.50". Digits are moved, never computed. */
+export function amount(scaled: string, decimals: number, trim = false): string {
+  const digits = scaled.replace("-", "").padStart(decimals + 1, "0"), cut = digits.length - decimals;
+  const rest = trim ? digits.slice(cut).replace(/0+$/, "") : digits.slice(cut);
+  return `${scaled.startsWith("-") ? "-" : ""}${digits.slice(0, cut).replace(/\B(?=(\d{3})+$)/g, ",")}${rest ? `.${rest}` : ""}`;
 }
 
 /** "2026-12-01" to "Dec 1 2026"; "2026-11-01" for a monthly index to "Nov 2026". */
@@ -134,6 +141,10 @@ export const HELP = [
   "  tickerz search <words>           the indexes that count something",
   '  tickerz ask "<question>"         any question about a number, answered from the record',
   "  tickerz check <ticker> <number>  does a claimed number match what was recorded (--period YYYY-MM-DD)",
+  "  tickerz at <ticker> <day>        the number as it stood on a past day, before any later change (--period)",
+  "  tickerz verify <ticker> [day]    check the signatures, the daily seal and the Bitcoin block of a number (--forecast, --series ID)",
+  "  tickerz verify <file.json>       check a receipt someone gave you (--offline for no requests, - for standard input)",
+  "  tickerz wait <ticker>            return when the next number is out (--every 300, --timeout 86400, in seconds)",
   "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
   "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
   "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
@@ -144,6 +155,7 @@ export const HELP = [
   "  tickerz api <operation> [name=value ...] [--body JSON]   call any operation, as JSON",
   "",
   "Add --json to any command for the API's answer as JSON.",
-  'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k',
+  "Exit codes: 0 yes or done, 1 not found or unclear, 2 could not be read, 3 does not match or refused, 4 paid route, 5 still waiting.",
+  'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k, tickerz verify mints',
   `More: ${SITE}/docs`,
 ];
