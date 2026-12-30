@@ -12,7 +12,7 @@ In scope:
 
 - **This repo's code.** The recount and co-signing in `oracle/`, the $MINTS counter in `src/mints.ts`, the seal check in `src/seal.ts` and `scripts/verify-proof.ts`, the mirror's checks in `scripts/mirror.ts`, the models in `models/`, and the workflows in `.github/workflows` (token permissions, script injection, how secrets are handled).
 - **The recount and signature verification.** A signed report that verifies but should not, a co-signature this repo wrote over a number its recount did not reach, a way to make the recount agree with a wrong number, or a way to make the seal check pass on changed text.
-- **The published files.** `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `finals/`, `forecasts/` and `floor/`: a number as first published that changed, a period that disappeared, a proof whose digest does not match, a co-signature that does not verify, or a private line in a public file.
+- **The published files.** `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `finals/`, `signatures/`, `forecasts/` and `floor/`: a number as first published that changed, a period that disappeared, a proof whose digest does not match, a co-signature that does not verify, or a private line in a public file.
 
 Not in scope: findings that need a stolen key or a taken-over account, slowing down a public RPC or API, social engineering, and scanner output without a working case. Problems in the sources themselves (the BLS, the Labor Department, the Solana chain) go to those sources. Problems with tickerz.com itself are welcome at the same address and are handled the same way, but the code is not in this repo.
 

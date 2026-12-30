@@ -12,5 +12,5 @@
 ## Before you open it
 
 - [ ] No key, token or private address in any file, commit or log
-- [ ] No hand edits to `prints/`, `daily-proofs/`, `sealed-forecasts/`, `cosigns/`, `disputes/`, `finals/`, `forecasts/` or `floor/*.json` (scheduled jobs write them)
+- [ ] No hand edits to `prints/`, `daily-proofs/`, `sealed-forecasts/`, `cosigns/`, `disputes/`, `finals/`, `signatures/`, `forecasts/` or `floor/*.json` (scheduled jobs write them)
 - [ ] A change to `oracle/` was agreed in an issue first (it is copied from Tickerz's production code)

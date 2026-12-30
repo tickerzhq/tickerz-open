@@ -1,0 +1,90 @@
+# The signature log: each time the recount (cosign.yml) has run, every new signature on a Tickerz number is written to signatures/ and
+# the file is stamped in Bitcoin. src/signature-log.ts says what that proves. No key reaches this workflow.
+name: signature-log
+on:
+  # No clock of its own: it follows the recount, so it never reads before that has signed. It runs after a failed recount
+  # too, because the publisher signs all day.
+  workflow_run:
+    workflows: [cosign]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: signature-log
+  cancel-in-progress: false
+jobs:
+  # Reads and checks the signatures, and stamps the file. It can't write to the repo.
+  write:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      failed: ${{ steps.log.outputs.failed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # Never an older commit, as a run started again would take: a file follows the newest one here.
+          ref: main
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - name: Write and stamp the new signatures
+        id: log
+        run: npx tsx scripts/signature-log.ts write --out .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signature-log
+          path: signatures
+          retention-days: 3
+  # The only job that can write. It runs nothing installed.
+  commit:
+    needs: write
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signature-log
+          path: signatures
+      - name: Commit the log
+        run: |
+          git config user.name "tickerz-open signature log"
+          git config user.email "desk@tickerz.com"
+          export LC_ALL=C
+          # New: one dated file and its proof. Changed: only a proof, when Bitcoin holds it. Nothing else, and nothing gone.
+          odd=$(git status --porcelain --untracked-files=all | grep -vE '^(\?\? signatures/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}Z\.txt(\.ots)?| M signatures/[0-9TZ-]+\.txt\.ots)$' || true)
+          test -z "$odd" || { echo "::error::not a change this job makes"; echo "$odd"; exit 1; }
+          # Every file names the sha256 of the one before it.
+          follows() {
+            before=none
+            for f in $(git ls-files 'signatures/*.txt' | sort); do
+              test "$(sed -n 3p "$f")" = "previous $before" || { echo "::error::$f does not follow the file before it"; return 1; }
+              before=$(sha256sum < "$f" | cut -c1-64)
+            done
+          }
+          git add signatures
+          git diff --cached --quiet && exit 0
+          git commit -m "signature log: $(date -u +%F)"
+          # Other jobs push to main too. A file that no longer follows is not pushed: the next run writes its lines again.
+          for i in 1 2 3; do
+            if git pull --rebase origin main; then
+              follows || exit 1
+              if git push; then exit 0; fi
+            else
+              git rebase --abort
+            fi
+            sleep 5
+          done
+          exit 1
+      - name: Fail when something could not be read or checked
+        env:
+          FAILED: ${{ needs.write.outputs.failed }}
+        run: test "$FAILED" = 0

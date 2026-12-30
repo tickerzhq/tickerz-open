@@ -19,6 +19,7 @@ on:
       - "sealed-forecasts/**"
       - "cosigns/**"
       - "finals/**"
+      - "signatures/**"
       - "disputes/**"
   workflow_dispatch:
 
