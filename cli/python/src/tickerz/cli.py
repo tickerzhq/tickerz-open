@@ -368,6 +368,10 @@ def close_day(r: Dict[str, Any]) -> str:
         return "an unreadable day"
 
 
+ALIASES = {"PREDICT": "YESNO", "ONLYFANS": "GOON", "PORNTRAFFIC": "GOON"}
+"""Old names an index still answers to."""
+
+
 def is_other(r: Dict[str, Any], ticker: str, series: Optional[str], forecast: bool, day: Optional[str]) -> bool:
     """Whether a genuine receipt is for something other than what was asked."""
     if series is not None:
@@ -457,7 +461,7 @@ def verify(c: Command) -> int:
     need = [*require, *(["seal_mirrored"] if forecast and day else [])]
     options: Dict[str, Any] = {"recount_keys": rc.RECOUNT_KEYS, "rule_hash": rule, "require": need}
     v = rc.check_receipt(receipt, **options, mirror=rc.Mirror(None)) if offline else rc.confirm_receipt(receipt, c.read, **options)
-    other = bool(r) and not is_file and is_other(r, slug.upper(), series, forecast, day)
+    other = bool(r) and not is_file and is_other(r, ALIASES.get(slug.upper(), slug.upper()), series, forecast, day)
     ok = v.ok and bool(r) and not other
     # A forecast's unit is not signed, so it is left out here and below.
     unit = r["value"]["unit"] if r and r["kind"] != "forecast" else ""
@@ -549,7 +553,7 @@ def wait(c: Command) -> int:
         body: Optional[Dict[str, Any]] = None
         try:
             body = c.tz.get_index(slug)
-        except (TickerzError, OSError) as e:
+        except (TickerzError, OSError, ValueError, http.client.HTTPException) as e:
             # One bad read in a long wait is not an answer. An unknown ticker is, and so is a first read that fails.
             if had is None or (isinstance(e, TickerzError) and e.status == 404):
                 raise
@@ -565,11 +569,12 @@ def wait(c: Command) -> int:
             had = period
             until = want or f"after {period_words(period, (body or {}).get('period')) if period else 'its first number'}"
             c.err(f"Waiting for ${slug.upper()} {until}, reading every {every} seconds.")
-        if waited + every > most:
+        step = min(every, most - waited)
+        if step <= 0:
             c.err(f"tickerz: no new number for ${slug.upper()} in {most} seconds.")
             return 5
-        c.sleep(every)
-        waited += every
+        c.sleep(step)
+        waited += step
 
 
 def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None, write_bytes: Optional[Callable[[bytes], None]] = None, stdin: Callable[[], str] = lambda: sys.stdin.read(), sleep: Callable[[float], None] = time.sleep) -> int:

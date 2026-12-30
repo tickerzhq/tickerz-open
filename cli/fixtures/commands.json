@@ -2196,5 +2196,49 @@
   "code": 1,
   "out": "",
   "err": "tickerz: --__proto__ is not a flag of this command. tickerz --help shows how"
+ },
+ {
+  "name": "a timeout shorter than the time between reads",
+  "argv": [
+   "wait",
+   "mints",
+   "--timeout",
+   "60"
+  ],
+  "routes": {
+   "https://tickerz.com/api/v1/indices/mints": [
+    {
+     "json": {
+      "ticker": "MINTS",
+      "name": "Memecoin launches",
+      "unit": "coins",
+      "period": "day",
+      "latest_complete": {
+       "period": "2026-12-28",
+       "value": 61000
+      },
+      "days": [],
+      "url": "https://tickerz.com/x/mints"
+     }
+    },
+    {
+     "json": {
+      "ticker": "MINTS",
+      "name": "Memecoin launches",
+      "unit": "coins",
+      "period": "day",
+      "latest_complete": {
+       "period": "2026-12-29",
+       "value": 64171
+      },
+      "days": [],
+      "url": "https://tickerz.com/x/mints"
+     }
+    }
+   ]
+  },
+  "code": 0,
+  "out": "$MINTS  Memecoin launches\n64,171 coins   Dec 29 2026\n\nhttps://tickerz.com/x/mints",
+  "err": "Waiting for $MINTS after Dec 28 2026, reading every 300 seconds."
  }
 ]

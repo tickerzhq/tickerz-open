@@ -3,6 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { ANSI, HELP, PLAIN, USER_AGENT, VERSION, amount, num, periodWords, renderIndex, renderList, slugOf, type Index, type ListEntry, type Paint } from "./core.js";
 import { OPERATIONS, PaymentRequiredError, ResponseValidationError, responseKind, Tickerz, TickerzError, type FetchLike, type OperationId } from "./index.js";
 import { CLOSE_KEY, RECEIPT_SCHEMA, RECOUNT_KEYS, checkReceipt, confirmReceipt, holdsForecast, readJson, shapeProblem, unmet, type ReadUrl, type ReceiptOptions } from "./receipt.js";
+import { aliases } from "./response.js";
 
 /** The fetch the CLI uses; the tests pass their own, so no test reaches tickerz.com. */
 export type Fetcher = FetchLike;
@@ -196,7 +197,7 @@ async function verify(c: Command): Promise<number> {
   const need = [...require, ...(forecast && day ? ["seal_mirrored"] : [])];
   const opts: ReceiptOptions = { recountKeys: RECOUNT_KEYS, ruleHash: rule, closeKey: CLOSE_KEY, require: need };
   const v = offline ? checkReceipt(receipt, { ...opts, mirror: { digest: null } }) : await confirmReceipt(receipt, read, opts);
-  const other = !!r && !isFile && isOther(r, slug.toUpperCase(), series, forecast, day);
+  const other = !!r && !isFile && isOther(r, aliases.get(slug.toUpperCase()) ?? slug.toUpperCase(), series, forecast, day);
   const ok = v.ok && !!r && !other;
   // A forecast's unit is not signed, so it is left out here and below.
   const unit = r && r.kind !== "forecast" ? r.value.unit : "";
@@ -258,7 +259,7 @@ async function wait(c: Command): Promise<number> {
   const want = typeof flags.period === "string" ? flags.period : undefined;
   if (want && !DAY.test(want)) { io.err("tickerz: --period takes YYYY-MM-DD, or YYYY-MM for a monthly index"); return 1; }
   let had: string | undefined;
-  for (let waited = 0; ; waited += every) {
+  for (let waited = 0, next = 0; ; waited += next) {
     let body: Index | null = null;
     try {
       body = (await tz.getIndex(slug)) as unknown as Index;
@@ -276,8 +277,9 @@ async function wait(c: Command): Promise<number> {
       had = period;
       io.err(`Waiting for $${slug.toUpperCase()} ${want ?? `after ${period ? periodWords(period, body?.period) : "its first number"}`}, reading every ${every} seconds.`);
     }
-    if (waited + every > most) { io.err(`tickerz: no new number for $${slug.toUpperCase()} in ${most} seconds.`); return 5; }
-    await (io.sleep ?? sleep)(every);
+    next = Math.min(every, most - waited);
+    if (next <= 0) { io.err(`tickerz: no new number for $${slug.toUpperCase()} in ${most} seconds.`); return 5; }
+    await (io.sleep ?? sleep)(next);
   }
 }
 
