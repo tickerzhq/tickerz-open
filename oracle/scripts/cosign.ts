@@ -104,19 +104,19 @@ export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<
 export const FINALS_DIR = "finals";
 /** Final reports asked for in one run, one at a time: the newest counts, and each older one once a week on its own day. */
 const FINALS_NEWEST = 50, FINALS_WITHIN_DAYS = 7;
-/** Each is given up after this long, and all of them after five minutes, so the counting still has its time. */
+/** Each is given up after this long, and all of them after five minutes, so the counting still has its time. The newest fit in that even when none answers. */
 const FINAL_WAIT_MS = 5_000, FINALS_BUDGET_MS = 5 * 60_000;
 /** A number counted this long ago that never became final (replaced, withdrawn) is no longer asked for. */
 const FINAL_WITHIN_MS = 120 * 864e5;
 
-/** The numbers this recount co-signed whose period has no signed final report yet: the newest counts, and the older ones whose day it is, in another order each day. */
+/** The numbers this recount co-signed whose period has no signed final report yet: the newest counts first, then the older ones whose day it is, in another order each day. */
 export function owedFinals(out: string, now: number): CountFile[] {
   const read = <T>(dir: string): T[] => (existsSync(path.join(out, dir)) ? readdirSync(path.join(out, dir)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(out, dir, f), "utf8")) as T) : []);
   const done = new Set(read<FinalFile>(FINALS_DIR).map((f) => `${f.ticker}|${f.period}`));
   const owed = read<CountFile>("cosigns").filter((c) => !done.has(`${c.ticker}|${c.period}`) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.report_hash < b.report_hash ? -1 : 1));
-  const day = Math.floor(now / 864e5);
-  return shuffled(turn(owed, day, FINALS_NEWEST, FINALS_WITHIN_DAYS, (c) => c.report_hash), day, (c) => c.report_hash);
+  const day = Math.floor(now / 864e5), mine = turn(owed, day, FINALS_NEWEST, FINALS_WITHIN_DAYS, (c) => c.report_hash);
+  return [...mine.slice(0, FINALS_NEWEST), ...shuffled(mine.slice(FINALS_NEWEST), day, (c) => c.report_hash)];
 }
 
 /** Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. None is started after `until`. */

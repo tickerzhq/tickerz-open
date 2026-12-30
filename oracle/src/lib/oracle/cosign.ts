@@ -102,9 +102,15 @@ export type CountFile = Signed & { report_hash: string; ticker: string; period: 
 /** What it writes when it signs the final report too (finals/<report hash>.json). */
 export type FinalFile = Signed & { report_hash: string; finalizes: string; ticker: string; period: string; value: string; at: string };
 
-/** A period that cannot be read has no start, so nothing starts it. */
+/**
+ * Whether the report starts where its period does, and names the period in its one spelling. "2026-11" and "2026-11-01"
+ * start together, and under two names one period could get two signatures. A period that cannot be read has no start.
+ */
 function startsItsPeriod(r: ReportEnvelope["report"]): boolean {
-  try { return r.period_start === periodStartOf(r.period, r.cadence); } catch { return false; }
+  try {
+    const named = new Date((r.period_start + (r.cadence === "week" ? 6 * 86_400 : 0)) * 1000).toISOString();
+    return r.period === named.slice(0, r.cadence === "hour" ? 13 : 10) && r.period_start === periodStartOf(r.period, r.cadence);
+  } catch { return false; }
 }
 
 /**

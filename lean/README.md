@@ -121,7 +121,7 @@ What the proofs leave out:
 | `each_gets_its_turn`, `asked_iff` | A run asks for the newest owed reports and for the older ones whose day it is. A report on the list for a week of daily runs is asked for in one of them, whatever else joins or leaves the list. |
 | `window_is` | A number can be disputed for a day, or two hours when it is hourly. |
 
-The model is told whether the signatures, the hashes and the published rule check out. `oracle/` checks those. It knows nothing of time running out: the job stops asking after five minutes, and asks in another order each day so that no report is always the one left out. It also takes the files in `finals/` as the record of what was signed: a file someone removes is not seen.
+The model is told whether the signatures, the hashes and the published rule check out. `oracle/` checks those. It knows nothing of time running out: the job stops asking after five minutes, the newest first, and the older ones in another order each day. It also takes the files in `finals/` as the record of what was signed: a file someone removes is not seen.
 
 `scripts/lean-differential.ts` runs the real job twice a case, on a folder with up to four counted numbers. Each has one thing wrong or nothing, and some share a period. The answers and the signatures must be the model's, and the cases must reach every reason to refuse.
 

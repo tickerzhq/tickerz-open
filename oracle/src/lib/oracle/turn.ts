@@ -3,7 +3,7 @@ import { createHash } from "node:crypto";
 /**
  * Which of a long list to ask for this time: the `newest` first ones, and of the rest those whose turn it is. Some are
  * never answered, and no number of those may keep an answered one waiting. A report's turn comes from its own hash, one
- * tick in `within`, so nothing that joins or leaves the list moves it: whatever stays on the list is asked for at least
+ * tick in `within`, so nothing that joins or leaves the list moves it: whatever stays on the list has its turn at least
  * once in any `within` ticks. Proved in tickerz-open's lean/Final.lean.
  */
 export function turn<T>(all: readonly T[], tick: number, newest: number, within: number, hash: (x: T) => string): T[] {

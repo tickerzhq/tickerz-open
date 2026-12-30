@@ -36,7 +36,7 @@ import { cosignFinal, type CountFile } from "../oracle/src/lib/oracle/cosign";
 import { cosign, signReport, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
 import { ruleHash, signedRule } from "../oracle/src/lib/oracle/rules";
 import { base58Decode } from "../oracle/src/lib/solanaTx";
-import { shuffled, turn } from "../oracle/src/lib/oracle/turn";
+import { turn } from "../oracle/src/lib/oracle/turn";
 import { planPrints } from "./mirror";
 import { onchain, read, settle, type Seen } from "../evm/settle";
 import { KEYS, made } from "../evm/test/settle-made";
@@ -414,7 +414,7 @@ async function finalCases(cases: number): Promise<number> {
     const m = MISREAD[0]!, w = WITHDRAWN[0]!, start = Date.UTC(2026, month, 1);
     const over: Partial<Report> = {
       period: new Date(start).toISOString().slice(0, 10), period_start: start / 1000, value: String(id),
-      ...(off === "misread" ? { ticker: m.ticker, period: m.period, value: String(m.first), decimals: 0 } : off === "withdrawn" ? { ticker: w.ticker, period: w.period } : off === "start" ? { period_start: start / 1000 + 86_400 } : {}),
+      ...(off === "misread" ? { ticker: m.ticker, period: m.period, value: String(m.first), decimals: 0 } : off === "withdrawn" ? { ticker: w.ticker, period: w.period } : off === "start" ? { period_start: start / 1000 + 86_400 } : off === "spelled" ? { period: new Date(start).toISOString().slice(0, 7) } : {}),
       ...(off === "rule" ? { rule: { version: 1, hash: "ab".repeat(32) } } : off === "says" ? pick([{ settleable: !base.settleable }, { unit: "other" }, { cadence: "hour" as const }]) : {}),
     };
     const first = sign({ ...base, ...over, sources: base.sources.map((s) => ({ ...s, value: over.value! })) }), hourly = first.report.cadence === "hour";
@@ -423,31 +423,31 @@ async function finalCases(cases: number): Promise<number> {
     if (off === "invalid") env = { ...env, hash: "0".repeat(64) };
     if (off === "provisional") env = first;
     const count: CountFile = { report_hash: first.hash, ticker: first.report.ticker, period: off === "filed" ? "elsewhere" : first.report.period, value: first.report.value, ...cosign(off === "uncounted" ? "1".repeat(64) : first.hash, key(2)), at: new Date(T0 + id).toISOString() };
-    const facts = [off !== "invalid", off !== "provisional", off !== "other", off !== "uncounted" && off !== "filed", off === "disputed", off === "misread", off === "withdrawn", hourly, off !== "start" && !hourly, off !== "rule", off !== "says"].map(Number).join("");
+    const facts = [off !== "invalid", off !== "provisional", off !== "other", off !== "uncounted" && off !== "filed", off === "disputed", off === "misread", off === "withdrawn", hourly, off !== "start" && off !== "spelled" && !hourly, off !== "rule", off !== "says"].map(Number).join("");
     return { env, count, off, at, line: (p: number) => `${p},${id},${facts},${at},${T0}` };
   };
-  const OFF = ["nothing", "nothing", "nothing", "nothing", "invalid", "provisional", "other", "uncounted", "filed", "disputed", "misread", "withdrawn", "early", "start", "rule", "says"];
+  const OFF = ["nothing", "nothing", "nothing", "nothing", "invalid", "provisional", "other", "uncounted", "filed", "disputed", "misread", "withdrawn", "early", "start", "spelled", "rule", "says"];
   const lines: string[] = [], ts: string[] = [], reached = new Set<string>();
   let given = 0, kept = 0;
   for (let i = 0; i < cases; i++) {
     const all = Array.from({ length: 1 + Math.floor(r() * 4) }, (_, k) => made(pick(OFF), k + 1, pick([8, 9, 10])));
-    const last = Math.max(...all.map((x) => x.at)), nows = [last + pick([-1, 0, HOUR]), last + pick([0, 24 * HOUR])], of = (x: (typeof all)[number]) => `${x.env.report.ticker}|${x.env.report.period}`, keys = [...new Set(all.map(of))], p = (x: (typeof all)[number]) => keys.indexOf(of(x));
+    const last = Math.max(...all.map((x) => x.at)), nows = [last + pick([-1, 0, HOUR]), last + pick([0, 24 * HOUR])], of = (x: (typeof all)[number]) => `${x.env.report.ticker}|${x.env.report.period.slice(0, 7)}`, keys = [...new Set(all.map(of))], p = (x: (typeof all)[number]) => keys.indexOf(of(x));
     const out = mkdtempSync(path.join(tmpdir(), "finals-"));
     try {
       for (const d of ["cosigns", "disputes"]) mkdirSync(path.join(out, d));
       for (const x of all) writeFileSync(path.join(out, "cosigns", `${x.count.report_hash}.json`), JSON.stringify(x.count));
       for (const x of all) if (x.off === "disputed") writeFileSync(path.join(out, "disputes", `${x.count.report_hash}.json`), "{}");
-      // The job has an order for each day, and asks not again for a period that has its signature.
-      const order = (now: number) => shuffled(all, Math.floor(now / 864e5), (x) => x.count.report_hash), judged: string[] = [];
+      // The job asks for the newest count first, and not again for a period that has its signature.
+      const order = [...all].reverse(), judged: string[] = [];
       for (const now of nows) {
-        for (const x of order(now)) { const v = cosignFinal(x.env, x.count, key(2), { now, disputed: x.off === "disputed", publisher: address(1) }); const w = v.ok ? "signed" : ["hash_mismatch", "bad_signature"].includes(v.reason) ? "invalid" : v.reason; judged.push(w); reached.add(w); }
+        for (const x of order) { const v = cosignFinal(x.env, x.count, key(2), { now, disputed: x.off === "disputed", publisher: address(1) }); const w = v.ok ? "signed" : ["hash_mismatch", "bad_signature"].includes(v.reason) ? "invalid" : v.reason; judged.push(w); reached.add(w); }
         await signFinals(out, key(2), now, async (c) => all.find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
       }
       const files = readdirSync(path.join(out, "finals")).map((f) => all.find((x) => `${x.env.hash}.json` === f)!);
       given += files.length;
-      kept += all.length - files.length;
+      kept += order.length - files.length;
       ts.push(`${judged.join(" ")} / ${files.map((x) => `${p(x)}:${all.indexOf(x) + 1}`).sort().join(" ")}`);
-      lines.push(`run\t${nows.map((now) => `${now}=${order(now).map((x) => x.line(p(x))).join("|")}`).join(";")}`);
+      lines.push(`run\t${nows.map((now) => `${now}=${order.map((x) => x.line(p(x))).join("|")}`).join(";")}`);
     } finally { rmSync(out, { recursive: true }); }
   }
   for (let i = 0; i < cases; i++) {
