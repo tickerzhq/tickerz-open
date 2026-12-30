@@ -9,6 +9,10 @@ import { seconds, type Seen } from "./settle";
 export type Entry = { report: Envelope; read_at?: string };
 /** The longest Tickerz's run takes, in seconds: a report is on tickerz.com at most this long after the time it carries. */
 export const RUN = 300;
+/** How long an answer can stand in a cache of tickerz.com or GitHub, in seconds, and still be given. */
+export const CACHED = 360;
+/** How long after it signs the recount's signature is surely public, in seconds: its job may take 25 minutes. */
+export const FILED = 3_600;
 export const utc = (t: number): string => new Date(t * 1000).toISOString().replace(".000Z", "Z");
 
 /** The signed reports that can decide a period, the newest and each one it corrects, and when they were asked for. None yet is an empty list. */
@@ -48,17 +52,19 @@ export const knownUntil = (entries: readonly Entry[], today: number): number =>
 
 /**
  * The reports as a chain could first have had them: each final number once without its recount, and again when Tickerz's
- * recount signed it. The time is the one in the recount's public file (../finals), here or, for an older copy of this
- * repo, on GitHub. A signature with no file is an error: guessing its time could pay a question it came too late for.
+ * recount signed it. The signature and its time come from the recount's public file (../finals), here or, for an older
+ * copy of this repo, on GitHub. tickerz.com can take a day to show a signature, so every final number's file is looked for.
+ * A signature it does show with no file is an error: guessing its time could pay a question it came too late for.
  */
 export async function seenOnChain(entries: readonly Pick<Entry, "report">[]): Promise<Seen[]> {
   const files = new Map<string, OnFile>();
   for (const { report } of entries) {
-    if (!report.final_cosignature || !/^[0-9a-f]{64}$/.test(report.hash)) continue;
+    if (report.report.status !== "final" || !/^[0-9a-f]{64}$/.test(report.hash)) continue;
     const here = fileURLToPath(new URL(`../finals/${report.hash}.json`, import.meta.url)), there = `https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/finals/${report.hash}.json`;
     if (existsSync(here)) files.set(report.hash, dated(readFileSync(here, "utf8"), RECOUNT, report.hash, here));
     else {
       const res = await fetch(there);
+      if (res.status === 404 && !report.final_cosignature) continue; // The recount has not signed it.
       if (!res.ok) throw new Error(`when the recount signed is not known: ${there} answered ${res.status}`);
       files.set(report.hash, dated(await res.text(), RECOUNT, report.hash, there));
     }

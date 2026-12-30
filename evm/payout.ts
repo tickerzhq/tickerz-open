@@ -22,7 +22,7 @@ import { market } from "./market";
 import { polymarket } from "./polymarket";
 import { ran } from "./ran";
 import { type Ask } from "./replay";
-import { knownUntil, reports, RUN, seenOnChain, utc } from "./reports";
+import { CACHED, FILED, knownUntil, reports, RUN, seenOnChain, utc } from "./reports";
 import { onchain, questionId, scaled, seconds, seenWhenSigned, settle, type Question } from "./settle";
 import { address, finalOf, report, seal } from "./test/signing";
 
@@ -58,7 +58,8 @@ function waitsFor(entries: Ask["seen"], rule: string): string {
   if (!all.length) return "Tickerz has signed no number for it yet";
   if (!it) return `its number is signed under another rule, ${all[0]!.rule.hash}, and this question will not take it`;
   const now = !final ? "its number is not final yet" : `Tickerz has signed the final number${all.some((r) => r.status === "corrected") ? " and a correction of it" : ""}, and its recount has not signed it yet`;
-  return it.settleable ? now : `${now}. The report says the number cannot settle a market, so the question will be void`;
+  if (it.settleable) return now;
+  return `${now}. The report says ${final ? "the number cannot settle a market, so the question will be void" : "this reading cannot settle a market. A later one may"}`;
 }
 
 /** Where a question stands at `now`, and whether there is a market to play: a number that settles it, or nothing left but void. */
@@ -66,7 +67,12 @@ export function stands({ question, seen, keys }: Ask, now: number) {
   const settled = settle(question, seen, now, keys), newest = Math.max(...seen.map((s) => s.at)), about = `${question.ticker} ${periodName(question).period}`;
   const said = { question_id: questionId(question), at: utc(now), answer: settled.answer, why: settled.why, fixed_at: settled.fixed_at && utc(settled.fixed_at), ready: false };
   // Another report of the same run can still be on its way, so what was signed this minute decides nothing yet.
-  if (newest > now) return { ...said, waiting: `${about}: something was signed at ${utc(newest)}. Ask again after ${utc(newest + RUN)}` };
+  if (newest > now) return { ...said, waiting: `${about}: something was signed at ${utc(newest)}. Ask again after ${utc(newest + RUN + CACHED)}` };
+  // A final number nobody recounted in time is void only once a signature made just before the deadline would be public.
+  const public_at = seconds(question.deadline) + FILED;
+  if (settled.why === "no_recounted_number" && now < public_at && seen.some((s) => s.report.report.status === "final" && s.at < seconds(question.deadline))) {
+    return { ...said, answer: "open", why: "waiting_for_the_number", fixed_at: null, waiting: `${about}: the deadline has passed, and a recount signed just before it may not be public yet. Ask again after ${utc(public_at + RUN + CACHED)}` };
+  }
   if (settled.answer !== "open") return { ...said, ready: true };
   if (settled.report === null) return { ...said, waiting: `${about}: ${waitsFor(seen, question.rule)}`, try: "add --rehearse=NUMBER to play it now with a number of your own" };
   // The first recounted number is in. Either it stands once its day is over, or the question can only be void.

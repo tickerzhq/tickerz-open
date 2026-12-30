@@ -134,11 +134,17 @@ test("a recount counts from when it was signed: an answer waits its day from the
   assert.deepEqual(at(signedAt + HOUR, "2026-12-01T00:00:00Z"), ["void", "came_late", "2026-12-01T00:00:00Z"]);
 });
 
-test("a recount's signature with no dated file is an error, never a guess", async (t) => {
+test("a recount's signature with no dated file is an error, and a file is used before tickerz.com shows the signature", async (t) => {
   t.mock.method(globalThis, "fetch", async () => new Response("no", { status: 404 }));
   await assert.rejects(seenOnChain([{ report: final }]), /when the recount signed is not known/);
   t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ signature: "1".repeat(64), at: "2026-12-05T15:10:12.000Z" })));
   await assert.rejects(seenOnChain([{ report: final }]), /not that key's signature/);
+  t.mock.method(globalThis, "fetch", async () => new Response("no", { status: 404 }));
+  assert.equal((await seenOnChain([{ report: bare(final) }])).length, 1, "no file, no signature: not recounted yet");
+  t.mock.method(globalThis, "fetch", async () => new Response("no", { status: 500 }));
+  await assert.rejects(seenOnChain([{ report: bare(final) }]), /answered 500/);
+  const real = read("unemp-2026-10-01.json") as { hash: string }, both = await seenOnChain([{ report: bare(real as never) }]);
+  assert.deepEqual(both.map((s) => !!s.report.final_cosignature), [false, true]);
 });
 
 test("what an open question is waiting for is said as it is", () => {
@@ -150,9 +156,15 @@ test("what an open question is waiting for is said as it is", () => {
   for (const c of [corrected("2026-12-06T10:00:00"), corrected("2026-12-06T10:00:00", { rule: { hash: "ee".repeat(32), version: 2 } })]) assert.match(says(later, [plain, { report: c, at: T("2026-12-06T10:00:00") }]).waiting!, /and a correction of it, and its recount/);
   const never = seal(report({ settleable: false }));
   assert.match(says(later, [{ report: bare(finalOf(never)), at: out }]).waiting!, /will be void$/);
+  assert.match(says(later, [{ report: never, at: out - 24 * HOUR }]).waiting!, /not final yet.*A later one may$/);
+  // Just after the deadline a recount signed in time may not be public. With no final number there is nothing it could have signed.
+  const passed = T("2026-12-31T00:30:00");
+  assert.deepEqual([says(passed, [plain]).ready, (says(passed, [plain]) as { answer?: string }).answer], [false, "open"]);
+  assert.match(says(passed, [plain]).waiting!, /Ask again after 2026-12-31T01:11:00Z$/);
+  for (const [now, seen] of [[passed + HOUR, [plain]], [passed, []], [passed, [{ report: first, at: out }]]] as const) assert.deepEqual([(says(now, seen) as { answer?: string }).answer, says(now, seen).ready], ["void", true]);
   assert.match(says(later, [plain], { rule: "cd".repeat(32) }).waiting!, /signed under another rule, abab/);
   // Signed inside the last run: nothing is decided on it yet, and the recount is not said to be missing.
-  assert.match(says(out + 60, [{ report: final, at: out + 120 }]).waiting!, /^TEST 2026-11-01: something was signed at 2026-12-05T15:12:12Z\. Ask again after 2026-12-05T15:17:12Z$/);
+  assert.match(says(out + 60, [{ report: final, at: out + 120 }]).waiting!, /^TEST 2026-11-01: something was signed at 2026-12-05T15:12:12Z\. Ask again after 2026-12-05T15:23:12Z$/);
 });
 
 test("a market is played as what it can still become, and a correction that is in is not left out", () => {
