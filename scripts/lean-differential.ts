@@ -359,17 +359,17 @@ const n = (text: string) => numbered.get(text) ?? (numbered.set(text, numbered.s
 /** The reports out by `now`, in order, as the model takes them: only those whose shape and signatures are good. Whether a recount counts is for the model to say. */
 function events(seen: readonly Seen[], now: number): string {
   const line = (f: ReturnType<typeof read>["f"], hash: string) =>
-    [n(hash), n(f.ticker), n(f.rule), f.periodStart, f.value, f.decimals, f.publishedAt, f.status[0], f.settleable ? 1 : 0, f.cadence === "hour" ? 1 : 0, n(JSON.stringify([f.version, f.cadence, f.unit, f.publisher])), f.replaces ? n(f.replaces) : "_"].join(",");
+    [n(hash), n(f.ticker), n(f.rule), f.periodStart, f.value, f.decimals, f.publishedAt, f.status[0], f.settleable ? 1 : 0, f.replaces ? n(f.replaces) : "_"].join(",");
   return [...seen].sort((a, b) => a.at - b.at).filter((s) => s.at <= now).flatMap((s) => {
     try {
-      const { f, g } = read(s, KEYS);
-      return [[line(f, s.report.hash), g ? line(g, s.provisional!.hash) : "_", s.at].join("/")];
+      const { f, recounted } = read(s, KEYS);
+      return [[line(f, s.report.hash), recounted ? 1 : 0, s.at].join("/")];
     } catch { return []; }
   }).join("|");
 }
 
 /** Every reason a report made at random can be refused. If one is never reached, the test says nothing about that rule. */
-const REFUSED = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "wrong_time", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"];
+const REFUSED = ["already_here", "not_newer", "not_the_one_it_corrects", "wrong_time", "only_a_final_report_is_recounted", "not_signed_by_tickerz", "not_signed_by_the_recount"];
 
 function settleCases(cases: number): number {
   const r = lcg(7), all = Array.from({ length: cases }, () => { const { q, seen, moments } = made(r); return { q, seen, now: moments[Math.floor(r() * moments.length)]! }; });

@@ -4,8 +4,9 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import { encodeAbiParameters, type Hex } from "viem";
 
 export type Signature = { by: string; signature: string };
-export type Envelope = { report: Record<string, unknown>; hash: string; signature: Signature; cosignatures: Signature[] };
-export type Signed = { report: Hex; tail: bigint; signature: [Hex, Hex]; provisional: Hex; provisionalTail: bigint; recount: [Hex, Hex] };
+/** `final_cosignature` is the recount's signature on this final report itself. `cosignatures` are over the provisional report, and no contract takes those. */
+export type Envelope = { report: Record<string, unknown>; hash: string; signature: Signature; cosignatures: Signature[]; final_cosignature?: Signature | null };
+export type Signed = { report: Hex; tail: bigint; signature: [Hex, Hex]; recount: [Hex, Hex] };
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export function base58(text: string, length: number): Uint8Array {
@@ -51,21 +52,14 @@ const halves = (s: Signature): [Hex, Hex] => {
 };
 const NONE: [Hex, Hex] = [`0x${"00".repeat(32)}`, `0x${"00".repeat(32)}`];
 
-/** @param provisional the report the recount signed, when `e` is final */
-export function signed(e: Envelope, recountKey: string, provisional?: Envelope): Signed {
+/** What TickerzNumbers.carry takes: the report, and the recount's signature on it when it has one. */
+export function signed(e: Envelope): Signed {
   const r = text(e);
-  const out: Signed = { report: hex(r.bytes), tail: r.tail, signature: halves(e.signature), provisional: "0x", provisionalTail: 0n, recount: NONE };
-  if (!provisional) return out;
-  // A final report can carry the recount's signature on itself too. Only the one on the provisional report counts here.
-  const all = [...e.cosignatures, ...provisional.cosignatures], by = all.find((c) => signs(recountKey, "tickerz-cosign-v1:", provisional.hash, c)) ?? all.find((c) => c.by === recountKey);
-  if (!by) throw new Error("no_recount");
-  const p = text(provisional);
-  return { ...out, provisional: hex(p.bytes), provisionalTail: p.tail, recount: halves(by) };
+  return { report: hex(r.bytes), tail: r.tail, signature: halves(e.signature), recount: e.final_cosignature ? halves(e.final_cosignature) : NONE };
 }
 
 export const SIGNED_ABI = [{ type: "tuple", components: [
-  { name: "report", type: "bytes" }, { name: "tail", type: "uint256" }, { name: "signature", type: "bytes32[2]" },
-  { name: "provisional", type: "bytes" }, { name: "provisionalTail", type: "uint256" }, { name: "recount", type: "bytes32[2]" },
+  { name: "report", type: "bytes" }, { name: "tail", type: "uint256" }, { name: "signature", type: "bytes32[2]" }, { name: "recount", type: "bytes32[2]" },
 ] }] as const;
 /**
  * The rule a number is filed under. A correction sits with the number it corrects, which can be under an earlier rule.

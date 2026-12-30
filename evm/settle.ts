@@ -27,8 +27,8 @@ export type Question = {
   deadline: string;
 };
 
-/** A signed report as it came out: `provisional` is the report the recount signed, beside a final one. */
-export type Seen = { report: Envelope; provisional?: Envelope | null; /** UTC seconds. */ at: number };
+/** A signed report as it came. A final one counts as recounted when it carries the recount's signature on itself, `final_cosignature`. */
+export type Seen = { report: Envelope; /** UTC seconds. */ at: number };
 
 export type Why =
   | "above" | "not_above"
@@ -47,11 +47,11 @@ export type Settled = {
 
 /** How long a recounted number stands before it decides anything, so that anyone can bring a correction. */
 export const WAIT = 86_400;
-const HOUR = 3_600, INT64 = 2n ** 63n;
+const INT64 = 2n ** 63n;
 
 type Fields = {
-  ticker: string; rule: string; version: number; value: bigint; decimals: number; periodStart: number; publishedAt: number;
-  status: "provisional" | "final" | "corrected"; cadence: string; settleable: boolean; unit: string; publisher: string; replaces: string | null;
+  ticker: string; rule: string; value: bigint; decimals: number; periodStart: number; publishedAt: number;
+  status: "provisional" | "final" | "corrected"; settleable: boolean; publisher: string; replaces: string | null;
 };
 type Kept = { hash: string; f: Fields; at: number; recountedAt: number | null };
 
@@ -79,34 +79,29 @@ function fields(e: Envelope): Fields {
   if (value >= INT64 || value < -INT64) refuse("not_a_report");
   const corrects = r.corrects === null ? null : hash64(r.corrects), finalizes = r.finalizes === null ? null : hash64(r.finalizes);
   if ((r.status === "corrected") !== (corrects !== null) || (r.status === "final") !== (finalizes !== null)) refuse("not_a_report");
+  whole(r.rule.version, 2 ** 32 - 1);
   return {
-    ticker: matches(r.ticker, /^[A-Z0-9.]{2,20}$/), rule: matches(r.rule.hash, /^[0-9a-f]{64}$/), version: whole(r.rule.version, 2 ** 32 - 1), value, decimals: whole(r.decimals, 12), periodStart: whole(r.period_start, 2 ** 40 - 1),
-    publishedAt: time(r.published_at), status: r.status, cadence: r.cadence, settleable: r.settleable, unit: r.unit, publisher: r.publisher, replaces: corrects ?? finalizes,
+    ticker: matches(r.ticker, /^[A-Z0-9.]{2,20}$/), rule: matches(r.rule.hash, /^[0-9a-f]{64}$/), value, decimals: whole(r.decimals, 12), periodStart: whole(r.period_start, 2 ** 40 - 1),
+    publishedAt: time(r.published_at), status: r.status, settleable: r.settleable, publisher: r.publisher, replaces: corrects ?? finalizes,
   };
 }
 
-/** What a report says, and the provisional report the recount signed, once the signatures on both are good. */
-export function read({ report: e, provisional: p }: Seen, keys: Keys): { f: Fields; g: Fields | null } {
-  const f = fields(e);
+/** What a report says, and whether the recount signed it too, once the signatures on it are good. */
+export function read({ report: e }: Seen, keys: Keys): { f: Fields; recounted: boolean } {
+  const f = fields(e), s = e.final_cosignature;
   if (f.publisher !== keys.publisher || !signs(keys.publisher, "tickerz-report-v1:", e.hash, e.signature)) refuse("not_signed_by_tickerz");
-  if (!p) return { f, g: null };
-  const g = fields(p);
-  if (![e, p].some((x) => Array.isArray(x.cosignatures) && x.cosignatures.some((c) => signs(keys.recount, "tickerz-cosign-v1:", p.hash, c)))) refuse("not_signed_by_the_recount");
-  return { f, g };
+  if (s && !signs(keys.recount, "tickerz-cosign-v1:", e.hash, s)) refuse("not_signed_by_the_recount");
+  return { f, recounted: !!s };
 }
 
 /** Checks a report and its recount, as TickerzNumbers.check does. */
 function check(s: Seen, keys: Keys): { f: Fields; recounted: boolean } {
-  const { f, g } = read(s, keys);
+  const { f, recounted } = read(s, keys);
   // It says it was signed later than it came, or before its own period began.
   if (f.publishedAt > s.at || f.periodStart > f.publishedAt) refuse("wrong_time");
-  if (!g) return { f, recounted: false };
-  if (f.status !== "final" || g.status !== "provisional" || f.replaces !== s.provisional!.hash) refuse("recount_is_of_another_number");
-  // A dispute can be raised for 24 hours after the provisional report, or 2 for an hourly number.
-  if (f.publishedAt < g.publishedAt + (f.cadence === "hour" ? 2 : 24) * HOUR) refuse("dispute_window_open");
-  const same = (x: Fields) => JSON.stringify([x.ticker, x.rule, x.version, String(x.value), x.decimals, x.periodStart, x.cadence, x.settleable, x.unit, x.publisher]);
-  if (same(f) !== same(g)) refuse("recount_is_of_another_number");
-  return { f, recounted: true };
+  // The recount signs provisional reports with the same words, so its signature on one is no final number.
+  if (recounted && f.status !== "final") refuse("only_a_final_report_is_recounted");
+  return { f, recounted };
 }
 
 /** Every number kept, in the order it came out, by the number and period it is filed under (TickerzNumbers.carry). */
@@ -201,5 +196,5 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
  * Reports with no time of their own, in the order they were signed, each at the second it says it was signed. That time is
  * Tickerz's own word, and nothing here checks it.
  */
-export const seenWhenSigned = (reports: readonly Pick<Seen, "report" | "provisional">[]): Seen[] =>
+export const seenWhenSigned = (reports: readonly Pick<Seen, "report">[]): Seen[] =>
   reports.map((s) => ({ ...s, ms: Date.parse(String(s?.report?.report?.published_at)) })).sort((a, b) => (a.ms || 0) - (b.ms || 0)).map(({ ms, ...s }) => ({ ...s, at: Math.floor(ms / 1000) }));

@@ -2,9 +2,9 @@
 Runs the Lean model of settlement (Settle.settle) on cases read from stdin, one per line:
   question <tab> now <tab> events
   question  number,rule,period,periodEnd,above,decimals,deadline
-  events    joined by `|`, each report/provisional/time, with provisional `_` for none
-  report    hash,number,rule,period,value,decimals,signedAt,status,settleable,hourly,other,replaces
-            with status p, f or c, settleable and hourly 1 or 0, and replaces `_` for none.
+  events    joined by `|`, each report/recounted/time, with recounted 1 or 0
+  report    hash,number,rule,period,value,decimals,signedAt,status,settleable,replaces
+            with status p, f or c, settleable 1 or 0, and replaces `_` for none.
 Prints the answer, after a yes or a no the hash that decided it, and how many reports were refused. Used by scripts/lean-differential.ts.
 -/
 import Settle
@@ -12,15 +12,15 @@ open Settle
 
 def parseReport (s : String) : Option Report :=
   match s.splitOn "," with
-  | [h, n, r, p, v, d, a, st, se, hr, o, re] => do
+  | [h, n, r, p, v, d, a, st, se, re] => do
     let status ← match st with | "p" => some Status.provisional | "f" => some .final | "c" => some .corrected | _ => none
     let replaces ← if re = "_" then some none else re.toNat?.map some
-    return ⟨← h.toNat?, ← n.toNat?, ← r.toNat?, ← p.toNat?, ← v.toInt?, ← d.toNat?, ← a.toNat?, status, se == "1", hr == "1", ← o.toNat?, replaces⟩
+    return ⟨← h.toNat?, ← n.toNat?, ← r.toNat?, ← p.toNat?, ← v.toInt?, ← d.toNat?, ← a.toNat?, status, se == "1", replaces⟩
   | _ => none
 
 def parseSigned (s : String) : Option Signed :=
   match s.splitOn "/" with
-  | [r, p, t] => do return ⟨← parseReport r, ← if p = "_" then some none else (parseReport p).map some, ← t.toNat?⟩
+  | [r, p, t] => do return ⟨← parseReport r, p == "1", ← t.toNat?⟩
   | _ => none
 
 def parseQuestion (s : String) : Option Question :=

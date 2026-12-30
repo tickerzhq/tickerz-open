@@ -17,7 +17,7 @@ interface AggregatorV3Interface {
 ///
 /// `answer` is the number, `startedAt` the start of the period it counts and `updatedAt` when Tickerz signed it. A
 /// monthly count is weeks old by nature, so a reader sets its staleness limit by the number's own calendar.
-/// A round is one signed number: its id is the period's start shifted left by 16 bits, plus its place in the period
+/// A round is one signed number: its id is the period's start shifted left by 40 bits, plus its place in the period
 /// (1 for the first). Ids rise with time and are not consecutive.
 contract TickerzFeed is AggregatorV3Interface {
     TickerzNumbers public immutable numbers;
@@ -62,9 +62,8 @@ contract TickerzFeed is AggregatorV3Interface {
     }
 
     function getRoundData(uint80 roundId) external view returns (uint80, int256, uint256, uint256, uint80) {
-        uint256 place = roundId & 0xffff;
-        if (roundId >> 56 != 0) revert NoRound();
-        try numbers.numberAt(id, uint40(roundId >> 16), place) returns (TickerzNumbers.Number memory n) {
+        uint256 place = uint40(roundId);
+        try numbers.numberAt(id, uint40(roundId >> 40), place) returns (TickerzNumbers.Number memory n) {
             if (recountedOnly && n.recountedAt == 0) revert NoRound();
             return _round(n, place);
         } catch {
@@ -74,7 +73,7 @@ contract TickerzFeed is AggregatorV3Interface {
 
     function _round(TickerzNumbers.Number memory n, uint256 place) private view returns (uint80 roundId, int256, uint256, uint256, uint80) {
         if (n.decimals != decimals) revert OtherDecimals();
-        roundId = (uint80(n.periodStart) << 16) | uint80(place);
+        roundId = (uint80(n.periodStart) << 40) | uint40(place);
         return (roundId, n.value, n.periodStart, n.publishedAt, roundId);
     }
 }

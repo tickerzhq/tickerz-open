@@ -5,7 +5,7 @@ import { base58, signed, type Envelope } from "../carry";
 import { onchain, questionId, scaled, seconds, seenWhenSigned, settle, type Keys, type Question, type Seen, type Settled } from "../settle";
 import { createHash } from "node:crypto";
 import { ed25519, ED25519_TORSION_SUBGROUP } from "@noble/curves/ed25519.js";
-import { address, contracts, finalOf, report, RULE, rng, seal, secret, sign, to58, type Fields } from "./help";
+import { address, contracts, finalOf, recounted, report, RULE, rng, seal, secret, to58, type Fields } from "./help";
 import { file, text } from "./settle-make";
 import { KEYS, made, START } from "./settle-made";
 
@@ -18,7 +18,7 @@ async function contractSays(q: Question, seen: readonly Seen[], now: number, key
     if (s.at > now) continue;
     clock.now = BigInt(s.at);
     // carry.ts refuses a text that does not hash to what was signed, before there is anything to send.
-    try { await numbers.call("carry", [signed(s.report, keys.recount, s.provisional ?? undefined)]); } catch { refused++; }
+    try { await numbers.call("carry", [signed(s.report)]); } catch { refused++; }
   }
   clock.now = BigInt(now);
   assert.equal(await resolver.call("questionId", [o]), questionId(q));
@@ -36,7 +36,7 @@ test("every case in settle-cases.json pays what it says, here and in the contrac
   assert.equal(readFileSync(new URL("../settle-cases.json", import.meta.url), "utf8"), text, "run npx tsx test/settle-make.ts");
   assert.ok(file.cases.length >= 30);
   for (const c of file.cases) {
-    const seen = c.seen.map((s) => ({ report: file.reports[s.report]!, provisional: s.provisional ? file.reports[s.provisional]! : null, at: s.at })), keys = file.keys[c.keys ?? "test"];
+    const seen = c.seen.map((s) => ({ report: file.reports[s.report]!, at: s.at })), keys = file.keys[c.keys ?? "test"];
     const { refused, ...mine } = settle(c.question, seen, c.now, keys);
     assert.deepEqual(mine, c.pays, c.name);
     assert.equal(refused.length > 0, c.name.startsWith("refused"), `${c.name}: ${JSON.stringify(refused)}`);
@@ -48,13 +48,13 @@ test("every case in settle-cases.json pays what it says, here and in the contrac
 test("on questions made at random, this and the contract never disagree, for every reason an answer or a refusal can have", async () => {
   // Drawn until each reason has its share, so the rare ones are tried as often as the common ones. ROUNDS=40 tries more.
   const answers = ["yes above", "no not_above", "open waiting_for_the_number", "open waiting_for_corrections", ...["no_recounted_number", "came_late", "corrected_in_time", "not_settleable", "other_decimals", "signed_before_the_period_ended"].map((w) => `void ${w}`)];
-  const refusals = ["already_here", "not_newer", "not_the_one_it_corrects", "dispute_window_open", "wrong_time", "recount_is_of_another_number", "not_signed_by_tickerz", "not_signed_by_the_recount"].map((w) => `refused ${w}`);
+  const refusals = ["already_here", "not_newer", "not_the_one_it_corrects", "wrong_time", "only_a_final_report_is_recounted", "not_signed_by_tickerz", "not_signed_by_the_recount"].map((w) => `refused ${w}`);
   const each = Number(process.env.ROUNDS ?? 1), r = rng(41), left = new Map([...answers, ...refusals].map((w) => [w, each]));
   for (let i = 0; i < 20_000 && [...left.values()].some((n) => n > 0); i++) {
     const { q, seen, moments } = made(r), now = moments[Math.floor(r() * moments.length)]!, mine = settle(q, seen, now, KEYS), why = [`${mine.answer} ${mine.why}`, ...new Set(mine.refused.map((x) => `refused ${x.why}`))];
     if (!why.some((w) => (left.get(w) ?? 0) > 0)) continue;
     for (const w of why) if (left.has(w)) left.set(w, left.get(w)! - 1);
-    assert.deepEqual(short(mine), await contractSays(q, seen, now, KEYS), `round ${i}: ${JSON.stringify({ q, now, mine, seen: seen.map((s) => [s.report.report.status, s.at, !!s.provisional]) })}`);
+    assert.deepEqual(short(mine), await contractSays(q, seen, now, KEYS), `round ${i}: ${JSON.stringify({ q, now, mine, seen: seen.map((s) => [s.report.report.status, s.at, !!s.report.final_cosignature]) })}`);
   }
   assert.deepEqual([...left].filter(([, n]) => n > 0), [], "every reason is tried");
 });
@@ -82,8 +82,8 @@ test("once a question pays, it pays the same at every later moment, from the mom
 
 const Q: Question = { ticker: "TEST", rule: RULE, period_start: "2026-11-01T00:00:00Z", period_end: "2026-12-01T00:00:00Z", above: "4", decimals: 0, deadline: "2026-12-20T00:00:00Z" };
 const F = seconds("2026-12-05T15:10:12Z"), DUE = seconds(Q.deadline);
-/** A final report and the provisional one it finalizes, with odd fields put in before they are signed. */
-const pair = (o: Fields = {}, last: Fields = {}): Seen => { const p = seal(report(o)); return { report: finalOf(p, last), provisional: p, at: F }; };
+/** A final report with the recount's signature, with odd fields put in before it is signed. */
+const pair = (o: Fields = {}, last: Fields = {}): Seen => { const p = seal(report(o)); return { report: finalOf(p, last), at: F }; };
 
 /** The publisher's signature with a point of order 8 added to R. A check that clears the cofactor takes it. */
 function loose(hash: string): string {
@@ -95,7 +95,7 @@ function loose(hash: string): string {
 }
 
 test("a report in an odd shape is read, or refused, just as the contract does", async () => {
-  const plain = pair(), f = plain.report, p = plain.provisional!, zero = "00".repeat(32), under = pair({ rule: { hash: zero, version: 1 } });
+  const plain = pair(), f = plain.report, zero = "00".repeat(32), under = pair({ rule: { hash: zero, version: 1 } });
   assert.ok(ed25519.verify(base58(loose(f.hash), 64), Buffer.concat([Buffer.from("tickerz-report-v1:"), Buffer.from(f.hash, "hex")]), ed25519.getPublicKey(secret(1)), { zip215: false }), "the looser check takes it, or this case tests nothing");
   const odd: [string, Seen[], Settled["answer"], Partial<Question>?][] = [
     ["a value written -0 is 0", [pair({ value: "-0" })], "yes", { above: "-1" }],
@@ -104,10 +104,11 @@ test("a report in an odd shape is read, or refused, just as the contract does", 
     ["thousandths that are not digits", [pair({}, { published_at: "2026-12-05T15:10:12.abcZ" })], "yes"],
     ["hour 24", [pair({}, { published_at: "2026-12-05T24:00:00.000Z" })], "void"],
     ["a day past the end of its month", [{ ...pair({ published_at: "2026-11-30T00:00:00.000Z" }, { published_at: "2026-11-31T00:00:00.000Z" }) }], "yes"],
-    ["a year before 1970", [pair({ published_at: "1969-12-31T00:00:00.000Z" })], "void"],
+    ["a year before 1970", [pair({}, { published_at: "1969-12-31T00:00:00.000Z" })], "void"],
     ["decimals written -0 in the file", [{ ...plain, report: { ...f, report: { ...f.report, decimals: -0 } } }], "yes"],
     ["a signature with no name beside it", [{ ...plain, report: { ...f, signature: { signature: f.signature.signature } as Envelope["signature"] } }], "yes"],
-    ["the recount's signature on the final report, listed first", [{ ...plain, report: { ...f, cosignatures: [sign(2, "tickerz-cosign-v1:", f.hash), ...p.cosignatures] } }], "yes"],
+    ["the recount's signature under another name", [{ ...plain, report: { ...f, final_cosignature: { ...f.final_cosignature!, by: address(3) } } }], "yes"],
+    ["the recount's signature on the provisional report", [{ ...plain, report: recounted(f, String(f.report.finalizes)) }], "void"],
     ["a signature only a looser check takes", [{ ...plain, report: { ...f, signature: { by: address(1), signature: loose(f.hash) } } }], "void"],
     ["a rule whose hash is all zeros, corrected under a new one", [under, { report: seal(report({ status: "corrected", corrects: under.report.hash, value: "1", published_at: "2026-12-06T12:00:00.000Z", rule: { hash: "ee".repeat(32), version: 2 } })), at: F + 3600 }], "yes", { rule: zero }],
   ];

@@ -7,8 +7,8 @@ import {TickerzKeys} from "./TickerzKeys.sol";
 /// Every number Tickerz signs, on any EVM chain, carried by anyone.
 ///
 /// Tickerz signs each number with Ed25519. For the numbers a separate public recount covers, the recount counts again
-/// and signs too: `recountedAt` says when that signature was checked here, 0 while it has not been. This contract has no owner, no
-/// admin, no fee and no upgrade. Whoever wants a number here sends the signed report. The contract checks the
+/// and, once the time to dispute the number is over, signs the final report itself: `recountedAt` says when that
+/// signature was checked here, 0 while it has not been. This contract has no owner, no admin, no fee and no upgrade. Whoever wants a number here sends the signed report. The contract checks the
 /// signatures against two pinned keys, reads the number out of the signed text and keeps it. Tickerz cannot stop a
 /// number from being carried, and nobody, Tickerz included, can write one that was not signed.
 ///
@@ -17,22 +17,21 @@ import {TickerzKeys} from "./TickerzKeys.sol";
 /// and a correction after both. The one exception to the rule's hash is a correction made because the rule was wrong:
 /// it is signed under the new rule and filed with the number it corrects, with status 2.
 ///
-/// The recount outranks the publisher's key alone. A period takes one recounted final number, and takes it whatever
-/// was carried before it, so a number the recount never signed cannot keep the recounted one out. How many numbers a
-/// period holds changes neither the cost of carrying one nor the cost of `settling`.
+/// The recount outranks the publisher's key alone. It signs one final report a period. A period here takes one, and
+/// takes it whatever was carried before it, so a report the recount never signed can neither count as recounted nor
+/// keep the recounted one out. How many numbers a period holds changes neither the cost of carrying one nor the cost of
+/// `settling`.
 ///
 /// Not audited.
 contract TickerzNumbers {
     using SignedReport for bytes;
 
-    /// A signed report, and its recount when it is final.
+    /// A signed report, and the recount's signature on it when it is final.
     struct Signed {
         bytes report; // canonical JSON, exactly as signed
         uint256 tail; // where `],"status":"` begins in it
         bytes32[2] signature; // the publisher's Ed25519 signature: R, S
-        bytes provisional; // the report the recount signed, or empty
-        uint256 provisionalTail;
-        bytes32[2] recount; // the recount's Ed25519 signature: R, S
+        bytes32[2] recount; // the recount's signature on the same report, or zeros
     }
 
     struct Number {
@@ -42,7 +41,7 @@ contract TickerzNumbers {
         uint40 carriedAt; // when it reached this chain
         uint8 decimals;
         uint8 status; // 0 provisional, 1 final, 2 corrected
-        uint40 recountedAt; // when the recount key's signature on the same number reached this chain, 0 before
+        uint40 recountedAt; // when the recount's signature on this report reached this chain, 0 before
         bool settleable; // the report says a market may settle on it
         bytes32 reportHash; // sha256 of the signed report
     }
@@ -71,8 +70,7 @@ contract TickerzNumbers {
 
     error NotSignedByTickerz();
     error NotSignedByTheRecount();
-    error RecountIsOfAnotherNumber();
-    error DisputeWindowOpen();
+    error OnlyAFinalReportIsRecounted();
     /// It says it was signed later than now, or before its own period began.
     error WrongTime();
     error AlreadyCarried();
@@ -90,9 +88,9 @@ contract TickerzNumbers {
         return keccak256(abi.encode("tickerz", ticker, ruleHash));
     }
 
-    /// Check a signed report without storing it. Reverts unless the publisher signed it and, when a recount is
-    /// given, the recount signed the same number. `id` is under the rule the report names. `carry` files a correction
-    /// with the number it corrects, and returns that id, which is another one when the rule has changed.
+    /// Check a signed report without storing it. Reverts unless the publisher signed it and, when a recount is given,
+    /// the recount signed the same report. `id` is under the rule the report names. `carry` files a correction with the
+    /// number it corrects, and returns that id, which is another one when the rule has changed.
     function check(Signed calldata s) public view returns (bytes32 id, SignedReport.Fields memory f, bytes32 reportHash, bool recounted) {
         reportHash = sha256(s.report);
         if (!keys.publisherSigned(reportHash, s.signature[0], s.signature[1])) revert NotSignedByTickerz();
@@ -100,19 +98,11 @@ contract TickerzNumbers {
         if (f.publisher != publisherText) revert NotSignedByTickerz();
         if (f.publishedAt > block.timestamp || f.periodStart > f.publishedAt) revert WrongTime();
         id = idOf(f.ticker, f.ruleHash);
-        if (s.provisional.length != 0) {
-            // The recount signs the provisional report, and the final report names that one by its hash. Both texts
-            // are read, so the recount's number is compared and not assumed.
-            bytes32 h = sha256(s.provisional);
-            if (!keys.recountSigned(h, s.recount[0], s.recount[1])) revert NotSignedByTheRecount();
-            SignedReport.Fields memory g = s.provisional.read(s.provisionalTail);
-            if (f.status != SignedReport.FINAL || g.status != SignedReport.PROVISIONAL || f.replaces != h) revert RecountIsOfAnotherNumber();
-            // A dispute can be raised for 24 hours after the provisional report, or 2 for an hourly number.
-            if (f.publishedAt < g.publishedAt + (f.cadence == 0 ? 2 hours : 24 hours)) revert DisputeWindowOpen();
-            // Every other field of the two reports is the same.
-            (g.status, g.replaces, g.publishedAt) = (f.status, f.replaces, f.publishedAt);
-            if (keccak256(abi.encode(g)) != keccak256(abi.encode(f))) revert RecountIsOfAnotherNumber();
-            recounted = true;
+        recounted = s.recount[0] != 0 || s.recount[1] != 0;
+        if (recounted) {
+            // The recount signs provisional reports with the same words, so its signature on one is no final number.
+            if (f.status != SignedReport.FINAL) revert OnlyAFinalReportIsRecounted();
+            if (!keys.recountSigned(reportHash, s.recount[0], s.recount[1])) revert NotSignedByTheRecount();
         }
     }
 
@@ -182,9 +172,12 @@ contract TickerzNumbers {
         n = numbers[id][periodStart][count - 1];
     }
 
-    /// The newest period's number. With `recounted`, the newest period the recount signed: when that number was
+    /// The newest period's number. With `recounted`, the newest period with a recounted number: when that number was
     /// corrected since, this returns the correction, whose `recountedAt` is 0.
     function newest(bytes32 id, bool recounted) external view returns (Number memory n, uint256 count) {
-        return numberFor(id, recounted ? newestRecounted[id] : newestPeriod[id]);
+        uint40 periodStart = recounted ? newestRecounted[id] : newestPeriod[id];
+        // Before the first recounted number that is period 0, which can hold a number the recount never signed.
+        if (recounted && recountedPlace[id][periodStart] == 0) revert NoNumber();
+        return numberFor(id, periodStart);
     }
 }

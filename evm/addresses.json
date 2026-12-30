@@ -2,8 +2,8 @@
   "deployed": [],
   "contracts": {
     "TickerzKeys": "0xacF4Bf56E69B78Ba70eE82E7A7f22E6C9fd89a5c",
-    "TickerzNumbers": "0xdDe4e2D9038fAA50555c516601500A28d54413A6",
-    "TickerzPull": "0xB1a0a5448b2aabA1ACb4F1cC239711242E509DB6",
-    "TickerzResolver": "0xaA426e4158402F22331bC10E2c68fa1fD1c45431"
+    "TickerzNumbers": "0x2F58D240FEF8d615F44Fc58B0cA68AB9ebd3BdE4",
+    "TickerzPull": "0x7FD777ECc37432dcCC695167105fC5DD362406B9",
+    "TickerzResolver": "0x91D2eb28Ab67a2f22c88787CaC5A46D406f55384"
   }
 }

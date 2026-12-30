@@ -7,7 +7,7 @@ import { readFileSync } from "node:fs";
 import { decodeFunctionResult, encodeFunctionData, type Abi, type Hex } from "viem";
 import { signed } from "./carry";
 import { contract } from "./build.mjs";
-import { deployments, feed, RECOUNT } from "./deploy";
+import { deployments, feed } from "./deploy";
 
 const rpc = process.argv[2] ?? "https://mainnet.base.org";
 const jobs = JSON.parse(readFileSync(new URL("test/fixtures/jobs-2026-11-01.json", import.meta.url), "utf8"));
@@ -15,7 +15,7 @@ const abi = (n: string) => contract(n).abi as Abi;
 const shared = deployments(), at = (n: string) => shared.find((d) => d.name === n)!.address;
 const { ticker, rule } = jobs.final.report;
 const f = feed(at("TickerzNumbers"), ticker, rule.hash);
-const carry = { to: at("TickerzNumbers"), data: encodeFunctionData({ abi: abi("TickerzNumbers"), functionName: "carry", args: [signed(jobs.final, RECOUNT, jobs.provisional)] }) };
+const carry = { to: at("TickerzNumbers"), data: encodeFunctionData({ abi: abi("TickerzNumbers"), functionName: "carry", args: [signed(jobs.final)] }) };
 const from = "0x00000000000000000000000000000000000000aa";
 
 async function call(method: string, params: unknown[]) {

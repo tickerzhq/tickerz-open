@@ -20,7 +20,12 @@ export const seal = (r: Fields, key = 1): Envelope => {
   const hash = sha(Buffer.from(canonical(r))).toString("hex");
   return { report: r, hash, signature: sign(key, "tickerz-report-v1:", hash), cosignatures: [sign(2, "tickerz-cosign-v1:", hash)] };
 };
-export const finalOf = (p: Envelope, o: Fields = {}): Envelope => ({ ...seal({ ...p.report, status: "final", finalizes: p.hash, published_at: "2026-12-05T15:10:12.000Z", ...o }), cosignatures: p.cosignatures });
+/** The recount's signature on this very report, or on another one's hash. */
+export const recounted = (e: Envelope, hash = e.hash, key = 2): Envelope => ({ ...e, final_cosignature: { ...sign(key, "tickerz-cosign-v1:", hash), by: address(2) } });
+/** The same report before the recount signed it. */
+export const bare = ({ final_cosignature: _, ...e }: Envelope): Envelope => e;
+/** A final report of that provisional one, signed by the recount too. */
+export const finalOf = (p: Envelope, o: Fields = {}): Envelope => recounted({ ...seal({ ...p.report, status: "final", finalizes: p.hash, published_at: "2026-12-05T15:10:12.000Z", ...o }), cosignatures: p.cosignatures });
 
 // A small seeded generator, so a failure repeats. Math.imul keeps every digit: with a plain * it falls into a loop of about 10,000 numbers.
 export const rng = (seed: number) => () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x7fffffff; };
