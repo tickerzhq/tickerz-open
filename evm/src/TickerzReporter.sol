@@ -74,7 +74,7 @@ contract TickerzReporter {
         if (m.periodStart >= m.periodEnd || m.periodEnd >= m.deadline || block.timestamp >= m.deadline) revert BadDates();
         // How many ranges the event has room for is in its id. A yes or no market says 0. Spare ones can't win. On a ladder
         // a spare one would be a line nobody set, so there it has to be exact.
-        uint256 slots = uint16(uint256(bytes32(eventId)) >> 104);
+        uint256 slots = slotsOf(eventId);
         uint256 ranges = m.lines.length + 1;
         if (ranges == 1 || (kind == 0 ? ranges != 2 : kind < 3 ? ranges > slots : ranges != slots)) revert BadLines();
         for (uint256 i = 1; i < m.lines.length; i++) if (m.lines[i] <= m.lines[i - 1]) revert BadLines();
@@ -99,7 +99,8 @@ contract TickerzReporter {
         if (terms[bytes29(conditionId)] != keccak256(abi.encode(m))) revert OtherTerms();
         (uint8 kind,) = aggregator.getRequestShape(conditionId);
         uint256 range = uint16(uint256(conditionId) >> 8);
-        if (range > m.lines.length) revert NoSuchRange();
+        // A spare slot is a condition too. It can't win, so it reports 0.
+        if (range > m.lines.length && range >= slotsOf(bytes29(conditionId))) revert NoSuchRange();
         uint256 winner;
         for (; winner < m.lines.length; winner++) {
             (uint256 yes, uint256 no, bytes32 hash) = resolver.answer(TickerzResolver.Question(m.id, m.periodStart, m.periodEnd, m.lines[winner], m.decimals, m.deadline));
@@ -112,5 +113,9 @@ contract TickerzReporter {
         }
         if (kind == 2 || kind == 3) return (winner, reportHash);
         result = (kind == 0 ? winner == 1 : winner == range) ? WHOLE : 0;
+    }
+
+    function slotsOf(bytes29 eventId) private pure returns (uint256) {
+        return uint16(uint256(bytes32(eventId)) >> 104);
     }
 }

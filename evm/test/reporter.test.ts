@@ -50,9 +50,22 @@ test("ranges: exactly one wins, the one the number is in, for numbers on, betwee
       const paid = [];
       for (let i = 0; i <= lines.length; i++) paid.push(await m.got(i));
       assert.deepEqual(paid, lines.concat(0n).map((_, i) => (i === wins ? WHOLE : 0n)), value);
-      await fails(m.say(lines.length + 1), "NoSuchRange");
+      await fails(m.say(m === each ? 128 : lines.length + 1), "NoSuchRange");
     }
     for (const m of [once, ladder]) assert.equal(await m.got(), BigInt(wins), value);
+  }
+});
+
+test("a slot past the last range pays nothing, so every condition of the market can be settled", async () => {
+  const { clock, open, carry } = await setup("9"), exact = await open(ONE_BY_ONE, [1n, 2n], { slots: 3 }), spare = await open(ONE_BY_ONE, [1n, 2n], { slots: 5 });
+  await fails(spare.say(3), "NotReady");
+  await carry();
+  clock.now += 86_400n;
+  for (const [m, slots] of [[exact, 3], [spare, 5]] as const) {
+    const paid = [];
+    for (let i = 0; i < slots; i++) paid.push(await m.got(i));
+    assert.deepEqual(paid, [0n, 0n, WHOLE, 0n, 0n].slice(0, slots));
+    await fails(m.say(slots), "NoSuchRange");
   }
 });
 
@@ -80,7 +93,6 @@ test("only the aggregator opens a market, once, with lines in order, dates in or
   await oracle.call("edit", [reporter.address]);
   await fails(oracle.call("open", [m.event, ONE_BY_ONE, reporter.address, data]), "AlreadyOpened");
   for (const [kind, lines, slots] of [[YES_NO, [], 0], [YES_NO, [1n, 2n], 0], [ONE_BY_ONE, [], 128], [ONE_BY_ONE, [2n, 2n], 128], [AT_ONCE, [2n, 1n], 128], [ONE_BY_ONE, [1n, 2n], 2], [AT_ONCE, [1n, 2n], 2], [LADDER, [1n, 2n], 2], [LADDER, [1n, 2n], 4], [LADDER_ONE_BY_ONE, [1n, 2n], 4]] as const) await fails(open(kind, [...lines], { slots }), "BadLines");
-  await open(ONE_BY_ONE, [1n, 2n], { slots: 3 });
   await fails(open(5, [1n, 2n]), "UnknownKind");
   const now = Number(clock.now);
   for (const dates of [{ periodStart: 1796083200 }, { periodStart: now + 10, periodEnd: now + 20, deadline: now + 20 }, { deadline: now }]) await fails(open(YES_NO, [1n], dates), "BadDates");
