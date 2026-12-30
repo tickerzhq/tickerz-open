@@ -1,11 +1,12 @@
 # The recount, the mirror, the seal and settlement, proved in Lean
 
-Four files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
+Five files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
 
 - `Recount.lean`: the $MINTS day count and the co-sign rule.
 - `Mirror.lean`: the mirror's rule that the record only grows.
 - `Seal.lean`: the first print a venue settles on, and what a passing seal check means.
 - `Settle.lean`: what a yes or no question on a signed number pays, and that a paid answer never changes.
+- `Final.lean`: which final reports the recount signs, one a period.
 
 ## The $MINTS recount
 
@@ -107,6 +108,23 @@ What the proofs leave out:
 
 `scripts/lean-differential.ts` puts questions and signed reports made at random through `settle.ts` and through the model, and compares the answers and how many reports each refuses. `evm/test/settle.test.ts` puts questions made the same way through `settle.ts` and through the compiled contracts. So the contracts are tied to the proved rule by two tests, with `settle.ts` in the middle. They are not proved themselves.
 
+## The recount's signature on a final report
+
+`Final.lean` models `cosignFinal` in `oracle/src/lib/oracle/cosign.ts`, the run that uses it (`signFinals` in `oracle/scripts/cosign.ts`) and the choice of which owed reports a run asks for (`turn` in `oracle/src/lib/oracle/turn.ts`).
+
+| Theorem | Says |
+|---|---|
+| `signed_iff` | The recount signs a final report when twelve things hold, and only then. Among them: it counted the number itself, has no dispute on file, and the dispute time was over when the report was signed. |
+| `one_a_period` | It signs at most one final report a period, however many of them the publisher's key signs. |
+| `given_was_judged` | Every signature it gave is on a report that passed in the run that read it. |
+| `given_stays`, `signed_later` | A signature stays once given, and a report it would sign now it would also sign later. |
+| `each_gets_its_turn`, `asked_iff` | A run asks for the newest owed reports and for the older ones whose day it is. A report on the list for a week of daily runs is asked for in one of them, whatever else joins or leaves the list. |
+| `window_is` | A number can be disputed for a day, or two hours when it is hourly. |
+
+The model is told whether the signatures, the hashes and the published rule check out. `oracle/` checks those. It knows nothing of time running out: the job stops asking after five minutes, the newest first, and the older ones in another order each day. It also takes the files in `finals/` as the record of what was signed: a file someone removes is not seen.
+
+`scripts/lean-differential.ts` runs the real job twice a case, on a folder with up to four counted numbers. Each has one thing wrong or nothing, and some share a period. The answers and the signatures must be the model's, and the cases must reach every reason to refuse.
+
 ## Run it
 
 Lean 4.37.0 (`lean-toolchain`):
@@ -126,7 +144,7 @@ A checked proof says a theorem follows from its definitions. It does not say the
 If Lean still accepts the file, the theorems hold for the wrong program too. That is certain. If a proof breaks, it is weaker evidence, because the proof may only be brittle.
 
 ```
-node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean
+node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Final.lean
 ```
 
 On Dec 24 2026, 14 of 60 wrong programs got through. In `Seal.lean`, changing `k' = k` to `k' ≠ k` returned another ticker's value, and all four theorems still held. A mirror that refused every file and a recount that never answered also passed, because a program that never speaks is never wrong. The theorems added that day leave one, which changes no count (`mutants.json`).

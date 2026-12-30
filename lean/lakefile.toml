@@ -1,5 +1,5 @@
 name = "recount"
-defaultTargets = ["recount-model", "mirror-model", "seal-model", "settle-model"]
+defaultTargets = ["recount-model", "mirror-model", "seal-model", "settle-model", "final-model"]
 
 [[lean_lib]]
 name = "Recount"
@@ -12,6 +12,9 @@ name = "Seal"
 
 [[lean_lib]]
 name = "Settle"
+
+[[lean_lib]]
+name = "Final"
 
 [[lean_exe]]
 name = "recount-model"
@@ -28,3 +31,7 @@ root = "SealMain"
 [[lean_exe]]
 name = "settle-model"
 root = "SettleMain"
+
+[[lean_exe]]
+name = "final-model"
+root = "FinalMain"

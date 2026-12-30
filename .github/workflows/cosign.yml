@@ -24,6 +24,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # Never an older commit, as a run started again would take: it has to see every signature already given.
+          ref: main
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
@@ -40,6 +42,7 @@ jobs:
             cosigns
             disputes
             late
+            finals
           retention-days: 3
   # The only job that can write. It runs nothing installed: it takes the recount's files and commits them to main.
   commit:
@@ -50,6 +53,8 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: cosign-output
@@ -58,7 +63,15 @@ jobs:
         run: |
           git config user.name "tickerz-open cosign"
           git config user.email "desk@tickerz.com"
-          git add cosigns disputes late
+          # A folder the run wrote nothing in is not there, and git add stops on a missing one.
+          mkdir -p cosigns disputes late finals
+          # A period has one final report here. A second one gives way to the one already in, from an older run committed
+          # late or from this same run.
+          has() { xargs -r jq -r '.ticker + " " + .period'; }
+          for f in $(git ls-files --others finals); do
+            if git ls-files finals | has | grep -xF "$(echo "$f" | has)"; then rm "$f"; else git add "$f"; fi
+          done
+          git add cosigns disputes late finals
           git diff --cached --quiet && exit 0
           git commit -m "cosign: $(date -u +%F)"
           # Other jobs (prints, forecasts) push to main too: replay this commit on top of theirs, then push.

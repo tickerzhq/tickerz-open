@@ -10,6 +10,7 @@
  *    checkSeal. For the verdict, SHA-256, JSON.parse, canonicalSealJson and otsDigestHex are run here and their
  *    results passed to the model, which checks only how checkSeal combines them.
  * 4. lean/Settle.lean and evm/settle.ts: what a question on a signed number pays, and which report decides it.
+ * 5. lean/Final.lean and signFinals, cosignFinal and turn in oracle/: which final reports the recount signs, one a period.
  *
  * Recount cases:
  * Each case is a chain answered newest first (the order getSignaturesForAddress returns), with successful and failed
@@ -26,11 +27,20 @@ import { fileURLToPath } from "node:url";
 import { SIGS_PAGE } from "../oracle/src/lib/indices/fetchers";
 import { countSolanaDay } from "../oracle/src/lib/oracle/recount";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { signFinals } from "../oracle/scripts/cosign";
+import { indexByTicker, WITHDRAWN } from "../oracle/src/lib/indices/registry";
+import { MISREAD } from "../oracle/src/lib/indices/misreads";
+import { cosignFinal, type CountFile } from "../oracle/src/lib/oracle/cosign";
+import { cosign, signReport, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
+import { ruleHash, signedRule } from "../oracle/src/lib/oracle/rules";
+import { base58Decode } from "../oracle/src/lib/solanaTx";
+import { turn } from "../oracle/src/lib/oracle/turn";
 import { planPrints } from "./mirror";
 import { onchain, read, settle, type Seen } from "../evm/settle";
 import { KEYS, made } from "../evm/test/settle-made";
-import { rng as lcg } from "../evm/test/signing";
+import { address, rng as lcg, secret, to58 } from "../evm/test/signing";
 import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealedFile, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
 declare global {
@@ -44,6 +54,7 @@ const MODEL = path.join(root, "lean", ".lake", "build", "bin", "recount-model");
 const MIRROR_MODEL = path.join(root, "lean", ".lake", "build", "bin", "mirror-model");
 const SEAL_MODEL = path.join(root, "lean", ".lake", "build", "bin", "seal-model");
 const SETTLE_MODEL = path.join(root, "lean", ".lake", "build", "bin", "settle-model");
+const FINAL_MODEL = path.join(root, "lean", ".lake", "build", "bin", "final-model");
 const RPC = "http://rpc.invalid/";
 const DAY = "2026-11-17";
 const LO = Date.parse(`${DAY}T00:00:00Z`) / 1000;
@@ -382,6 +393,78 @@ function settleCases(cases: number): number {
   return lines.length;
 }
 
+/** Every answer cosignFinal has. */
+const VERDICTS = ["signed", "invalid", "not_final", "not_the_number_it_finalizes", "not_counted_here", "disputed", "misread", "withdrawn", "signed_later_than_now", "dispute_time_not_over", "not_the_start_of_the_period", "not_the_rule_published_here", "not_what_the_rule_says"];
+
+/**
+ * Two runs of the job over up to four counted numbers, each with one thing off or nothing, some of one period: two counts
+ * and two final reports of the same number, as someone with the publisher's key could make. The job runs as it does each
+ * day, on a folder of files, and the model is told only what is off.
+ */
+async function finalCases(cases: number): Promise<number> {
+  const r = rng(17), pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)]!, HOUR = 3_600_000, T0 = Date.parse("2026-12-04T15:10:12.246Z");
+  const key = (i: number) => to58(Buffer.concat([secret(i), base58Decode(address(i))]));
+  const def = indexByTicker("JOBS")!, rule = signedRule(def, "2026-11-01", 1)!;
+  const sign = (x: Report) => signReport(x, key(1), undefined, { pqSeed: null });
+  const base: Report = {
+    schema: "tickerz-report/1", kind: "index", ticker: "JOBS", period: "2026-11-01", period_start: 1793491200, value: "-6000", decimals: rule.decimals, unit: rule.unit, cadence: rule.cadence, rule: { version: 1, hash: ruleHash(rule) },
+    sources: [{ provider: "x", value: "-6000", snapshot_sha256: "cd".repeat(32), fetched_at: "2026-12-04T15:10:12.246Z" }], agreement: "official", settleable: rule.settleable, status: "provisional", corrects: null, finalizes: null, published_at: new Date(T0).toISOString(), publisher: address(1),
+  } as Report;
+  const made = (off: string, id: number, month: number) => {
+    const m = MISREAD[0]!, w = WITHDRAWN[0]!, start = Date.UTC(2026, month, 1);
+    const over: Partial<Report> = {
+      period: new Date(start).toISOString().slice(0, 10), period_start: start / 1000, value: String(id),
+      ...(off === "misread" ? { ticker: m.ticker, period: m.period, value: String(m.first), decimals: 0 } : off === "withdrawn" ? { ticker: w.ticker, period: w.period } : off === "start" ? { period_start: start / 1000 + 86_400 } : off === "spelled" ? { period: new Date(start).toISOString().slice(0, 7) } : {}),
+      ...(off === "rule" ? { rule: { version: 1, hash: "ab".repeat(32) } } : off === "says" ? pick([{ settleable: !base.settleable }, { unit: "other" }, { cadence: "hour" as const }]) : {}),
+    };
+    const first = sign({ ...base, ...over, sources: base.sources.map((s) => ({ ...s, value: over.value! })) }), hourly = first.report.cadence === "hour";
+    const at = T0 + (hourly ? 2 : 24) * HOUR + (off === "early" ? -1 : pick([0, 0, 1, HOUR]));
+    let env: ReportEnvelope = { ...sign({ ...first.report, status: "final", finalizes: first.hash, published_at: new Date(at).toISOString(), ...(off === "other" ? { value: "77" } : {}) }), provisional_at: first.report.published_at };
+    if (off === "invalid") env = { ...env, hash: "0".repeat(64) };
+    if (off === "provisional") env = first;
+    const count: CountFile = { report_hash: first.hash, ticker: first.report.ticker, period: off === "filed" ? "elsewhere" : first.report.period, value: first.report.value, ...cosign(off === "uncounted" ? "1".repeat(64) : first.hash, key(2)), at: new Date(T0 + id).toISOString() };
+    const facts = [off !== "invalid", off !== "provisional", off !== "other", off !== "uncounted" && off !== "filed", off === "disputed", off === "misread", off === "withdrawn", hourly, off !== "start" && off !== "spelled" && !hourly, off !== "rule", off !== "says"].map(Number).join("");
+    return { env, count, off, at, line: (p: number) => `${p},${id},${facts},${at},${T0}` };
+  };
+  const OFF = ["nothing", "nothing", "nothing", "nothing", "invalid", "provisional", "other", "uncounted", "filed", "disputed", "misread", "withdrawn", "early", "start", "spelled", "rule", "says"];
+  const lines: string[] = [], ts: string[] = [], reached = new Set<string>();
+  let given = 0, kept = 0;
+  for (let i = 0; i < cases; i++) {
+    const all = Array.from({ length: 1 + Math.floor(r() * 4) }, (_, k) => made(pick(OFF), k + 1, pick([8, 9, 10])));
+    const last = Math.max(...all.map((x) => x.at)), nows = [last + pick([-1, 0, HOUR]), last + pick([0, 24 * HOUR])], of = (x: (typeof all)[number]) => `${x.env.report.ticker}|${x.env.report.period.slice(0, 7)}`, keys = [...new Set(all.map(of))], p = (x: (typeof all)[number]) => keys.indexOf(of(x));
+    const out = mkdtempSync(path.join(tmpdir(), "finals-"));
+    try {
+      for (const d of ["cosigns", "disputes"]) mkdirSync(path.join(out, d));
+      for (const x of all) writeFileSync(path.join(out, "cosigns", `${x.count.report_hash}.json`), JSON.stringify(x.count));
+      for (const x of all) if (x.off === "disputed") writeFileSync(path.join(out, "disputes", `${x.count.report_hash}.json`), "{}");
+      // The job asks for the newest count first, and not again for a period that has its signature.
+      const order = [...all].reverse(), judged: string[] = [];
+      for (const now of nows) {
+        for (const x of order) { const v = cosignFinal(x.env, x.count, key(2), { now, disputed: x.off === "disputed", publisher: address(1) }); const w = v.ok ? "signed" : ["hash_mismatch", "bad_signature"].includes(v.reason) ? "invalid" : v.reason; judged.push(w); reached.add(w); }
+        await signFinals(out, key(2), now, async (c) => all.find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
+      }
+      const files = readdirSync(path.join(out, "finals")).map((f) => all.find((x) => `${x.env.hash}.json` === f)!);
+      given += files.length;
+      kept += order.length - files.length;
+      ts.push(`${judged.join(" ")} / ${files.map((x) => `${p(x)}:${all.indexOf(x) + 1}`).sort().join(" ")}`);
+      lines.push(`run\t${nows.map((now) => `${now}=${order.map((x) => x.line(p(x))).join("|")}`).join(";")}`);
+    } finally { rmSync(out, { recursive: true }); }
+  }
+  for (let i = 0; i < cases; i++) {
+    const [n, tick, newest, within] = [Math.floor(r() * 90), Math.floor(r() * 40_000), Math.floor(r() * 25), 1 + Math.floor(r() * 25)];
+    const own = Array.from({ length: n }, () => Math.floor(r() * 2 ** 32));
+    lines.push(`turn\t${tick},${newest},${within}\t${own.join(",")}`);
+    ts.push(turn(own.map((_, k) => k), tick, newest, within, (k) => own[k]!.toString(16).padStart(8, "0") + "f".repeat(56)).join(" "));
+  }
+  const run = spawnSync(FINAL_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean final-signature model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
+  const lean = run.stdout.split("\n").slice(0, lines.length).map((l) => (l.includes(" / ") ? l.replace(/ \/ (.*)$/, (_, s: string) => ` / ${s.split(" ").sort().join(" ")}`) : l));
+  for (const [i, line] of lines.entries()) assert.equal(ts[i], lean[i], `final case ${i + 1}: ${line}`);
+  assert.deepEqual(VERDICTS.filter((v) => !reached.has(v)), [], "the cases must reach every answer");
+  console.log(`ok ${given} final reports signed and ${kept} not, one a period, and ${cases} turns agree between the recount job and lean/Final.lean`);
+  return lines.length;
+}
+
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases);
+const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + (await finalCases(cases));
 console.log(`${total} passed`);

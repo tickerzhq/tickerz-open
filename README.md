@@ -149,6 +149,7 @@ The command moves no money. The contract that follows the same rule is not deplo
 |---|---|---|
 | [`oracle/`](oracle) | The public recount: checks each signed report, counts the period again from its source, co-signs on an exact match | Daily (`cosign.yml`) |
 | [`cosigns/`](cosigns), [`disputes/`](disputes), [`late/`](late) | Its output: one file per co-signed report, one per disagreement read in time, one per different count read past the limit | Daily |
+| `finals/`, from Dec 30 2026 | The recount's signature on each final report it stands behind, one a period | Daily |
 | [`notary/`](notary), [`tls-proofs/`](tls-proofs) | The independent Notary: TLSNotary proofs that the $TARIFF, $REFUNDS and $GIFT inputs came, unaltered, from api.fiscaldata.treasury.gov, attested to this workflow by Sigstore. One file per ticker and month | Daily (`tls-notary.yml`), proves only a new month |
 | [`verifier/`](verifier) | The wasm verifier tickerz.com runs on those proofs, rebuilt here byte for byte from source and attested | On every change (`wasm-verifier.yml`) |
 | [`outcomes/`](outcomes) | Tickerz's written answer to each dispute, with the evidence | When a dispute is answered |

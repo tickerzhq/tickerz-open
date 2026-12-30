@@ -290,6 +290,37 @@
      }
     }
    ]
+  },
+  {
+   "name": "final_cosignature",
+   "set": [
+    {
+     "path": [
+      "proof",
+      "envelope",
+      "final_cosignature"
+     ],
+     "value": {
+      "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+      "signature": "58K5rPY4wrCTHZG8zzpvS4wjQEvf96BSXTPTrVFrCa3BjmcAh6deoivE66xkcEUCiPX93UXZuuua1vRnsCa96zQg"
+     }
+    }
+   ]
+  },
+  {
+   "name": "final_cosignature_shape",
+   "set": [
+    {
+     "path": [
+      "proof",
+      "envelope",
+      "final_cosignature"
+     ],
+     "value": {
+      "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"
+     }
+    }
+   ]
   }
  ],
  "answers": {
@@ -575,6 +606,34 @@
     "foreign_anchor": "fail",
     "first_published": "skip",
     "vintage": "pass"
+   }
+  },
+  "final_cosignature": {
+   "ok": false,
+   "checks": {
+    "shape": "pass",
+    "report_hash": "pass",
+    "signature": "pass",
+    "pq_signature": "pass",
+    "cosignatures": "fail",
+    "fields_match": "pass",
+    "sources_match": "pass",
+    "source_tls": "skip",
+    "snapshots": "skip",
+    "rule_hash": "skip",
+    "seal_digest": "pass",
+    "seal_entry": "pass",
+    "first_recorded": "pass",
+    "revisions": "pass",
+    "bitcoin_stamp": "skip",
+    "first_published": "skip",
+    "vintage": "pass"
+   }
+  },
+  "final_cosignature_shape": {
+   "ok": false,
+   "checks": {
+    "shape": "fail"
    }
   }
  },

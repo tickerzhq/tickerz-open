@@ -3,6 +3,7 @@ import Recount
 import Mirror
 import Seal
 import Settle
+import Final
 
 #print axioms Recount.countPaged_sound
 #print axioms Recount.countPaged_complete
@@ -64,3 +65,11 @@ import Settle
 #print axioms Settle.Cases.an_hourly_number_waits_two_hours
 #print axioms Settle.Cases.a_recount_of_another_value_is_void
 #print axioms Settle.Cases.another_number_or_period_is_void
+#print axioms Final.signed_iff
+#print axioms Final.signed_later
+#print axioms Final.one_a_period
+#print axioms Final.given_stays
+#print axioms Final.each_gets_its_turn
+#print axioms Final.window_is
+#print axioms Final.given_was_judged
+#print axioms Final.asked_iff
