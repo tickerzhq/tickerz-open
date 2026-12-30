@@ -191,10 +191,10 @@ async function count(mine: Mine, wanted: readonly Wanted[], folder: string, secr
     }
     return read.get(n) ?? null;
   };
-  // Every owed report is read first, and nothing is signed. Then all are signed at one time, taken after the last was read:
+  // Every owed report is read first, and nothing is signed. Then each is signed and dated, after the last was read:
   // a file dated before its signature was made could make one that missed a deadline count (evm/recounts.ts).
-  await signFinals(folder, secret, now(), async (c) => { await fetched(c); return null; }, (line) => { last = line; }, publisher, started + FINALS_MS);
-  const finals = await signFinals(folder, secret, now(), async (c) => (read.has(name(c)) ? fetched(c) : null), (line) => { if (line.includes(": ")) tell(`$${line}`); }, publisher);
+  await signFinals(folder, secret, now, async (c) => { await fetched(c); return null; }, (line) => { last = line; }, publisher, started + FINALS_MS);
+  const finals = await signFinals(folder, secret, now, async (c) => (read.has(name(c)) ? fetched(c) : null), (line) => { if (line.includes(": ")) tell(`$${line}`); }, publisher);
   if (last.includes("not asked for")) problem(last);
   for (const [n, env] of read)
     if (env?.report?.status === "final" && !split.has(n) && !on(FINALS_DIR, env.hash) && (owed.has(n) || on("cosigns", env.report.finalizes))) problem(`${n}: final, and not signed`);

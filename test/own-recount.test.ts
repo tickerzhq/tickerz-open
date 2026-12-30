@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import { recountKey } from "../evm/recounts";
 import { indexByTicker, withdrawnOf } from "../oracle/src/lib/indices/registry";
 import { FAMILY, RECOUNTED } from "../oracle/src/lib/oracle/coverage";
+import { countFile, signFinals } from "../oracle/scripts/cosign";
 import { cosign, reportHash, signReport, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
 import { ruleForPeriod, ruleHash } from "../oracle/src/lib/oracle/rules";
 import { periodStartOf } from "../oracle/src/lib/oracle/solanaFeed";
@@ -123,6 +124,15 @@ async function main() {
     const r = await go(out, (url) => { clock += HOUR; return url.includes("/jobs/") ? FINAL : undefined; }, never, { now: () => clock, wanted: [{ ticker: "CPI", period: "2026-11-01" }] });
     assert.equal(r.asked.length, 2, r.text);
     assert.equal(json<{ at: string }>(path.join(out, me.address, "finals", `${FINAL.hash}.json`)).at, new Date(LATER + 2 * HOUR).toISOString());
+  });
+
+  await check("Tickerz's recount dates each final signature after its report was read, not when the run began", async () => {
+    const out = fresh(), first = jobs.provisional;
+    mkdirSync(path.join(out, "cosigns"));
+    writeFileSync(path.join(out, "cosigns", `${first.hash}.json`), JSON.stringify(countFile(first, { cosignature: cosign(first.hash, me.secret), how: "" }, new Date(FIRST + HOUR).toISOString())));
+    let clock = LATER;
+    assert.equal(await signFinals(out, me.secret, () => clock, async () => { clock += HOUR; return FINAL; }, () => {}), 1);
+    assert.equal(json<{ at: string }>(path.join(out, "finals", `${FINAL.hash}.json`)).at, new Date(LATER + HOUR).toISOString());
   });
 
   await check("another count is a dispute in time and late after it, from the provisional date, and is never signed", async () => {
