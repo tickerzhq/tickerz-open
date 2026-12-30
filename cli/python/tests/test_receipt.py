@@ -52,7 +52,10 @@ def options(f):
     return {"close_key": f["close_key"]} if "close_key" in f else {}
 
 
-def explorer(root="9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1", mirror=None):
+HEADER = "00c00620fdb05de17c5a9d94ac572ef9b67ffda2ee9fbd8a1c0500000000000000000000c13f2c845bc767eedc7f322be00924de8db61b0449770f2f16e66770a9ff95921209316bda380217dc18a678"
+
+
+def explorer(header=HEADER, mirror=None):
     id = "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b"
 
     def read(url):
@@ -60,7 +63,7 @@ def explorer(root="9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3
             return (200, mirror.encode()) if mirror else (404, b"")
         if url.endswith("/block-height/981835"):
             return 200, id.encode()
-        return 200, json.dumps({"id": id, "height": 981835, "merkle_root": root, "timestamp": 1798375698}).encode()
+        return 200, header.encode()
 
     return read
 
@@ -120,8 +123,9 @@ class Receipts(unittest.TestCase):
         v = rc.confirm_receipt(r, explorer(mirror=mirror), require=["bitcoin_stamp", "seal_mirrored", "first_recorded"])
         self.assertEqual([v.ok, v.anchored], [True, True])
         self.assertIn("Bitcoin block 981835, timed 2026-12-27", next(c.detail for c in v.checks if c.id == "bitcoin_stamp"))
-        other = rc.confirm_receipt(r, explorer(root="ab" * 32, mirror=mirror))
-        self.assertEqual([other.ok, other.anchored], [False, False], "a block that does not hold it")
+        for header in (HEADER[:72] + "ab" * 32 + HEADER[136:], HEADER[:136] + "00000000" + HEADER[144:], "x", HEADER[2:]):
+            other = rc.confirm_receipt(r, explorer(header, mirror=mirror))
+            self.assertEqual([other.ok, other.anchored], [True, False], "a block nobody mined shows nothing")
         forged = rc.confirm_receipt(r, explorer(mirror='{"canonical_json":"{}"}'))
         self.assertEqual([forged.ok, forged.anchored], [False, False], "a seal that is not the one on GitHub")
 

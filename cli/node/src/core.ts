@@ -56,7 +56,7 @@ export function amount(scaled: string, decimals: number, trim = false): string {
 /** "2026-12-01" to "Dec 1 2026"; "2026-11-01" for a monthly index to "Nov 2026". */
 export function periodWords(period: string, kind?: string): string {
   const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(period);
-  if (!m) return period;
+  if (!m || !MONTHS[Number(m[2]) - 1]) return period;
   const mon = MONTHS[Number(m[2]) - 1];
   if (kind === "month") return `${mon} ${m[1]}`;
   return `${kind === "week" ? "week to " : ""}${mon} ${Number(m[3])} ${m[1]}`;
@@ -134,7 +134,7 @@ export function renderList(list: readonly ListEntry[], paint: Paint = PLAIN): st
 }
 
 export const HELP = [
-  `tickerz ${VERSION}: Tickerz in your terminal, from the public API (no key).`,
+  `tickerz ${VERSION}: numbers about what people, cities, markets and the web do, from tickerz.com. No key.`,
   "",
   "  tickerz <ticker>                 the newest number, its change, a sparkline and the forecast",
   "  tickerz list                     every index and its newest number",
@@ -148,14 +148,14 @@ export const HELP = [
   "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
   "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
   "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
-  "  tickerz report <ticker>          the signed report of its newest print, as JSON (--period)",
-  "  tickerz listing <ticker>         a market on the next print, ready to paste, as JSON",
+  "  tickerz report <ticker>          the signed report of its newest number, as JSON (--period)",
+  "  tickerz listing <ticker>         a market on the next number, ready to paste, as JSON",
   "  tickerz status                   whether every part of Tickerz is running",
   "  tickerz ops                      every API operation",
   "  tickerz api <operation> [name=value ...] [--body JSON]   call any operation, as JSON",
   "",
   "Add --json to any command for the API's answer as JSON.",
-  "Exit codes: 0 yes or done, 1 not found or unclear, 2 could not be read, 3 does not match or refused, 4 paid route, 5 still waiting.",
+  "Exit codes: 0 yes or done, 1 not found, unclear or mistyped, 2 could not be read, 3 does not match or refused, 4 paid route, 5 no new number in time.",
   'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k, tickerz verify mints',
   `More: ${SITE}/docs`,
 ];

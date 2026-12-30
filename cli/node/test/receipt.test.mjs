@@ -47,19 +47,24 @@ ok(() => assert.equal(status(checkReceipt(genuine, { recountKeys: RECOUNT_KEYS }
 
 // Online: the block and the copy on GitHub.
 const id = "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b";
-const world = (root, mirror) => async (url) => {
+const header = "00c00620fdb05de17c5a9d94ac572ef9b67ffda2ee9fbd8a1c0500000000000000000000c13f2c845bc767eedc7f322be00924de8db61b0449770f2f16e66770a9ff95921209316bda380217dc18a678";
+const world = (header, mirror) => async (url) => {
   if (url.startsWith(MIRROR)) return mirror ? { status: 200, text: mirror } : { status: 404, text: "" };
-  return { status: 200, text: url.endsWith("/block-height/981835") ? id : JSON.stringify({ id, height: 981835, merkle_root: root, timestamp: 1798375698 }) };
+  return { status: 200, text: url.endsWith("/block-height/981835") ? id : header };
 };
-const root = "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c75b842c3fc1", mirror = JSON.stringify({ canonical_json: genuine.anchors.seal.canonical_json });
-const good = await confirmReceipt(genuine, world(root, mirror), { require: ["bitcoin_stamp", "seal_mirrored", "first_recorded"] });
+const mirror = JSON.stringify({ canonical_json: genuine.anchors.seal.canonical_json });
+const good = await confirmReceipt(genuine, world(header, mirror), { require: ["bitcoin_stamp", "seal_mirrored", "first_recorded"] });
 ok(() => assert.deepEqual([good.ok, good.anchored], [true, true]));
 ok(() => assert.match(good.checks.find((c) => c.id === "bitcoin_stamp").detail, /^Bitcoin block 981835, timed 2026-12-27 \d\d:\d\d UTC, holds the digest$/));
-for (const [why, w] of [["a block that does not hold it", world("ab".repeat(32), mirror)], ["a seal that is not the one on GitHub", world(root, '{"canonical_json":"{}"}')]]) {
+for (const [why, w] of [["a seal that is not the one on GitHub", world(header, '{"canonical_json":"{}"}')]]) {
   const v = await confirmReceipt(genuine, w);
   ok(() => assert.deepEqual([v.ok, v.anchored], [false, false], why));
 }
-const lost = async (url) => (url.startsWith(MIRROR) ? { status: 404, text: "" } : world(root, mirror)(url));
+for (const [why, forged] of [["a root nobody mined", header.slice(0, 72) + "ab".repeat(32) + header.slice(136)], ["a time nobody mined", header.slice(0, 136) + "00000000" + header.slice(144)], ["no header", "x"], ["a header cut short", header.slice(2)]]) {
+  const v = await confirmReceipt(genuine, world(forged, mirror));
+  ok(() => assert.deepEqual([v.ok, v.anchored, status(v, "bitcoin_stamp")], [true, false, "skip"], why));
+}
+const lost = async (url) => (url.startsWith(MIRROR) ? { status: 404, text: "" } : world(header, mirror)(url));
 const day = (n) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 for (const [d, want] of [[day(9), ""], [day(1), null], [day(-2), ""], ["2026-13-45", ""], ["../x", ""]]) {
   const m = await readMirror(d, lost);

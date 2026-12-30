@@ -6,6 +6,7 @@ test reaches tickerz.com.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -28,7 +29,7 @@ BARS = "▁▂▃▄▅▆▇█"
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 HELP = [
-    f"tickerz {__version__}: Tickerz in your terminal, from the public API (no key).",
+    f"tickerz {__version__}: numbers about what people, cities, markets and the web do, from tickerz.com. No key.",
     "",
     "  tickerz <ticker>                 the newest number, its change, a sparkline and the forecast",
     "  tickerz list                     every index and its newest number",
@@ -42,14 +43,14 @@ HELP = [
     "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
     "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
     "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
-    "  tickerz report <ticker>          the signed report of its newest print, as JSON (--period)",
-    "  tickerz listing <ticker>         a market on the next print, ready to paste, as JSON",
+    "  tickerz report <ticker>          the signed report of its newest number, as JSON (--period)",
+    "  tickerz listing <ticker>         a market on the next number, ready to paste, as JSON",
     "  tickerz status                   whether every part of Tickerz is running",
     "  tickerz ops                      every API operation",
     "  tickerz api <operation> [name=value ...] [--body JSON]   call any operation, as JSON",
     "",
     "Add --json to any command for the API's answer as JSON.",
-    "Exit codes: 0 yes or done, 1 not found or unclear, 2 could not be read, 3 does not match or refused, 4 paid route, 5 still waiting.",
+    "Exit codes: 0 yes or done, 1 not found, unclear or mistyped, 2 could not be read, 3 does not match or refused, 4 paid route, 5 no new number in time.",
     'Examples: tickerz mints, tickerz ask "how many people were in nyc shelters", tickerz check jobs 64k, tickerz verify mints',
     f"More: {SITE}/docs",
 ]
@@ -103,7 +104,7 @@ def amount(scaled: str, decimals: int, trim: bool = False) -> str:
 
 def period_words(period: str, kind: Optional[str] = None) -> str:
     m = re.match(r"(\d{4})-(\d{2})-(\d{2})", period or "")
-    if not m:
+    if not m or not 1 <= int(m.group(2)) <= 12:
         return period
     mon = MONTHS[int(m.group(2)) - 1]
     if kind == "month":
@@ -286,7 +287,18 @@ class Command(NamedTuple):
         return v if isinstance(v, str) else None
 
     def dump(self, body: Any) -> None:
-        self.out(json.dumps(body, indent=2, ensure_ascii=False))
+        self.out(rc.text_json(body, indent=2))
+
+    def misuse(self, most: int, known: Sequence[str]) -> Optional[str]:
+        """What is wrong with the flags and words, or None. A flag dropped without a word would leave a check unmade."""
+        for k, v in self.flags.items():
+            if k not in ("json", "base-url", *known):
+                return f"--{k} is not a flag of this command"
+            if k in VALUE_FLAGS and not (isinstance(v, str) and v.strip()):
+                return f"--{k} needs a value"
+            if k not in VALUE_FLAGS and v is not True:
+                return f"--{k} takes no value"
+        return f'"{self.words[most]}" is one word too many' if len(self.words) > most else None
 
     def read(self, url: str) -> Tuple[int, bytes]:
         """Reads a URL in the exact bytes sent, for the parts of a receipt that are hashed."""
@@ -297,7 +309,7 @@ class Command(NamedTuple):
 def answer(c: Command, op: str, **args: Any) -> Any:
     """An answer read as plain JSON, so a part that is wrong is refused by its check, by name. None when it is not JSON."""
     text = c.tz.request(op, text=True, **args)
-    return parts(lambda: json.loads(text))
+    return parts(lambda: rc.read_json(text))
 
 
 def parts(build: Callable[[], Any]) -> Any:
@@ -345,7 +357,7 @@ def series_receipt(c: Command, series: str, day: Optional[str]) -> Optional[Dict
 def close_day(r: Dict[str, Any]) -> str:
     """The day a factory close was signed for, from the signed text itself."""
     try:
-        return str(json.loads(r["proof"]["factory"]["canonical"])["day"])
+        return str(rc.read_json(r["proof"]["factory"]["canonical"])["day"])
     except (ValueError, KeyError, TypeError):
         return "an unreadable day"
 
@@ -356,18 +368,29 @@ def is_other(r: Dict[str, Any], ticker: str, series: Optional[str], forecast: bo
         return r["kind"] != "factory_count" or series not in (r["proof"]["factory"]["leaf"].get("id"), r["proof"]["factory"]["leaf"].get("code")) or (bool(day) and close_day(r) != day)
     if r["kind"] != ("forecast" if forecast else "print") or r["subject"]["ticker"] != ticker:
         return True
-    return bool(day) and not ((r["anchors"]["seal"] or {}).get("day", "") if forecast else r["subject"]["period"]).startswith(str(day))
+    if not day:
+        return False
+    if forecast:
+        return (r["anchors"]["seal"] or {}).get("day") != day
+    period, cadence = r["subject"]["period"], r["subject"]["cadence"]
+    return cadence != "month" or period[:7] != day if len(day) == 7 else period != day
 
 
 def verify(c: Command) -> int:
     out, err, paint = c.out, c.err, c.paint
+    wrong = c.misuse(1 if "series" in c.flags or "period" in c.flags else 2, ["period", "series", "forecast", "offline", "save", "require", "rule"])
+    if wrong is None and "series" in c.flags and "period" in c.flags and c.words:
+        wrong = "give the day once"
+    if wrong:
+        err(f"tickerz: {wrong}. tickerz --help shows how")
+        return 1
     series, forecast, offline = c.text("series"), c.flags.get("forecast") is True, c.flags.get("offline") is True
     named = series is None
     word = lambda i: c.words[i] if len(c.words) > i else None  # noqa: E731
     what = word(0) if named else series
     day = c.text("period") or word(1 if named else 0)
     is_file = named and bool(what) and (what == "-" or str(what).endswith(".json"))
-    if not what or (day and (is_file or not re.fullmatch(DAY, day))) or (forecast and (is_file or not named)):
+    if not what or (day and (is_file or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}" if forecast or not named else DAY, day))) or (forecast and (is_file or not named)):
         err("tickerz: verify needs a ticker and maybe a day, or a receipt file, for example: tickerz verify mints, tickerz verify mints 2026-12-26, tickerz verify receipt.json")
         return 1
     slug = "" if is_file or not named else slug_of(what)
@@ -398,8 +421,8 @@ def verify(c: Command) -> int:
             return 1
         try:
             receipt = rc.read_json(raw)
-        except (ValueError, RecursionError):
-            err(f"tickerz: {'standard input' if what == '-' else what} is not JSON.")
+        except ValueError:
+            err(f"tickerz: {'standard input' if what == '-' else what} could not be read as JSON.")
             return 1
         # The API wraps a receipt; a saved file may hold either. A body that is a receipt itself is never unwrapped.
         if isinstance(receipt, dict) and "receipt" in receipt and "schema" not in receipt:
@@ -415,26 +438,35 @@ def verify(c: Command) -> int:
     if save is not None:
         try:
             with open(save, "w", encoding="utf-8") as fh:
-                fh.write(json.dumps(receipt, indent=1, ensure_ascii=False) + "\n")
+                fh.write(rc.text_json(receipt, indent=1) + "\n")
         except OSError:
             err(f"tickerz: {save} could not be written.")
             return 1
 
+    # Text inside an answer is not a receipt: only the object printed below is checked.
+    if isinstance(receipt, str):
+        receipt = None
     r = None if rc.shape_problem(receipt) else receipt
-    options: Dict[str, Any] = {"recount_keys": rc.RECOUNT_KEYS, "rule_hash": rule, "require": require}
+    # A forecast carries no day it was made. Only the day's seal shows it, and only the copy on GitHub shows the seal is real.
+    need = [*require, *(["seal_mirrored"] if forecast and day else [])]
+    options: Dict[str, Any] = {"recount_keys": rc.RECOUNT_KEYS, "rule_hash": rule, "require": need}
     v = rc.check_receipt(receipt, **options) if offline else rc.confirm_receipt(receipt, c.read, **options)
     other = bool(r) and not is_file and is_other(r, slug.upper(), series, forecast, day)
-    ok = v.ok and not other
+    ok = v.ok and bool(r) and not other
+    # A forecast's unit is not signed, so it is left out here and below.
+    unit = r["value"]["unit"] if r and r["kind"] != "forecast" else ""
     if c.json:
-        c.dump({"ok": ok, "anchored": v.anchored and ok, "kind": r and r["kind"], "subject": r and r["subject"], "value": r and r["value"], "status": r and r["vintage"]["status"], "checks": [x._asdict() for x in v.checks]})
+        c.dump({"ok": ok, "anchored": v.anchored and ok, "kind": r and r["kind"], "subject": r and {k: r["subject"][k] for k in ("ticker", "period", "cadence")}, "value": r and {"scaled": r["value"]["scaled"], "decimals": r["value"]["decimals"], "unit": unit}, "status": r and r["vintage"]["status"], "checks": [x._asdict() for x in v.checks]})
         return 0 if ok else 3
     if r:
-        span = r["proof"]["virgil"]["receipt"]["output"] if r["kind"] == "forecast" else None
-        n = lambda s: amount(str(s), r["value"]["decimals"], bool(span))  # noqa: E731
+        signed = {"signature", "fields_match"} <= {x.id for x in v.checks if x.status == "pass"}
+        f = r["proof"]["virgil"]["receipt"]["output"] if r["kind"] == "forecast" else None
+        span = f if f and signed and all(isinstance(f.get(k), str) and re.fullmatch(r"-?[0-9]{1,19}", f[k]) for k in ("p10", "p90")) else None
+        n = lambda s: amount(s, r["value"]["decimals"], f is not None)  # noqa: E731
         when = f"{period_words(r['subject']['period'], r['subject']['cadence'])}, {r['vintage']['status']}"
-        out(f"{paint.brand(plain('$' + r['subject']['ticker']))}  {paint.bold(plain((n(r['value']['scaled']) + ' ' + r['value']['unit']).strip()))}   {paint.dim(plain(when))}")
+        out(f"{paint.brand(plain('$' + r['subject']['ticker']))}  {paint.bold(plain((n(r['value']['scaled']) + ' ' + unit).strip()))}   {paint.dim(plain(when))}")
         if span:
-            out(paint.dim(plain(f"8 in 10: {n(span.get('p10'))} to {n(span.get('p90'))}")))
+            out(paint.dim(plain(f"8 in 10: {n(span['p10'])} to {n(span['p90'])}")))
         out("")
     for x in v.checks:
         out(f"{paint.up('pass') if x.status == 'pass' else paint.down('fail') if x.status == 'fail' else paint.dim('skip')}  {x.id.ljust(16)} {paint.dim(plain(x.detail))}")
@@ -446,15 +478,20 @@ def verify(c: Command) -> int:
         out(f"{paint.bold('Refused.')} You asked for {asked} and this receipt is for {plain(got)}.")
         return 3
     if not ok:
-        out(f"{paint.bold('Refused.')} " + (f"Failed: {', '.join(failed)}." if failed else f"You required {plain('; '.join(rc.unmet(v.checks, require)))}."))
+        out(f"{paint.bold('Refused.')} " + (f"Failed: {', '.join(failed)}." if failed else f"Needed and not passed: {plain('; '.join(rc.unmet(v.checks, need)))}."))
         return 3
+    noun = "forecast" if r["kind"] == "forecast" else "number"
     skipped = sum(x.status == "skip" for x in v.checks)
-    out(f"{paint.bold('Accepted.')} Tickerz signed this {'forecast' if r['kind'] == 'forecast' else 'number'} and no check failed.{' A Bitcoin block holds it.' if v.anchored else ''} {skipped} skipped, with the reason beside each.")
-    out(paint.dim("This shows who published the number, when, and that it has not changed. It does not show that the source was right."))
+    out(f"{paint.bold('Accepted.')} Tickerz signed this {noun} and no check failed.{' A Bitcoin block holds it.' if v.anchored else ''} {skipped} skipped, with the reason beside each.")
+    out(paint.dim(f"This shows that Tickerz published the {noun}{', and that it existed by the time of that block' if v.anchored else ''}. It does not show that {'it will be right' if noun == 'forecast' else 'the source was right'}."))
     return 0
 
 
 def at(c: Command) -> int:
+    wrong = c.misuse(2, ["period"])
+    if wrong:
+        c.err(f"tickerz: {wrong}. tickerz --help shows how")
+        return 1
     out, paint = c.out, c.paint
     slug = slug_of(c.words[0]) if c.words else None
     day = c.words[1] if len(c.words) > 1 else ""
@@ -481,6 +518,10 @@ def at(c: Command) -> int:
 
 
 def wait(c: Command) -> int:
+    wrong = c.misuse(1, ["period", "every", "timeout"])
+    if wrong:
+        c.err(f"tickerz: {wrong}. tickerz --help shows how")
+        return 1
     slug = slug_of(c.words[0]) if c.words else None
     if not slug:
         c.err("tickerz: wait needs a ticker, for example: tickerz wait mints")
@@ -540,7 +581,7 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
     command = Command(tz, out, err, paint, as_json, rest, flags, send or urllib_send, stdin, sleep)
 
     def dump(body: Any) -> None:
-        out(json.dumps(body, indent=2, ensure_ascii=False))
+        out(rc.text_json(body, indent=2))
 
     flag = lambda k: flags.get(k) if isinstance(flags.get(k), str) else None  # noqa: E731
     try:
@@ -734,7 +775,7 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
         what = "the list" if cmd == "list" else cmd
         err(f"tickerz: {what} could not be read just now (HTTP {e.status}{': ' + detail if detail else ''}). Try again in a minute.")
         return 2
-    except (urllib.error.URLError, OSError) as e:
+    except (OSError, http.client.HTTPException) as e:
         err(f"tickerz: could not reach tickerz.com ({getattr(e, 'reason', e)}).")
         return 2
 

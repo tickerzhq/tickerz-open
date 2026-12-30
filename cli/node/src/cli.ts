@@ -2,7 +2,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { ANSI, HELP, PLAIN, USER_AGENT, VERSION, amount, num, periodWords, renderIndex, renderList, slugOf, type Index, type ListEntry, type Paint } from "./core.js";
 import { OPERATIONS, PaymentRequiredError, ResponseValidationError, responseKind, Tickerz, TickerzError, type FetchLike, type OperationId } from "./index.js";
-import { CLOSE_KEY, RECEIPT_SCHEMA, RECOUNT_KEYS, checkReceipt, confirmReceipt, holdsForecast, shapeProblem, unmet, type ReadUrl, type ReceiptOptions } from "./receipt.js";
+import { CLOSE_KEY, RECEIPT_SCHEMA, RECOUNT_KEYS, checkReceipt, confirmReceipt, holdsForecast, readJson, shapeProblem, unmet, type ReadUrl, type ReceiptOptions } from "./receipt.js";
 
 /** The fetch the CLI uses; the tests pass their own, so no test reaches tickerz.com. */
 export type Fetcher = FetchLike;
@@ -15,10 +15,20 @@ type IO = {
   sleep?: (seconds: number) => Promise<void>;
 };
 
+const VALUE_FLAGS = ["period", "class", "limit", "body", "base-url", "series", "rule", "require", "save", "every", "timeout"];
+
+/** What is wrong with a command's flags and words, or null. A flag dropped without a word would leave a check unmade. */
+function misuse({ words, flags }: Command, most: number, known: string[]): string | null {
+  for (const [k, v] of Object.entries(flags)) {
+    if (!["json", "base-url", ...known].includes(k)) return `--${k} is not a flag of this command`;
+    if (VALUE_FLAGS.includes(k) ? typeof v !== "string" || !v.trim() : v !== true) return VALUE_FLAGS.includes(k) ? `--${k} needs a value` : `--${k} takes no value`;
+  }
+  return words.length > most ? `"${words[most]}" is one word too many` : null;
+}
+
 /** --name value and --name=value flags, and the words left over. */
 function parse(argv: string[]): { words: string[]; flags: Record<string, string | true> } {
   const words: string[] = [], flags: Record<string, string | true> = {};
-  const takesValue = new Set(["period", "class", "limit", "body", "base-url", "series", "rule", "require", "save", "every", "timeout"]);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h") flags.help = true;
@@ -26,7 +36,7 @@ function parse(argv: string[]): { words: string[]; flags: Record<string, string 
     else if (a.startsWith("--")) {
       const [k, v] = a.slice(2).split(/=(.*)/s);
       if (v !== undefined) flags[k] = v;
-      else if (takesValue.has(k) && i + 1 < argv.length) flags[k] = argv[++i];
+      else if (VALUE_FLAGS.includes(k) && i + 1 < argv.length) flags[k] = argv[++i];
       else flags[k] = true;
     } else words.push(a);
   }
@@ -69,7 +79,7 @@ const reader = (io: IO): ReadUrl => async (url) => {
 /** An answer read as plain JSON, so a part that is wrong is refused by its check, by name. Null when it is not JSON. */
 async function answer({ tz }: Command, op: "getIndexReceipt" | "getVirgilReceipt" | "getIndexProof" | "getCrawlerClose", args: { path?: Record<string, string>; query?: Record<string, unknown> }): Promise<Json | null> {
   const text = await tz.request<string>(op, { ...args, text: true });
-  return parts(() => JSON.parse(text) as Json);
+  return parts(() => readJson(text) as Json);
 }
 /** A receipt made from an answer's parts, or null when one is not there. */
 function parts<T>(build: () => T): T | null {
@@ -112,23 +122,28 @@ async function seriesReceipt(command: Command, series: string, day?: string): Pr
 
 /** The day a factory close was signed for, from the signed text itself. */
 function closeDay(r: Json): string {
-  try { return String(JSON.parse(r.proof.factory.canonical).day); } catch { return "an unreadable day"; }
+  try { return String((readJson(r.proof.factory.canonical) as Json).day); } catch { return "an unreadable day"; }
 }
 
 /** Whether a genuine receipt is for something other than what was asked. */
 function isOther(r: Json, ticker: string, series: string | undefined, forecast: boolean, day: string | undefined): boolean {
   if (series !== undefined) return r.kind !== "factory_count" || ![r.proof.factory.leaf.id, r.proof.factory.leaf.code].includes(series) || (!!day && closeDay(r) !== day);
   if (r.kind !== (forecast ? "forecast" : "print") || r.subject.ticker !== ticker) return true;
-  return !!day && !(forecast ? r.anchors.seal?.day ?? "" : r.subject.period).startsWith(day);
+  if (!day) return false;
+  if (forecast) return r.anchors.seal?.day !== day;
+  return day.length === 7 ? r.subject.cadence !== "month" || r.subject.period.slice(0, 7) !== day : r.subject.period !== day;
 }
 
 async function verify(c: Command): Promise<number> {
   const { io, paint, json, words, flags } = c;
+  const wrong = misuse(c, flags.series !== undefined || flags.period !== undefined ? 1 : 2, ["period", "series", "forecast", "offline", "save", "require", "rule"])
+    ?? (flags.series !== undefined && flags.period !== undefined && words.length ? "give the day once" : null);
+  if (wrong) { io.err(`tickerz: ${wrong}. tickerz --help shows how`); return 1; }
   const text = (k: string) => (typeof flags[k] === "string" ? (flags[k] as string) : undefined);
   const series = text("series"), forecast = flags.forecast === true, offline = flags.offline === true;
   const what = series ?? words[0], day = text("period") ?? words[series === undefined ? 1 : 0];
   const isFile = series === undefined && (what === "-" || !!what?.endsWith(".json"));
-  if (!what || (day && (isFile || !DAY.test(day))) || (forecast && (isFile || series !== undefined))) {
+  if (!what || (day && (isFile || !(forecast || series !== undefined ? /^\d{4}-\d{2}-\d{2}$/ : DAY).test(day))) || (forecast && (isFile || series !== undefined))) {
     io.err("tickerz: verify needs a ticker and maybe a day, or a receipt file, for example: tickerz verify mints, tickerz verify mints 2026-12-26, tickerz verify receipt.json");
     return 1;
   }
@@ -150,9 +165,9 @@ async function verify(c: Command): Promise<number> {
       return 1;
     }
     try {
-      receipt = JSON.parse(raw);
+      receipt = readJson(raw);
     } catch {
-      io.err(`tickerz: ${what === "-" ? "standard input" : what} is not JSON.`);
+      io.err(`tickerz: ${what === "-" ? "standard input" : what} could not be read as JSON.`);
       return 1;
     }
     // The API wraps a receipt; a saved file may hold either. A body that is a receipt itself is never unwrapped.
@@ -169,35 +184,46 @@ async function verify(c: Command): Promise<number> {
     }
   }
 
+  // Text inside an answer is not a receipt: only the object printed below is checked.
+  if (typeof receipt === "string") receipt = null;
   const r = shapeProblem(receipt) ? null : (receipt as Json);
-  const opts: ReceiptOptions = { recountKeys: RECOUNT_KEYS, ruleHash: rule, closeKey: CLOSE_KEY, require };
+  // A forecast carries no day it was made. Only the day's seal shows it, and only the copy on GitHub shows the seal is real.
+  const need = [...require, ...(forecast && day ? ["seal_mirrored"] : [])];
+  const opts: ReceiptOptions = { recountKeys: RECOUNT_KEYS, ruleHash: rule, closeKey: CLOSE_KEY, require: need };
   const v = offline ? checkReceipt(receipt, opts) : await confirmReceipt(receipt, read, opts);
   const other = !!r && !isFile && isOther(r, slug.toUpperCase(), series, forecast, day);
-  const ok = v.ok && !other;
-  if (json) { c.print({ ok, anchored: v.anchored && ok, kind: r?.kind ?? null, subject: r?.subject ?? null, value: r?.value ?? null, status: r?.vintage.status ?? null, checks: v.checks }); return ok ? 0 : 3; }
+  const ok = v.ok && !!r && !other;
+  // A forecast's unit is not signed, so it is left out here and below.
+  const unit = r && r.kind !== "forecast" ? r.value.unit : "";
+  const subject = r && { ticker: r.subject.ticker, period: r.subject.period, cadence: r.subject.cadence }, value = r && { scaled: r.value.scaled, decimals: r.value.decimals, unit };
+  if (json) { c.print({ ok, anchored: v.anchored && ok, kind: r?.kind ?? null, subject, value, status: r?.vintage.status ?? null, checks: v.checks }); return ok ? 0 : 3; }
   if (r) {
-    const range = r.kind === "forecast" ? r.proof.virgil.receipt.output : null;
-    const n = (s: unknown) => amount(String(s), r.value.decimals, !!range);
-    io.out(`${paint.brand(plain(`$${r.subject.ticker}`))}  ${paint.bold(plain(`${n(r.value.scaled)} ${r.value.unit}`.trim()))}   ${paint.dim(plain(`${periodWords(r.subject.period, r.subject.cadence)}, ${r.vintage.status}`))}`);
+    const signed = ["signature", "fields_match"].every((id) => v.checks.some((k) => k.id === id && k.status === "pass"));
+    const f = r.kind === "forecast" ? r.proof.virgil.receipt.output : null, range = f && signed && [f.p10, f.p90].every((x) => typeof x === "string" && /^-?\d{1,19}$/.test(x)) ? f : null;
+    const n = (s: string) => amount(s, r.value.decimals, !!f);
+    io.out(`${paint.brand(plain(`$${r.subject.ticker}`))}  ${paint.bold(plain(`${n(r.value.scaled)} ${unit}`.trim()))}   ${paint.dim(plain(`${periodWords(r.subject.period, r.subject.cadence)}, ${r.vintage.status}`))}`);
     if (range) io.out(paint.dim(plain(`8 in 10: ${n(range.p10)} to ${n(range.p90)}`)));
     io.out("");
   }
   for (const k of v.checks) io.out(`${k.status === "pass" ? paint.up("pass") : k.status === "fail" ? paint.down("fail") : paint.dim("skip")}  ${k.id.padEnd(16)} ${paint.dim(plain(k.detail))}`);
   io.out("");
-  const failed = v.checks.filter((k) => k.status === "fail").map((k) => k.id), short = unmet(v.checks, require);
+  const failed = v.checks.filter((k) => k.status === "fail").map((k) => k.id), short = unmet(v.checks, need);
   if (other && !failed.length) {
     const got = `$${r.subject.ticker} ${series === undefined ? r.subject.period : `in the close of ${closeDay(r)}`}`;
     io.out(`${paint.bold("Refused.")} You asked for ${plain(series ?? `$${slug.toUpperCase()}`)}${day ? ` ${day}` : ""} and this receipt is for ${plain(got)}.`);
     return 3;
   }
-  if (!ok) { io.out(`${paint.bold("Refused.")} ${failed.length ? `Failed: ${failed.join(", ")}.` : `You required ${plain(short.join("; "))}.`}`); return 3; }
+  if (!ok) { io.out(`${paint.bold("Refused.")} ${failed.length ? `Failed: ${failed.join(", ")}.` : `Needed and not passed: ${plain(short.join("; "))}.`}`); return 3; }
+  const noun = r!.kind === "forecast" ? "forecast" : "number";
   const skipped = v.checks.filter((k) => k.status === "skip").length;
-  io.out(`${paint.bold("Accepted.")} Tickerz signed this ${r?.kind === "forecast" ? "forecast" : "number"} and no check failed.${v.anchored ? " A Bitcoin block holds it." : ""} ${skipped} skipped, with the reason beside each.`);
-  io.out(paint.dim("This shows who published the number, when, and that it has not changed. It does not show that the source was right."));
+  io.out(`${paint.bold("Accepted.")} Tickerz signed this ${noun} and no check failed.${v.anchored ? " A Bitcoin block holds it." : ""} ${skipped} skipped, with the reason beside each.`);
+  io.out(paint.dim(`This shows that Tickerz published the ${noun}${v.anchored ? ", and that it existed by the time of that block" : ""}. It does not show that ${noun === "forecast" ? "it will be right" : "the source was right"}.`));
   return 0;
 }
 
-async function at({ io, tz, paint, json, words, flags, print }: Command): Promise<number> {
+async function at(c: Command): Promise<number> {
+  const { io, tz, paint, json, words, flags, print } = c, wrong = misuse(c, 2, ["period"]);
+  if (wrong) { io.err(`tickerz: ${wrong}. tickerz --help shows how`); return 1; }
   const slug = words[0] ? slugOf(words[0]) : null, day = words[1];
   if (!slug || !day || !/^\d{4}-\d{2}-\d{2}$/.test(day)) { io.err("tickerz: at needs a ticker and a past day, for example: tickerz at jobs 2026-12-10"); return 1; }
   const a = (await tz.request("getNumberAt", { query: { ticker: slug, as_of: day, ...(typeof flags.period === "string" ? { period: flags.period } : {}) } })) as Json;
@@ -215,7 +241,9 @@ async function at({ io, tz, paint, json, words, flags, print }: Command): Promis
 
 const sleep = (seconds: number) => new Promise<void>((done) => setTimeout(done, seconds * 1000));
 
-async function wait({ io, tz, paint, json, words, flags, print }: Command): Promise<number> {
+async function wait(c: Command): Promise<number> {
+  const { io, tz, paint, json, words, flags, print } = c, wrong = misuse(c, 1, ["period", "every", "timeout"]);
+  if (wrong) { io.err(`tickerz: ${wrong}. tickerz --help shows how`); return 1; }
   const slug = words[0] ? slugOf(words[0]) : null;
   if (!slug) { io.err("tickerz: wait needs a ticker, for example: tickerz wait mints"); return 1; }
   const count = (k: string, d: number) => (flags[k] === undefined ? d : /^\d{1,9}$/.test(String(flags[k])) ? Number(flags[k]) : 0);

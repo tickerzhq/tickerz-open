@@ -49,8 +49,10 @@ An answer that is unsigned, changed or for another address throws `AnswerCheckEr
 
 ## Check a number yourself
 
+`verify`, `at` and `wait` came in 0.7.0. npm still has 0.3.2, so for now run them from PyPI: `uvx tickerz verify mints`.
+
 ```
-tickerz verify mints                          the newest number
+tickerz verify mints                          the newest number the API gives
 tickerz verify mints 2026-12-26               one day's
 tickerz verify mints --forecast               the forecast of the next one
 tickerz verify --series EPR                   a dataset's daily count
@@ -58,9 +60,11 @@ tickerz verify mints --save receipt.json      keep the receipt
 tickerz verify receipt.json --offline         check it with no request
 ```
 
-`verify` checks a number on your machine: the publisher's Ed25519 and ML-DSA-65 signatures, the recount's signature, the daily seal, and the OpenTimestamps proof down to its Bitcoin block. The keys are in the package, so it takes no word from tickerz.com. It reads the seal's copy from GitHub and the block from blockstream.info. Each check prints pass, fail or skip with its reason. A receipt can be accepted with a part left out, so name what you need: `--require bitcoin_stamp,cosignatures`.
+A receipt is a JSON file with a number, its signatures and its timestamps. On your machine, `verify` checks the publisher's Ed25519 and ML-DSA-65 signatures, the recount's signature, the daily seal, and the OpenTimestamps proof down to its Bitcoin block. The keys are in the package, so it need not trust tickerz.com for them. The seal is compared with the copy on GitHub. The block is read from blockstream.info, or mempool.space when that does not answer, and its header must show the work of a real Bitcoin block.
 
-It shows who published the number, when, and that it has not changed. It does not show that the source was right. To count a number again from its source, use [`npm run receipt`](https://github.com/tickerzhq/tickerz-open#check-a-receipt).
+Each check prints pass, fail or skip with its reason. A check can be skipped and the receipt still accepted. To require one, name it: `--require bitcoin_stamp,cosignatures`. A forecast asked for by day needs its seal on GitHub, since a forecast alone does not show when it was made.
+
+It shows that Tickerz published the number and, when a block holds it, that it existed by then. It does not show that the source was right. To count a number again from its source, use [`npm run receipt`](https://github.com/tickerzhq/tickerz-open#check-a-receipt).
 
 ```ts
 import { RECOUNT_KEYS, checkReceipt } from "tickerz/receipt";   // Node only

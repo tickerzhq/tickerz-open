@@ -355,6 +355,7 @@ function checkFactory(r: FactoryReceipt, opts: ReceiptOptions, add: Add, test: T
   test("leaf_in_root", root !== null && root === doc.series_root, "the count is in the signed close, by its inclusion proof", "the count is not in the signed close");
   const signed = safe(() => {
     if (!pq || pq.alg !== "ML-DSA-65" || pq.context !== CLOSE_CONTEXT || pq.message_sha256 !== sha256Hex(canonical)) return false;
+    if (typeof pq.public_key !== "string" || typeof pq.signature !== "string") return false;
     const key = Buffer.from(pq.public_key, "base64");
     const pin = opts.closeKey ?? CLOSE_KEY;
     return HEX64.test(pin) && pqFingerprint(key) === pin && pq.public_key_sha256 === pin &&

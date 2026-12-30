@@ -5,7 +5,7 @@
  *   const v = checkReceipt(receipt);     // no request is made
  *   v.ok, v.checks
  *
- * The keys are pinned below, so nothing the server sends is believed. It gives the answer src/receipt.ts in
+ * The keys are pinned below, so the server is not trusted for them. It gives the answer src/receipt.ts in
  * tickerzhq/tickerz-open gives on every check: cli/node/test/receipt.test.mjs and cli/python/tests/test_receipt.py hold
  * both to the same frozen receipts. Three checks need that repo's records and are "skip" here: source_tls,
  * first_published, and before_number when no seal here holds the number. A check that cannot run is never "pass".
@@ -27,6 +27,7 @@ export const RECOUNT_KEYS: readonly string[] = ["7TYVLzDyAGspQ2FSH1H4D8kzrocuQqS
 const REPORT_PREFIX = "tickerz-report-v1:", COSIGN_PREFIX = "tickerz-cosign-v1:", FORECAST_PREFIX = "tickerz-virgil-receipt-v1:";
 const CLOSE_CONTEXT = "tickerz-factory-close-v1";
 const FORECASTS_FILE = "virgil-forecasts.json", FORECASTS_SCHEMA = "tickerz-virgil-forecasts/1";
+const MAX_DEPTH = 100;
 const STATUSES = ["provisional", "final", "corrected", "counted", "forecast"];
 /** Indexes a seal holds under another name. The bare name in a seal is a retired index. */
 export const SEALED_UNDER: Readonly<Record<string, string>> = { GOON: "GOON.CRUX", TILT: "TILT.NY" };
@@ -190,7 +191,14 @@ export const unmet = (checks: readonly Check[], require: readonly string[] = [])
     return named.length && named.every((c) => c.status === "pass") ? [] : [`${id} (${named.find((c) => c.status !== "pass")?.detail ?? "no such check was run"})`];
   });
 
-const parsed = (receipt: unknown): unknown => (typeof receipt === "string" ? safe(() => JSON.parse(receipt) as unknown) : receipt);
+const shallow = (v: unknown, left = MAX_DEPTH): boolean => typeof v !== "object" || v === null || (left > 0 && Object.values(v).every((x) => shallow(x, left - 1)));
+/** JSON no more than MAX_DEPTH levels deep, the same limit in the Python package. Throws on anything else. No real receipt is a tenth as deep. */
+export function readJson(text: string): unknown {
+  const v = JSON.parse(text) as unknown;
+  if (!shallow(v)) throw new Error("nested too deeply");
+  return v;
+}
+const parsed = (receipt: unknown): unknown => safe(() => (typeof receipt === "string" ? readJson(receipt) : shallow(receipt) ? receipt : null));
 
 /** Every check that needs no network, on a receipt as text or as parsed JSON. Never throws, whatever it holds. */
 export function checkReceipt(receipt: unknown, opts: ReceiptOptions = {}): Verdict {
@@ -296,7 +304,7 @@ function checkPrint(r: Obj, opts: ReceiptOptions, add: Add, test: Test) {
 }
 
 function rowsOf(text: string): { day: unknown; rows: Obj[] } {
-  const doc = safe(() => JSON.parse(text) as unknown);
+  const doc = safe(() => readJson(text));
   if (!isObj(doc)) return { day: undefined, rows: [] };
   return { day: doc.day, rows: Array.isArray(doc.rows) ? doc.rows.filter((x) => isObj(x) && typeof x.ticker === "string" && typeof x.period === "string") : [] };
 }
@@ -348,10 +356,10 @@ function checkForecast(r: Obj, opts: ReceiptOptions, add: Add, test: Test) {
 /** Whether a seal stamps its forecasts file, once, and that file gives this forecast, once. */
 export const holdsForecast = (seal: Obj, f: Obj): boolean => safe(() => {
   const text = String(seal.forecasts ?? "");
-  const doc = JSON.parse(seal.canonical_json) as unknown;
+  const doc = readJson(seal.canonical_json);
   const stamps = isObj(doc) && Array.isArray(doc.files) ? doc.files.filter((x) => isObj(x) && x.name === FORECASTS_FILE) : [];
   if (stamps.length !== 1 || stamps[0].sha256 !== sha(text) || stamps[0].bytes !== Buffer.byteLength(text)) return false;
-  const file = JSON.parse(text) as Obj;
+  const file = readJson(text) as Obj;
   if (file.schema !== FORECASTS_SCHEMA || !Array.isArray(file.forecasts) || !file.forecasts.every((x) => isObj(x) && typeof x.ticker === "string") || canonicalJson(file) !== text) return false;
   const mine = file.forecasts.filter((x) => x.ticker === f.ticker);
   const { ticker, period, period_kind, inputs, output } = f;
@@ -361,12 +369,12 @@ export const holdsForecast = (seal: Obj, f: Obj): boolean => safe(() => {
 function checkFactory(r: Obj, opts: ReceiptOptions, add: Add, test: Test) {
   const { subject, value, vintage: vin, source: src, rule } = r;
   const { canonical, pq, leaf, proof } = r.proof.factory as Obj;
-  const close = safe(() => JSON.parse(canonical) as unknown);
+  const close = safe(() => readJson(canonical));
   const doc: Obj = isObj(close) ? close : {};
   const root = safe(() => proof.reduce((h: string, s: Obj) => sha(s.side === "right" ? h + s.sibling : s.sibling + h), hashOf(leaf)) as string);
   test("leaf_in_root", root !== null && root === doc.series_root, "the count is in the signed close, by its inclusion proof", "the count is not in the signed close");
   const signed = safe(() => {
-    if (!pq || pq.alg !== "ML-DSA-65" || pq.context !== CLOSE_CONTEXT || pq.message_sha256 !== sha(canonical)) return false;
+    if (!pq || typeof pq.public_key !== "string" || typeof pq.signature !== "string" || pq.alg !== "ML-DSA-65" || pq.context !== CLOSE_CONTEXT || pq.message_sha256 !== sha(canonical)) return false;
     const key = Buffer.from(pq.public_key, "base64"), pin = opts.closeKey ?? CLOSE_KEY;
     return hex64(pin) && sha(key) === pin && pq.public_key_sha256 === pin && mldsaVerify(key, Buffer.from(canonical, "utf8"), Buffer.from(pq.signature, "base64"), Buffer.from(CLOSE_CONTEXT));
   }) === true;
@@ -487,9 +495,11 @@ function checkStamp(digest: string, proof: string | null, height: number | null,
   say("skip", stamp.pending ? "the proof waits for a Bitcoin block" : "the proof names no Bitcoin block");
 }
 
-// The steps that use the network. Each answer is compared with a hash the receipt is signed over, never believed.
+// The steps that use the network. The seal is compared with the copy on GitHub. A block is read as its 80 byte header, whose
+// hash shows the work behind it, so the explorer is trusted only for which height that block has.
 
-export const EXPLORER = "https://blockstream.info/api";
+/** Public explorers, asked in this order until one answers with a real block. */
+export const EXPLORERS: readonly string[] = ["https://blockstream.info/api", "https://mempool.space/api"];
 export const MIRROR = "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs";
 const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -498,29 +508,45 @@ const why = (e: unknown) => (e instanceof Error ? e.message : String(e));
  * has not come, or one over three days old with no file there: no real seal has such a day.
  */
 export async function readMirror(day: string, read: ReadUrl): Promise<Mirror> {
-  const age = /^\d{4}-\d{2}-\d{2}$/.test(day) ? (Date.now() - Date.parse(`${day}T00:00:00Z`)) / 86_400_000 : NaN;
+  // Date.parse reads Nov 31 as Dec 1, so the day must come back as it went in.
+  const at = /^\d{4}-\d{2}-\d{2}$/.test(day) ? Date.parse(`${day}T00:00:00Z`) : NaN;
+  const age = at >= 0 && new Date(at).toISOString().startsWith(day) ? (Date.now() - at) / 86_400_000 : NaN;
   if (!(age >= 0)) return { digest: "" };
   try {
     const { status, text } = await read(`${MIRROR}/${day}.json`);
     if (status !== 200) return { digest: status === 404 && age > 4 ? "" : null };
-    const doc = JSON.parse(text) as unknown;
+    const doc = readJson(text);
     return { digest: isObj(doc) && typeof doc.canonical_json === "string" ? sha(doc.canonical_json) : "" };
   } catch {
     return { digest: null };
   }
 }
 
+/** The Merkle root and time in a block's 80 byte header. Throws unless its hash is the id and shows the work of a block mined in the 2020s: 76 zero bits. */
+function readHeader(id: string, hex: string): { root: Buffer; time: number } {
+  if (!/^[0-9a-f]{160}$/.test(hex)) throw new Error("gave no block header");
+  const header = Buffer.from(hex, "hex"), once = createHash("sha256").update(header).digest();
+  if (createHash("sha256").update(once).digest().reverse().toString("hex") !== id || !id.startsWith("0".repeat(19))) throw new Error("gave a header that is not a Bitcoin block's");
+  return { root: header.subarray(36, 68), time: header.readUInt32LE(68) };
+}
+
 async function readBlock(height: number, read: ReadUrl): Promise<{ root: Buffer; time: number }> {
-  const get = async (path: string) => {
-    const { status, text } = await read(`${EXPLORER}/${path}`);
-    if (status !== 200) throw new Error(`blockstream.info answered ${status}`);
-    return text.trim();
-  };
-  const id = await get(`block-height/${height}`);
-  if (!hex64(id)) throw new Error("blockstream.info gave no block hash");
-  const b = JSON.parse(await get(`block/${id}`)) as unknown;
-  if (!isObj(b) || b.id !== id || b.height !== height || !hex64(b.merkle_root) || !Number.isInteger(b.timestamp) || b.timestamp <= 0 || b.timestamp >= 2 ** 32) throw new Error("blockstream.info gave another block");
-  return { root: Buffer.from(b.merkle_root, "hex"), time: b.timestamp };
+  const failed: string[] = [];
+  for (const at of EXPLORERS) {
+    const get = async (path: string) => {
+      const { status, text } = await read(`${at}/${path}`);
+      if (status !== 200) throw new Error(`answered ${status}`);
+      return text.trim();
+    };
+    try {
+      const id = await get(`block-height/${height}`);
+      if (!hex64(id)) throw new Error("gave no block hash");
+      return readHeader(id, await get(`block/${id}/header`));
+    } catch (e) {
+      failed.push(`${new URL(at).hostname}: ${why(e)}`);
+    }
+  }
+  throw new Error(failed.join("; "));
 }
 
 async function readBlocks(blocks: Stamp["blocks"], read: ReadUrl): Promise<Check> {
@@ -529,7 +555,7 @@ async function readBlocks(blocks: Stamp["blocks"], read: ReadUrl): Promise<Check
     const found: { height: number; time: number }[] = [];
     for (const { height, msg } of blocks.slice(0, 16)) {
       const { root, time } = await readBlock(height, read);
-      if (!Buffer.from(msg).reverse().equals(root)) return { id, status: "fail", detail: "the Bitcoin block does not hold the digest" };
+      if (!msg.equals(root)) return { id, status: "fail", detail: "the Bitcoin block does not hold the digest" };
       found.push({ height, time });
     }
     const { height, time } = found.sort((a, b) => a.time - b.time || a.height - b.height)[0];
@@ -539,7 +565,7 @@ async function readBlocks(blocks: Stamp["blocks"], read: ReadUrl): Promise<Check
   }
 }
 
-/** checkReceipt, then the two online steps: the seal against its copy on GitHub, and each Bitcoin block the proof names, read from blockstream.info. */
+/** checkReceipt, then the two online steps: the seal against its copy on GitHub, and each Bitcoin block the proof names, read from a public explorer. */
 export async function confirmReceipt(receipt: unknown, read: ReadUrl, opts: ReceiptOptions = {}): Promise<Verdict> {
   const input = parsed(receipt);
   const r = shapeProblem(input) ? null : (input as Obj);

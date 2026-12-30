@@ -4,7 +4,7 @@
     v = check_receipt(receipt)     # no request is made
     v.ok, v.checks
 
-The keys are pinned below, so nothing the server sends is believed. It gives the answer src/receipt.ts in
+The keys are pinned below, so the server is not trusted for them. It gives the answer src/receipt.ts in
 tickerzhq/tickerz-open gives on every check: cli/python/tests/test_receipt.py and cli/node/test/receipt.test.mjs hold
 both to the same frozen receipts. Three checks need that repo's records and are "skip" here: source_tls,
 first_published, and before_number when no seal here holds the number. A check that cannot run is never "pass".
@@ -15,6 +15,7 @@ from __future__ import annotations
 import base64
 import datetime
 import hashlib
+import http.client
 import json
 import math
 import re
@@ -40,6 +41,7 @@ STATUSES = ("provisional", "final", "corrected", "counted", "forecast")
 SEALED_UNDER = {"GOON": "GOON.CRUX", "TILT": "TILT.NY"}
 """Indexes a seal holds under another name. The bare name in a seal is a retired index."""
 MAX_SAFE = 2**53 - 1
+MAX_DEPTH = 100
 
 
 class Check(NamedTuple):
@@ -78,7 +80,7 @@ def _js(v: Any) -> Any:
     if isinstance(v, bool) or v is None or isinstance(v, str):
         return v
     if isinstance(v, int):
-        return v if abs(v) <= MAX_SAFE else float(v)
+        return v if abs(v) <= MAX_SAFE else _whole(str(v))
     if isinstance(v, float):
         return int(v) if v.is_integer() and abs(v) <= MAX_SAFE else v
     if isinstance(v, (list, tuple)):
@@ -92,8 +94,41 @@ def _no_constant(name: str) -> Any:
     raise ValueError(name)
 
 
+def _whole(digits: str) -> Any:
+    """A whole number as JavaScript holds it: exact to 2^53, the nearest float past that, infinite past the largest one."""
+    if len(digits) <= 16:
+        return int(digits)
+    x = float(digits)
+    return int(x) if abs(x) <= MAX_SAFE else x
+
+
+def _shallow(v: Any, left: int = MAX_DEPTH) -> bool:
+    if not isinstance(v, (dict, list, tuple)):
+        return True
+    return left > 0 and all(_shallow(x, left - 1) for x in (v.values() if isinstance(v, dict) else v))
+
+
 def read_json(text: str) -> Any:
-    return _js(json.loads(text, parse_constant=_no_constant))
+    """JSON no more than MAX_DEPTH levels deep, the same limit in the Node package. Raises ValueError on anything else. No real receipt is a tenth as deep."""
+    try:
+        v = json.loads(text, parse_constant=_no_constant, parse_int=_whole)
+        if _shallow(v):
+            return _js(v)
+    except RecursionError:
+        pass
+    raise ValueError("nested too deeply")
+
+
+_LONE = re.compile("[\ud800-\udfff]")
+
+
+def text_json(v: Any, **options: Any) -> str:
+    """json.dumps as JavaScript writes it: half of a surrogate pair is an escape, never a character no encoder takes."""
+    return _LONE.sub(lambda m: f"\\u{ord(m[0]):04x}", json.dumps(v, ensure_ascii=False, **options))
+
+
+def _utf8(s: str) -> bytes:
+    return _LONE.sub("\ufffd", s).encode("utf-8")
 
 
 def _obj(v: Any) -> bool:
@@ -151,19 +186,19 @@ def _safe(fn: Callable[[], Any]) -> Any:
 def canonical_json(v: Any) -> str:
     """The one text of a value: sorted keys, no space, whole numbers only."""
     if v is None or isinstance(v, (str, bool)):
-        return json.dumps(v, ensure_ascii=False)
+        return text_json(v)
     if _int(v) and abs(v) <= MAX_SAFE:
         return str(v)
     if isinstance(v, list):
         return "[" + ",".join(canonical_json(x) for x in v) + "]"
     if isinstance(v, dict):
         keys = sorted(v, key=lambda k: k.encode("utf-16-be", "surrogatepass"))
-        return "{" + ",".join(f"{json.dumps(k, ensure_ascii=False)}:{canonical_json(v[k])}" for k in keys) + "}"
+        return "{" + ",".join(f"{text_json(k)}:{canonical_json(v[k])}" for k in keys) + "}"
     raise ValueError("canonical_type")
 
 
 def _sha(data: Any) -> str:
-    return hashlib.sha256(data.encode("utf-8") if isinstance(data, str) else data).hexdigest()
+    return hashlib.sha256(_utf8(data) if isinstance(data, str) else data).hexdigest()
 
 
 def _hash(v: Any) -> str:
@@ -346,7 +381,7 @@ def check_receipt(receipt: Any, *, require: Sequence[str] = (), recount_keys: Se
 
 
 def _parsed(receipt: Any) -> Any:
-    return _safe(lambda: read_json(receipt) if isinstance(receipt, str) else _js(receipt))
+    return _safe(lambda: read_json(receipt) if isinstance(receipt, str) else _js(receipt) if _shallow(receipt) else None)
 
 
 def _check(receipt: Any, recount_keys: Sequence[str], rule_hash: Optional[str], close_key: str, mirror: Optional[Mirror]) -> Verdict:
@@ -558,7 +593,7 @@ def holds_forecast(seal: Dict[str, Any], f: Dict[str, Any]) -> bool:
         doc = read_json(seal["canonical_json"])
         files = doc.get("files")
         stamps = [x for x in files if _obj(x) and x.get("name") == FORECASTS_FILE] if isinstance(files, list) else []
-        if len(stamps) != 1 or stamps[0].get("sha256") != _sha(text) or not _same(stamps[0].get("bytes"), len(text.encode("utf-8"))):
+        if len(stamps) != 1 or stamps[0].get("sha256") != _sha(text) or not _same(stamps[0].get("bytes"), len(_utf8(text))):
             return False
         file = read_json(text)
         every = file.get("forecasts")
@@ -586,7 +621,7 @@ def _check_factory(r: Dict[str, Any], c: _Checks, close_key: str) -> None:
     c.test("leaf_in_root", root is not None and root == doc.get("series_root"), "the count is in the signed close, by its inclusion proof", "the count is not in the signed close")
 
     def test() -> bool:
-        if not pq or pq.get("alg") != "ML-DSA-65" or pq.get("context") != CLOSE_CONTEXT or pq.get("message_sha256") != _sha(canonical):
+        if not pq or not isinstance(pq.get("public_key"), str) or not isinstance(pq.get("signature"), str) or pq.get("alg") != "ML-DSA-65" or pq.get("context") != CLOSE_CONTEXT or pq.get("message_sha256") != _sha(canonical):
             return False
         key = _loose_b64(pq["public_key"])
         return _hex64(close_key) and _sha(key) == close_key and pq.get("public_key_sha256") == close_key and _mldsa.verify(key, canonical.encode("utf-8"), _loose_b64(pq["signature"]), CLOSE_CONTEXT.encode())
@@ -750,9 +785,12 @@ def _loose_b64(s: str) -> bytes:
     return base64.b64decode(kept + "=" * (-len(kept) % 4))
 
 
-# The steps that use the network. Each answer is compared with a hash the receipt is signed over, never believed.
+# The steps that use the network. The seal is compared with the copy on GitHub. A block is read as its 80 byte header,
+# whose hash shows the work behind it, so the explorer is trusted only for which height that block has.
 
-EXPLORER = "https://blockstream.info/api"
+EXPLORERS = ("https://blockstream.info/api", "https://mempool.space/api")
+"""Public explorers, asked in this order until one answers with a real block."""
+_BROKEN = (OSError, ValueError, http.client.HTTPException)
 MIRROR = "https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/daily-proofs"
 Read = Callable[[str], Tuple[int, bytes]]
 """GET a URL: (status, body). Raises OSError when nothing answers."""
@@ -774,28 +812,43 @@ def read_mirror(day: str, read: Read) -> Mirror:
         doc = read_json(body.decode("utf-8"))
         text = _get(doc, "canonical_json")
         return Mirror(_sha(text) if isinstance(text, str) else "")
-    except (OSError, ValueError):
+    except _BROKEN:
         return Mirror(None)
 
 
-def _block(height: int, read: Read) -> Tuple[bytes, int]:
-    def get(path: str) -> str:
-        status, body = read(f"{EXPLORER}/{path}")
-        if status != 200:
-            raise ValueError(f"blockstream.info answered {status}")
-        return body.decode("utf-8").strip()
+def _header(id: str, text: str) -> Tuple[bytes, int]:
+    """The Merkle root and time in a block's 80 byte header. Raises unless its hash is the id and shows the work of a
+    block mined in the 2020s: 76 zero bits."""
+    if not re.fullmatch(r"[0-9a-f]{160}", text):
+        raise ValueError("gave no block header")
+    header = bytes.fromhex(text)
+    if hashlib.sha256(hashlib.sha256(header).digest()).digest()[::-1].hex() != id or not id.startswith("0" * 19):
+        raise ValueError("gave a header that is not a Bitcoin block's")
+    return header[36:68], int.from_bytes(header[68:72], "little")
 
-    id = get(f"block-height/{height}")
-    if not _hex64(id):
-        raise ValueError("blockstream.info gave no block hash")
-    b = read_json(get(f"block/{id}"))
-    if _get(b, "id") != id or not _same(_get(b, "height"), height) or not _hex64(_get(b, "merkle_root")) or not _int(_get(b, "timestamp")) or not 0 < b["timestamp"] < 2**32:
-        raise ValueError("blockstream.info gave another block")
-    return bytes.fromhex(b["merkle_root"]), b["timestamp"]
+
+def _block(height: int, read: Read) -> Tuple[bytes, int]:
+    failed = []
+    for at in EXPLORERS:
+
+        def get(path: str) -> str:
+            status, body = read(f"{at}/{path}")
+            if status != 200:
+                raise ValueError(f"answered {status}")
+            return body.decode("utf-8", errors="replace").strip()
+
+        try:
+            id = get(f"block-height/{height}")
+            if not _hex64(id):
+                raise ValueError("gave no block hash")
+            return _header(id, get(f"block/{id}/header"))
+        except _BROKEN as e:
+            failed.append(f"{at.split('/')[2]}: {e}")
+    raise ValueError("; ".join(failed))
 
 
 def confirm_receipt(receipt: Any, read: Read, *, require: Sequence[str] = (), **options: Any) -> Verdict:
-    """check_receipt, then the two online steps: the seal against its copy on GitHub, and each Bitcoin block the proof names, read from blockstream.info."""
+    """check_receipt, then the two online steps: the seal against its copy on GitHub, and each Bitcoin block the proof names, read from a public explorer."""
     r = _parsed(receipt)
     whole = shape_problem(r) is None
     seal = r["anchors"]["seal"] if whole else None
@@ -820,10 +873,10 @@ def _read_blocks(blocks: List[Tuple[int, bytes]], read: Read) -> Check:
     try:
         for height, msg in blocks[:16]:
             root, time = _block(height, read)
-            if msg[::-1] != root:
+            if msg != root:
                 return Check("bitcoin_stamp", "fail", "the Bitcoin block does not hold the digest")
             times.append((time, height))
-    except (OSError, ValueError) as e:
+    except _BROKEN as e:
         return Check("bitcoin_stamp", "skip", f"the Bitcoin block could not be read ({e})")
     time, height = min(times)
     when = datetime.datetime.fromtimestamp(time, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
