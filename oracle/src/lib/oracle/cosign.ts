@@ -125,6 +125,8 @@ export function cosignFinal(env: ReportEnvelope, counted: CountFile | null, secr
   if (!recountIsOf(env) || !env.provisional_at) return no("not_the_number_it_finalizes");
   const signed = cosign(env.hash, secret);
   if (!counted || counted.report_hash !== r.finalizes || counted.by !== signed.by || !verifySigned(r.finalizes, counted, COSIGN_PREFIX)) return no("not_counted_here");
+  // A run finds the periods it has signed by the count's own words, so those have to be the report's.
+  if (counted.ticker !== r.ticker || counted.period !== r.period || counted.value !== r.value) return no("not_counted_here");
   if (opts.disputed) return no("disputed");
   if (isMisread(r.ticker, r.period, Number(r.value) / 10 ** r.decimals)) return no("misread");
   if (withdrawnOf(r.ticker).some((w) => w.period === r.period)) return no("withdrawn");

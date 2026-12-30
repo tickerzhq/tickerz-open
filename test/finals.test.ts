@@ -65,6 +65,10 @@ check("an older run committed late adds no second final report for a period, and
     put("a1", "JOBS", "2026-11"); put("a2", "JOBS", "2026-10"); put("a3", "PERM", "2026-11");
     sh(run);
     assert.deepEqual(sh("git ls-files finals; git status --short"), ["finals/a2.json", "finals/a3.json", "finals/b1.json", "finals/c1.json"]);
+    // One run that signed two reports of a period keeps one of them.
+    put("d1", "CPI", "2026-11"); put("d2", "CPI", "2026-11"); put("d3", "CPI", "2026-10");
+    sh(run);
+    assert.deepEqual(sh("git ls-files 'finals/d*'; git status --short"), ["finals/d1.json", "finals/d3.json"]);
     // Nothing new: no commit, no failure.
     const at = sh("git rev-parse HEAD");
     sh(run);

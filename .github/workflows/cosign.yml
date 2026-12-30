@@ -65,10 +65,11 @@ jobs:
           git config user.email "desk@tickerz.com"
           # A folder the run wrote nothing in is not there, and git add stops on a missing one.
           mkdir -p cosigns disputes late finals
-          # A period has one final report here. When an older run is committed late, its files give way to those already in.
+          # A period has one final report here. A second one gives way to the one already in, from an older run committed
+          # late or from this same run.
           has() { xargs -r jq -r '.ticker + " " + .period'; }
-          git ls-files --others finals | while read -r f; do
-            if git ls-files finals | has | grep -xF "$(echo "$f" | has)"; then rm "$f"; fi
+          for f in $(git ls-files --others finals); do
+            if git ls-files finals | has | grep -xF "$(echo "$f" | has)"; then rm "$f"; else git add "$f"; fi
           done
           git add cosigns disputes late finals
           git diff --cached --quiet && exit 0
