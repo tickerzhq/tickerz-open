@@ -464,6 +464,88 @@ theorem late_iff (recounted : Option String) (signed : String) (late : Bool) :
   | none => simp [decideCosign]
   | some v => by_cases h : v = signed <;> cases late <;> simp [decideCosign, h]
 
+/-! ### A number signed again under a new publisher's key (renew.ts, recountAndCosign) -/
+
+/-- What `recountAndCosign` finds out before it counts. The hashes and signatures behind each are tested in oracle/. -/
+structure Earlier where
+  /-- The report is one on the reviewed list with only its key and its time changed (`renewalOf`). -/
+  listed : Bool
+  /-- This recount has a file for the listed report. -/
+  ofIt : Bool
+  /-- That file is signed by this recount's own key. -/
+  mine : Bool
+  /-- The signature in it checks out. -/
+  good : Bool
+
+/-- `recountAndCosign` after the envelope verifies. Times are UTC milliseconds. `limit` is how long a recount is in time,
+none for a source that does not change. -/
+def judgeAgain (e : Earlier) (recounted : Option String) (signed : String) (now signedAt firstAt : Int)
+    (limit : Option Int) : Outcome :=
+  if e.listed && e.ofIt && e.mine && e.good then .cosigned
+  else decideCosign recounted signed
+    (match limit with | some l => decide (l < now - (if e.listed then firstAt else signedAt)) | none => false)
+
+/-- The recount signs if and only if it counted exactly the signed value, or the report is a listed one signed again and
+the recount's own good signature on the old one is on file. -/
+theorem judgeAgain_iff (e : Earlier) (recounted : Option String) (signed : String) (now signedAt firstAt : Int)
+    (limit : Option Int) : judgeAgain e recounted signed now signedAt firstAt limit = .cosigned ↔
+      (e.listed = true ∧ e.ofIt = true ∧ e.mine = true ∧ e.good = true) ∨ recounted = some signed := by
+  unfold judgeAgain
+  split
+  · next h => simp only [Bool.and_eq_true] at h; simp [h]
+  · next h =>
+    rw [cosign_iff]
+    simp only [Bool.and_eq_true, and_assoc] at h
+    simp [h]
+
+/-- Off the list, the rule is the one above, from the time the report gives. -/
+theorem judgeAgain_unlisted (e : Earlier) (h : e.listed = false) (recounted : Option String) (signed : String)
+    (now signedAt firstAt l : Int) : judgeAgain e recounted signed now signedAt firstAt (some l) =
+      decideCosign recounted signed (decide (l < now - signedAt)) := by
+  simp [judgeAgain, h]
+
+/-- A listed number that is counted after all is judged from the time it was first signed. A new date never makes an old
+number look freshly read, so a source that has moved on since is no dispute. -/
+theorem listed_keeps_its_age (e : Earlier) (h : e.listed = true) (v signed : String) (now signedAt firstAt l : Int)
+    (hl : l < now - firstAt) : judgeAgain e (some v) signed now signedAt firstAt (some l) ≠ .dispute := by
+  unfold judgeAgain
+  split
+  · simp
+  · simp only [hl, decide_true]; exact late_never_disputes v signed
+
+/-- A source that does not change, a finished day on a chain, is never read late. -/
+theorem no_limit_is_never_late (e : Earlier) (recounted : Option String) (signed : String) (now signedAt firstAt : Int) :
+    judgeAgain e recounted signed now signedAt firstAt none ≠ .late := by
+  unfold judgeAgain
+  split
+  · simp
+  · intro h; exact absurd ((late_iff _ _ _).mp h).1 (by simp)
+
+/-- A report, as far as signing it again goes: which number it is of, and what may change. -/
+structure Signable where
+  number : String
+  value : String
+  publisher : String
+  signedAt : Int
+
+/-- `new` is `old` with only the key and the time changed. The code compares hashes, so this takes SHA-256 to have no
+two reports with one hash. -/
+def Renews (new old : Signable) : Prop := new.number = old.number ∧ new.value = old.value ∧ new.publisher ≠ old.publisher
+
+/-- The reports this recount has signed. `read t n` is what its source gives for the number `n` at time `t`. -/
+inductive SignedHere (read : Int → String → Option String) : Signable → Prop where
+  | counted (r : Signable) (t : Int) (late : Bool) (h : decideCosign (read t r.number) r.value late = .cosigned) :
+      SignedHere read r
+  | again (new old : Signable) (h : SignedHere read old) (hr : Renews new old) : SignedHere read new
+
+/-- However many times the publisher's key is replaced, a number this recount has signed is one it once counted, and got
+exactly the signed value. -/
+theorem signed_was_counted (read : Int → String → Option String) (r : Signable) (h : SignedHere read r) :
+    ∃ t, read t r.number = some r.value := by
+  induction h with
+  | counted r t late h => exact ⟨t, (cosign_iff _ _ _).mp h⟩
+  | again new old _ hr ih => obtain ⟨t, ht⟩ := ih; exact ⟨t, by rw [hr.1, hr.2.1]; exact ht⟩
+
 /-- End to end for $MINTS: on a newest-first chain, a co-signed day's signed value is the rule's count of the chain. -/
 theorem cosigned_value_is_count (k : Nat) (lo hi : Int) (fuel : Nat) (sigs : List Sig) (hs : NewestFirst sigs)
     (signed : String) (late : Bool)

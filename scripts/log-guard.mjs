@@ -11,8 +11,15 @@ import { createHash, createPublicKey, verify } from "node:crypto";
 import { lstatSync, readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 
+/** The publisher's key and its closed ones, read from the text of the file that names them. Node alone may not run TypeScript. */
+function publishers(text) {
+  const now = [...text.matchAll(/^export const SOLANA_PUBLISHER = "([^"]*)";$/gm)], closed = [...text.matchAll(/^export const CLOSED_PUBLISHERS: readonly ClosedKey\[\] = \[([^\]]*)\];$/gm)];
+  const keys = [...now.map((m) => m[1]), ...closed.flatMap((m) => [...m[1].matchAll(/\bkey: "([^"]*)"/g)].map((k) => k[1]))];
+  if (now.length !== 1 || closed.length !== 1 || closed[0][1].split("key:").length !== keys.length || !keys.every((k) => /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(k))) throw new Error("the publisher's keys could not be read");
+  return keys;
+}
 /** Whose signatures the log may hold: the keys in scripts/signature-log.ts. */
-const SIGNERS = { publisher: ["HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE"], recount: ["7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"] };
+const SIGNERS = { publisher: publishers(readFileSync("oracle/src/lib/oracle/keys.ts", "utf8")), recount: ["7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"] };
 const PREFIX = { publisher: "tickerz-report-v1:", recount: "tickerz-cosign-v1:" };
 /** How old a new file may be, and how far ahead of this clock, in seconds. */
 const OLDEST = 3600, AHEAD = 300;

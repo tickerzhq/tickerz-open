@@ -17,6 +17,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - The recount signs such a number without counting again only when it had signed the old report and nothing but the key and the time differ (`oracle/src/lib/oracle/renew.ts`). A person has to put each one on the list in `oracle/src/lib/oracle/keys.ts`. The list is empty: no key has been replaced ([#283](https://github.com/tickerzhq/tickerz-open/issues/283)).
 - The recount's files name the publisher's key, and `finals/` keeps one final report a period for each. A file that names none is about the first key.
+- `lean/Recount.lean` proves that however many times the key is replaced, a number the recount signed is one it once counted at exactly that value. `scripts/lean-differential.ts` runs `recountAndCosign` beside the proof, with each check failing in turn.
+- `scripts/log-guard.mjs` reads the publisher's keys from `oracle/src/lib/oracle/keys.ts`, so a replaced key is named in one place.
 - An answer that is no report no longer ends the recount's run. The run keeps its files, names the numbers it could not look at, and ends red.
 
 ### A Bitcoin path is kept only when the block holds it

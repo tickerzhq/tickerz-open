@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { base58Encode } from "../oracle/src/lib/solanaTx";
 import { bitcoinHeight, parseOts } from "../oracle/src/lib/ots";
 import { cosign, signReport, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
-import { check, next, parse, sha256, type Line, type LogFile } from "../src/signature-log";
+import { check, next, parse, sha256, type Line, type LogFile, type Signers } from "../src/signature-log";
 import { logged, publisherLines, read, recounts, SIGNERS, write, type Net } from "../scripts/signature-log";
 
 let passed = 0;
@@ -184,7 +184,15 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
   // The guard as it is, but for the test's clock and keys.
   const real = readFileSync(path.join(root, "scripts/log-guard.mjs"), "utf8"), guard = real.replace("Date.now() / 1000", "Number(process.env.NOW)").replace(/^const SIGNERS = (.*);$/m, `const SIGNERS = ${JSON.stringify(signers)};`);
   assert.notEqual(guard, real);
-  assert.deepEqual(new Function(`return ${/^const SIGNERS = (.*);$/m.exec(real)![1]}`)(), SIGNERS, "the guard and the log's job know the same keys");
+  const reads = /^function publishers[^]*?^}$/m.exec(real)![0], known = (text: string) => new Function("readFileSync", `${reads}\nreturn ${/^const SIGNERS = (.*);$/m.exec(real)![1]}`)(() => text) as Signers;
+  const file = readFileSync(path.join(root, "oracle/src/lib/oracle/keys.ts"), "utf8"), none = "CLOSED_PUBLISHERS: readonly ClosedKey[] = [", [k1, k2] = [PUB.address, THIEF.address];
+  assert.deepEqual(known(file), SIGNERS, "the guard and the log's job know the same keys");
+  // After two key changes, however the list is laid out. A file it cannot read stops the push.
+  const twice = file.replace(`${none}]`, `${none}\n  { key: "${k1}", last_good_log: "${"ab".repeat(32)}" }, // the first\n  { last_good_log: null, key: "${k2}" },\n]`);
+  assert.notEqual(twice, file);
+  assert.deepEqual(known(twice).publisher, [SIGNERS.publisher[0], k1, k2]);
+  for (const bad of ["", file.replace(none, "CLOSED_PUBLISHERS = ["), twice.replace(`"${k1}"`, "OLD"), twice.replace(k1, "0OIl"), file + file]) assert.throws(() => known(bad), /keys could not be read/);
+  execFileSync("node", ["scripts/log-guard.mjs"], { cwd: root, stdio: "pipe" });
   assert.equal(yml.match(/^          ref: main$/gm)?.length, 2);
   const dir = mkdtempSync(path.join(tmpdir(), "logrepo-")), files: LogFile[] = [];
   for (const [i, e] of [a, b, c].entries()) files.push(next(files, [pub(e)], signers, day(28 + i))!);
