@@ -40,13 +40,17 @@ export type SignedKeyset = { keyset: Keyset; signatures: Signed[] };
 
 /** A key some list has named. `version` is the list that brought it, and each closing has the list that made it. */
 export type Key = { role: Role; version: number; from: number | null; closed: readonly (Closing & { version: number })[] };
-export type Keyring = {
+type Chain = {
   version: number; hash: string; issuedAt: number; expiresAt: number; publisher: string; recount: string; recovery: readonly string[];
   keys: ReadonlyMap<string, Key>;
   /** Every key ever named, recovery keys too, and the hash of every list followed. */
   used: ReadonlySet<string>; chain: readonly string[];
   /** Lists that were given and not followed, and why. */
   ignored: readonly { list: string | null; why: string }[];
+};
+export type Keyring = Chain & {
+  /** When a version came, by the log. A reader of a folder has no log to ask, and takes it that nothing was held by then. */
+  came: (version: number) => number;
 };
 
 const refuse = (why: string): never => { throw new Error(why); };
@@ -99,7 +103,7 @@ export function openKeyset(v: unknown): { k: Keyset; hash: string; by: Set<strin
 type Opened = { k: Keyset; hash: string; by: ReadonlySet<string>; at: number };
 
 /** The keys after list `l`, which comes right after `ring`, or first. Throws when it may not. */
-function follow(ring: Keyring | null, { k, hash: h, by, at }: Opened): Keyring {
+function follow(ring: Chain | null, { k, hash: h, by, at }: Opened): Chain {
   const signed = (keys: readonly string[]) => keys.filter((x) => by.has(x)).length >= NEEDED || refuse("under_signed");
   if (ring ? k.version !== ring.version + 1 || k.previous !== ring.hash : k.version !== 1) refuse("does_not_follow");
   const issuedAt = time(k.issued_at), from = time(k.publisher.from), keys = new Map(ring?.keys), used = new Set(ring?.used);
@@ -130,7 +134,7 @@ function follow(ring: Keyring | null, { k, hash: h, by, at }: Opened): Keyring {
 }
 
 /** `lists` by hash, with who signed each and when it came. `at` is Infinity for one that has not come yet. */
-function walk(lists: ReadonlyMap<string, Opened>, pin: string, bad: Keyring["ignored"] = []): Keyring {
+function walk(lists: ReadonlyMap<string, Opened>, pin: string, bad: Keyring["ignored"] = []): Chain {
   const tried = new Map<string, string>(), pinned = [lists.get(pin) ?? refuse("no_pinned_list")];
   while (pinned[0]!.k.previous !== null) pinned.unshift(lists.get(pinned[0]!.k.previous) ?? refuse("list_missing"));
   // Version 1 is always known. A later one counts from when it came, pinned or not.
@@ -141,7 +145,7 @@ function walk(lists: ReadonlyMap<string, Opened>, pin: string, bad: Keyring["ign
     // Its second signature can be in a later file. Until then the list before it holds, as for a reader with an older pin.
     try { ring = follow(ring, l); } catch (e) { if (why(e) !== "under_signed") throw e; waits = true; break; }
   }
-  const grow = (r: Keyring): Keyring[] => [r, ...here.filter((l) => l.k.previous === r.hash).flatMap((l) => {
+  const grow = (r: Chain): Chain[] => [r, ...here.filter((l) => l.k.previous === r.hash).flatMap((l) => {
     try { return grow(follow(r, l)); } catch (e) { tried.set(l.hash, why(e)); return []; }
   })];
   if (!waits) {
@@ -170,7 +174,7 @@ export function readKeysets(given: readonly unknown[], pin: string, now: number)
       lists.set(h, { k, hash: h, by: new Set([...by, ...(lists.get(h)?.by ?? [])]), at: now });
     } catch (e) { bad.push({ list: null, why: why(e) }); }
   }
-  return walk(lists, pin, bad);
+  return { ...walk(lists, pin, bad), came: () => -Infinity };
 }
 
 /** A file of the signature log, and the time of every Bitcoin block the reader knows to hold it (UTC seconds). */
@@ -221,9 +225,8 @@ export function loggedKeysets(given: readonly unknown[], pin: string, log: Log):
       try { found.set(h, checkKeyset(k)); } catch { broken.add(h); }
     } catch { continue; } // It has no hash, so it is not one the log holds: a list missing below is said.
   }
-  return {
-    times: [...new Set([...signed.values()].flat().map((s) => s.at))].sort((a, b) => a - b),
-    at: (t) => {
+  const times = [...new Set([...signed.values()].flat().map((s) => s.at))].sort((a, b) => a - b), first = new Map<number, number>();
+  const chain = (t: number): Chain => {
       const ring = walk(new Map([...found].map(([h, k]) => {
         const by = signed.get(h)!, known = k.version === 1 ? by : by.filter((s) => s.at <= t);
         // A list counts from its first signature here when its own date is checked, so a later one cannot change that.
@@ -234,17 +237,21 @@ export function loggedKeysets(given: readonly unknown[], pin: string, log: Log):
       const holders = ring.chain.includes(pin) ? ring.chain.slice(ring.chain.indexOf(pin)).map((h) => found.get(h)?.recovery ?? []) : [];
       for (const [h, by] of signed) if (!found.has(h) && !broken.has(h) && holders.some((r) => by.filter((s) => s.at <= t && r.includes(s.by)).length >= NEEDED)) refuse("list_missing");
       return ring;
-    },
   };
+  /** The first moment the log led to this version or a later one. */
+  const came = (version: number): number => {
+    if (!first.has(version)) first.set(version, [-Infinity, ...times].find((t) => { try { return chain(t).version >= version; } catch { return false; } }) ?? Infinity);
+    return first.get(version)!;
+  };
+  return { times, at: (t) => ({ ...chain(t), came }) };
 }
 
 /**
  * Whether this key's signature on that hash counts under these lists, and since when. `at` is null when the log does not
  * hold it, which only a current key gets away with.
- *
- * @param came when each version of the list came. A key that was lost or retired, not exposed, keeps what the log already held then.
+ * A key that was lost or retired, not exposed, keeps what the log already held when the list that closed it came.
  */
-export function stands(ring: Keyring, log: Log, kind: Role, hash: string, by: string, came: (version: number) => number = () => -Infinity): { why: string | null; at: number | null } {
+export function stands(ring: Keyring, log: Log, kind: Role, hash: string, by: string): { why: string | null; at: number | null } {
   const k = ring.keys.get(by), line = log.held.get(`${kind} ${hash} ${by}`), no = (why: string) => ({ why, at: null });
   if (k?.role !== kind) return no("unknown_key");
   // Every closing counts, so a later list can take away and never give back.
@@ -252,9 +259,9 @@ export function stands(ring: Keyring, log: Log, kind: Role, hash: string, by: st
     const last = c.last_good_log === null ? -1 : log.files.get(c.last_good_log);
     if (last === undefined) return no("log_missing");
     if (!line) return no("not_in_the_log");
-    if (line.n > last && !(c.reason !== "exposed" && line.at <= came(c.version))) return no("after_the_last_good_log");
+    if (line.n > last && !(c.reason !== "exposed" && line.at <= ring.came(c.version))) return no("after_the_last_good_log");
   }
-  return { why: null, at: line ? Math.max(line.at, came(k.version)) : null };
+  return { why: null, at: line ? Math.max(line.at, ring.came(k.version)) : null };
 }
 
 /** What one place says is the log's newest file, and when the reader asked it, not whoever handed over the report (UTC seconds). */

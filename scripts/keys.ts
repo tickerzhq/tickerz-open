@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { DAY, openKeyset, PINNED_KEYSET, readKeysets, readLogs, realKey, type Keyset } from "../src/keyset";
+import { DAY, loggedKeysets, openKeyset, PINNED_KEYSET, readKeysets, readLogs, realKey, type Keyset } from "../src/keyset";
 import { drill } from "./key-drill";
 import { read } from "./signature-log";
 
@@ -39,10 +39,16 @@ function check(dir: string, pin: string): boolean {
   for (const [key, k] of ring.keys) {
     console.log(`${k.role} ${key}: ${k.closed.length ? "closed" : "signs now"}`);
     for (const c of k.closed) {
-      console.log(`  list ${c.version}: ${c.reason}, ${c.last_good_log === null ? "no signature of it counts" : `its signatures count up to ${names[log.files.get(c.last_good_log) ?? -1] ?? "a log that is not here"}`}`);
+      console.log(`  list ${c.version}: ${c.reason}, ${c.last_good_log === null ? "no log is good" : `its signatures count up to ${names[log.files.get(c.last_good_log) ?? -1] ?? "a log that is not here"}`}${c.reason === "exposed" ? "" : ", and those the log held when the list came"}`);
     }
   }
   for (const x of ring.ignored) wrong(`left out: ${x.list} (${x.why})`);
+  // A reader takes who signed a list, and when, from the log and not from the copy here.
+  const inLog = [...lists.keys()].filter((h) => ring.chain.includes(h) && [...log.held.keys()].some((x) => x.startsWith(`keyset ${h} `)));
+  if (inLog.length) try {
+    const now_ = loggedKeysets(given, pin, log).at(now);
+    for (const h of inLog) if (!now_.chain.includes(h)) wrong(`${h}: the log holds signatures on this list, and a reader of the log does not follow it (${now_.ignored.find((x) => x.list === h)?.why ?? "under_signed"})`);
+  } catch (e) { wrong(`A reader of the log stops (${plain((e as Error).message)})`); }
   // Said for a list nobody has signed yet too. Once two holders have signed one, none of this can be taken back.
   for (const h of new Set([...log.held.keys()].filter((x) => x.startsWith("keyset ")).map((x) => x.split(" ")[1]!))) if (!lists.has(h)) wrong(`${h}: the log holds a signature on this list, and it is not in this folder. Do not sign another one before you know what it is`);
   for (const [h, k] of lists) {

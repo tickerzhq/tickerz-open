@@ -96,6 +96,25 @@ const pinned = (e: Evidence, k: Keyset): Evidence => ({ ...e, pin: keysetHash(k)
 /** List 2, with its two signatures in files of the log three days apart. */
 const split = (w: World, at: number, later: number): Keyset => { const k = after(FIRST, dec(6), { ...swap, closes: [closing("publisher", PUB, "exposed", w.head(dec(4, 17)))] }); w.log(signedBy(k, [11]), at); w.log(signedBy(k, [12]), later); return k; };
 const asked = (e: Evidence, at: number): Evidence => ({ ...e, places: e.places.map((x) => ({ ...x, at })) });
+/** Lists, logs and reports made at random, for ../scripts/lean-differential.ts: numbers by both keys, corrections, closings and thefts, in any order. */
+export function history(r: () => number): { question: Question; now: number; w: World } {
+  const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]!, w = new World(), f = w.final(w.provisional("TEST", 4), 5, { recount: pick([REC, REC, REC, null]) });
+  const day = () => 4 + Math.floor(r() * 12), hour = () => pick([12, 17, 17, 17, 18, 20]), signed = (d: number) => `${iso(dec(d, pick([1, 14, 16]))).slice(0, -1)}.000Z`;
+  for (let n = 1 + Math.floor(r() * 5); n > 0; n--) {
+    const d = day(), h = hour(), by = pick([PUB, PUB, PUB2]), kind = pick(["recount", "correct", "correct", "list", "list", "again", "false", "same"]);
+    if (kind === "recount") w.recount(f, pick([REC, REC, REC2]), dec(d, h));
+    else if (kind === "correct") correct(w, pick(w.seen.map((s) => s.report).filter((e) => e.report.status !== "provisional")), signed(d), dec(d + pick([0, 0, 1]), h), by);
+    else if (kind === "again") again(w, d);
+    else if (kind === "false") w.final(seal(report({ ticker: "TEST", value: "1", published_at: signed(d) })), d, { recount: pick([null, REC]) });
+    else if (kind === "same") w.list(dec(d, h), {});
+    else {
+      const old = w.last.publisher.key === address(PUB), head = r() < 0.2 ? null : w.head(dec(pick([1, d]), h));
+      w.list(dec(d, h), old ? { publisher: { key: address(PUB2), from: iso(dec(pick([3, 5]))) }, closes: [closing("publisher", PUB, pick(["lost", "exposed", "retired"]), head)] } : { closes: [closing("publisher", PUB, "exposed", head)] }, pick([[11, 12], [11, 12], [11, 12], [11]]));
+    }
+  }
+  return { question: ask("TEST", { above: pick(["4", "5", "0"]), deadline: iso(dec(pick([6, 8, 10, 20]))) }), now: dec(pick([6, 9, 12, 28]), 21), w };
+}
+
 export const pays: PayCase[] = [
   pay("yes: three days after the log held the number and its recount", (w) => (basic(w), { now: SAID, answer: "yes above", fixed: FIXED })),
   pay("open: one second before the three days are over", (w) => (basic(w), { now: FIXED - 1, answer: "open waiting_for_corrections", fixed: FIXED })),

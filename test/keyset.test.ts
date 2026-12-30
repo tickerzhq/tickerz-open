@@ -64,15 +64,28 @@ const closed = (reason: Closing["reason"], log: string | null, w = new World()) 
   w.list(dec(6), { publisher: { key: address(PUB2), from: iso(dec(5)) }, closes: [closing("publisher", PUB, reason, log === "first" ? w.head(dec(4, 17)) : log === "second" ? w.head(dec(5, 17)) : log)] });
   return { w, p, f, says: (e: Envelope) => w.check(e, dec(7)).reason };
 };
-ok("a closed key's report counts through the last good log and not after it, for every reason", () => {
+ok("a closed key's report counts through the last good log, and after it only what the log held before a lost or retired key was closed", () => {
   for (const reason of ["lost", "exposed", "retired"] as const) {
     const a = closed(reason, "first"), b = closed(reason, "second"), c = closed(reason, null);
-    assert.deepEqual([a.says(a.p), a.says(a.f)], [null, "after_the_last_good_log"]);
+    const later = reason === "exposed" ? "after_the_last_good_log" : null;
+    assert.deepEqual([a.says(a.p), a.says(a.f)], [null, later]);
     assert.deepEqual([b.says(b.p), b.says(b.f)], [null, null]);
-    assert.deepEqual([c.says(c.p), c.says(c.f)], ["after_the_last_good_log", "after_the_last_good_log"]);
+    assert.deepEqual([c.says(c.p), c.says(c.f)], [later, later]);
     assert.equal(a.says(seal(report({ value: "1", published_at: "2026-12-02T15:10:12.000Z" }))), "not_in_the_log", "an old date is worth nothing");
     const gone = closed(reason, "ab".repeat(32));
     assert.equal(gone.says(gone.p), "log_missing");
+  }
+});
+
+ok("a report logged after the last good log and before its key was closed still counts, unless someone else may have the key", () => {
+  for (const reason of ["lost", "retired", "exposed"] as const) {
+    // Both keys are closed on December 6. The log held the number and its recount on December 5.
+    const w = new World(), f = w.final(w.provisional("TEST", 4), 5), late = w.put(seal(report({ value: "9", published_at: "2026-12-06T15:00:00.000Z" })), dec(6, 18));
+    const good = w.head(dec(4, 17)), ring = { publisher: { key: address(PUB2), from: iso(dec(5)) }, recount: { key: address(REC2) }, closes: [closing("publisher", PUB, reason, good), closing("recount", REC, reason, good)] };
+    w.list(dec(6, 17), ring);
+    const said = w.check({ ...f, final_cosignature: sign(REC, "tickerz-cosign-v1:", f.hash) } as Envelope, dec(7));
+    assert.deepEqual([said.reason, said.recounted], reason === "exposed" ? ["after_the_last_good_log", false] : [null, true], reason);
+    assert.equal(w.check(late, dec(7)).reason, "after_the_last_good_log", "one logged once the list was there never does");
   }
 });
 
@@ -339,6 +352,15 @@ ok("no real key list is claimed: the check never passes a folder without a pin, 
     assert.match(run("check", dir, "--pin", K1).out, /it expires within 30 days/);
     put(3, draft);
     assert.deepEqual(run("check", dir, "--pin", K1).out.split("\n").filter((x) => /^[0-9a-f]{64}:|^left out/.test(x)), [`left out: ${keysetHash(draft)} (under_signed)`], "a good draft has nothing else against it");
+    // Its copy here is signed and its date has come by now. The log held both signatures a day before that date, so nobody follows it.
+    const early = new World(), k = after(FIRST, dec(7)), other = mkdtempSync(path.join(tmpdir(), "keys-"));
+    early.log(signedBy(k, [11, 12]), dec(6));
+    mkdirSync(path.join(other, "signatures"));
+    for (const f of early.logs()) writeFileSync(path.join(other, "signatures", f.name), f.text);
+    early.lists.forEach((l, i) => writeFileSync(path.join(other, `${i + 1}.json`), JSON.stringify(l)));
+    const told = run("check", other, "--pin", K1);
+    rmSync(other, { recursive: true });
+    assert.deepEqual([told.code, told.out.includes(`${keysetHash(k)}: the log holds signatures on this list, and a reader of the log does not follow it (issued_in_the_future)`)], [1, true], told.out);
     const rival = after(w.last, dec(8, 2)); w.log(signedBy(rival, [11]), dec(8, 3));
     for (const f of w.logs()) writeFileSync(path.join(dir, "signatures", f.name), f.text);
     assert.match(run("check", dir, "--pin", K1).out, new RegExp(`${keysetHash(rival)}: the log holds a signature on this list, and it is not in this folder`));

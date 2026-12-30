@@ -3,6 +3,7 @@ import Recount
 import Mirror
 import Seal
 import Settle
+import Keys
 import Final
 
 #print axioms Recount.countPaged_sound
@@ -73,6 +74,18 @@ import Final
 #print axioms Settle.Cases.another_final_report_revives_no_corrected_number
 #print axioms Settle.Cases.another_final_report_first_keeps_no_correction_out
 #print axioms Settle.Cases.another_number_or_period_is_void
+#print axioms Keys.always_waits
+#print axioms Keys.a_later_list_changes_nothing
+#print axioms Keys.later_reports_change_nothing
+#print axioms Keys.paid_means
+#print axioms Keys.always_answered
+#print axioms Keys.Cases.yes_after_three_days
+#print axioms Keys.Cases.open_until_then
+#print axioms Keys.Cases.a_correction_on_the_third_day_is_void
+#print axioms Keys.Cases.a_new_list_starts_the_wait_again
+#print axioms Keys.Cases.and_then_it_pays_past_the_deadline
+#print axioms Keys.Cases.a_number_a_list_takes_away_is_void
+#print axioms Keys.Cases.one_that_was_paid_stays_paid
 #print axioms Final.signed_iff
 #print axioms Final.signed_later
 #print axioms Final.one_a_period

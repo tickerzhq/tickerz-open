@@ -115,7 +115,8 @@ export function exitCode(known, unexplained, stale) {
 
 function lean(file, cwd, limit) {
   return new Promise((resolve, reject) => {
-    const p = spawn("lean", [file], { cwd });
+    // A proof can import another one here, once `lake build` has built it.
+    const p = spawn("lean", [file], { cwd, env: { ...process.env, LEAN_PATH: path.join(cwd, ".lake", "build", "lib", "lean") } });
     let output = "";
     const timer = setTimeout(() => p.kill("SIGKILL"), limit);
     p.stdout.on("data", (d) => (output += d));

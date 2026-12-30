@@ -51,8 +51,11 @@ export class World {
   logs(until = Infinity): SeenLog[] {
     if (this.kept.of !== this.made || this.kept.n !== this.made.length) {
       const files: SeenLog[] = [], by = (kind: Line["kind"]) => this.made.filter((m) => m.line.kind === kind).map((m) => m.line.by);
-      for (const at of [...new Set(this.made.map((m) => m.at))].sort((a, b) => a - b))
-        files.push({ ...next(files, this.made.filter((m) => m.at === at).map((m) => m.line), { publisher: by("publisher"), recount: by("recount"), keyset: by("keyset") }, new Date(at * 1000))!, blocks: [at + 3600] });
+      for (const at of [...new Set(this.made.map((m) => m.at))].sort((a, b) => a - b)) {
+        // Nothing new makes no file, as in the job.
+        const f = next(files, this.made.filter((m) => m.at === at).map((m) => m.line), { publisher: by("publisher"), recount: by("recount"), keyset: by("keyset") }, new Date(at * 1000));
+        if (f) files.push({ ...f, blocks: [at + 3600] });
+      }
       this.kept = { of: this.made, n: this.made.length, files };
     }
     return this.kept.files.filter((f) => timeOf(f) <= until);

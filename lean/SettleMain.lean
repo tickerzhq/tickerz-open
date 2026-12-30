@@ -1,13 +1,14 @@
 /-
-Runs the Lean model of settlement (Settle.settle) on cases read from stdin, one per line:
-  question <tab> now <tab> events
+Runs the Lean models of settlement on cases read from stdin, one per line:
+  question <tab> now <tab> events                            Settle.settle
+  keys <tab> question <tab> came;until;events <tab> ...      Keys.pays, one stretch for each list
   question  number,rule,period,periodEnd,above,decimals,deadline
   events    joined by `|`, each report/recounted/time, with recounted 1 or 0
   report    hash,number,rule,period,value,decimals,signedAt,status,settleable,replaces
             with status p, f or c, settleable 1 or 0, and replaces `_` for none.
-Prints the answer, after a yes or a no the hash that decided it, and how many reports were refused. Used by scripts/lean-differential.ts.
+Prints the answer, after a yes or a no the hash that decided it, and in the first form how many reports were refused. Used by scripts/lean-differential.ts.
 -/
-import Settle
+import Keys
 open Settle
 
 def parseReport (s : String) : Option Report :=
@@ -34,18 +35,29 @@ def refused (seen : List Signed) : Nat :=
     | none => (store, n + 1)
     | some e => let next := step store e; (next, if next = store then n + 1 else n)) (([] : List Kept), 0)).2
 
+def said : Answer × Option Report → String
+  | (.yes, some r) => s!"yes {r.hash}"
+  | (.no, some r) => s!"no {r.hash}"
+  | (.void, _) => "void"
+  | (.open, _) => "open"
+  | _ => "bad_answer"
+
+def parseEvents (es : String) : Option (List Signed) := if es.isEmpty then some [] else (es.splitOn "|").mapM parseSigned
+
+def parseStretch (s : String) : Option Keys.Stretch :=
+  match s.splitOn ";" with
+  | [c, u, es] => do return ⟨← c.toNat?, ← u.toNat?, ← parseEvents es⟩
+  | _ => none
+
 def runLine (line : String) : String :=
   match line.splitOn "\t" with
+  | "keys" :: q :: ls =>
+    match parseQuestion q, ls.mapM parseStretch with
+    | some q, some ls => said (Keys.pays q ls)
+    | _, _ => "bad_input"
   | [q, now, es] =>
-    match parseQuestion q, now.toNat?, (if es.isEmpty then some [] else (es.splitOn "|").mapM parseSigned) with
-    | some q, some now, some es =>
-      let said := match settle q es now with
-        | (.yes, some r) => s!"yes {r.hash}"
-        | (.no, some r) => s!"no {r.hash}"
-        | (.void, _) => "void"
-        | (.open, _) => "open"
-        | _ => "bad_answer"
-      s!"{said}, {refused es} refused"
+    match parseQuestion q, now.toNat?, parseEvents es with
+    | some q, some now, some es => s!"{said (settle q es now)}, {refused es} refused"
     | _, _, _ => "bad_input"
   | _ => "bad_input"
 
