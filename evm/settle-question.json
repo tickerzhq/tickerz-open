@@ -1,9 +1,9 @@
 {
-  "ticker": "JOBS",
-  "rule": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3",
-  "period_start": "2026-11-01T00:00:00Z",
-  "period_end": "2026-12-01T00:00:00Z",
-  "above": "0",
-  "decimals": 0,
+  "ticker": "UNEMP",
+  "rule": "4b17d1f22013f9b44f044929eed136f4e108854a087e6b34620edbdf915ad556",
+  "period_start": "2026-10-01T00:00:00Z",
+  "period_end": "2026-11-01T00:00:00Z",
+  "above": "4.0",
+  "decimals": 1,
   "deadline": "2026-12-31T00:00:00Z"
 }

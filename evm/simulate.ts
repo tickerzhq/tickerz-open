@@ -4,10 +4,10 @@
  *   npx tsx simulate.ts https://mainnet.base.org
  */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { decodeFunctionResult, encodeFunctionData, keccak256, encodeAbiParameters, type Abi, type Hex } from "viem";
 import { signed, tickerBytes, type Envelope } from "./carry";
 import { contract } from "./build.mjs";
+import { ran } from "./ran";
 import { deployments, feed, PUBLISHER, RECOUNT } from "./deploy";
 
 export type Call = { to: Hex; data: Hex };
@@ -59,4 +59,4 @@ async function main(rpc: string) {
   const price = BigInt(await call("eth_gasPrice", [])), cost = (g: bigint) => ({ gas: Number(g), eth: Number(g * price) / 1e18 });
   console.log(JSON.stringify({ rpc, chain: Number(await call("eth_chainId", [])), number: `${report.report.ticker} ${report.report.period} = ${gas.value}`, deploy: cost(gas.deploy), carry: cost(gas.carry), feed: cost(gas.feed) }));
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main(process.argv[2] ?? "https://mainnet.base.org");
+if (ran(import.meta.url)) await main(process.argv[2] ?? "https://mainnet.base.org");

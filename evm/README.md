@@ -68,13 +68,13 @@ Tickerz publishes the number and never runs a market. Which numbers can settle i
 ## Work out an answer yourself
 
 ```
-npm run -s settle -- reports JOBS 2026-11-01 > reports.json   # from the repo root: asks tickerz.com for the signed reports
-npm run settle -- evm/settle-question.json reports.json       # the answer, with no network
+npm run -s settle -- reports UNEMP 2026-10-01 > reports.json   # from the repo root: asks tickerz.com for the signed reports
+npm run settle -- evm/settle-question.json reports.json         # the answer, with no network
 ```
 
-`settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
+`settle.ts` answers the question `TickerzResolver` answers, from the signed reports and the time the recount signed. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
-The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
+The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount counts from when it was signed: the reports file says it in `recounted_at`, from the recount's public file in [../finals](../finals). For a file with no `recounted_at` the command looks in that folder itself, and stops when the signature has no file there. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
 
 A report is read only in the one form Tickerz writes: bytes 0x20 to 0x7f only, 3,072 bytes at most, no quote or backslash outside `sources`, no value of -0, no rule hash of zeros, and a time with three digits of thousandths on a day that exists. The Solana program holds a report to the same form. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in it, and the longest is 867 bytes.
 
@@ -87,6 +87,30 @@ To ask your own question, copy `settle-question.json`. `rule` is the hash of the
 `question_id` is the id the contract gives the same question, so a market can name its question before anything is deployed.
 
 `settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and random questions that reach each reason for an answer and most reasons for a refusal through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, and that false reports cannot keep a recounted number from paying, are proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
+
+## From the question to the payout
+
+```
+npm ci --prefix evm                                                 # from the repo root, once: the Solidity compiler
+npm run payout -- question.json                                     # the answer, then the market on Base
+npm run payout -- question.json --on polymarket                     # the same yes or no question on Polymarket's Protocol V2
+npm run payout -- question.json --on polymarket --lines 600,800,1000 --ladder
+npm run payout -- question.json --rehearse=950                      # before the number is out, with one of your own
+```
+
+`payout.ts` asks tickerz.com for the signed reports of the question's period, works out the answer with `settle.ts`, and plays the market against a real chain's latest state, without sending anything. It throws if the contract accepts a payout a second before the answer is fixed, or pays any side something else than the answer. `--on` takes base, ethereum, polygon or polymarket.
+
+It counts a recount from the moment it was signed, which the recount's public file gives ([../finals](../finals)). It looks for that file itself, since tickerz.com can show the signature hours later. For an hour after the deadline it calls no number void for want of a recount: one signed just in time may not be public yet. A chain cannot have it sooner. The recount signed the October unemployment rate on Dec 30 2026, 53 days after the date on the report, so a market could pay on it from Dec 31 at 16:52:58 UTC, not from Nov 8. A market pays later still if nobody carries the reports that day.
+
+A chain can only be moved forward, so a question from the past is moved with its reports and its deadline, with the same time between them. `question_id` is the id of the question as you wrote it. The one played has a later deadline, so its id is another.
+
+The command knows only the signed reports. It does not see a [hold](https://tickerz.com/methodology), so read `decision` at `https://tickerz.com/api/indices/{ticker}/build` before you pay anyone.
+
+Until the number is final and recounted, or the deadline has passed, the command says what it waits for and stops. Once the recount has signed it plays the market. While the answer can still change, `played_as` says what the play takes for granted: that no correction comes, or that a question no number can settle any more is void at its deadline. On Polymarket a void question with ranges is not played, since no result there pays each range a share.
+
+`--rehearse` makes a report with your number and signs it with [test keys anyone can read](test/signing.ts), so the contracts it plays against have other addresses than the real ones. It takes the final number and its recount to have come three days after the period ends, and prints that date as `as_if`. Many real ones take longer: check that your deadline leaves room. It says nothing about the number itself.
+
+`formd-question.json` asks about the first week of $FORMD that can settle a market, the one ending January 2, 2027: more than 900 new Form D notices? Change the threshold and the deadline to your own.
 
 ## Carry one
 
@@ -129,6 +153,7 @@ To demand two keys on a chain, deploy a set for each, and have the market pay on
 - `TickerzReporter` on all five types of Polymarket market, against a small stand-in for their aggregator: exactly one range wins for numbers on, between and outside the lines, only the aggregator gives it a market, and it reports only on the terms it was given
 - two sets with two recount keys: each takes its own key's signature and refuses the other's, and the two resolvers read together answer as `npm run settle` does with both keys named
 - every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`
+- the same questions moved in time as `payout.ts` moves them: the contract refuses a second too soon, then pays what the question paid where it stood
 
 `simulate.ts` ran on four chains on Dec 30 2026, with the US unemployment rate for October 2026 (4.1 percent, signed by Tickerz and by the recount). Each gave the number back through both calls. Nothing was sent.
 
@@ -145,7 +170,7 @@ That is the gas of running the code, the same on all four. The price of gas diff
 | above 4.0 | refused | 1 | 0 |
 | above 4.1, a tie | refused | 0 | 1 |
 
-`resolve` took 100,686 to 127,576 gas. No test runs `market.ts`, since it needs a live chain; `npm test` puts the same `TickerzResolver` through yes, no on a tie, void and too early on your machine, with a small stand-in for Conditional Tokens.
+`resolve` took 100,686 to 127,576 gas. The clock now stops a second before the answer is fixed, then on that second. No test runs `market.ts`, since it needs a live chain; `npm test` puts the same `TickerzResolver` through yes, no on a tie, void and too early on your machine, with a small stand-in for Conditional Tokens.
 
 ### Polymarket's Protocol V2
 

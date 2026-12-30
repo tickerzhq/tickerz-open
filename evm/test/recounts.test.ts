@@ -1,14 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { signed, type Envelope } from "../carry";
 import { deployments, PUBLISHER } from "../deploy";
 import { COSIGN, onFile, recountKey, seenBy, settleAll, TICKERZ, withRecount } from "../recounts";
-import { onchain, settle, type Question } from "../settle";
+import { recountIn, utc } from "../reports";
+import { onchain, seconds, settle, type Question } from "../settle";
 import { address, bare, contracts, finalOf, jobs, recounted, report, RULE, seal, sign, to58 } from "./help";
 
 const DIR = mkdtempSync(path.join(tmpdir(), "recounts-")), ME = address(3);
@@ -159,7 +160,7 @@ test("two resolvers read together give the answer settleAll gives", async () => 
 
 const EVM = fileURLToPath(new URL("..", import.meta.url));
 /** Loaded before the command: every request gets the answer in TEST_ANSWER. */
-const STAND = `data:text/javascript,${encodeURIComponent("globalThis.fetch = async () => new Response(process.env.TEST_ANSWER)")}`;
+const STAND = `data:text/javascript,${encodeURIComponent("globalThis.fetch = async (u) => new URL(u).hostname === 'tickerz.com' ? new Response(process.env.TEST_ANSWER) : new Response('', { status: 404 })")}`;
 /** One of the two commands, with every request answered by the real signed $JOBS report and none sent. */
 function command(file: string, ...args: string[]) {
   const answer = JSON.stringify({ report: jobs.final });
@@ -167,8 +168,19 @@ function command(file: string, ...args: string[]) {
   return { code: r.status, out: r.stdout, all: r.stdout + r.stderr };
 }
 
+test("npm run settle loads nothing the root's packages do not hold, such as the Solidity compiler", () => {
+  const root = JSON.parse(readFileSync(path.join(EVM, "../package.json"), "utf8")) as { dependencies: object; devDependencies: object }, held = Object.keys({ ...root.dependencies, ...root.devDependencies });
+  const files = new Set(["settle-cli.ts"]), packages = new Set<string>();
+  for (const file of files) for (const [, from] of readFileSync(path.join(EVM, file), "utf8").matchAll(/^(?:import|export) (?!type )[^;]*?from "([^"]+)";/gm)) {
+    if (from!.startsWith("./")) files.add(/\.\w+$/.test(from!) ? from!.slice(2) : `${from!.slice(2)}.ts`);
+    else if (!from!.startsWith("node:")) packages.add(from!.split("/").slice(0, from!.startsWith("@") ? 2 : 1).join("/"));
+  }
+  assert.ok(files.has("reports.ts") && files.has("carry.ts") && !files.has("build.mjs"), [...files].join());
+  assert.deepEqual([...packages].filter((p) => !held.includes(p)), []);
+});
+
 test("npm run settle answers for the recount keys named, and as before without one", () => {
-  const list = path.join(DIR, "reports.json"), ask = (...more: string[]) => command("settle-cli.ts", "settle-question.json", list, "--at", "2026-12-12T00:00:00Z", ...more);
+  const list = path.join(DIR, "reports.json"), ask = (...more: string[]) => command("settle-cli.ts", "test/fixtures/jobs-question.json", list, "--at", "2026-12-12T00:00:00Z", ...more);
   writeFileSync(list, JSON.stringify(entries(jobs.provisional, jobs.final)));
   put("finals", jobs.final.hash, 3, { at: "2026-12-10T00:00:00.000Z" });
   const plain = JSON.parse(ask().out), mine = JSON.parse(ask("--recount", ME, "--recounts", DIR).out), two = JSON.parse(ask("--recount", ME, "--recount", "tickerz", "--recounts", DIR).out);
@@ -195,7 +207,7 @@ test("npm run settle answers as of when its reports were read, never later", () 
   const at = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
   const ask = (read_at: string | undefined, ...more: string[]) => {
     writeFileSync(list, JSON.stringify(entries(jobs.provisional, jobs.final).map((e) => ({ ...e, ...(read_at ? { read_at } : {}) }))));
-    return command("settle-cli.ts", "settle-question.json", list, "--recount", ME, "--recounts", DIR, ...more);
+    return command("settle-cli.ts", "test/fixtures/jobs-question.json", list, "--recount", ME, "--recounts", DIR, ...more);
   };
   const says = (r: { out: string }) => { const a = JSON.parse(r.out); return [a.answer, a.why]; };
   // Read an hour after the recount signed the final number: a correction signed since is not in it, however late the command runs.
@@ -208,6 +220,33 @@ test("npm run settle answers as of when its reports were read, never later", () 
   assert.ok(later.code !== 0 && later.out === "" && later.all.includes("ask for them again"), later.all);
   const read = JSON.parse(command("settle-cli.ts", "reports", "JOBS", "2026-11-01").out);
   assert.ok(Math.abs(Date.parse(read[0].read_at) - Date.now()) < 120_000 && read[0].report.hash === jobs.final.hash);
+});
+
+test("npm run settle counts Tickerz's recount from when it was signed, and never guesses that time", async () => {
+  const TICKERZ_KEYS = { publisher: PUBLISHER, recount: TICKERZ }, QUESTION = JSON.parse(readFileSync(path.join(EVM, "settle-question.json"), "utf8")) as Question;
+  const list = path.join(DIR, "unemp.json"), real = JSON.parse(readFileSync(path.join(EVM, "test/fixtures/unemp-2026-10-01.json"), "utf8")) as Envelope;
+  const ask = (entry: object, at: string) => { writeFileSync(list, JSON.stringify([entry])); return command("settle-cli.ts", "settle-question.json", list, "--at", at); };
+  const says = (r: { out: string }) => { const a = JSON.parse(r.out); return [a.answer, a.why, a.fixed_at]; };
+  // The report is dated November 7. finals/ in this repo says the recount signed it on December 30 at 16:52:58.
+  const fixed = "2026-12-31T16:52:58Z", seen = seenBy([{ report: real }], TICKERZ_KEYS.publisher, TICKERZ, "", recountIn([{ report: real }]));
+  assert.deepEqual(seen.map((x) => utc(x.at)), ["2026-11-07T15:10:12Z", "2026-12-30T16:52:58Z"]);
+  const state = (now: string) => { const a = settle(QUESTION, seen, seconds(now), TICKERZ_KEYS); return [a.answer, a.why, a.fixed_at && utc(a.fixed_at)]; };
+  assert.deepEqual([state("2026-12-31T16:52:57Z"), state(fixed)], [["open", "waiting_for_corrections", fixed], ["yes", "above", fixed]]);
+  assert.deepEqual(says(ask({ report: real }, "2026-12-30T12:00:00Z")), ["open", "waiting_for_the_number", null], "before the recount signed");
+  // The time in the file is used, and has to be one: a file made on another machine has no finals/ to ask.
+  assert.deepEqual(says(ask({ report: real, recounted_at: "2026-11-08T16:52:58.000Z" }, "2026-12-01T00:00:00Z")), ["yes", "above", "2026-11-09T16:52:58Z"]);
+  for (const recounted_at of ["0", "2026-12-30", "soon"]) assert.match(ask({ report: real, recounted_at }, "2026-12-30T12:00:00Z").all, /recounted_at in the reports file: not that key's signature/);
+  assert.throws(() => recountIn([{ report: { ...real, hash: "0".repeat(64) } }])("0".repeat(64)), /does not say when the recount signed 0+: ask for them again/);
+  assert.deepEqual(says(ask({ report: bare(real) }, "2026-12-30T12:00:00Z")), ["open", "waiting_for_the_number", null], "no signature in the file, none looked for");
+  // The same report beside it without the signature hides nothing, before or after it.
+  const timed = { report: real, recounted_at: "2026-12-30T16:52:58.000Z" }, plain = { report: bare(real) }, then = seconds("2026-11-20T00:00:00Z");
+  for (const list of [[timed, plain], [plain, timed], [{ report: real }, plain], [plain, { report: real }]]) {
+    assert.deepEqual(seenBy(list, PUBLISHER, TICKERZ, "", recountIn(list)).filter((x) => x.report.final_cosignature).map((x) => utc(x.at)), ["2026-12-30T16:52:58Z"]);
+    assert.equal(settle(QUESTION, seenBy(list, PUBLISHER, TICKERZ, "", recountIn(list)), then, TICKERZ_KEYS).answer, "open");
+  }
+  assert.throws(() => recountIn([timed, { ...timed, recounted_at: "2026-11-08T16:52:58.000Z" }])(real.hash), /gives two times for the recount/);
+  // With nothing to give its time, a signature inside a report is left out, whoever's it is.
+  assert.equal(settle(QUESTION, seenBy([{ report: real }], PUBLISHER, TICKERZ, path.join(DIR, "none")), seconds("2027-06-01T00:00:00Z"), TICKERZ_KEYS).why, "no_recounted_number");
 });
 
 test("npm run deploy and npm run carry print the contracts of the recount key named", () => {

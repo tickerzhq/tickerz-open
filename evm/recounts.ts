@@ -6,10 +6,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base58, signs, type Envelope, type Signature } from "./carry";
+import { RECOUNT } from "./keys";
 import { seenWhenSigned, settle, type Question, type Seen, type Settled, type Why } from "./settle";
 
 /** The key of Tickerz's own public recount (../SECURITY.md). */
-export const TICKERZ = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
+export const TICKERZ = RECOUNT;
 export const COSIGN = "tickerz-cosign-v1:";
 
 /** The key --recount names. What was typed is never repeated: it can be a secret pasted in the wrong place. */
@@ -32,12 +33,16 @@ export type OnFile = { signature: Signature; at: number };
 export function onFile(dir: string, key: string, kind: "cosigns" | "finals", hash: string): OnFile | null {
   if (!/^[0-9a-f]{64}$/.test(hash)) return null;
   const file = path.join(dir, key, kind, `${hash}.json`);
-  if (!existsSync(file)) return null;
+  return existsSync(file) ? dated(readFileSync(file, "utf8"), key, hash, file) : null;
+}
+
+/** The signature a file holds, once it is this key's on this report. `where` names the file in the refusal. */
+export function dated(text: string, key: string, hash: string, where: string): OnFile {
   try {
-    const f = JSON.parse(readFileSync(file, "utf8")) as { signature: string; at: string }, ms = Date.parse(f.at), signature = { by: key, signature: f.signature };
+    const f = JSON.parse(text) as { signature: string; at: string }, ms = Date.parse(f.at), signature = { by: key, signature: f.signature };
     if (ms >= 0 && new Date(ms).toISOString() === f.at && signs(key, COSIGN, hash, signature)) return { signature, at: Math.floor(ms / 1000) };
   } catch { /* said below */ }
-  throw new Error(`${file}: not that key's signature on this report`);
+  throw new Error(`${where}: not that key's signature on this report`);
 }
 
 const own = (e: Envelope, key: string) => signs(key, COSIGN, e.hash, e.final_cosignature);
@@ -53,16 +58,16 @@ export function withRecount(e: Envelope, key: string, dir: string): Envelope {
 /**
  * The reports as one recount key saw them. A signature on file counts from the time in its file and not from the report's
  * date, as a contract counts it from when it arrives. If not, one made after the deadline would still decide a question. So
- * a signature that came inside the report, with no file to give its time, counts for Tickerz's own recount alone.
+ * a signature that came inside the report never counts by itself: `filed` gives it with its time, or it is left out.
  */
-export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: string, key: string, dir: string): Seen[] {
+export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: string, key: string, dir: string, filed = (hash: string) => onFile(dir, key, "finals", hash)): Seen[] {
   const files = new Map<string, OnFile>();
   const reports = entries.map((s) => {
     // Not a report: settle refuses it and says why.
     if (!s?.report || typeof s.report.hash !== "string") return s;
-    const file = onFile(dir, key, "finals", s.report.hash);
+    const file = filed(s.report.hash);
     if (file) files.set(s.report.hash, file);
-    return { ...s, report: !file && key === TICKERZ && own(s.report, key) ? s.report : bare(s.report) };
+    return { ...s, report: bare(s.report) };
   });
   const seen = seenWhenSigned(reports, { publisher, recount: key });
   // The last one with a hash is the real one: a changed copy sits at the start.
@@ -76,8 +81,8 @@ export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: stri
 export type Combined = { answer: Settled["answer"]; why: Why | "recounts_disagree"; report: string | null; fixed_at: number | null; each: ({ recount: string } & Settled)[] };
 
 /** What the question pays when each of these recount keys has to give the same answer: settle once a key, then all together (../lean/Together.lean). */
-export function settleAll(q: Question, entries: readonly Pick<Seen, "report">[], now: number, publisher: string, keys: readonly string[], dir: string): Combined {
-  const each = [...new Set(keys)].map((recount) => ({ recount, ...settle(q, seenBy(entries, publisher, recount, dir), now, { publisher, recount }) }));
+export function settleAll(q: Question, entries: readonly Pick<Seen, "report">[], now: number, publisher: string, keys: readonly string[], dir: string, filed = (key: string) => (hash: string) => onFile(dir, key, "finals", hash)): Combined {
+  const each = [...new Set(keys)].map((recount) => ({ recount, ...settle(q, seenBy(entries, publisher, recount, dir, filed(recount)), now, { publisher, recount }) }));
   const [first] = each, fixed = (s: Settled) => s.fixed_at!;
   if (!first) throw new Error("name a recount key");
   const [gone] = each.filter((s) => s.answer === "void").sort((a, b) => fixed(a) - fixed(b));
