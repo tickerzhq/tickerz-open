@@ -16,6 +16,9 @@ contract TickerzKeys {
     uint256 private immutable recountX;
     uint256 private immutable recountY;
 
+    /// R as the point of order 1. No honest signature has it. Some checkers refuse it and some do not, so it is refused here.
+    bytes32 private constant NEUTRAL = bytes32(uint256(1) << 248);
+
     error NotAKey();
 
     /// @param publisher the 32 bytes of the publisher's key, and x its point's x on the Edwards curve
@@ -41,14 +44,14 @@ contract TickerzKeys {
 
     /// The publisher signed the report whose canonical JSON hashes to `reportHash`.
     function publisherSigned(bytes32 reportHash, bytes32 r, bytes32 s) external view returns (bool) {
-        return SCL_EIP6565.Verify_LE(
+        return r != NEUTRAL && SCL_EIP6565.Verify_LE(
             string(abi.encodePacked("tickerz-report-v1:", reportHash)), uint256(r), uint256(s), [publisherX, publisherY, 0, 0, uint256(publisherKey)]
         );
     }
 
     /// The public recount counted the same number as the report whose canonical JSON hashes to `reportHash`.
     function recountSigned(bytes32 reportHash, bytes32 r, bytes32 s) external view returns (bool) {
-        return SCL_EIP6565.Verify_LE(
+        return r != NEUTRAL && SCL_EIP6565.Verify_LE(
             string(abi.encodePacked("tickerz-cosign-v1:", reportHash)), uint256(r), uint256(s), [recountX, recountY, 0, 0, uint256(recountKey)]
         );
     }

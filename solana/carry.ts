@@ -14,7 +14,8 @@ export type Report = {
   period_start: number; published_at: string; publisher: string; rule: { hash: string; version: number }; schema: string; settleable: boolean;
   sources: unknown[]; status: string; ticker: string; unit: string; value: string;
 };
-export type Envelope = { report: Report; hash: string; signature: Signature; cosignatures: Signature[] };
+/** `final_cosignature` is the recount's signature on this final report itself. `cosignatures` are over the provisional report, and the program takes none of those. */
+export type Envelope = { report: Report; hash: string; signature: Signature; cosignatures: Signature[]; final_cosignature?: Signature };
 export type Account = { address: string; writable: boolean; signer: boolean };
 export type Ix = { program: string; accounts: Account[]; data: Uint8Array };
 
@@ -32,6 +33,7 @@ const SYSTEM = "11111111111111111111111111111111";
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export function base58Decode(text: string, length: number): Uint8Array {
+  if (!text) throw new Error("not_base58");
   let n = 0n;
   for (const c of text) {
     const d = ALPHABET.indexOf(c);
@@ -108,11 +110,12 @@ export function fields(r: Report): Uint8Array {
   );
 }
 
+export const COSIGN = "tickerz-cosign-v1:";
 const named = (name: string) => sha256(utf8(`global:${name}`)).slice(0, 8);
 /** An instruction to the Ed25519 program: check one signature on a report's hash. Each key signs its own label first. */
-export function signatureIx(s: Signature, hash: string, label = s.by === RECOUNT ? "tickerz-cosign-v1:" : "tickerz-report-v1:"): Ix {
+export function signatureIx(s: Signature, hash: string, label = "tickerz-report-v1:", by = s.by): Ix {
   const header = [1, 0, ...int(48, 2), 255, 255, ...int(16, 2), 255, 255, ...int(112, 2), ...int(50, 2), 255, 255];
-  return { program: ED25519, accounts: [], data: join(Uint8Array.from(header), base58Decode(s.by, 32), base58Decode(s.signature, 64), utf8(label), hash32(hash)) };
+  return { program: ED25519, accounts: [], data: join(Uint8Array.from(header), base58Decode(by, 32), base58Decode(s.signature, 64), utf8(label), hash32(hash)) };
 }
 const at = (address: string, writable = false, signer = false): Account => ({ address, writable, signer });
 const keyOf = (r: Report) => ({ ticker: r.ticker, ruleHash: r.rule.hash, periodStart: r.period_start });
@@ -121,17 +124,20 @@ const check = (e: Envelope) => {
 };
 
 /**
- * Keep a signed number. `payer` pays the rent.
+ * Keep a signed number, with the recount's signature when the report carries one. `payer` pays the rent. Sent again once
+ * the recount has signed, it marks the number kept here.
  * @param first the place of the first of these in the transaction
  * @param under for a correction signed under a new rule: the hash of the rule the number it corrects is filed under
+ * @param keys the keys the program is built with. Who an envelope says signed it is not used
  */
-export function carry(e: Envelope, payer: string, first = 0, under?: string): Ix[] {
+export function carry(e: Envelope, payer: string, first = 0, under?: string, keys = { publisher: PUBLISHER, recount: RECOUNT }): Ix[] {
   check(e);
   const key = { ...keyOf(e.report), ruleHash: under ?? e.report.rule.hash };
-  return [signatureIx(e.signature, e.hash), {
+  const by = e.final_cosignature;
+  return [signatureIx(e.signature, e.hash, undefined, keys.publisher), ...(by ? [signatureIx(by, e.hash, COSIGN, keys.recount)] : []), {
     program: PROGRAM,
     accounts: [at(payer, true, true), at(periodAddress(key), true), at(newestAddress(key), true), at(INSTRUCTIONS), at(SYSTEM)],
-    data: join(named("carry"), fields(e.report), int(first, 1), under ? join(int(1, 1), hash32(under)) : int(0, 1)),
+    data: join(named("carry"), fields(e.report), int(first, 1), by ? join(int(1, 1), int(first + 1, 1)) : int(0, 1), under ? join(int(1, 1), hash32(under)) : int(0, 1)),
   }];
 }
 
@@ -151,18 +157,6 @@ export async function filedUnder(e: Envelope, read: (hash: string) => Promise<En
   return at.report.rule.hash;
 }
 
-/** Show the recount's signature for a final number already kept. @param provisional the report the recount signed */
-export function recount(provisional: Envelope, first = 0): Ix[] {
-  check(provisional);
-  const by = provisional.cosignatures.find((c) => c.by === RECOUNT);
-  if (!by) throw new Error("no_recount");
-  return [signatureIx(by, provisional.hash), {
-    program: PROGRAM,
-    accounts: [at(periodAddress(keyOf(provisional.report)), true), at(newestAddress(keyOf(provisional.report)), true), at(INSTRUCTIONS)],
-    data: join(named("recount"), fields(provisional.report), int(first, 1)),
-  }];
-}
-
 /** Yes when the number is above `above` / 10^decimals. Times are UTC seconds. */
 export type Question = Key & { periodStart: number; periodEnd: number; above: bigint; decimals: number; deadline: number };
 /** The question as the program reads it. */
@@ -172,6 +166,15 @@ export const questionId = (q: Question): Uint8Array => sha256(utf8("tickerz-ques
 /** The market's own address on the vault. */
 export const marketAddress = (q: Question): string => derive([utf8("question"), questionId(q), base58Decode(RESOLVER, 32), int(2, 1)], VAULT);
 
+/** Is this the key's signature on that report's hash? */
+export const signedBy = (key: string, hash: string, s: Signature | undefined, label = "tickerz-report-v1:"): boolean => {
+  try {
+    return ed25519.verify(base58Decode(s!.signature, 64), join(utf8(label), hash32(hash)), base58Decode(key, 32), { zip215: false });
+  } catch {
+    return false;
+  }
+};
+
 const HOUR = 3_600, DAY = 86_400;
 /** When a period of this cadence that starts at `start` is over. UTC seconds. */
 const endOf = (cadence: string, start: number): number => {
@@ -179,17 +182,26 @@ const endOf = (cadence: string, start: number): number => {
   return cadence === "month" ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) / 1000 : start + { hour: HOUR, day: DAY, week: 7 * DAY }[cadence]!;
 };
 /**
- * Can this question be answered? Throws the reason when it cannot: such a market would only ever be void and pay both
- * sides half. Anyone can open any question on the vault, so check one before you buy a side of it.
- * @param like any number Tickerz signed for the same ticker and rule
+ * Does this question fit a number Tickerz signs? Throws the reason when it does not: such a market pays both sides half.
+ * Anyone can open any question on the vault, so check one before you buy a side of it.
+ *
+ * It reads nothing on the chain. A number may be here already, and corrected already: the market still pays on the number
+ * as first made final, or is void. Read the period's account first. Nor does it know a rule Tickerz changed after `like`.
+ * @param like a number Tickerz signed for the same ticker and rule, for this period or one before it. Its signature is checked
+ * @param now UTC seconds
  */
-export function checkQuestion(q: Question, like: Envelope): void {
+export function checkQuestion(q: Question, like: Envelope, now = Math.floor(Date.now() / 1000), publisher = PUBLISHER): void {
   check(like);
+  if (!signedBy(publisher, like.hash, like.signature)) throw new Error("not_signed_by_tickerz");
+  if (like.report.kind !== "index") throw new Error(`not_an_index: ${like.report.kind}`);
   const r = like.report, wrong = (why: string) => { throw new Error(`question_cannot_settle: ${why}`); };
   if (!r.settleable) wrong(`the rule of ${r.ticker} does not let a market settle on it`);
   if (q.ticker !== r.ticker) wrong(`the number is ${r.ticker}, not ${q.ticker}`);
   if (q.ruleHash !== r.rule.hash) wrong(`the rule is ${r.rule.hash}, not ${q.ruleHash}`);
   if (q.decimals !== r.decimals) wrong(`the number has ${r.decimals} decimals, not ${q.decimals}`);
+  // A rule can be newer than the period asked about, and a period whose number was corrected is decided or void already.
+  if (q.periodStart < r.period_start) wrong(`the report is for a later period, ${r.period}: hand in one for this period or before it`);
+  if (r.corrects && q.periodStart === r.period_start) wrong(`the number for ${r.period} was corrected already`);
   const [a, b] = [new Date(q.periodStart * 1000), new Date(r.period_start * 1000)];
   const grid = r.cadence === "month" ? a.getUTCDate() === b.getUTCDate() && (q.periodStart - r.period_start) % DAY === 0 : (q.periodStart - r.period_start) % { hour: HOUR, day: DAY, week: 7 * DAY }[r.cadence]! === 0;
   if (!grid) wrong(`no ${r.cadence} of this number starts at ${q.periodStart}`);
@@ -198,12 +210,14 @@ export function checkQuestion(q: Question, like: Envelope): void {
   // A final number is signed after the time for disputes, so none can be here sooner.
   const soonest = end + (r.cadence === "hour" ? 2 * HOUR : DAY);
   if (q.deadline <= soonest) wrong(`no final number can be signed before ${soonest}, and the deadline is ${q.deadline}`);
+  if (![q.periodStart, q.periodEnd, q.deadline, now].every(Number.isSafeInteger)) wrong("a time is not a whole number of seconds");
+  if (q.deadline <= now) wrong(`its deadline, ${q.deadline}, is over`);
   if (q.deadline > end + 400 * DAY) wrong(`the deadline ${q.deadline} is more than 400 days after the period`);
 }
 
-/** Open the question on MetaDAO's conditional vault: outcome 0 is yes, 1 is no. Anyone can. @param like as in `checkQuestion` */
-export function openMarket(q: Question, payer: string, like: Envelope): Ix {
-  checkQuestion(q, like);
+/** Open the question on MetaDAO's conditional vault: outcome 0 is yes, 1 is no. Anyone can. The rest is as in `checkQuestion`. */
+export function openMarket(q: Question, payer: string, like: Envelope, now?: number, publisher?: string): Ix {
+  checkQuestion(q, like, now, publisher);
   return {
     program: VAULT,
     accounts: [at(marketAddress(q), true), at(payer, true, true), at(SYSTEM), at(VAULT_EVENTS), at(VAULT)],

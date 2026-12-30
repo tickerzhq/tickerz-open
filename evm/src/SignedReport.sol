@@ -3,7 +3,8 @@ pragma solidity 0.8.30;
 
 /// Reads the fields of a Tickerz signed report (tickerz-report/1) from its canonical JSON: keys sorted at every depth,
 /// no whitespace, integers only. Every byte outside `sources` is matched against that one form, so a document that
-/// is not a report reverts. It proves nothing on its own: call it on bytes whose signature has been checked.
+/// is not a report reverts. The whole text is bytes 0x20 to 0x7f only, and at most MAX bytes, so what is a
+/// report here is one on Solana too. It proves nothing on its own: call it on bytes whose signature has been checked.
 library SignedReport {
     struct Fields {
         bytes20 ticker; // ASCII, zero padded
@@ -21,9 +22,13 @@ library SignedReport {
         bytes32 publisher; // keccak256 of the publisher's base58 address
     }
 
+    uint256 private constant SPACES = 0x2020202020202020202020202020202020202020202020202020202020202020;
     uint8 internal constant PROVISIONAL = 0;
     uint8 internal constant FINAL = 1;
     uint8 internal constant CORRECTED = 2;
+
+    /// The longest report. Real ones are under 1,500 bytes, and one this long still fits a Solana transaction.
+    uint256 internal constant MAX = 3072;
 
     error NotAReport(uint256 at);
 
@@ -32,6 +37,7 @@ library SignedReport {
     /// one reverts: a raw quote cannot sit inside a JSON string, so those bytes can only be the end of the list, and
     /// everything from there to the last byte is matched.
     function read(bytes calldata j, uint256 tail) internal pure returns (Fields memory f) {
+        ascii(j);
         uint256 i;
         bytes calldata s;
         (, i) = text(j, lit(j, 0, '{"agreement":"'));
@@ -57,6 +63,7 @@ library SignedReport {
         f.publisher = keccak256(s);
         i = lit(j, i, ',"rule":{"hash":"');
         f.ruleHash = hash(j, i);
+        if (f.ruleHash == 0) revert NotAReport(i);
         (n, i) = digits(j, lit(j, i + 64, '","version":'));
         if (n > type(uint32).max) revert NotAReport(i);
         f.ruleVersion = uint32(n);
@@ -84,12 +91,22 @@ library SignedReport {
         i = lit(j, i, ',"value":"');
         bool minus = at(j, i) == "-";
         (n, i) = digits(j, minus ? i + 1 : i);
-        if (n > uint256(uint64(type(int64).max)) + (minus ? 1 : 0)) revert NotAReport(i);
+        if (n > uint256(uint64(type(int64).max)) + (minus ? 1 : 0) || (minus && n == 0)) revert NotAReport(i);
         // Cast through uint64 so the smallest int64, which has no positive twin, negates without a revert.
         unchecked {
             f.value = minus ? int64(uint64(0) - uint64(n)) : int64(uint64(n));
         }
         if (lit(j, i, '"}') != j.length) revert NotAReport(i);
+    }
+
+    /// Every byte is 0x20 to 0x7f, read 32 at a time: the top bit is clear, and one of the two below it is set.
+    function ascii(bytes calldata j) private pure {
+        if (j.length > MAX) revert NotAReport(MAX);
+        for (uint256 i; i < j.length; i += 32) {
+            uint256 left = j.length - i;
+            uint256 w = left < 32 ? uint256(bytes32(j[i:])) | (type(uint256).max >> (8 * left)) & SPACES : uint256(bytes32(j[i:i + 32]));
+            if (w & (SPACES << 2) != 0 || (w | (w << 1)) & (SPACES << 1) != SPACES << 1) revert NotAReport(i);
+        }
     }
 
     /// The bytes at `i` must be `want`; returns the position after them.
@@ -103,11 +120,14 @@ library SignedReport {
         return j[i];
     }
 
-    /// The text of a JSON string whose opening quote was at i - 1, and the position after its closing quote.
+    /// The text of a JSON string whose opening quote was at i - 1, and the position after its closing quote. Tickerz
+    /// signs none with a backslash or a control character outside `sources`, and one that has any is no report.
     function text(bytes calldata j, uint256 i) private pure returns (bytes calldata s, uint256 end) {
         end = i;
-        // An escape carries the next byte with it, so an escaped quote does not end the string.
-        for (bytes1 c = at(j, end); c != '"'; c = at(j, end)) end += c == "\\" ? 2 : 1;
+        for (bytes1 c = at(j, end); c != '"'; c = at(j, end)) {
+            if (c == "\\" || uint8(c) < 32) revert NotAReport(end);
+            end += 1;
+        }
         s = j[i:end];
         end += 1;
     }
@@ -162,7 +182,7 @@ library SignedReport {
         revert NotAReport(i);
     }
 
-    /// "2026-12-05T15:10:13.852Z" as UTC seconds. The milliseconds are dropped.
+    /// "2026-12-05T15:10:13.852Z" as UTC seconds. The milliseconds are dropped. A day that does not exist reverts.
     function time(bytes calldata s, uint256 i) private pure returns (uint40) {
         if (s.length != 24 || s[4] != "-" || s[7] != "-" || s[10] != "T" || s[13] != ":" || s[16] != ":" || s[19] != "." || s[23] != "Z") revert NotAReport(i);
         uint256 y = pair(s, 0, i) * 100 + pair(s, 2, i);
@@ -171,7 +191,9 @@ library SignedReport {
         uint256 h = pair(s, 11, i);
         uint256 mi = pair(s, 14, i);
         uint256 se = pair(s, 17, i);
-        if (y < 1970 || m == 0 || m > 12 || d == 0 || d > 31 || h > 23 || mi > 59 || se > 59) revert NotAReport(i);
+        pair(s, 20, i);
+        pair(s, 21, i);
+        if (y < 1970 || m == 0 || m > 12 || d == 0 || d > monthDays(y, m) || h > 23 || mi > 59 || se > 59) revert NotAReport(i);
         // Days from the civil calendar (Howard Hinnant, chrono-compatible low-level date algorithms).
         if (m <= 2) y -= 1;
         uint256 era = y / 400;
@@ -179,6 +201,11 @@ library SignedReport {
         uint256 doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
         uint256 doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
         return uint40((era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + se);
+    }
+
+    function monthDays(uint256 y, uint256 m) private pure returns (uint256) {
+        if (m == 2) return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) ? 29 : 28;
+        return m == 4 || m == 6 || m == 9 || m == 11 ? 30 : 31;
     }
 
     function pair(bytes calldata s, uint256 k, uint256 i) private pure returns (uint256) {

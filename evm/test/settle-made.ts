@@ -1,7 +1,7 @@
 /** Questions and signed reports made at random, for the contracts (settle.test.ts) and for the Lean model (../../scripts/lean-differential.ts). */
 import type { Envelope } from "../carry";
 import type { Keys, Question, Seen } from "../settle";
-import { address, finalOf, report, RULE, seal, sign } from "./signing";
+import { address, bare, finalOf, recounted as countedBy, report, RULE, seal } from "./signing";
 
 export const START = 1796396400, HOUR = 3600;
 export const KEYS: Keys = { publisher: address(1), recount: address(2) };
@@ -18,28 +18,32 @@ const LINES = [4n, 4n, 0n, -1n, -5n, 41n, 100n, -6000n, 9007199254740992n, -9007
 function near(r: () => number): Made {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]!, by = pick([-1, 0, 1]), cadence = pick(["month", "month", "day", "week", "hour"]), decimals = pick([0, 0, 0, 1, 2]);
   const line = pick(LINES), value = String(line + BigInt(pick([-1, 0, 1])));
-  const off = pick(["nothing", "nothing", "said", "field", "field", "field", "field", "field", "window", "correction", "correction", "correction", "correction", "early", "chain", "period_end", "newer", "status", "status", "names", "signature"]);
-  const said = { value, decimals, cadence, published_at: iso(START), ...(off === "said" ? pick([{ settleable: false }, { decimals: decimals + 1 }]) : {}) };
-  // What a final report and the provisional one its recount signed have to share, each with another value.
-  const other = {
-    ticker: "OTHER", rule: { hash: "ee".repeat(32), version: 1 }, version: { hash: RULE, version: 2 }, value: String(line - 2n), decimals: decimals + 1, period_start: 1796083200,
-    cadence: pick(["month", "day", "week", "hour"].filter((x) => x !== cadence)), settleable: false, unit: "other", publisher: address(4),
-  };
-  const field = pick(Object.keys(other) as (keyof typeof other)[]), hours = off === "window" ? pick([2, 24]) : cadence === "hour" ? 2 : 24, at = START + hours * HOUR + (off === "window" ? by : 0), recounted = at + pick([0, 0, 5]);
-  const prov = seal(report({ ...said, ...(off === "field" ? { [field === "version" ? "rule" : field]: other[field] } : {}) }));
-  let final = seal(report({ ...said, status: "final", finalizes: prov.hash, published_at: iso(at) })), signed = prov;
-  // What the recount signed is not a provisional report, or what came is not a final one, or it names another report.
-  if (off === "status" && r() < 0.5) signed = seal(report({ ...said, status: "final", finalizes: "cd".repeat(32) }));
-  else if (off === "status") final = seal(report({ ...said, status: "corrected", corrects: prov.hash, published_at: iso(at) }));
-  if (signed !== prov) final = seal(report({ ...said, status: "final", finalizes: signed.hash, published_at: iso(at) }));
-  if (off === "names") final = seal(report({ ...said, status: "final", finalizes: "cd".repeat(32), published_at: iso(at) }));
-  if (off === "signature") signed = { ...prov, cosignatures: [{ ...sign(3, "tickerz-cosign-v1:", prov.hash), by: KEYS.recount }] };
+  const off = pick(["nothing", "nothing", "said", "correction", "correction", "correction", "correction", "early", "chain", "period_end", "newer", "status", "status", "signature", "signature", "time", "false", "false", "twin"]);
+  const said = { value, decimals, cadence, published_at: iso(START), ...(off === "time" && r() < 0.5 ? { period_start: START + 100 * HOUR } : {}), ...(off === "said" ? pick([{ settleable: false }, { decimals: decimals + 1 }]) : {}) };
+  const at = START + (cadence === "hour" ? 2 : 24) * HOUR, recounted = at + (off === "time" ? pick([-1, 0]) : pick([0, 0, 5]));
+  const prov = seal(report(said)), real = seal(report({ ...said, status: "final", finalizes: prov.hash, published_at: iso(at) }));
+  let final = countedBy(real);
+  // What came with the recount's signature is not a final report.
+  if (off === "status") final = countedBy(seal(report(r() < 0.5 ? { ...said, published_at: iso(at) } : { ...said, status: "corrected", corrects: prov.hash, published_at: iso(at) })));
+  // The recount signed the provisional report or another final one, or the signature is another key's.
+  if (off === "signature") final = pick([countedBy(real, prov.hash), countedBy(real, seal(report({ ...said, unit: "other", status: "final", finalizes: prov.hash, published_at: iso(at) })).hash), countedBy(real, real.hash, 3)]);
   const seen: Seen[] = [], fixed = recounted + 24 * HOUR;
-  if (r() < 0.5 || final.report.status === "corrected") seen.push({ report: prov, at: START });
+  if (r() < 0.5 || off === "status") seen.push({ report: prov, at: START });
   if (off === "newer") seen.push({ report: seal(report({ ...said, published_at: iso(at + by) })), at: at - 1 });
+  // Signed by the publisher's key and by nothing else: a false final number, or a correction of the provisional one.
+  if (off === "false") {
+    const lie = seal(report({ ...said, value: "1", ...(r() < 0.5 ? { status: "final", finalizes: "cd".repeat(32) } : { status: "corrected", corrects: prov.hash }), published_at: iso(at - 2) }));
+    seen.push({ report: lie, at: at - 2 });
+    if (r() < 0.5) seen.push({ report: seal(report({ ...said, value: "2", status: "corrected", corrects: lie.hash, published_at: iso(at - 1) })), at: pick([at - 1, recounted + 1]) });
+  }
+  // The publisher's key signs a second final report of the same number, a second later or earlier, with or without the recount's public signature on the provisional one.
+  if (off === "twin") {
+    const twin = seal(report({ ...said, status: "final", finalizes: prov.hash, published_at: iso(at - pick([1, 2])) }));
+    seen.push({ report: r() < 0.5 ? twin : countedBy(twin, prov.hash), at: pick([at - 1, recounted + 1]) });
+  }
   // The number comes alone, then its correction, then the recount.
-  if (off === "early") seen.push({ report: final, at: at - 2 * HOUR });
-  seen.push({ report: final, provisional: signed, at: recounted });
+  if (off === "early") seen.push({ report: bare(final), at: at - 2 * HOUR });
+  seen.push({ report: final, at: recounted });
   let moved = fixed;
   if (off === "correction" || off === "early" || off === "chain") {
     moved = off === "correction" ? fixed + pick([-20 * HOUR, by, by]) : off === "chain" ? recounted + HOUR : at - HOUR;
@@ -70,11 +74,11 @@ function mixed(r: () => number): Made {
     if (kind === "provisional") { const p = seal(report({ ...o(), published_at: iso(pick([at, at, at, at, START, START - HOUR])) })); seen.push({ report: p, at: at + late }); if (last === prov) prov = last = p; }
     else if (kind === "final") {
       last = finalOf(prov, { published_at: iso(at), ...(r() < 0.05 ? pick([{ value: "9" }, { decimals: 2 }, { settleable: false }, { unit: "other" }, other, { period_start: 1796083200 }, { rule: { hash: "ee".repeat(32), version: 1 } }]) : {}) });
-      const bare = r() < 0.2;
-      seen.push({ report: last, provisional: bare ? null : prov, at: at + late });
+      const alone = r() < 0.2;
+      seen.push({ report: alone ? bare(last) : last, at: at + late });
       // Sent again with its recount, at a later moment. The day it has to stand does not start over.
-      if (!bare && r() < 0.2) seen.push({ report: last, provisional: prov, at: at + pick([1, 12, 23]) * HOUR });
-      if (bare && r() < 0.7) seen.push({ report: last, provisional: prov, at: at + pick([1, 5, 30]) * HOUR });
+      if (!alone && r() < 0.2) seen.push({ report: last, at: at + pick([1, 12, 23]) * HOUR });
+      if (alone && r() < 0.7) seen.push({ report: last, at: at + pick([1, 5, 30]) * HOUR });
     } else {
       last = seal(report({ ...last.report, status: "corrected", finalizes: null, corrects: r() < 0.9 ? last.hash : "ab".repeat(32), value: pick(["3", "4", "5"]), published_at: iso(at), rule: pick([{ hash: RULE, version: 1 }, { hash: "ee".repeat(32), version: 2 }]) }));
       seen.push({ report: last, at: at + late });

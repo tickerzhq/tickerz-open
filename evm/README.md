@@ -2,17 +2,29 @@
 
 Contracts that take a number Tickerz signed, check its signatures and hand it to other contracts through calls they already make, `latestRoundData()` or `getPriceNoOlderThan()`. One of them settles prediction markets.
 
-**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. On Dec 29 2026 the whole path ran as a simulation against the live state of Base, Ethereum, Arbitrum One and OP Mainnet: deploy, carry the signed $JOBS number for November 2026, read back -6,000 jobs. Nothing was sent.
+**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. The tests run the whole path in an EVM on your machine. `simulate.ts` runs it against a real chain's latest state and sends nothing. It needs a final report the recount has signed, and the recount signs the first ones on Dec 30 2026.
 
 These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and neither company runs, lists or endorses them.
 
 ## How it works
 
-1. Tickerz signs each number with Ed25519. When the public recount in this repo counts the same number, it signs too.
+1. Tickerz signs each number with Ed25519. When the public recount in this repo counts the same number, it signs too, and signs again once the number is final. The contracts ask for that last signature, `final_cosignature` in the signed report. It is over the final report's own hash, so it says which final report is the real one.
 2. Anyone sends the signed text and its signatures to `TickerzNumbers`. It checks them against two keys fixed in its code and keeps the number. A number without the recount's signature is kept too, and marked so: `recountedAt` is 0.
 3. Any contract reads it.
 
 There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. A key that leaks cannot be replaced here: new contracts would be deployed with a new key.
+
+### If the publisher's key leaks
+
+Without the recount's key, a thief cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a recounted number out:
+
+- A period takes one recounted final number, and takes it whatever was carried before it.
+- Carrying a number, and answering a market on it, cost the same however many false numbers came first. A test carries 40 of them.
+- A report that says it was signed later than now, or before its own period began, is refused.
+
+They can keep out a number the recount has not signed, and Tickerz's own correction of a number: a false one that arrives first takes its place. No market pays on either.
+
+They can still sign a false correction, because the recount does not sign corrections. A market waiting for that number is then void. They can do it from the moment the final number is signed until a day after its recount is carried, so carry the two together as soon as both exist. At any time it silences the feed for recounted numbers until the next period: a feed that stops is safer than one that gives a number its publisher calls wrong. A feed or price reader made for every number, not only recounted ones, would show what the thief signs.
 
 | Contract | What it is |
 |---|---|
@@ -31,11 +43,11 @@ A number is filed under its ticker and the hash of its counting rule. A contract
 require(monthStart == 1793491200, "another month");
 ```
 
-- `npm run carry -- JOBS` prints the address a feed will have. It exists once the number has been carried and the feed deployed.
+- `npm run carry -- JOBS` prints the address the feed of recounted numbers will have. It can be deployed once a number of that ticker and rule has been carried with the recount's signature. A feed of every number has another address: `feed(…, false)` in `deploy.ts`.
 - `startedAt` is the start of the period the number counts. `updatedAt` is when Tickerz signed it, and can go back when an older period is signed late.
 - A monthly count is weeks old by nature. Set the staleness limit by the number's own calendar, not by a price feed's.
 - Values can be negative and are scaled by `decimals()`.
-- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period under the same rule. `TickerzNumbers.history` holds both. When the correction came with a new rule, later periods are filed under that one: read its feed.
+- The feed for recounted numbers stops answering when its newest number has been corrected, until the next period under the same rule. `TickerzNumbers.history` holds both, and `numberAt` reads one at a time. When the correction came with a new rule, later periods are filed under that one: read its feed.
 - Neither interface carries a unit. Read the rule for it.
 
 ## Settle a market
@@ -61,13 +73,17 @@ npm run settle -- evm/settle-question.json reports.json       # the answer, with
 
 `settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
-The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later.
+The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
+
+A report is read only in the one form Tickerz writes: bytes 0x20 to 0x7f only, 3,072 bytes at most, no quote or backslash outside `sources`, no value of -0, no rule hash of zeros, and a time with three digits of thousandths on a day that exists. The Solana program holds a report to the same form. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in it, and the longest is 867 bytes.
+
+No program reads what is inside `sources`; it is hashed with the rest. To ask `settle.ts` about a report read from a chain, give its bytes as `text` beside `hash` and `signature`. A test changes 1,500 reports by a few bytes each, and `settle.ts` reads one exactly when the contract does.
 
 To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 
 `question_id` is the id the contract gives the same question, so a market can name its question before anything is deployed.
 
-`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and random questions that reach each reason for an answer and most reasons for a refusal through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, is proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
+`settle-cases.json` holds questions, signed reports and the right answer to each, for anyone who settles on Tickerz numbers in another language. A test puts every case, reports in odd shapes, and random questions that reach each reason for an answer and most reasons for a refusal through `settle.ts` and through the contract, and fails on the first difference. `ROUNDS=40` tries 40 for each reason. That a paid answer never changes, whatever report comes after it, and that false reports cannot keep a recounted number from paying, are proved in Lean ([../lean/README.md](../lean/README.md#settlement)).
 
 ## Carry one
 
@@ -80,8 +96,6 @@ npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain,
 
 The first two print transactions for your own wallet. Nothing here holds a key.
 
-Gas on the simulated chains: 7,022,688 to deploy the four shared contracts, 1,783,542 to carry a final number with its recount, 726,319 to deploy one feed. The fee a rollup adds for data is not in these.
-
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 
 ## What was tested
@@ -91,7 +105,11 @@ The addresses come from the code and the two public keys through the [determinis
 - real signed reports from tickerz.com, provisional and final
 - all 198 Wycheproof Ed25519 vectors with a 64 byte signature
 - 250 generated reports of every shape, read field by field against their JSON, and 700 with one byte changed
-- the order numbers arrive in, one key without the other, and a recount of another number
+- reports in any other form than the one Tickerz writes: escapes, -0, days that do not exist
+- the whole path of `simulate.ts`, from the deployer to the number read back
+- the order numbers arrive in, one key without the other, and the recount's signature on a provisional report, which counts for nothing here
+- a second final report under the publisher's key, before and after the real one and its correction
+- false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer
 - Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
 - markets that resolve yes, no on a tie, and void
 - every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`

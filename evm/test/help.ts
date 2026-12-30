@@ -24,11 +24,12 @@ export const fails = (p: Promise<unknown>, name: string) => assert.rejects(p, (e
 export function random(r: () => number): Fields {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]!, h = () => sha(Buffer.from(String(r()))).toString("hex");
   const status = pick(["provisional", "final", "corrected"] as const);
-  const words = ["jobs", "percent", "a \"quoted\" unit", "back\\slash", "],\"status\":\"final", "é 日本", "", "x\n"];
+  // Inside the sources any text can stand. Outside them, none that JSON has to escape.
+  const words = ["jobs", "percent", "a \"quoted\" unit", "back\\slash", "],\"status\":\"final", "~ {}", "", "x\n"], units = ["jobs", "percent", "],'status':'final", "~ {}", ""];
   return report({
     agreement: pick(["official", "record", "two_providers"]), cadence: pick(["hour", "day", "week", "month"]), decimals: Math.floor(r() * 13), status,
     corrects: status === "corrected" ? h() : null, finalizes: status === "final" ? h() : null, period: pick(["2026-11-01", "2026-11-01T05"]), period_start: Math.floor(r() * 4e9),
-    published_at: new Date(Math.floor(r() * 4e12)).toISOString(), rule: { hash: h(), version: Math.floor(r() * 1e6) }, settleable: r() < 0.5, ticker: pick(["AB", "A.B9", "ABCDEFGHIJKLMNOPQRST"]), unit: pick(words),
+    published_at: new Date(Math.floor(r() * 4e12)).toISOString(), rule: { hash: h(), version: Math.floor(r() * 1e6) }, settleable: r() < 0.5, ticker: pick(["AB", "A.B9", "ABCDEFGHIJKLMNOPQRST"]), unit: pick(units),
     value: pick(["0", "1", "-1", "9223372036854775807", "-9223372036854775808", String(Math.floor((r() - 0.5) * 1e15))]).replace(/^-0$/, "0"),
     sources: Array.from({ length: 1 + Math.floor(r() * 3) }, () => ({ provider: pick(words), value: "1", fetched_at: "", snapshot_sha256: h(), ...(r() < 0.3 ? { parts: { rows: [["status", pick(words)], [["a"]]], sha256: h() } } : {}) })),
   });

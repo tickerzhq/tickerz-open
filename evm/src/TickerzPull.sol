@@ -66,7 +66,8 @@ contract TickerzPull is IPyth {
         for (uint256 i; i < priceIds.length; i++) {
             bool behind = true;
             try numbers.newest(priceIds[i], recountedOnly) returns (TickerzNumbers.Number memory n, uint256) {
-                behind = n.publishedAt < publishTimes[i];
+                // A number this reader does not serve is not fresh, whatever time it says.
+                behind = (recountedOnly && n.recountedAt == 0) || n.publishedAt < publishTimes[i];
             } catch {}
             if (behind) return updatePriceFeeds(updateData);
         }

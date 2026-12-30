@@ -30,7 +30,12 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - `npm run settle -- question.json reports.json` says what a yes or no question on a signed number pays: yes, no, void or open, with the reason. It checks both signatures and uses no network. `npm run -s settle -- reports JOBS 2026-11-01` prints the signed reports of a period.
 - `evm/settle-cases.json` holds questions with their signed reports and answers. `evm/settle.ts` and the `TickerzResolver` contract are tested against it, and a program in another language can be too.
-- `lean/Settle.lean` proves that once a question pays, no report that comes later changes what it pays, and that no question is still open a day after its deadline.
+- The contracts in `evm/` count a number as recounted only with the recount's signature on that final report itself (`final_cosignature`). Before, they took its signature on the provisional report, and someone with the publisher's key could attach that to a second final report and pay a market on a number already corrected. No contract is deployed, and no period on record has two final reports. `Signed` lost its provisional text, and the addresses changed.
+- `solana/programs/tickerz_numbers` does the same. `carry` takes both signatures in one transaction, and the `recount` instruction is gone. It answers every shared case and random question as `evm/settle.ts` does. It is not deployed.
+- The contracts, the Solana program and `evm/settle.ts` take exactly the same reports: ASCII, 3,072 bytes at most, no rule hash of zeros. Before, someone with the publisher's key could write a report one of them read and another refused.
+- `npm run carry` checks both signatures on both platforms before it prints anything, and prints only what was signed. On Solana, `checkQuestion` refuses a question whose number was corrected already, and one older than the report it is given.
+- They take a period's recounted final number whatever was carried before it, at a cost that does not grow. A report dated in the future, or before its period began, is refused.
+- `lean/Settle.lean` proves that only the number the recount signed can pay, that nothing but a correction of it stops it, that once a question pays, no report that comes later changes what it pays, and that no question is still open a day after its deadline.
 
 ### The SDK generator keeps a file as bytes
 

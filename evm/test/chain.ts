@@ -1,6 +1,6 @@
 /** The contracts, compiled with solc and run in the ethereumjs EVM inside this process. */
 import { createVM } from "@ethereumjs/vm";
-import { createAddressFromString } from "@ethereumjs/util";
+import { createAccount, createAddressFromString } from "@ethereumjs/util";
 import { decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData, bytesToHex, hexToBytes, type Abi, type Hex } from "viem";
 import { compile, contract, CONTRACTS } from "../build.mjs";
 
@@ -33,5 +33,13 @@ export async function chain() {
     };
     return { address, call, gas: () => gas, deployGas: made.execResult.executionGasUsed };
   };
-  return { deploy, clock };
+  /** Puts code at an address, as a real chain has the deterministic deployer. */
+  const put = async (at: Hex, code: Hex) => { await vm.stateManager.putAccount(createAddressFromString(at), createAccount({ nonce: 1n })); await vm.stateManager.putCode(createAddressFromString(at), hexToBytes(code)); };
+  /** One call as it is, with its answer and gas. */
+  const send = async ({ to, data }: { to: Hex; data: Hex }) => {
+    const { execResult: r } = await run(to, data), back = bytesToHex(r.returnValue);
+    if (r.exceptionError) throw new Error(back === "0x" ? `evm:${String(r.exceptionError.error)}` : decodeErrorResult({ abi: errors, data: back }).errorName);
+    return { data: back, gas: r.executionGasUsed };
+  };
+  return { deploy, clock, put, send };
 }

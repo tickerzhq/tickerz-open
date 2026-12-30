@@ -8,7 +8,7 @@
  */
 import { createHash } from "node:crypto";
 import { encodeAbiParameters, keccak256, type Hex } from "viem";
-import { canonical, signs, tickerBytes, type Envelope } from "./carry";
+import { canonical, signs, textOf, tickerBytes, type Envelope } from "./carry";
 
 /** The keys that sign: Tickerz's own, and the public recount's (../SECURITY.md). */
 export type Keys = { publisher: string; recount: string };
@@ -27,8 +27,8 @@ export type Question = {
   deadline: string;
 };
 
-/** A signed report as it came out: `provisional` is the report the recount signed, beside a final one. */
-export type Seen = { report: Envelope; provisional?: Envelope | null; /** UTC seconds. */ at: number };
+/** A signed report as it came. A final one counts as recounted when it carries the recount's signature on itself, `final_cosignature`. */
+export type Seen = { report: Envelope; /** UTC seconds. */ at: number };
 
 export type Why =
   | "above" | "not_above"
@@ -47,11 +47,11 @@ export type Settled = {
 
 /** How long a recounted number stands before it decides anything, so that anyone can bring a correction. */
 export const WAIT = 86_400;
-const HOUR = 3_600, INT64 = 2n ** 63n;
+const INT64 = 2n ** 63n;
 
 type Fields = {
-  ticker: string; rule: string; version: number; value: bigint; decimals: number; periodStart: number; publishedAt: number;
-  status: "provisional" | "final" | "corrected"; cadence: string; settleable: boolean; unit: string; publisher: string; replaces: string | null;
+  ticker: string; rule: string; value: bigint; decimals: number; periodStart: number; publishedAt: number;
+  status: "provisional" | "final" | "corrected"; settleable: boolean; publisher: string; replaces: string | null;
 };
 type Kept = { hash: string; f: Fields; at: number; recountedAt: number | null };
 
@@ -59,75 +59,103 @@ const refuse = (why: string): never => { throw new Error(why); };
 const whole = (v: unknown, max: number): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v + 0 : refuse("not_a_report"));
 const matches = (v: unknown, shape: RegExp): string => (typeof v === "string" && shape.test(v) ? v : refuse("not_a_report"));
 const hash64 = (v: unknown): string => matches(v, /^(?!0+$)[0-9a-f]{64}$/);
-/** A report's time in UTC seconds, read as SignedReport.time reads it: a day past the end of its month runs into the next one, and the thousandths are not looked at. */
+/** Text that stands in JSON as it is: no quote, backslash or control character. */
+const plain = (v: unknown): boolean => typeof v === "string" && JSON.stringify(v) === `"${v}"`;
+/** A report's time in UTC seconds. It is written one way, and names a day that exists. */
 function time(v: unknown): number {
-  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)\.(.{1,3})Z$/s.exec(typeof v === "string" ? v : ""), [y, mo, d, h, mi, se] = (m ?? []).slice(1, 7).map(Number) as [number, number, number, number, number, number];
-  if (!m || Buffer.byteLength(m[7]!) !== 3 || /["\\\x00-\x1f]/.test(m[7]!) || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return refuse("not_a_report");
-  return Date.UTC(y, mo - 1, d, h, mi, se) / 1000;
+  const ms = typeof v === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) ? Date.parse(v) : NaN;
+  return ms >= 0 && new Date(ms).toISOString() === v ? Math.floor(ms / 1000) : refuse("not_a_report");
 }
 const NAMES = "agreement cadence corrects decimals finalizes kind period period_start published_at publisher rule schema settleable sources status ticker unit value";
 
+/** The longest report, in bytes. Real ones are under 1,500. */
+const MAX = 3072;
+const FROM = ',"sources":[', TO = '],"status":"';
+/** Every part of the report but what is inside `sources`, which no program reads. */
+function outside(text: string): Record<string, any> {
+  const from = text.indexOf(FROM) + FROM.length, to = text.lastIndexOf(TO);
+  if (!/^[\x20-\x7f]*$/.test(text) || text.length > MAX || to < from) refuse("not_a_report");
+  const rest = text.slice(0, from) + text.slice(to);
+  let r: unknown;
+  try { r = JSON.parse(rest); } catch { refuse("not_a_report"); }
+  return canonical(r) === rest ? (r as Record<string, any>) : refuse("not_a_report");
+}
+
 /** The fields of a signed report, or a refusal: a text that is not one report in its one form is never read. */
 function fields(e: Envelope): Fields {
-  const r = e.report as Record<string, any>;
-  if (createHash("sha256").update(canonical(r)).digest("hex") !== e.hash) refuse("hash_mismatch");
+  const text = textOf(e);
+  if (createHash("sha256").update(text).digest("hex") !== e.hash) refuse("hash_mismatch");
+  const r = outside(text);
   if (Object.keys(r).sort().join(" ") !== NAMES || r.kind !== "index" || r.schema !== "tickerz-report/1" || !Array.isArray(r.sources)) refuse("not_a_report");
   if (!r.rule || Object.keys(r.rule).sort().join(" ") !== "hash version") refuse("not_a_report");
-  if (![r.agreement, r.period, r.unit, r.publisher].every((x) => typeof x === "string") || typeof r.settleable !== "boolean") refuse("not_a_report");
+  if (![r.agreement, r.period, r.unit, r.publisher].every(plain) || typeof r.settleable !== "boolean") refuse("not_a_report");
   if (!["hour", "day", "week", "month"].includes(r.cadence) || !["provisional", "final", "corrected"].includes(r.status)) refuse("not_a_report");
-  const value = BigInt(matches(r.value, /^-?(0|[1-9]\d{0,18})$/));
+  const value = BigInt(matches(r.value, /^(0|-?[1-9]\d{0,18})$/));
   if (value >= INT64 || value < -INT64) refuse("not_a_report");
   const corrects = r.corrects === null ? null : hash64(r.corrects), finalizes = r.finalizes === null ? null : hash64(r.finalizes);
   if ((r.status === "corrected") !== (corrects !== null) || (r.status === "final") !== (finalizes !== null)) refuse("not_a_report");
+  whole(r.rule.version, 2 ** 32 - 1);
   return {
-    ticker: matches(r.ticker, /^[A-Z0-9.]{2,20}$/), rule: matches(r.rule.hash, /^[0-9a-f]{64}$/), version: whole(r.rule.version, 2 ** 32 - 1), value, decimals: whole(r.decimals, 12), periodStart: whole(r.period_start, 2 ** 40 - 1),
-    publishedAt: time(r.published_at), status: r.status, cadence: r.cadence, settleable: r.settleable, unit: r.unit, publisher: r.publisher, replaces: corrects ?? finalizes,
+    ticker: matches(r.ticker, /^[A-Z0-9.]{2,20}$/), rule: hash64(r.rule.hash), value, decimals: whole(r.decimals, 12), periodStart: whole(r.period_start, 2 ** 40 - 1),
+    publishedAt: time(r.published_at), status: r.status, settleable: r.settleable, publisher: r.publisher, replaces: corrects ?? finalizes,
   };
 }
 
-/** What a report says, and the provisional report the recount signed, once the signatures on both are good. */
-export function read({ report: e, provisional: p }: Seen, keys: Keys): { f: Fields; g: Fields | null } {
-  const f = fields(e);
+/** The report with this hash, from its signed text. A changed copy, or an entry that is no report, is passed over. */
+export function reportWith(seen: readonly Pick<Seen, "report">[], hash: string): Record<string, any> | null {
+  for (const s of seen) {
+    try {
+      const text = textOf(s.report);
+      if (createHash("sha256").update(text).digest("hex") === hash) return JSON.parse(text);
+    } catch {
+      continue; // settle refuses it and says why
+    }
+  }
+  return null;
+}
+
+/** What a report says, and whether the recount signed it too, once the signatures on it are good. */
+export function read({ report: e }: Seen, keys: Keys): { f: Fields; recounted: boolean } {
+  const f = fields(e), s = e.final_cosignature;
   if (f.publisher !== keys.publisher || !signs(keys.publisher, "tickerz-report-v1:", e.hash, e.signature)) refuse("not_signed_by_tickerz");
-  if (!p) return { f, g: null };
-  const g = fields(p);
-  if (![e, p].some((x) => Array.isArray(x.cosignatures) && x.cosignatures.some((c) => signs(keys.recount, "tickerz-cosign-v1:", p.hash, c)))) refuse("not_signed_by_the_recount");
-  return { f, g };
+  if (s && !signs(keys.recount, "tickerz-cosign-v1:", e.hash, s)) refuse("not_signed_by_the_recount");
+  return { f, recounted: !!s };
 }
 
 /** Checks a report and its recount, as TickerzNumbers.check does. */
 function check(s: Seen, keys: Keys): { f: Fields; recounted: boolean } {
-  const { f, g } = read(s, keys);
-  if (!g) return { f, recounted: false };
-  if (f.status !== "final" || g.status !== "provisional" || f.replaces !== s.provisional!.hash) refuse("recount_is_of_another_number");
-  // A dispute can be raised for 24 hours after the provisional report, or 2 for an hourly number.
-  if (f.publishedAt < g.publishedAt + (f.cadence === "hour" ? 2 : 24) * HOUR) refuse("dispute_window_open");
-  const same = (x: Fields) => JSON.stringify([x.ticker, x.rule, x.version, String(x.value), x.decimals, x.periodStart, x.cadence, x.settleable, x.unit, x.publisher]);
-  if (same(f) !== same(g)) refuse("recount_is_of_another_number");
-  return { f, recounted: true };
+  const { f, recounted } = read(s, keys);
+  // It says it was signed later than it came, or before its own period began.
+  if (f.publishedAt > s.at || f.periodStart > f.publishedAt) refuse("wrong_time");
+  // The recount signs provisional reports with the same words, so its signature on one is no final number.
+  if (recounted && f.status !== "final") refuse("only_a_final_report_is_recounted");
+  return { f, recounted };
 }
 
 /** Every number kept, in the order it came out, by the number and period it is filed under (TickerzNumbers.carry). */
 function file(seen: readonly Seen[], keys: Keys, now: number): { kept: Map<string, Kept[]>; refused: Settled["refused"] } {
   const kept = new Map<string, Kept[]>(), ruleOf = new Map<string, string>(), refused: Settled["refused"] = [];
   // An entry that is no report, or has no time, is refused on its own and never decides the order of the others.
-  const timed = seen.filter((s) => (Number.isFinite(s?.at) && s.report?.report ? true : (refused.push({ report: hashOf(s), why: "not_a_report" }), false)));
+  const timed = seen.filter((s) => (Number.isFinite(s?.at) && (s.report?.report || typeof s.report?.text === "string") ? true : (refused.push({ report: hashOf(s), why: "not_a_report" }), false)));
   for (const s of timed.sort((a, b) => a.at - b.at)) {
     if (s.at > now) continue;
     try {
       const { f, recounted } = check(s, keys), hash = s.report.hash;
       // A correction is filed with the number it corrects, which can be under an earlier rule.
-      const under = f.status === "corrected" ? ruleOf.get(f.replaces!) : undefined, rule = under && !/^0+$/.test(under) ? under : f.rule;
+      const under = f.status === "corrected" ? ruleOf.get(f.replaces!) : undefined, rule = under ?? f.rule;
       const at = place(f.ticker, rule, f.periodStart), held = kept.get(at) ?? [], old = held.find((k) => k.hash === hash), last = held.at(-1);
+      // A period takes one recounted final number, and takes it whatever came before it.
+      const taken = held.some((k) => k.recountedAt !== null);
       if (old) {
         // Already here. A final report can still gain its recount.
         if (!recounted || old.recountedAt !== null) refuse("already_here");
+        if (taken) refuse("not_newer");
         old.recountedAt = s.at;
         continue;
       }
       if (f.status === "corrected") {
         if (last?.hash !== f.replaces) refuse("not_the_one_it_corrects");
-      } else if (last && (last.f.status !== "provisional" || f.publishedAt <= last.f.publishedAt)) refuse("not_newer");
+      } else if (last && !(recounted && !taken) && (last.f.status !== "provisional" || f.publishedAt <= last.f.publishedAt)) refuse("not_newer");
       ruleOf.set(hash, rule);
       kept.set(at, [...held, { hash, f, at: s.at, recountedAt: recounted ? s.at : null }]);
     } catch (e) {
@@ -178,7 +206,7 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
     else if (!n.f.settleable) bad = "not_settleable";
     else if (n.f.decimals !== q.decimals) bad = "other_decimals";
     else if (n.f.publishedAt < q.periodEnd) bad = "signed_before_the_period_ended";
-    // Only corrections come after a final number. One that came once the day was over changes nothing.
+    // Only corrections come after a recounted number. One that came once the day was over changes nothing.
     else if (next && next.at < fixed) bad = "corrected_in_time";
     else {
       // A number that came in time is waited for, even past the deadline.
@@ -193,8 +221,35 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
 }
 
 /**
- * Reports with no time of their own, in the order they were signed, each at the second it says it was signed. That time is
- * Tickerz's own word, and nothing here checks it.
+ * Reports with no time of their own, each at the second it says it was signed. That time is Tickerz's own word, and nothing
+ * here checks it. A correction cannot come before the report it corrects, so one dated earlier is placed right after it.
+ * Only a report Tickerz signed has a say in when another came: a copy of one with another date moves nothing.
  */
-export const seenWhenSigned = (reports: readonly Pick<Seen, "report" | "provisional">[]): Seen[] =>
-  reports.map((s) => ({ ...s, ms: Date.parse(String(s?.report?.report?.published_at)) })).sort((a, b) => (a.ms || 0) - (b.ms || 0)).map(({ ms, ...s }) => ({ ...s, at: Math.floor(ms / 1000) }));
+export function seenWhenSigned(reports: readonly Pick<Seen, "report">[], keys: Keys): Seen[] {
+  type Told = { s: Pick<Seen, "report">; ms: number; depth: number; replaces: string | null };
+  const told = reports.map((s): Told => {
+    try {
+      const { f } = read(s as Seen, keys);
+      return { s, ms: f.publishedAt * 1000, depth: 0, replaces: f.status === "corrected" ? f.replaces : null };
+    } catch {
+      // Not a report Tickerz signed: it comes at the start, and settle says why it is refused.
+      return { s, ms: 0, depth: 0, replaces: null };
+    }
+  });
+  const of = new Map(told.filter((t) => t.ms > 0).map((t) => [hashOf(t.s as Seen)!, t]));
+  // Each correction after the one it corrects, however long the chain. A signed report cannot name one made after it, so no chain is a ring.
+  const after = new Map<Told, Told[]>(), first: Told[] = [];
+  for (const t of of.values()) {
+    const before = t.replaces === null ? undefined : of.get(t.replaces);
+    if (before) after.set(before, [...(after.get(before) ?? []), t]);
+    else first.push(t);
+  }
+  for (let t = first.pop(); t; t = first.pop()) for (const next of after.get(t) ?? []) {
+    next.ms = Math.max(next.ms, t.ms);
+    next.depth = t.depth + 1;
+    first.push(next);
+  }
+  // A second copy of a report comes with the first.
+  for (const t of told) if (t.ms > 0) { const one = of.get(hashOf(t.s as Seen)!)!; t.ms = one.ms; t.depth = one.depth; }
+  return told.sort((a, b) => a.ms - b.ms || a.depth - b.depth).map(({ s, ms }) => ({ ...s, at: Math.floor(ms / 1000) }));
+}

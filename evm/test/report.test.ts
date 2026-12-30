@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { keccak256, toHex } from "viem";
 import { chain } from "./chain";
 import { canonical, hex, tickerBytes } from "../carry";
-import { fails, random, read, rng } from "./help";
+import { fails, random, read, report, rng } from "./help";
 
 test("the reader returns what the JSON says, for 250 reports of every shape", async () => {
   const { deploy } = await chain();
@@ -41,18 +41,41 @@ test("a byte changed outside the sources is refused, or read exactly as the JSON
     if (bytes[at] === c) continue;
     let f: any;
     try { f = await h.call("read", [hex(bytes), BigInt(tail)]); } catch { refused++; continue; }
-    // A change inside a string can leave text JSON.parse refuses (a lone backslash, half a character). That can only be
-    // text no number is read from: the agreement, the period's label, the publisher, the unit, and the thousandths of
-    // the time it was signed. The rest must still read as it was.
-    let x: any;
-    try { x = JSON.parse(bytes.toString("utf8")); } catch {
-      x = was;
-      const s = bytes.toString("latin1"), signed = s.indexOf('"published_at":"') + 16;
-      const free = [[s.indexOf('"agreement":"') + 13, s.indexOf('","cadence"')], [s.indexOf('"period":"') + 10, s.indexOf('","period_start"')], [signed + 20, signed + 23], [s.indexOf('"publisher":"') + 13, s.indexOf('","rule"')], [s.lastIndexOf('"unit":"') + 8, s.lastIndexOf('","value":"')]] as const;
-      assert.ok(free.some(([a, b]) => at >= a && at < b), `byte ${at}: ${s.slice(Math.max(0, at - 30), at + 10)}`);
-    }
-    assert.deepEqual([f.value, f.periodStart, f.decimals, f.ruleHash, f.ticker], [BigInt(x.value), x.period_start, x.decimals, `0x${x.rule.hash}`, tickerBytes(x.ticker)], bytes.toString());
+    // Whatever is still read is the JSON it always was.
+    const x = JSON.parse(bytes.toString("utf8")) as any;
+    assert.deepEqual([f.value, f.periodStart, f.publishedAt, f.decimals, f.ruleHash, f.ticker], [BigInt(x.value), x.period_start, Math.floor(Date.parse(x.published_at) / 1000), x.decimals, `0x${x.rule.hash}`, tickerBytes(x.ticker)], bytes.toString());
     read++;
   }
   assert.ok(refused > 300 && read > 50, `${refused} refused, ${read} read`);
+});
+
+test("a byte outside ASCII is refused wherever it stands, and so is a text over 3,072 bytes and a rule of zeros", async () => {
+  const { deploy } = await chain();
+  const h = await deploy("Harness"), get = (b: Buffer) => h.call("read", [hex(b), BigInt(b.lastIndexOf('],"status":"'))]);
+  const at = (n: number) => Buffer.from(canonical(report({ sources: [{ provider: "a".repeat(n) }] }))), empty = at(0).length;
+  // Every length a last word can have, and every place in the sources.
+  for (let n = 1; n <= 96; n++) {
+    const good = at(n), k = good.indexOf('provider":"') + 11 + Math.floor((n * 37) % n), last = good.indexOf('provider":"') + 10 + n;
+    await get(good);
+    for (const place of [k, last]) for (const byte of [0x00, 0x1f, 0x80, 0xff]) { const b = Buffer.from(good); b[place] = byte; await fails(get(b), "NotAReport"); }
+    for (const byte of [0x20, 0x7f]) { const b = Buffer.from(good); b[last] = byte; await get(b); }
+  }
+  await get(at(3072 - empty));
+  await fails(get(at(3073 - empty)), "NotAReport");
+  await fails(get(Buffer.from(canonical(report({ rule: { hash: "00".repeat(32), version: 1 } })))), "NotAReport");
+});
+
+test("a report not written in the one form is refused: escapes, control characters, -0, thousandths, and days that do not exist", async () => {
+  const { deploy } = await chain();
+  const h = await deploy("Harness"), get = (o: Record<string, unknown>) => { const b = Buffer.from(canonical(report(o))); return h.call("read", [hex(b), BigInt(b.lastIndexOf('],"status":"'))]); };
+  const day = (d: string) => ({ published_at: `${d}T15:10:12.246Z` });
+  for (const o of [{ unit: 'a "b"' }, { unit: "a\\b" }, { agreement: "a\nb" }, { period: "\u0001" }, { value: "-0" }, { published_at: "2026-12-04T15:10:12.24xZ" }, { published_at: "2026-12-04T15:10:12.x46Z" }, ...["2026-02-29", "2100-02-29", "2026-04-31", "2026-06-31", "2026-09-31", "2026-11-31", "2026-01-32"].map(day)]) await fails(get(o), "NotAReport");
+  // A control character as it is, where JSON would have escaped it.
+  const raw = Buffer.from(canonical(report({ unit: "a#b" })).replace("a#b", "a\u0001b"));
+  await fails(h.call("read", [hex(raw), BigInt(raw.lastIndexOf('],"status":"'))]), "NotAReport");
+  for (let d = Date.UTC(2023, 11, 31); d < Date.UTC(2024, 11, 32); d += 864e5) {
+    const t = new Date(d).toISOString().slice(0, 10);
+    assert.equal((await get(day(t))).publishedAt, Date.parse(`${t}T15:10:12Z`) / 1000, t);
+  }
+  assert.equal((await get(day("2000-02-29"))).publishedAt, Date.parse("2000-02-29T15:10:12Z") / 1000);
 });

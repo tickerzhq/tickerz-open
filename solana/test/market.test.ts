@@ -1,8 +1,9 @@
 /** A yes or no market on MetaDAO's conditional vault, from the first token in to the last one paid out, settled by a signed number. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, VAULT, base58Decode, carry, checkQuestion, derive, marketAddress, openMarket, periodAddress, recount, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
+import { RESOLVER, VAULT, base58Decode, canonical, checkQuestion, derive, marketAddress, openMarket, periodAddress, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
 import { load, place, randomAddress, start, type Chain } from "./chain.ts";
+import { carry, envelope, realButRecount, recounted } from "./keys.ts";
 
 const jobs = load<{ provisional: Envelope; final: Envelope }>("jobs-2026-11-01");
 const r = jobs.final.report;
@@ -23,15 +24,18 @@ const at = (address: string, writable = false, signer = false) => ({ address, wr
 /** The payouts a market holds: yes, no and their sum, 0 while it is open. */
 const payouts = (c: Chain, q: Question) => { const d = c.data(marketAddress(q))!; return [d.readUInt32LE(76), d.readUInt32LE(80), d.readUInt32LE(84)]; };
 
+// A test key stands in for the recount, whose own signatures on final reports start with its Dec 30 2026 run.
+const signed = recounted(jobs.final), begin = () => start(NOW, realButRecount());
 async function ready(c: Chain) {
-  for (const ixs of [carry(jobs.final, c.payer.address), recount(jobs.provisional)]) { const x = await c.send(ixs); assert.ok(x.ok, x.why); }
+  const x = await c.send(carry(signed, c.payer.address));
+  assert.ok(x.ok, x.why);
 }
-async function open(c: Chain, q: Question) { const x = await c.send([openMarket(q, c.payer.address, jobs.final)]); assert.ok(x.ok, x.why); }
+async function open(c: Chain, q: Question) { const x = await c.send([openMarket(q, c.payer.address, jobs.final, NOW)]); assert.ok(x.ok, x.why); }
 
 test("money in, the number settles it, and the right side is paid", async () => {
   // The number is -6,000: above -10,000, not above 0, and not above itself.
   for (const [above, yes, pays] of [[-10_000n, 1, [100n, 0n]], [0n, 0, [40n, 60n]], [-6_000n, 0, [40n, 60n]]] as const) {
-    const c = await start(NOW);
+    const c = await begin();
     const q = { ...question, above };
     await open(c, q);
     const me = c.payer.address, other = randomAddress(), usd = randomAddress();
@@ -71,14 +75,14 @@ test("money in, the number settles it, and the right side is paid", async () => 
 });
 
 test("it waits for the number, its recount and a day, and settles once", async () => {
-  const c = await start(NOW);
+  const c = await begin();
   await open(c, question);
   const refused = async (why: RegExp, note: string) => { const x = await c.send([resolve(question)]); assert.equal(x.ok, false, note); assert.match(x.why, why, note); };
   await refused(/NotReady/, "no number yet");
   assert.ok((await c.send(carry(jobs.final, c.payer.address))).ok);
   c.setTime(NOW + 2 * DAY);
   await refused(/NotReady/, "no recount yet");
-  assert.ok((await c.send(recount(jobs.provisional))).ok);
+  await ready(c);
   c.setTime(NOW + 3 * DAY - 1);
   await refused(/NotReady/, "a second short of a day");
   c.setTime(NOW + 3 * DAY);
@@ -87,15 +91,15 @@ test("it waits for the number, its recount and a day, and settles once", async (
 });
 
 test("a number that never comes, or comes without its recount in time, pays both sides half", async () => {
-  for (const late of [[], [carry], [carry, recount]] as const) {
-    const c = await start(NOW);
+  for (const brought of ["nothing", "the number alone", "both, too late"]) {
+    const c = await begin();
     await open(c, question);
-    if (late.length === 1) assert.ok((await c.send(carry(jobs.final, c.payer.address))).ok);
+    if (brought === "the number alone") assert.ok((await c.send(carry(jobs.final, c.payer.address))).ok);
     c.setTime(question.deadline - 1);
     assert.match((await c.send([resolve(question)])).why, /NotReady/);
     c.setTime(question.deadline);
     // Everything arrives at the deadline itself: too late.
-    if (late.length === 2) await ready(c);
+    if (brought === "both, too late") await ready(c);
     const x = await c.send([resolve(question)]);
     assert.ok(x.ok, x.why);
     assert.deepEqual(payouts(c, question), [1, 1, 2]);
@@ -103,7 +107,7 @@ test("a number that never comes, or comes without its recount in time, pays both
 });
 
 test("a number brought in time is waited for past the deadline", async () => {
-  const c = await start(NOW);
+  const c = await begin();
   await open(c, question);
   c.setTime(question.deadline - 1);
   await ready(c);
@@ -115,7 +119,7 @@ test("a number brought in time is waited for past the deadline", async () => {
 });
 
 test("one question's answer cannot settle another market, and no other program gets the resolver's signature", async () => {
-  const c = await start(NOW);
+  const c = await begin();
   const other = { ...question, above: -10_000n };
   await open(c, question);
   await open(c, other);
@@ -136,16 +140,28 @@ test("one question's answer cannot settle another market, and no other program g
 
 test("a market that could only be void is not opened", () => {
   const like = jobs.provisional, end = question.periodEnd;
-  checkQuestion(question, like);
-  checkQuestion({ ...question, periodStart: time("2027-01-01T00:00:00Z"), periodEnd: time("2027-02-01T00:00:00Z"), deadline: time("2027-03-01T00:00:00Z") }, like);
+  checkQuestion(question, like, NOW);
+  checkQuestion({ ...question, periodStart: time("2027-01-01T00:00:00Z"), periodEnd: time("2027-02-01T00:00:00Z"), deadline: time("2027-03-01T00:00:00Z") }, like, NOW);
   const bad: [string, Partial<Question>, RegExp][] = [
     ["another ticker", { ticker: "jobs" }, /the number is JOBS/], ["a look-alike letter", { ticker: "J\u041eBS" }, /the number is JOBS/], ["another rule", { ruleHash: "ab".repeat(32) }, /the rule is/],
     ["a rule written with 0x", { ruleHash: `0x${question.ruleHash}` }, /the rule is/], ["other decimals", { decimals: 1 }, /has 0 decimals/], ["a day in the month", { periodStart: question.periodStart + DAY }, /no month/],
     ["milliseconds", { periodStart: question.periodStart * 1000 }, /no month|ends at/], ["the period's end too late", { periodEnd: end + 1 }, /ends at/], ["and before it began", { periodEnd: question.periodStart }, /ends at/],
     ["no time for a final number", { deadline: end + DAY }, /no final number/], ["a deadline in milliseconds", { deadline: question.deadline * 1000 }, /400 days/],
   ];
-  for (const [note, part, why] of bad) assert.throws(() => openMarket({ ...question, ...part }, SYSTEM, like), why, note);
+  for (const [note, part, why] of bad) assert.throws(() => openMarket({ ...question, ...part }, SYSTEM, like, NOW), why, note);
+  // A deadline that is over: the seller would settle it void the moment someone buys.
+  checkQuestion(question, like, question.deadline - 1);
+  for (const now of [question.deadline, question.deadline + DAY]) assert.throws(() => checkQuestion(question, like, now), /deadline, \d+, is over/);
+  assert.throws(() => checkQuestion({ ...question, deadline: time("2026-12-03T00:00:00Z") }, like), /is over/, "the clock is the machine's own when none is given");
+  // A report nobody signed, with a rule someone made up. Its hash is its own.
+  const invented = { ...like.report, rule: { hash: "ab".repeat(32), version: 1 } }, hash = Buffer.from(sha256(utf8(canonical(invented)))).toString("hex");
+  for (const signature of [like.signature, jobs.final.signature, { by: like.signature.by, signature: "" }]) assert.throws(() => checkQuestion({ ...question, ruleHash: invented.rule.hash }, { ...like, report: invented, hash, signature }, NOW), /not_signed_by_tickerz/);
   // Nothing is cut to size: these used to make another question without a word.
   for (const part of [{ above: 2n ** 63n }, { decimals: 256 }, { ruleHash: question.ruleHash.slice(1) }]) assert.throws(() => resolve({ ...question, ...part }), /does_not_fit|not_a_hash/);
-  assert.throws(() => checkQuestion(question, { ...like, report: { ...like.report, settleable: false } }), /hash_mismatch/);
+  assert.throws(() => checkQuestion(question, { ...like, report: { ...like.report, settleable: false } }, NOW), /hash_mismatch/);
+  // A report of a later period may be under a newer rule. A correction of this very number says the market is decided or void.
+  assert.throws(() => checkQuestion({ ...question, periodStart: time("2026-10-01T00:00:00Z"), periodEnd: question.periodStart }, like, NOW), /later period/);
+  const fixed = envelope({ ...jobs.final.report, status: "corrected", corrects: jobs.final.hash, finalizes: null, published_at: "2026-12-20T00:00:00.000Z" });
+  assert.throws(() => openMarket(question, SYSTEM, fixed, NOW, fixed.signature.by), /was corrected already/);
+  checkQuestion({ ...question, periodStart: time("2026-12-01T00:00:00Z"), periodEnd: time("2027-01-01T00:00:00Z"), deadline: time("2027-02-01T00:00:00Z") }, fixed, NOW, fixed.signature.by);
 });

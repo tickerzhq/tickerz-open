@@ -6,11 +6,21 @@ on:
   pull_request:
     paths:
       - "solana/**"
+      - "evm/settle.ts"
+      - "evm/carry.ts"
+      - "evm/settle-cases.json"
+      - "evm/test/settle-made.ts"
+      - "evm/test/signing.ts"
       - ".github/workflows/solana.yml"
   push:
     branches: [main]
     paths:
       - "solana/**"
+      - "evm/settle.ts"
+      - "evm/carry.ts"
+      - "evm/settle-cases.json"
+      - "evm/test/settle-made.ts"
+      - "evm/test/signing.ts"
   workflow_dispatch:
 
 permissions:
@@ -38,5 +48,8 @@ jobs:
           echo "$RUNNER_TEMP/solana-release/bin" >> "$GITHUB_PATH"
       - run: cargo-build-sbf --manifest-path programs/tickerz_numbers/Cargo.toml -- --locked
       - run: npm ci --ignore-scripts
+      - name: The settlement rule the program is held to
+        run: npm ci --ignore-scripts
+        working-directory: evm
       - run: npm run typecheck
       - run: npm test
