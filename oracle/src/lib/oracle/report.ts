@@ -2,7 +2,7 @@
  * The signed report: one canonical JSON document per print, signed by the Tickerz publisher. It is what the Solana
  * feed's report_hash points at, what /api/indices/{ticker}/report serves, and what the public recount co-signs.
  *
- * Signature (Ed25519, the publisher's Solana key, HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE):
+ * Signature (Ed25519, the publisher's Solana key, SOLANA_PUBLISHER in keys.ts):
  *   message   = "tickerz-report-v1:" (18 ASCII bytes) followed by the 32 bytes of sha256(canonical JSON of the report)
  *   signature = Ed25519(message), base58 in the envelope
  * A co-signature uses "tickerz-cosign-v1:" in place of the prefix. The prefixes keep a report signature apart from a
@@ -17,6 +17,7 @@ import { edVerify } from "../ed25519";
 import { base58Decode, base58Encode, keypairFromSecret, signBytes } from "../solanaTx";
 import { canonicalJson, sha256Bytes } from "./canonical";
 import { b64decode, b64encode, pqKeysFromSeed, pqSign, pqVerify, PQ_PUBLISHER_FINGERPRINTS, PQ_SCHEME, PQ_SEED_ENV, type PqSigned } from "./pq";
+import { SOLANA_PUBLISHER } from "./keys";
 import { checkParts, type Parts } from "./parts";
 import type { Cadence, PrintStatus } from "./solanaFeed";
 
@@ -25,7 +26,7 @@ export const DISPUTE_WINDOW_MS: Record<Cadence, number> = { hour: 2 * 3600e3, da
 
 export const REPORT_PREFIX = "tickerz-report-v1:";
 export const COSIGN_PREFIX = "tickerz-cosign-v1:";
-export const SOLANA_PUBLISHER = "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE";
+export { CLOSED_PUBLISHERS, FIRST_PUBLISHER, RENEWALS, SOLANA_PUBLISHER, type ClosedKey, type Renewal } from "./keys";
 
 export type SourceRead = {
   /** Who served the read: "alchemy", "solana-public", "helius", "bls-api", "bls-flat-file", "dol-ar539". Never a URL (it can hold a key). */

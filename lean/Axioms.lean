@@ -16,6 +16,11 @@ import Final
 #print axioms Recount.late_never_disputes
 #print axioms Recount.in_time_other_count_disputes
 #print axioms Recount.late_iff
+#print axioms Recount.judgeAgain_iff
+#print axioms Recount.judgeAgain_unlisted
+#print axioms Recount.listed_keeps_its_age
+#print axioms Recount.no_limit_is_never_late
+#print axioms Recount.signed_was_counted
 #print axioms Recount.cosigned_value_is_count
 #print axioms Recount.cosigned_whole_value_is_count
 #print axioms Mirror.record_grows

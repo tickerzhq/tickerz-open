@@ -14,9 +14,10 @@ import { blsValue, BLS_FLAT_FILE, readBlsFlatFile, readBlsSeries, readDolClaims,
 import { RECOUNT } from "./coverage";
 import { decideRecount, lateRecount, recountIsLate, type LateRecount } from "./late";
 import { compareParts, partsOk, type Parts, type RowsCompared } from "./parts";
+import { renewalOf } from "./renew";
 import { ruleHash, signedRule } from "./rules";
 import { periodStartOf } from "./solanaFeed";
-import { cosign, DISPUTE_WINDOW_MS, recountIsOf, verifyEnvelope, verifySigned, COSIGN_PREFIX, type ReportEnvelope, type Signed } from "./report";
+import { cosign, DISPUTE_WINDOW_MS, recountIsOf, verifyEnvelope, verifySigned, COSIGN_PREFIX, type ReportEnvelope, type Signed, type Renewal } from "./report";
 
 /** `parts`: the rows the recount read, when the index is a sum or an average of named rows (parts.ts; $LAYOFFS, $MODBOT). */
 export type RecountResult = { value: string | null; how: string; error?: string; parts?: Parts };
@@ -70,19 +71,29 @@ export type CosignOutcome =
 
 /**
  * Verify the envelope, recount, and co-sign only on an exact match. Another count is a dispute when the recount is in
- * time, and a late recount when it is not (late.ts decideRecount). Either one names the rows that differ when the
+ * time, and a late recount when it is not (late.ts decideRecount). `earlier` is this recount's own file for the report
+ * that this one signs again under a new key (renew.ts), when it has one. Either one names the rows that differ when the
  * recount read rows (rowsCompared).
  */
-export async function recountAndCosign(env: ReportEnvelope, secret: string, opts: Parameters<typeof recount>[1] & { publisher?: string } = {}): Promise<CosignOutcome> {
+export async function recountAndCosign(env: ReportEnvelope, secret: string, opts: Parameters<typeof recount>[1] & { publisher?: string; earlier?: CountFile | null; renewals?: readonly Renewal[] } = {}): Promise<CosignOutcome> {
   const v = verifyEnvelope(env, { publisher: opts.publisher });
   if (!v.ok) return { status: "rejected", reason: v.reason ?? "invalid" };
+  // The publisher's key was replaced and the number signed again. This recount already counted it, and only the key and the
+  // date differ: the hash says so. Its source may have moved on, so counting again could refuse a number that was right.
+  const e = opts.earlier, was = renewalOf(env.report, opts.renewals);
+  if (e && was?.hash === e.report_hash) {
+    const mine = cosign(env.hash, secret);
+    if (e.by === mine.by && verifySigned(e.report_hash, e, COSIGN_PREFIX)) return { status: "cosigned", cosignature: mine, how: `the number this recount signed on ${e.at.slice(0, 10)}, under the publisher's new key` };
+  }
   const r = await recount(env.report, opts);
   // The time is read after the count: a Solana day can take minutes, and the file states when the source was read.
   const now = opts.now ?? Date.now();
-  const decision = decideRecount(r.value, env.report.value, recountIsLate(env.report, now));
+  // A number signed again has a new date, but its source was read when the old key signed it: the limit counts from then.
+  const read = was ? { ...env.report, published_at: was.published_at } : env.report;
+  const decision = decideRecount(r.value, env.report.value, recountIsLate(read, now));
   if (decision === "cosigned") return { status: "cosigned", cosignature: cosign(env.hash, secret), how: r.how };
   const rows = rowsCompared(env.report, r);
-  if (decision === "late") return { status: "late", file: { ...lateRecount(env.hash, env.report, env.report.value, r.value as string, r.how, now), ...(rows ? { rows } : {}) } };
+  if (decision === "late") return { status: "late", file: { ...lateRecount(env.hash, read, env.report.value, r.value as string, r.how, now), ...(rows ? { rows } : {}) } };
   return { status: "dispute", recounted: r.value, signed: env.report.value, how: r.how, error: r.error, ...(rows ? { rows } : {}) };
 }
 
@@ -97,10 +108,10 @@ export function rowsCompared(report: ReportEnvelope["report"], r: RecountResult)
   return compareParts(signed, r.parts);
 }
 
-/** What the recount wrote when it co-signed a provisional report (cosigns/<report hash>.json). */
-export type CountFile = Signed & { report_hash: string; ticker: string; period: string; value: string; at: string };
+/** What the recount wrote when it co-signed a provisional report (cosigns/<report hash>.json). No publisher: the first one (FIRST_PUBLISHER). */
+export type CountFile = Signed & { publisher?: string; report_hash: string; ticker: string; period: string; value: string; at: string };
 /** What it writes when it signs the final report too (finals/<report hash>.json). */
-export type FinalFile = Signed & { report_hash: string; finalizes: string; ticker: string; period: string; value: string; at: string };
+export type FinalFile = Signed & { publisher?: string; report_hash: string; finalizes: string; ticker: string; period: string; value: string; at: string };
 
 /**
  * Whether the report starts where its period does, and names the period in its one spelling. "2026-11" and "2026-11-01"
@@ -117,7 +128,7 @@ function startsItsPeriod(r: ReportEnvelope["report"]): boolean {
  * The recount's signature on a final report itself. A co-signature on the provisional report says the count agreed on
  * that day. It cannot say which final report is the real one: whoever holds the publisher's key can sign another final
  * for the same provisional, one that was corrected or withdrawn since. This signature says it. The recount gives one a
- * period, only for a number it counted itself in an earlier run, once the dispute time has passed, with the period's
+ * period under each publisher's key, only for a number it counted itself in an earlier run, once the dispute time has passed, with the period's
  * own dates and the index's own rule. Returns the reason when it does not sign.
  *
  * @param counted this recount's own file for the provisional report, read back from the public repo
@@ -143,5 +154,5 @@ export function cosignFinal(env: ReportEnvelope, counted: CountFile | null, secr
   const def = indexByTicker(r.ticker), rule = def ? signedRule(def, r.period, r.rule.version) : null;
   if (!rule || ruleHash(rule) !== r.rule.hash) return no("not_the_rule_published_here");
   if (rule.cadence !== r.cadence || rule.unit !== r.unit || rule.decimals !== r.decimals || rule.settleable !== r.settleable) return no("not_what_the_rule_says");
-  return { ok: true, file: { report_hash: env.hash, finalizes: r.finalizes, ticker: r.ticker, period: r.period, value: r.value, ...signed, at: new Date(opts.now).toISOString() } };
+  return { ok: true, file: { report_hash: env.hash, finalizes: r.finalizes, ticker: r.ticker, period: r.period, value: r.value, publisher: r.publisher, ...signed, at: new Date(opts.now).toISOString() } };
 }

@@ -35,7 +35,9 @@ jobs:
           TICKERZ_COSIGNER_KEY: ${{ secrets.TICKERZ_COSIGNER_KEY }}
           SOLANA_RPC_URL: ${{ secrets.SOLANA_RPC_URL }}
         run: npx tsx oracle/scripts/cosign.ts --out .
+      # Also when the step above failed: it writes every count it made before it says which numbers it could not read.
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
         with:
           name: cosign-output
           path: |
@@ -47,6 +49,7 @@ jobs:
   # The only job that can write. It runs nothing installed: it takes the recount's files and commits them to main.
   commit:
     needs: recount
+    if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -65,9 +68,9 @@ jobs:
           git config user.email "desk@tickerz.com"
           # A folder the run wrote nothing in is not there, and git add stops on a missing one.
           mkdir -p cosigns disputes late finals
-          # A period has one final report here. A second one gives way to the one already in, from an older run committed
-          # late or from this same run.
-          has() { xargs -r jq -r '.ticker + " " + .period'; }
+          # A period has one final report here under each publisher key. A second one gives way to the one already in, from an
+          # older run committed late or from this same run. A file that names no publisher is about the first key.
+          has() { xargs -r jq -r '.ticker + " " + .period + " " + (.publisher // "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE")'; }
           for f in $(git ls-files --others finals); do
             if git ls-files finals | has | grep -xF "$(echo "$f" | has)"; then rm "$f"; else git add "$f"; fi
           done

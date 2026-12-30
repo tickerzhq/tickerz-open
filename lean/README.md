@@ -34,14 +34,21 @@ The rule: a signature counts for a UTC day when `err` is null and its block time
 | `late_never_disputes` | A recount past its limit never files a dispute about a number it counted. |
 | `in_time_other_count_disputes` | In time, any other count is a dispute, as before. |
 | `late_iff` | A late recount is written only past the limit, and only for a count that differs from the signed value. |
+| `judgeAgain_iff` | When the publisher's key is replaced, the recount signs a number again if and only if it counts the signed value, or the report is on the reviewed list and the recount's own good signature on the old one is on file. |
+| `judgeAgain_unlisted` | A report that is not on the list is judged as before. |
+| `listed_keeps_its_age` | A number signed again is as old as its first signature, so a source that has changed since then is no dispute. |
+| `no_limit_is_never_late` | A source that does not change, such as a finished day on a chain, is never read late. |
+| `signed_was_counted` | However many times the key is replaced, a signed number is one the recount once counted at exactly that value. |
 | `cosigned_value_is_count` | A co-signed $MINTS value is the rule's count of the chain. |
 | `cosigned_whole_value_is_count` | The same for a value counted by the whole-day read. |
 
-All but `cosign_iff`, the three late recount theorems and the two `wholePages` theorems assume the chain answers newest first: a signature with a block time is never older than one after it. That is the order `getSignaturesForAddress` returns. The proofs do not cover the RPC itself. They assume each page is the next `limit` signatures after the `before` cursor.
+All but `cosign_iff`, the three late recount theorems, the five about signing again and the two `wholePages` theorems assume the chain answers newest first: a signature with a block time is never older than one after it. That is the order `getSignaturesForAddress` returns. The proofs do not cover the RPC itself. They assume each page is the next `limit` signatures after the `before` cursor.
 
 ### How the proof is tied to the code
 
 The theorems are about the Lean model. `scripts/lean-differential.ts` checks that the model and the TypeScript give the same answer. It builds chains from a fixed seed: signatures that failed, have no block time, or fall on either side of the day. Chains run up to 3.5 pages long, and one case in five has a page cap of 1 to 3 pages. Each chain goes to the real `countSolanaDay` through a fake RPC, and to the model's executable. Both must give the same count, or both must stop at the cap. Each chain runs a second time through the whole-day read, where both must also refuse the same way: `start_not_after_day_end` or `history_ends_inside_day`.
+
+The co-sign rule is compared too. `recountAndCosign` gets real signed reports, some signed again under a new key, with the list, the recount's file or its signature right or wrong, and a made-up answer from the source. The model must reach the same outcome.
 
 Changing the TypeScript to stop at the day's first second (`<=` instead of `<`) makes the test fail on seed 260.
 

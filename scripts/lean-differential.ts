@@ -4,7 +4,8 @@
  * hold for the code on every case run here.
  *
  * 1. lean/Recount.lean and countSolanaDay in oracle/src/lib/oracle/recount.ts (which pages with tallySigs), the
- *    $MINTS recount.
+ *    $MINTS recount. Then the co-sign rule and recountAndCosign in oracle/src/lib/oracle/cosign.ts, with a number signed
+ *    again under a new publisher's key.
  * 2. lean/Mirror.lean and planPrints in scripts/mirror.ts, the mirror's rule that the record only grows.
  * 3. lean/Seal.lean and src/seal.ts: firstPrintFromSeals, the first print a venue settles on, and the verdict of
  *    checkSeal. For the verdict, SHA-256, JSON.parse, canonicalSealJson and otsDigestHex are run here and their
@@ -33,8 +34,8 @@ import { tmpdir } from "node:os";
 import { signFinals } from "../oracle/scripts/cosign";
 import { indexByTicker, WITHDRAWN } from "../oracle/src/lib/indices/registry";
 import { MISREAD } from "../oracle/src/lib/indices/misreads";
-import { cosignFinal, type CountFile } from "../oracle/src/lib/oracle/cosign";
-import { cosign, signReport, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
+import { cosignFinal, recountAndCosign, type CountFile } from "../oracle/src/lib/oracle/cosign";
+import { cosign, signReport, type Renewal, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
 import { ruleHash, signedRule } from "../oracle/src/lib/oracle/rules";
 import { base58Decode } from "../oracle/src/lib/solanaTx";
 import { turn } from "../oracle/src/lib/oracle/turn";
@@ -150,6 +151,53 @@ async function recountCases(cases: number): Promise<number> {
   console.log(`ok ${counted} counts and ${capped} page caps agree between countSolanaDay and lean/Recount.lean`);
   console.log(`ok whole-day read: ${whole.counted} counts, ${whole.start} that start inside the day, ${whole.ends} that end inside it and ${whole.capped} page caps agree`);
   return inputs.length * modes.length;
+}
+
+/**
+ * The co-sign rule on a real $JOBS report. In most cases the number was signed before by a key that is now closed, and one
+ * thing is off or nothing: the list, the recount's file for the old report, whose signature it is, or the signature. The
+ * Bureau's answer is made here. The model is told only what is off, what was counted and the times.
+ */
+async function againCases(cases: number): Promise<number> {
+  const r = rng(29), pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)]!, HOUR = 3_600_000, LIMIT = 6 * HOUR, FIRST = Date.parse("2026-12-04T15:10:12.246Z");
+  const key = (i: number) => to58(Buffer.concat([secret(i), base58Decode(address(i))])), iso = (ms: number) => new Date(ms).toISOString();
+  const rule = signedRule(indexByTicker("JOBS")!, "2026-11-01", 1)!;
+  const report = (publisher: string, at: number, value: string): Report => ({
+    schema: "tickerz-report/1", kind: "index", ticker: "JOBS", period: "2026-11-01", period_start: 1793491200, value, decimals: rule.decimals, unit: rule.unit, cadence: rule.cadence, rule: { version: 1, hash: ruleHash(rule) },
+    sources: [{ provider: "x", value, snapshot_sha256: "cd".repeat(32), fetched_at: iso(FIRST) }], agreement: "official", settleable: rule.settleable, status: "provisional", corrects: null, finalizes: null, published_at: iso(at), publisher,
+  }) as Report;
+  const sign = (x: Report, k: number) => signReport(x, key(k), undefined, { pqSeed: null });
+  const OFF = ["nothing", "nothing", "no list", "another list", "another value", "no file", "another file", "another key", "bad signature"] as const;
+  const lines: string[] = [], ts: string[] = [], reached = new Map<string, number>();
+  for (let i = 0; i < cases; i++) {
+    const off = pick(OFF), signedAt = FIRST + pick([1, HOUR, 30 * 24 * HOUR]), old = sign(report(address(3), FIRST, "-6000"), 3);
+    const now = pick([FIRST, signedAt]) + LIMIT + pick([-1, 0, 1, HOUR]);
+    const env = sign(report(address(1), signedAt, off === "another value" ? "-7000" : "-6000"), 1), other = sign(report(address(3), FIRST + 5, "-6000"), 3);
+    const entry = (e: ReportEnvelope): Renewal => ({ ticker: "JOBS", period: "2026-11-01", hash: e.hash, publisher: address(3), published_at: e.report.published_at });
+    const renewals = off === "no list" ? [] : [entry(off === "another list" ? { ...old, hash: "ef".repeat(32) } : old)];
+    const about = off === "another file" ? other : old, by = cosign(about.hash, key(off === "another key" ? 4 : 2));
+    const earlier: CountFile | null = off === "no file" ? null : { report_hash: about.hash, ticker: "JOBS", period: "2026-11-01", value: "-6000", publisher: address(3), ...by, ...(off === "bad signature" ? { signature: cosign(other.hash, key(2)).signature } : {}), at: iso(FIRST + HOUR) };
+    // What the Bureau says now: the signed number, another one, or nothing for the month.
+    const count = pick([env.report.value, env.report.value, "-9000", null]);
+    const data = [{ year: "2026", period: "M10", value: "159500" }, ...(count == null ? [] : [{ year: "2026", period: "M11", value: String(159500 + Number(count) / 1000) }])];
+    let asked = 0;
+    const fetchImpl = (async (url: string | URL | Request) => { asked++; return String(url) === "https://api.bls.gov/publicAPI/v1/timeseries/data/" ? new Response(JSON.stringify({ status: "REQUEST_SUCCEEDED", Results: { series: [{ data }] } })) : new Response("", { status: 404 }); }) as typeof fetch;
+    const got = await recountAndCosign(env, key(2), { publisher: address(1), earlier, renewals, now, fetchImpl });
+    if (got.status === "cosigned") assert.deepEqual(got.cosignature, cosign(env.hash, key(2)), "the recount signs this report, with its own key");
+    const facts = [!["no list", "another list", "another value"].includes(off), !["no file", "another file"].includes(off), !["no file", "another key"].includes(off), !["no file", "bad signature"].includes(off)];
+    assert.equal(asked === 0, facts.every(Boolean), `again case ${i + 1} (${off}): the source is read unless the number was signed before`);
+    lines.push(`again ${facts.map(Number).join(",")} ${count ?? "_"} ${env.report.value} ${now} ${signedAt} ${FIRST} ${LIMIT}`);
+    ts.push(got.status);
+    const how = `${facts.every(Boolean) ? "again" : facts[0] ? "listed" : "new"} ${got.status}`;
+    reached.set(how, (reached.get(how) ?? 0) + 1);
+  }
+  const run = spawnSync(MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
+  const lean = run.stdout.trim().split("\n");
+  for (const [i, line] of lines.entries()) assert.equal(ts[i], lean[i], `again case ${i + 1}: ${line}`);
+  for (const how of ["again cosigned", "listed cosigned", "listed late", "listed dispute", "new cosigned", "new late", "new dispute"]) assert.ok(reached.has(how), `no case reached: ${how}`);
+  console.log(`ok ${reached.get("again cosigned")} numbers signed again without a count and ${cases - reached.get("again cosigned")!} counted agree between recountAndCosign and lean/Recount.lean`);
+  return cases;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -432,7 +480,8 @@ const VERDICTS = ["signed", "invalid", "not_final", "not_the_number_it_finalizes
 /**
  * Two runs of the job over up to four counted numbers, each with one thing off or nothing, some of one period: two counts
  * and two final reports of the same number, as someone with the publisher's key could make. The job runs as it does each
- * day, on a folder of files, and the model is told only what is off.
+ * day, on a folder of files, and the model is told only what is off. The folder also holds a count and a final of the
+ * same period under another publisher key. The model is not told: they must change nothing.
  */
 async function finalCases(cases: number): Promise<number> {
   const r = rng(17), pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)]!, HOUR = 3_600_000, T0 = Date.parse("2026-12-04T15:10:12.246Z");
@@ -455,7 +504,7 @@ async function finalCases(cases: number): Promise<number> {
     let env: ReportEnvelope = { ...sign({ ...first.report, status: "final", finalizes: first.hash, published_at: new Date(at).toISOString(), ...(off === "other" ? { value: "77" } : {}) }), provisional_at: first.report.published_at };
     if (off === "invalid") env = { ...env, hash: "0".repeat(64) };
     if (off === "provisional") env = first;
-    const count: CountFile = { report_hash: first.hash, ticker: first.report.ticker, period: off === "filed" ? "elsewhere" : first.report.period, value: first.report.value, ...cosign(off === "uncounted" ? "1".repeat(64) : first.hash, key(2)), at: new Date(T0 + id).toISOString() };
+    const count: CountFile = { publisher: address(1), report_hash: first.hash, ticker: first.report.ticker, period: off === "filed" ? "elsewhere" : first.report.period, value: first.report.value, ...cosign(off === "uncounted" ? "1".repeat(64) : first.hash, key(2)), at: new Date(T0 + id).toISOString() };
     const facts = [off !== "invalid", off !== "provisional", off !== "other", off !== "uncounted" && off !== "filed", off === "disputed", off === "misread", off === "withdrawn", hourly, off !== "start" && off !== "spelled" && !hourly, off !== "rule", off !== "says"].map(Number).join("");
     return { env, count, off, at, line: (p: number) => `${p},${id},${facts},${at},${T0}` };
   };
@@ -470,13 +519,17 @@ async function finalCases(cases: number): Promise<number> {
       for (const d of ["cosigns", "disputes"]) mkdirSync(path.join(out, d));
       for (const x of all) writeFileSync(path.join(out, "cosigns", `${x.count.report_hash}.json`), JSON.stringify(x.count));
       for (const x of all) if (x.off === "disputed") writeFileSync(path.join(out, "disputes", `${x.count.report_hash}.json`), "{}");
+      const other = made("nothing", 9, Number(all[0]!.env.report.period.slice(5, 7)) - 1), theirs = "ab".repeat(32);
+      mkdirSync(path.join(out, "finals"));
+      writeFileSync(path.join(out, "cosigns", `${other.count.report_hash}.json`), JSON.stringify({ ...other.count, publisher: address(3) }));
+      writeFileSync(path.join(out, "finals", `${theirs}.json`), JSON.stringify({ ...all[0]!.count, publisher: address(3), report_hash: theirs, finalizes: theirs }));
       // The job asks for the newest count first, and not again for a period that has its signature.
       const order = [...all].reverse(), judged: string[] = [];
       for (const now of nows) {
         for (const x of order) { const v = cosignFinal(x.env, x.count, key(2), { now, disputed: x.off === "disputed", publisher: address(1) }); const w = v.ok ? "signed" : ["hash_mismatch", "bad_signature"].includes(v.reason) ? "invalid" : v.reason; judged.push(w); reached.add(w); }
-        await signFinals(out, key(2), now, async (c) => all.find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
+        await signFinals(out, key(2), now, async (c) => [...all, other].find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
       }
-      const files = readdirSync(path.join(out, "finals")).map((f) => all.find((x) => `${x.env.hash}.json` === f)!);
+      const files = readdirSync(path.join(out, "finals")).filter((f) => f !== `${theirs}.json`).map((f) => { const x = all.find((y) => `${y.env.hash}.json` === f); assert.ok(x, "a final under another key was signed"); return x; });
       given += files.length;
       kept += order.length - files.length;
       ts.push(`${judged.join(" ")} / ${files.map((x) => `${p(x)}:${all.indexOf(x) + 1}`).sort().join(" ")}`);
@@ -499,5 +552,5 @@ async function finalCases(cases: number): Promise<number> {
 }
 
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases));
+const total = (await recountCases(cases)) + (await againCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases));
 console.log(`${total} passed`);
