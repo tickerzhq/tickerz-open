@@ -11,6 +11,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - Our recount signs a provisional report only when its unit, decimals, cadence, settleable flag, period start and rule hash match the index's published rule. Before, an equal amount was enough. All 687 reports read from a source in the Dec 29 record match, so no signature on file changes. Signatures on final reports already needed this. `lean/Recount.lean` states and proves the new condition, and `test/recount-rule.test.ts` covers it here.
 - A report the recount refuses turns that day's run red and is named. It was one line in the log of a green run.
 
+### A final signature is dated when it is made
+
+- Our recount dates each signature on a final report after that report was read. It would have given them all the time the run began, up to five minutes early, and `npm run settle -- --recounts` judges a deadline by that time. No final signature had been published yet ([#292](https://github.com/tickerzhq/tickerz-open/issues/292)).
+
 ### Recount with a key of your own
 
 - `npm run own-recount -- JOBS --key FILE --contact EMAIL` counts a signed number again from its source and signs it with your key, first the provisional report and then the final one, one a period. A different count is written down and not signed. Once your key has counted a number, it signs no other value for it. The guide is [own-recount/README.md](own-recount/README.md).

@@ -582,7 +582,7 @@ async function finalCases(cases: number): Promise<number> {
       const order = [...all].reverse(), judged: string[] = [];
       for (const now of nows) {
         for (const x of order) { const v = cosignFinal(x.env, x.count, key(2), { now, disputed: x.off === "disputed", publisher: address(1) }); const w = v.ok ? "signed" : ["hash_mismatch", "bad_signature"].includes(v.reason) ? "invalid" : v.reason; judged.push(w); reached.add(w); }
-        await signFinals(out, key(2), now, async (c) => [...all, other].find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
+        await signFinals(out, key(2), () => now, async (c) => [...all, other].find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
       }
       const files = readdirSync(path.join(out, "finals")).filter((f) => f !== `${theirs}.json`).map((f) => { const x = all.find((y) => `${y.env.hash}.json` === f); assert.ok(x, "a final under another key was signed"); return x; });
       given += files.length;

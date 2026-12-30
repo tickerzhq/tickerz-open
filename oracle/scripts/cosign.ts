@@ -133,19 +133,23 @@ export function owedFinals(out: string, now: number, publisher = SOLANA_PUBLISHE
   return [...mine.slice(0, FINALS_NEWEST), ...shuffled(mine.slice(FINALS_NEWEST), day, (c) => c.report_hash)];
 }
 
-/** Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. None is started after `until`. */
-export async function signFinals(out: string, secret: string, now: number, get: (c: CountFile) => Promise<ReportEnvelope | null>, log: (line: string) => void, publisher?: string, until = Infinity): Promise<number> {
+/**
+ * Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. None is
+ * started after `until`. Each signature is dated by `clock` once its report has been read, never by the time the run began: a
+ * question's deadline is judged by that date, and one dated early could count when it was made too late.
+ */
+export async function signFinals(out: string, secret: string, clock: () => number, get: (c: CountFile) => Promise<ReportEnvelope | null>, log: (line: string) => void, publisher?: string, until = Infinity): Promise<number> {
   mkdirSync(path.join(out, FINALS_DIR), { recursive: true });
   const taken = new Set<string>();
   let n = 0, left = 0;
-  for (const c of owedFinals(out, now, publisher)) {
+  for (const c of owedFinals(out, clock(), publisher)) {
     if (Date.now() > until) { left++; continue; }
     // One report that cannot be read, or is not one at all, is that report's: the run goes on, and the next run asks again.
     try {
       const env = await get(c);
       if (env?.report?.status !== "final" || taken.has(`${c.ticker}|${c.period}`)) continue;
       const disputed = ["disputes", "late"].some((d) => existsSync(path.join(out, d, `${c.report_hash}.json`)));
-      const r = cosignFinal(env, c, secret, { now, disputed, publisher });
+      const r = cosignFinal(env, c, secret, { now: clock(), disputed, publisher });
       if (!r.ok) { log(`${c.ticker} ${c.period}: final report not signed (${r.reason})`); continue; }
       writeFileSync(path.join(out, FINALS_DIR, `${env.hash}.json`), JSON.stringify(r.file, null, 2) + "\n");
       taken.add(`${c.ticker}|${c.period}`);
@@ -196,7 +200,7 @@ async function main() {
   for (const d of RECOUNT_DIRS) mkdirSync(path.join(out, d), { recursive: true });
   const started = Date.now();
   // First, from the counts of earlier runs: a number is never counted and called final in the same run.
-  await signFinals(out, secret, started, async (c) => {
+  await signFinals(out, secret, Date.now, async (c) => {
     await new Promise((done) => setTimeout(done, PAUSE_MS));
     const r = await fetch(`${base}/api/indices/${c.ticker.toLowerCase()}/report?period=${encodeURIComponent(c.period)}`, { headers: UA, signal: AbortSignal.timeout(FINAL_WAIT_MS) });
     return r.status === 200 ? ((await r.json()) as ReportEnvelope) : null;
