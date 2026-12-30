@@ -379,7 +379,7 @@ export async function readSource(
     case "count_months":
       return readCountMonths(f, human, ctx.day);
     case "count_days":
-      return readCountDays(f, human, ctx.day);
+      return readCountDays(f, { ...human, post: ctx.post ?? fetchPoster }, ctx.day);
     case "usgs_quake_months":
       return readQuakeMonths(f, human);
     case "noaa_co2_monthly":

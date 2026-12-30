@@ -1,9 +1,9 @@
-// The day by day count behind $LOBBY (oracle/src/lib/indices/countDays.ts), on a made-up source. No network.
-// Each of these failed on the copy merged in #269, apart from the last.
+// The day by day count behind $LOBBY and $UNCLESAM (oracle/src/lib/indices/countDays.ts), on made-up sources. No network.
+// The first three failed on the copy merged in #269.
 import assert from "node:assert/strict";
 import { dayIn, readCountDays, type CountDays } from "../oracle/src/lib/indices/countDays.ts";
 import { countPace } from "../oracle/src/lib/indices/countMonths.ts";
-import { addDays, type Getter } from "../oracle/src/lib/indices/fetchers.ts";
+import { addDays, type Getter, type Poster } from "../oracle/src/lib/indices/fetchers.ts";
 
 countPace.scale = 0;
 console.warn = () => {};
@@ -48,6 +48,35 @@ await check("a day with nothing after it yet, or a source that ignores the last 
   assert.deepEqual(await readCountDays(RULE, ctx(source(() => 10, "2026-12-28")), "2026-12-28"), []);
   const loose: Getter = async (url) => ({ status: 200, text: JSON.stringify({ count: 10 * span(new URL(url).searchParams.get("after")!, "2026-12-29").length }) });
   await assert.rejects(readCountDays(RULE, ctx(loose), "2026-12-21"), /count_last_date_ignored/);
+});
+
+// $UNCLESAM: asked by POST, Defense left out, a week's wait. Defense's 40 records a day come in on the 90th day.
+const WEEK: CountDays = { from: "2026-01-01", zone: "America/New_York", perRun: 14, gapMs: 0, most: 200_000, total: "results.contracts", ask: "https://p.example/count", body: '{"from":"{first}","to":"{last}"}', less: '{"from":"{first}","to":"{last}","only":"defense"}', lessBy: 100, settleDays: 7 };
+const posted = (o: { until?: string; lost?: "name" | "filter" } = {}): Poster => async (_url, body) => {
+  const q = JSON.parse(body) as { from: string; to: string; only?: string };
+  const until = o.until ?? "2026-12-27";
+  let contracts = 0;
+  for (const d of span(q.from, q.to < until ? q.to : until)) {
+    const defense = d <= "2026-09-30" ? 40 : 1;
+    contracts += q.only && o.lost !== "filter" ? (o.lost === "name" ? 0 : defense) : 100 + defense;
+  }
+  return { status: 200, text: JSON.stringify({ results: { contracts } }) };
+};
+const noGet: Getter = async () => { throw new Error("asked by GET"); };
+const named = (d: string, o: Parameters<typeof posted>[0] = {}) => readCountDays(WEEK, { ...ctx(noGet), post: posted(o) }, d);
+
+await check("the records left out are taken off, before and after they come in", async () => {
+  for (const d of ["2026-08-04", "2026-12-20"]) assert.deepEqual(await named(d), [{ period: d, value: 100 }]);
+});
+
+await check("a day waits for a record from a week after it", async () => {
+  assert.deepEqual(await named("2026-12-21"), []);
+  assert.deepEqual(await named("2026-12-21", { until: "2026-12-28" }), [{ period: "2026-12-21", value: 100 }]);
+});
+
+await check("a source that no longer knows the filter gives no number", async () => {
+  await assert.rejects(named("2026-08-04", { lost: "name" }), /count_less_ignored/);
+  await assert.rejects(named("2026-12-20", { lost: "filter" }), /count_less_ignored/);
 });
 
 console.log(`${passed} passed`);

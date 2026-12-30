@@ -111,6 +111,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   LITRE: {},
   BENZINA: {},
   LOBBY: {},
+  UNCLESAM: {},
 };
 
 /**
