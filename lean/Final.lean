@@ -68,7 +68,9 @@ theorem signed_later {f : Facts} {now later : Nat} (hl : now ≤ later) (h : jud
   obtain ⟨a, b, c, d, e, g, w, i, j⟩ := h
   exact ⟨a, b, c, d, e, g, w, by omega, j⟩
 
-/-! ### One a period -/
+/-! ### One a period
+
+A period here is a period under one publisher key. A number signed again after a key change is another one. -/
 
 /-- A final report the run read, and the period it is about. -/
 structure Asked where
@@ -117,7 +119,7 @@ theorem one_each_run {now : Nat} (asked : List Asked) (kept : List Given) (h : O
   | nil => exact h
   | cons a as ih => exact ih _ (one_each_step h)
 
-/-- Whatever the runs read, and however many final reports someone signs for a period with the publisher's key, the
+/-- Whatever the runs read, and however many final reports someone signs for a period with one publisher key, the
 recount signs at most one of them. -/
 theorem one_a_period (all : List (Nat × List Asked)) : OneEach (runs all []) := by
   have : ∀ kept, OneEach kept → OneEach (runs all kept) := by

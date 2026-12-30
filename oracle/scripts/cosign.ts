@@ -20,10 +20,11 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { renewalOf } from "../src/lib/oracle/renew";
 import { cosignFinal, recountAndCosign, type CountFile, type FinalFile } from "../src/lib/oracle/cosign";
 import { CHAIN_LOOKBACK_DAYS, chainInReach, RECOUNTED } from "../src/lib/oracle/coverage";
 import { indexByTicker } from "../src/lib/indices/registry";
-import type { ReportEnvelope } from "../src/lib/oracle/report";
+import { FIRST_PUBLISHER, RENEWALS, SOLANA_PUBLISHER, type Renewal, type ReportEnvelope } from "../src/lib/oracle/report";
 import { shuffled, turn } from "../src/lib/oracle/turn";
 
 const arg = (n: string, d?: string) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
@@ -71,11 +72,17 @@ async function waiting(now: number): Promise<Waiting[]> {
   const r = await fetch(`${base}/api/oracle/signed?limit=200`, { headers: UA, signal: AbortSignal.timeout(30_000) });
   if (r.status !== 200) throw new Error(`/api/oracle/signed answered ${r.status}`);
   const j = (await r.json()) as { numbers?: SignedNumber[] };
-  return pickReports(j.numbers ?? [], handled(out), now);
+  return pickReports(j.numbers ?? [], handled(out), now, renewalsLeft(out));
+}
+
+/** The listed numbers this recount has not co-signed under the publisher's new key, asked for until it has, however many came after them. One with a dispute is asked for too, and found handled by its hash. */
+export function renewalsLeft(out: string, list: readonly Renewal[] = RENEWALS, publisher = SOLANA_PUBLISHER): Renewal[] {
+  const signed = new Set(list.length ? readdirSync(path.join(out, "cosigns")).map((f) => period(JSON.parse(readFileSync(path.join(out, "cosigns", f), "utf8")) as CountFile)) : []);
+  return list.filter((r) => !signed.has(period({ ...r, publisher })));
 }
 
 /** The reports to look at, in order, from the list of signed numbers and the numbers that already have a file. */
-export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<string>, now: number): Waiting[] {
+export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<string>, now: number, renewals: readonly Renewal[] = []): Waiting[] {
   const list: Waiting[] = [];
   const listed = new Set(numbers.map((n) => `${n.ticker}|${n.period}`));
   for (const n of numbers) {
@@ -83,9 +90,13 @@ export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<
     if (isChain(n.ticker) && !chainInReach(n.period, now)) continue;
     list.push({ t: n.ticker, period: n.period, url: abs(n.report_url) });
   }
+  for (const r of renewals) {
+    if (list.some((w) => w.t === r.ticker && w.period === r.period)) continue;
+    list.push({ t: r.ticker, period: r.period, url: `${base}/api/indices/${r.ticker.toLowerCase()}/report?period=${r.period}` });
+  }
   // The list holds the newest 200 numbers only, so a report left provisional behind many newer ones would drop out of
   // it. Each signed index's newest report is asked for too, one at a time; one that is not provisional is skipped below.
-  const seen = new Set(list.map((w) => w.t));
+  const seen = new Set(list.filter((w) => listed.has(`${w.t}|${w.period}`)).map((w) => w.t));
   for (const t of RECOUNTED) if (!seen.has(t)) list.push({ t, period: "newest", url: `${base}/api/indices/${t.toLowerCase()}/report` });
   // The same list can end before the Solana reach does. Each day in reach that it does not hold and that has no file
   // here is asked for by its period; a day never signed answers 404.
@@ -109,11 +120,14 @@ const FINAL_WAIT_MS = 5_000, FINALS_BUDGET_MS = 5 * 60_000;
 /** A number counted this long ago that never became final (replaced, withdrawn) is no longer asked for. */
 const FINAL_WITHIN_MS = 120 * 864e5;
 
-/** The numbers this recount co-signed whose period has no signed final report yet: the newest counts first, then the older ones whose day it is, in another order each day. */
-export function owedFinals(out: string, now: number): CountFile[] {
+/** A period gets one signature on a final report under each publisher's key. */
+const period = (f: { ticker: string; period: string; publisher?: string }) => `${f.ticker}|${f.period}|${f.publisher ?? FIRST_PUBLISHER}`;
+
+/** The numbers this recount co-signed under the publisher's key whose period has no signed final report yet: the newest counts first, then the older ones whose day it is, in another order each day. */
+export function owedFinals(out: string, now: number, publisher = SOLANA_PUBLISHER): CountFile[] {
   const read = <T>(dir: string): T[] => (existsSync(path.join(out, dir)) ? readdirSync(path.join(out, dir)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(out, dir, f), "utf8")) as T) : []);
-  const done = new Set(read<FinalFile>(FINALS_DIR).map((f) => `${f.ticker}|${f.period}`));
-  const owed = read<CountFile>("cosigns").filter((c) => !done.has(`${c.ticker}|${c.period}`) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
+  const done = new Set(read<FinalFile>(FINALS_DIR).map(period));
+  const owed = read<CountFile>("cosigns").filter((c) => (c.publisher ?? FIRST_PUBLISHER) === publisher && !done.has(period(c)) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.report_hash < b.report_hash ? -1 : 1));
   const day = Math.floor(now / 864e5), mine = turn(owed, day, FINALS_NEWEST, FINALS_WITHIN_DAYS, (c) => c.report_hash);
   return [...mine.slice(0, FINALS_NEWEST), ...shuffled(mine.slice(FINALS_NEWEST), day, (c) => c.report_hash)];
@@ -124,7 +138,7 @@ export async function signFinals(out: string, secret: string, now: number, get: 
   mkdirSync(path.join(out, FINALS_DIR), { recursive: true });
   const taken = new Set<string>();
   let n = 0, left = 0;
-  for (const c of owedFinals(out, now)) {
+  for (const c of owedFinals(out, now, publisher)) {
     if (Date.now() > until) { left++; continue; }
     // One report that cannot be read, or is not one at all, is that report's: the run goes on, and the next run asks again.
     try {
@@ -144,6 +158,37 @@ export async function signFinals(out: string, secret: string, now: number, get: 
   return n;
 }
 
+/** This recount's own file for the listed report that `env` signs again under the publisher's new key (renew.ts), or null. */
+export function earlierCount(out: string, env: ReportEnvelope, list?: readonly Renewal[]): CountFile | null {
+  const old = renewalOf(env.report, list), file = old && path.join(out, "cosigns", `${old.hash}.json`);
+  return file && existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as CountFile) : null;
+}
+
+/** The file for a number just counted, or signed again. */
+export const countFile = (env: ReportEnvelope, c: { cosignature: CountFile | { by: string; signature: string }; how: string }, at: string) =>
+  ({ report_hash: env.hash, ticker: env.report.ticker, period: env.report.period, value: env.report.value, publisher: env.report.publisher, ...c.cosignature, how: c.how, at });
+
+/** One report counted, or signed again without a count. Whatever it holds that cannot be read is no count, and stops nothing else. */
+export const recountOne = async (env: ReportEnvelope, dir: string, secret: string, opts: Parameters<typeof recountAndCosign>[2] = {}) => {
+  try {
+    return await recountAndCosign(env, secret, { earlier: earlierCount(dir, env, opts.renewals), ...opts });
+  } catch (e) {
+    return { status: "dispute" as const, recounted: null, signed: env.report.value, how: "error", error: String(e).slice(0, 80) };
+  }
+};
+
+/** Looks at each number in turn. One that cannot be read stops no other, and is named in the answer. */
+export async function lookAtEach(list: readonly Waiting[], look: (t: string, period: string, url: string) => Promise<void>, log: (line: string) => void = console.log): Promise<string[]> {
+  const missed: string[] = [];
+  for (const { t, period, url } of list) {
+    try { await look(t, period, url); } catch (e) {
+      missed.push(`${t} ${period}`);
+      log(`${t} ${period}: not looked at (${e instanceof Error ? e.message.slice(0, 80) : "failed"})`);
+    }
+  }
+  return missed;
+}
+
 async function main() {
   const secret = process.env.TICKERZ_COSIGNER_KEY;
   if (!secret) throw new Error("TICKERZ_COSIGNER_KEY is not set");
@@ -156,26 +201,25 @@ async function main() {
     const r = await fetch(`${base}/api/indices/${c.ticker.toLowerCase()}/report?period=${encodeURIComponent(c.period)}`, { headers: UA, signal: AbortSignal.timeout(FINAL_WAIT_MS) });
     return r.status === 200 ? ((await r.json()) as ReportEnvelope) : null;
   }, console.log, undefined, started + FINALS_BUDGET_MS);
-  const list = await waiting(started);
-  console.log(`${list.length} reports to look at`);
-  for (const { t, period, url } of list) {
-    if (leftForNextRun(t, Date.now() - started)) { console.log(`${t} ${period}: left for the next run, out of time`); continue; }
+  const look = async (t: string, period: string, url: string) => {
+    if (leftForNextRun(t, Date.now() - started)) { console.log(`${t} ${period}: left for the next run, out of time`); return; }
     await new Promise((done) => setTimeout(done, PAUSE_MS));
     const r = await fetch(url, { headers: UA, signal: AbortSignal.timeout(30_000) });
-    if (r.status !== 200) { if (r.status !== 404) console.log(`${t}: no report (${r.status})`); continue; }
+    if (r.status === 404) return;
+    if (r.status !== 200) throw new Error(`no report, ${r.status}`);
     const env = (await r.json()) as ReportEnvelope;
     // The list is not signed, the report is: one filed under another name would be counted, and kept, as that other number.
-    if (env.report.ticker !== t || (period !== "newest" && env.report.period !== period)) { console.log(`${t} ${period}: the report is of ${env.report.ticker} ${env.report.period}, left alone`); continue; }
-    if (env.report.status !== "provisional") { console.log(`${t} ${env.report.period}: ${env.report.status}, nothing to co-sign`); continue; }
+    if (env.report.ticker !== t || (period !== "newest" && env.report.period !== period)) { console.log(`${t} ${period}: the report is of ${env.report.ticker} ${env.report.period}, left alone`); return; }
+    if (env.report.status !== "provisional") { console.log(`${t} ${env.report.period}: ${env.report.status}, nothing to co-sign`); return; }
     // A number signed from the record (the daily seal, not a read of the source) is never recounted or co-signed: it
     // stands as first published, and a later revision at the source is no dispute of it.
-    if (env.report.agreement === "record") { console.log(`${t} ${env.report.period}: signed from the record, not recounted`); continue; }
+    if (env.report.agreement === "record") { console.log(`${t} ${env.report.period}: signed from the record, not recounted`); return; }
     const done = RECOUNT_DIRS.some((d) => existsSync(path.join(out, d, `${env.hash}.json`)));
-    if (done) { console.log(`${t} ${env.report.period}: already handled`); continue; }
+    if (done) { console.log(`${t} ${env.report.period}: already handled`); return; }
     // One index's failure is that index's: the run goes on to the next.
-    const res = await recountAndCosign(env, secret, { solanaRpc: rpc, solanaStopAt: started + CHAIN_STOP_MS }).catch((e) => ({ status: "dispute" as const, recounted: null, signed: env.report.value, how: "error", error: String(e).slice(0, 80) }));
+    const res = await recountOne(env, out, secret, { solanaRpc: rpc, solanaStopAt: started + CHAIN_STOP_MS });
     if (res.status === "cosigned") {
-      writeFileSync(path.join(out, "cosigns", `${env.hash}.json`), JSON.stringify({ report_hash: env.hash, ticker: t, period: env.report.period, value: env.report.value, ...res.cosignature, how: res.how, at: new Date().toISOString() }, null, 2) + "\n");
+      writeFileSync(path.join(out, "cosigns", `${env.hash}.json`), JSON.stringify(countFile(env, res, new Date().toISOString()), null, 2) + "\n");
       console.log(`${t} ${env.report.period}: co-signed ${env.report.value}`);
     } else if (res.status === "late") {
       // Read past the limit, and the source gives another number now. Both numbers and both times are written down; it
@@ -193,7 +237,12 @@ async function main() {
     } else {
       console.log(`${t} ${env.report.period}: rejected (${res.reason})`);
     }
-  }
+  };
+  const list = await waiting(started);
+  console.log(`${list.length} reports to look at`);
+  const missed = await lookAtEach(list, look);
+  // Everything counted is written by now. The run still ends red, so a day the site could not be read is never a quiet one.
+  if (missed.length) throw new Error(`${missed.length} of ${list.length} numbers could not be looked at: ${missed.slice(0, 5).join(", ")}`);
 }
 
 // Run as a script only: cosignPick.test.ts imports the selection above.

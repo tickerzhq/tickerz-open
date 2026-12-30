@@ -432,7 +432,8 @@ const VERDICTS = ["signed", "invalid", "not_final", "not_the_number_it_finalizes
 /**
  * Two runs of the job over up to four counted numbers, each with one thing off or nothing, some of one period: two counts
  * and two final reports of the same number, as someone with the publisher's key could make. The job runs as it does each
- * day, on a folder of files, and the model is told only what is off.
+ * day, on a folder of files, and the model is told only what is off. The folder also holds a count and a final of the
+ * same period under another publisher key. The model is not told: they must change nothing.
  */
 async function finalCases(cases: number): Promise<number> {
   const r = rng(17), pick = <T,>(a: readonly T[]): T => a[Math.floor(r() * a.length)]!, HOUR = 3_600_000, T0 = Date.parse("2026-12-04T15:10:12.246Z");
@@ -455,7 +456,7 @@ async function finalCases(cases: number): Promise<number> {
     let env: ReportEnvelope = { ...sign({ ...first.report, status: "final", finalizes: first.hash, published_at: new Date(at).toISOString(), ...(off === "other" ? { value: "77" } : {}) }), provisional_at: first.report.published_at };
     if (off === "invalid") env = { ...env, hash: "0".repeat(64) };
     if (off === "provisional") env = first;
-    const count: CountFile = { report_hash: first.hash, ticker: first.report.ticker, period: off === "filed" ? "elsewhere" : first.report.period, value: first.report.value, ...cosign(off === "uncounted" ? "1".repeat(64) : first.hash, key(2)), at: new Date(T0 + id).toISOString() };
+    const count: CountFile = { publisher: address(1), report_hash: first.hash, ticker: first.report.ticker, period: off === "filed" ? "elsewhere" : first.report.period, value: first.report.value, ...cosign(off === "uncounted" ? "1".repeat(64) : first.hash, key(2)), at: new Date(T0 + id).toISOString() };
     const facts = [off !== "invalid", off !== "provisional", off !== "other", off !== "uncounted" && off !== "filed", off === "disputed", off === "misread", off === "withdrawn", hourly, off !== "start" && off !== "spelled" && !hourly, off !== "rule", off !== "says"].map(Number).join("");
     return { env, count, off, at, line: (p: number) => `${p},${id},${facts},${at},${T0}` };
   };
@@ -470,13 +471,17 @@ async function finalCases(cases: number): Promise<number> {
       for (const d of ["cosigns", "disputes"]) mkdirSync(path.join(out, d));
       for (const x of all) writeFileSync(path.join(out, "cosigns", `${x.count.report_hash}.json`), JSON.stringify(x.count));
       for (const x of all) if (x.off === "disputed") writeFileSync(path.join(out, "disputes", `${x.count.report_hash}.json`), "{}");
+      const other = made("nothing", 9, Number(all[0]!.env.report.period.slice(5, 7)) - 1), theirs = "ab".repeat(32);
+      mkdirSync(path.join(out, "finals"));
+      writeFileSync(path.join(out, "cosigns", `${other.count.report_hash}.json`), JSON.stringify({ ...other.count, publisher: address(3) }));
+      writeFileSync(path.join(out, "finals", `${theirs}.json`), JSON.stringify({ ...all[0]!.count, publisher: address(3), report_hash: theirs, finalizes: theirs }));
       // The job asks for the newest count first, and not again for a period that has its signature.
       const order = [...all].reverse(), judged: string[] = [];
       for (const now of nows) {
         for (const x of order) { const v = cosignFinal(x.env, x.count, key(2), { now, disputed: x.off === "disputed", publisher: address(1) }); const w = v.ok ? "signed" : ["hash_mismatch", "bad_signature"].includes(v.reason) ? "invalid" : v.reason; judged.push(w); reached.add(w); }
-        await signFinals(out, key(2), now, async (c) => all.find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
+        await signFinals(out, key(2), now, async (c) => [...all, other].find((x) => x.count.report_hash === c.report_hash)!.env, () => {}, address(1));
       }
-      const files = readdirSync(path.join(out, "finals")).map((f) => all.find((x) => `${x.env.hash}.json` === f)!);
+      const files = readdirSync(path.join(out, "finals")).filter((f) => f !== `${theirs}.json`).map((f) => { const x = all.find((y) => `${y.env.hash}.json` === f); assert.ok(x, "a final under another key was signed"); return x; });
       given += files.length;
       kept += order.length - files.length;
       ts.push(`${judged.join(" ")} / ${files.map((x) => `${p(x)}:${all.indexOf(x) + 1}`).sort().join(" ")}`);

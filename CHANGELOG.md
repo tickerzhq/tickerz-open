@@ -13,6 +13,12 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - The signature log can hold the signatures on a key list, and refuses a signature the contracts would refuse. No list is in it yet. Before a file is pushed, `scripts/log-guard.mjs` reads the whole log again. It refuses a file that is more than an hour old, has a time still to come, or holds a line a reader would not take.
 - `npm run keys -- drill` loses and steals every key with test keys, and shows where a thief succeeds. `npm run keys -- check <folder> --pin <hash>` checks a folder of lists.
 
+### Old numbers can be signed again when the publisher's key is replaced
+
+- The recount signs such a number without counting again only when it had signed the old report and nothing but the key and the time differ (`oracle/src/lib/oracle/renew.ts`). A person has to put each one on the list in `oracle/src/lib/oracle/keys.ts`. The list is empty: no key has been replaced ([#283](https://github.com/tickerzhq/tickerz-open/issues/283)).
+- The recount's files name the publisher's key, and `finals/` keeps one final report a period for each. A file that names none is about the first key.
+- An answer that is no report no longer ends the recount's run. The run keeps its files, names the numbers it could not look at, and ends red.
+
 ### A Bitcoin path is kept only when the block holds it
 
 - `oracle/src/lib/ots.ts` reads each block a calendar names before the path goes into a proof. A calendar that names a block which does not hold it, or whose answer cannot be read, is left out, and the honest ones beside it still count. Before, one false answer spoiled the whole proof. The signature log says which calendar it was.

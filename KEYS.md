@@ -1,6 +1,6 @@
 # When a signing key is lost or stolen
 
-**No real key list exists yet.** Two keys sign Tickerz numbers today, and [SECURITY.md](SECURITY.md) names them. The recovery keys described here are not made. The jobs cannot yet sign a number again with a new key, or put a list in the log.
+**No real key list exists yet.** Two keys sign Tickerz numbers today, and [SECURITY.md](SECURITY.md) names them. The recovery keys described here are not made. The jobs can sign a number again with a new publisher key, tested with test keys only. They cannot yet put a list in the log, or sign again with a new recount key.
 
 A key list is a small file that names the key that publishes, the key that recounts, and every key it closes. Two of three recovery keys sign it. Their holders keep them offline and sign nothing else with them.
 
@@ -78,7 +78,7 @@ npm run keys -- check <folder> --pin <hash>    # check lists in a folder, with t
 2. Choose the last good log. After a theft, take the last file from before the key could have leaked. If a theft cannot be ruled out, write `exposed`.
 3. Write the next list with `"signatures": []` and run `npm run keys -- check` on it. The only thing it may say about it is `under_signed`. Then the holders sign it, and it is checked again. Keep every draft in that folder, with the newest log. Two good lists for one version cannot be taken back, nor can one that names a log file nobody has.
 4. Publish the list in two places first. Then put its signatures in the log.
-5. Sign every number after the last good log again with the new key, each number before its own correction. The recount signs each one again. Start with the numbers a market still waits on: a correction has to be in the log within three days of the list.
+5. Sign every number after the last good log again with the new key, each number before its own correction. The recount signs each one again. The publisher's job signs only the reports named in [`keys.ts`](oracle/src/lib/oracle/keys.ts), a list a person has read. It leaves out what a person has to check first, such as a number the recount disagreed with. Start with the numbers a market still waits on: a correction has to be in the log within three days of the list.
 6. If someone else may have a recovery key, or one is lost, replace it in the next list. Release a new pin before you count on the old one being dead.
 
 ## What this does not protect

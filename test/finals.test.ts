@@ -10,7 +10,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FINALS_DIR, RECOUNT_DIRS } from "../oracle/scripts/cosign";
 import type { CountFile, FinalFile } from "../oracle/src/lib/oracle/cosign";
-import { COSIGN_PREFIX, verifySigned } from "../oracle/src/lib/oracle/report";
+import { COSIGN_PREFIX, FIRST_PUBLISHER, verifySigned } from "../oracle/src/lib/oracle/report";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), ".."), RECOUNT = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
 let passed = 0;
@@ -25,13 +25,15 @@ function wrong(name: string, f: FinalFile, count: CountFile | null): string | nu
   return null;
 }
 
-check("every file in finals/ is the recount's, on a number it counted, one a period", () => {
+check("every file in finals/ is the recount's, on a number it counted, one a period under each publisher key", () => {
   const files = existsSync(path.join(root, FINALS_DIR)) ? readdirSync(path.join(root, FINALS_DIR)).filter((n) => n.endsWith(".json")) : [], seen = new Set<string>();
   for (const name of files) {
     const f = read<FinalFile>(FINALS_DIR, name), behind = `${f.finalizes}.json`;
     assert.equal(wrong(name, f, existsSync(path.join(root, "cosigns", behind)) ? read<CountFile>("cosigns", behind) : null), null, name);
-    assert.ok(!seen.has(`${f.ticker} ${f.period}`), `${f.ticker} ${f.period} has two`);
-    seen.add(`${f.ticker} ${f.period}`);
+    // A file that names no publisher is about the first key.
+    const one = `${f.ticker} ${f.period} ${f.publisher ?? FIRST_PUBLISHER}`;
+    assert.ok(!seen.has(one), `${one} has two`);
+    seen.add(one);
   }
 });
 
@@ -48,6 +50,8 @@ check("the workflow hands on and commits every folder the job writes, one with n
   const yml = readFileSync(path.join(root, ".github", "workflows", "cosign.yml"), "utf8"), dirs = [...RECOUNT_DIRS, FINALS_DIR];
   assert.deepEqual(/path: \|\n((?: {12}\w+\n)+)/.exec(yml)?.[1]?.trim().split(/\s+/), dirs);
   assert.ok(yml.includes(`mkdir -p ${dirs.join(" ")}\n`) && yml.includes(`\n          git add ${dirs.join(" ")}\n`));
+  // A run that could not read one number ends red. What it did count is still handed on and committed.
+  assert.equal(yml.match(/if: \$\{\{ !cancelled\(\) \}\}/g)?.length, 2);
   // Both jobs start from main as it is, so a run started again sees every signature already given.
   assert.equal(yml.match(/^          ref: main$/gm)?.length, yml.match(/uses: actions\/checkout@/g)?.length);
 });
@@ -56,7 +60,7 @@ check("an older run committed late adds no second final report for a period, and
   const steps = /- name: Commit co-signatures\n {8}run: \|\n((?: {10}.*\n?)+)/.exec(readFileSync(path.join(root, ".github", "workflows", "cosign.yml"), "utf8"))![1]!.replace(/^ {10}/gm, "");
   const run = steps.slice(0, steps.indexOf("# Other jobs")), dir = mkdtempSync(path.join(tmpdir(), "finals-"));
   const sh = (script: string) => execFileSync("bash", ["-e", "-c", script], { cwd: dir, stdio: "pipe" }).toString().trim().split("\n");
-  const put = (hash: string, ticker: string, period: string) => writeFileSync(path.join(dir, "finals", `${hash}.json`), JSON.stringify({ report_hash: hash, ticker, period }));
+  const put = (hash: string, ticker: string, period: string, publisher?: string) => writeFileSync(path.join(dir, "finals", `${hash}.json`), JSON.stringify({ report_hash: hash, ticker, period, publisher }));
   try {
     sh("git init -q -b main && git config commit.gpgsign false && mkdir finals cosigns && echo 1 > cosigns/a.json");
     put("b1", "JOBS", "2026-11"); put("c1", "MINTS", "2026-12-01");
@@ -69,6 +73,10 @@ check("an older run committed late adds no second final report for a period, and
     put("d1", "CPI", "2026-11"); put("d2", "CPI", "2026-11"); put("d3", "CPI", "2026-10");
     sh(run);
     assert.deepEqual(sh("git ls-files 'finals/d*'; git status --short"), ["finals/d1.json", "finals/d3.json"]);
+    // Signed again under a new key: its final stands beside the old one, which names no key. A second one under either gives way.
+    put("e1", "JOBS", "2026-11", "new"); put("e2", "JOBS", "2026-11", "new"); put("e3", "JOBS", "2026-11", FIRST_PUBLISHER);
+    sh(run);
+    assert.deepEqual(sh("git ls-files 'finals/[be]*'; git status --short"), ["finals/b1.json", "finals/e1.json"]);
     // Nothing new: no commit, no failure.
     const at = sh("git rev-parse HEAD");
     sh(run);

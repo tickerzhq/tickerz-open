@@ -96,10 +96,14 @@ await ok("the whole list is read, to its last page, and one bad entry keeps no o
 });
 
 await ok("two final reports for one period are said out loud, and both are logged", async () => {
-  const f = (value: string) => signed({ status: "final", finalizes: a.hash, value }), one = f("1"), two = f("2"), said: string[] = [];
+  const f = (value: string) => signed({ status: "final", finalizes: a.hash, value }), one = f("1"), two = f("2"), again = signed({ status: "final", finalizes: a.hash, value: "1" }, REC), said: string[] = [];
   const got = await publisherLines("https://example.test", new Set([one.hash]), false, (s) => said.push(s), { fetchImpl: site([listed(one), listed(one), listed(two)]), now: new Date(two.report.published_at), pauseMs: 0, signers });
   assert.deepEqual([got.lines.map((l) => l.hash), got.failed], [[two.hash], 0]);
   assert.deepEqual(said.map((s) => s.includes(one.hash) && s.includes(two.hash)), [true]);
+  // The final under another publisher key is a number signed again, not a second final.
+  const quiet: string[] = [];
+  await publisherLines("https://example.test", new Set(), false, (s) => quiet.push(s), { fetchImpl: site([listed(one), listed(again)]), now: new Date(one.report.published_at), pauseMs: 0, signers: { ...signers, publisher: [PUB.address, REC.address] } });
+  assert.deepEqual(quiet, []);
 });
 
 await ok("a list that stops, repeats itself or is empty is said, and what was read before it is kept", async () => {

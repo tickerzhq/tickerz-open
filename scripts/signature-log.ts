@@ -15,9 +15,10 @@ import { parseArgs } from "node:util";
 import { COSIGNER } from "../src/receipt";
 import { check, next, refused, sha256, type Line, type LogFile, type Signers } from "../src/signature-log";
 import { bitcoinBlockTime, bitcoinHeight, parseOts, serializeOts, stamp, upgrade, type OtsFile, type OtsOptions } from "../oracle/src/lib/ots";
-import { reportHash, SOLANA_PUBLISHER, type Report } from "../oracle/src/lib/oracle/report";
+import { CLOSED_PUBLISHERS, reportHash, SOLANA_PUBLISHER, type Report } from "../oracle/src/lib/oracle/report";
 
-export const SIGNERS: Signers = { publisher: [SOLANA_PUBLISHER], recount: [COSIGNER] };
+/** A closed key stays: the log holds what it signed. Which of that still counts is for KEYS.md. */
+export const SIGNERS: Signers = { publisher: [SOLANA_PUBLISHER, ...CLOSED_PUBLISHERS.map((k) => k.key)], recount: [COSIGNER] };
 const UA = { "user-agent": "tickerz-open/signature-log" };
 /** The job runs every day, so a report first seen this long after the time it gives is said out loud: it may be backdated. */
 export const LATE_HOURS = 48;
@@ -55,8 +56,9 @@ export async function publisherLines(base: string, held: ReadonlySet<string>, fi
     const bad = refused(line, signers) ?? (r && reportHash(r) !== n.hash ? "another_report" : null);
     if (bad) throw new Error(bad);
     if (r?.status === "final") {
-      const period = `${r.ticker} ${r.period}`, other = finals.get(period);
-      if (other && other !== n.hash) say(warning(`${period}: two final reports are signed, ${other} and ${n.hash}`));
+      // One under each publisher key: a number signed again with a new key has its own final.
+      const what = `${r.ticker} ${r.period}`, period = `${what} ${r.publisher}`, other = finals.get(period);
+      if (other && other !== n.hash) say(warning(`${what}: two final reports are signed, ${other} and ${n.hash}`));
       finals.set(period, n.hash);
     }
     if (held.has(n.hash) || lines.has(n.hash)) return;
