@@ -158,10 +158,12 @@ test("two resolvers read together give the answer settleAll gives", async () => 
 });
 
 const EVM = fileURLToPath(new URL("..", import.meta.url));
+/** Loaded before the command: every request gets the answer in TEST_ANSWER. */
+const STAND = `data:text/javascript,${encodeURIComponent("globalThis.fetch = async () => new Response(process.env.TEST_ANSWER)")}`;
 /** One of the two commands, with every request answered by the real signed $JOBS report and none sent. */
 function command(file: string, ...args: string[]) {
-  const stand = `data:text/javascript,${encodeURIComponent(`globalThis.fetch = async () => new Response(${JSON.stringify(JSON.stringify({ report: jobs.final }))})`)}`;
-  const r = spawnSync(process.execPath, ["--import", "tsx", "--import", stand, file, ...args], { cwd: EVM, encoding: "utf8" });
+  const answer = JSON.stringify({ report: jobs.final });
+  const r = spawnSync(process.execPath, ["--import", "tsx", "--import", STAND, file, ...args], { cwd: EVM, encoding: "utf8", env: { ...process.env, TEST_ANSWER: answer } });
   return { code: r.status, out: r.stdout, all: r.stdout + r.stderr };
 }
 

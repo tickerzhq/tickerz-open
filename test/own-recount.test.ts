@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdirSync, mkdtempSync, openSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -52,6 +52,11 @@ async function go(out: string, site: (url: string) => unknown, source: () => Res
     source: (async (url: string, init?: RequestInit) => { sources.push({ url, init }); return source(); }) as typeof fetch,
     ...rest,
   });
+  // On every run here: the key is in no request and in no file the run wrote, in any way it is usually written.
+  const sent = JSON.stringify([asked, sources.map(({ url, init }) => [url, [...new Headers(init?.headers)], String(init?.body ?? "")])]);
+  const wrote = existsSync(out) ? readdirSync(out, { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => readFileSync(path.join(f.parentPath, f.name), "utf8")).join("\n") : "";
+  const bytes = Buffer.from(JSON.parse(k.secret) as number[]);
+  for (const form of [k.secret.slice(1, 40), base58Encode(bytes).slice(0, 24), bytes.toString("hex").slice(0, 32), bytes.toString("base64").slice(0, 24)]) assert.ok(![sent, decodeURIComponent(sent.replace(/%(?![0-9a-f]{2})/gi, "%25")), wrote, lines.join("\n")].some((t) => t.includes(form)), "the key was sent or written");
   return { lines, problems, asked, sources, text: lines.join("\n") };
 }
 const files = (out: string, k = me) => (existsSync(path.join(out, k.address)) ? ["cosigns", "disputes", "late", "finals"].flatMap((d) => { const p = path.join(out, k.address, d); return existsSync(p) ? readdirSync(p).map((f) => `${d}/${f}`) : []; }) : []);
@@ -278,9 +283,12 @@ async function main() {
   });
 
   await check("the key is made once, for its owner alone, outside this repo, and no output or file repeats a secret", () => {
-    const file = path.join(TMP, "key.json"), first = cli("own-recount.ts", ["--new-key", file]), text = readFileSync(file, "utf8");
+    const file = path.join(TMP, "key.json"), first = cli("own-recount.ts", ["--new-key", file]);
     assert.equal(first.code, 0, first.out);
-    assert.equal(statSync(file).mode & 0o777, 0o600);
+    // One open file: its owner and its words are of the same key.
+    const made = openSync(file, "r"), text = readFileSync(made, "utf8");
+    assert.equal(fstatSync(made).mode & 0o777, 0o600);
+    closeSync(made);
     assert.ok(first.out.startsWith(`Your recount key: ${keypairFromSecret(text).address}\n`) && !first.out.includes(text.slice(1, 40)));
     assert.deepEqual([cli("own-recount.ts", ["--new-key", file]), readFileSync(file, "utf8")], [{ code: 2, out: "That file exists. Nothing was written\n" }, text]);
     for (const inside of ["key.json", path.join(ROOT, "src", "key.json")]) assert.deepEqual([cli("own-recount.ts", ["--new-key", inside]), existsSync(path.resolve(ROOT, inside))], [{ code: 2, out: "Keep the key outside this folder\n" }, false]);
