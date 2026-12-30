@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The recount checks the rule before it signs
+
+- Our recount signs a provisional report only when its unit, decimals, cadence, settleable flag, period start and rule hash match the index's published rule. Before, an equal amount was enough. All 687 reports read from a source in the Dec 29 record match, so no signature on file changes. Signatures on final reports already needed this. `lean/Recount.lean` states and proves the new condition, and `test/recount-rule.test.ts` covers it here.
+- A report the recount refuses turns that day's run red and is named. It was one line in the log of a green run.
+
 ### A receipt can be held to the checks you need
 
 - `npm run receipt -- receipt.json --require cosignatures,seal_mirrored,seal_entry` refuses a receipt unless each named check passes. Before, it accepted one with its recount signature taken out, or its seal and the claims resting on it, and exited 0. Without `--require` nothing changes. `verifyReceipt` and `confirmReceipt` take the same list as `require`.

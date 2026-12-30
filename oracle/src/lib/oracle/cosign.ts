@@ -70,7 +70,7 @@ export type CosignOutcome =
   | { status: "rejected"; reason: string };
 
 /**
- * Verify the envelope, recount, and co-sign only on an exact match. Another count is a dispute when the recount is in
+ * Verify the envelope and that the report is the published rule's (offRule), recount, and co-sign only on an exact match. Another count is a dispute when the recount is in
  * time, and a late recount when it is not (late.ts decideRecount). `earlier` is this recount's own file for the report
  * that this one signs again under a new key (renew.ts), when it has one. Either one names the rows that differ when the
  * recount read rows (rowsCompared).
@@ -78,6 +78,9 @@ export type CosignOutcome =
 export async function recountAndCosign(env: ReportEnvelope, secret: string, opts: Parameters<typeof recount>[1] & { publisher?: string; earlier?: CountFile | null; renewals?: readonly Renewal[] } = {}): Promise<CosignOutcome> {
   const v = verifyEnvelope(env, { publisher: opts.publisher });
   if (!v.ok) return { status: "rejected", reason: v.reason ?? "invalid" };
+  // A final report is signed by cosignFinal alone, which has its own conditions.
+  const off = env.report.status === "provisional" ? offRule(env.report) : "not_provisional";
+  if (off) return { status: "rejected", reason: off };
   // The publisher's key was replaced and the number signed again. This recount already counted it, and only the key and the
   // date differ: the hash says so. Its source may have moved on, so counting again could refuse a number that was right.
   const e = opts.earlier, was = renewalOf(env.report, opts.renewals);
@@ -125,6 +128,17 @@ function startsItsPeriod(r: ReportEnvelope["report"]): boolean {
 }
 
 /**
+ * Why a report is not the index's published rule applied to its period, or null when it is. An equal count says the
+ * amount is right, not what it is an amount of: a report can carry the right digits under another unit or rule.
+ */
+export function offRule(r: ReportEnvelope["report"]): string | null {
+  if (!startsItsPeriod(r)) return "not_the_start_of_the_period";
+  const def = indexByTicker(r.ticker), rule = def ? signedRule(def, r.period, r.rule.version) : null;
+  if (!rule || ruleHash(rule) !== r.rule.hash) return "not_the_rule_published_here";
+  return rule.cadence !== r.cadence || rule.unit !== r.unit || rule.decimals !== r.decimals || rule.settleable !== r.settleable ? "not_what_the_rule_says" : null;
+}
+
+/**
  * The recount's signature on a final report itself. A co-signature on the provisional report says the count agreed on
  * that day. It cannot say which final report is the real one: whoever holds the publisher's key can sign another final
  * for the same provisional, one that was corrected or withdrawn since. This signature says it. The recount gives one a
@@ -150,9 +164,7 @@ export function cosignFinal(env: ReportEnvelope, counted: CountFile | null, secr
   const at = Date.parse(r.published_at), first = Date.parse(env.provisional_at);
   if (!(at <= opts.now)) return no("signed_later_than_now");
   if (!(at - first >= DISPUTE_WINDOW_MS[r.cadence])) return no("dispute_time_not_over");
-  if (!startsItsPeriod(r)) return no("not_the_start_of_the_period");
-  const def = indexByTicker(r.ticker), rule = def ? signedRule(def, r.period, r.rule.version) : null;
-  if (!rule || ruleHash(rule) !== r.rule.hash) return no("not_the_rule_published_here");
-  if (rule.cadence !== r.cadence || rule.unit !== r.unit || rule.decimals !== r.decimals || rule.settleable !== r.settleable) return no("not_what_the_rule_says");
+  const off = offRule(r);
+  if (off) return no(off);
   return { ok: true, file: { report_hash: env.hash, finalizes: r.finalizes, ticker: r.ticker, period: r.period, value: r.value, publisher: r.publisher, ...signed, at: new Date(opts.now).toISOString() } };
 }

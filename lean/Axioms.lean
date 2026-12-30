@@ -20,6 +20,8 @@ import Final
 #print axioms Recount.judgeAgain_unlisted
 #print axioms Recount.listed_keeps_its_age
 #print axioms Recount.no_limit_is_never_late
+#print axioms Recount.report_signed_iff
+#print axioms Recount.refused_whatever_the_count
 #print axioms Recount.signed_was_counted
 #print axioms Recount.cosigned_value_is_count
 #print axioms Recount.cosigned_whole_value_is_count

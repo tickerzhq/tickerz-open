@@ -168,11 +168,17 @@ async function againCases(cases: number): Promise<number> {
   }) as Report;
   const sign = (x: Report, k: number) => signReport(x, key(k), undefined, { pqSeed: null });
   const OFF = ["nothing", "nothing", "no list", "another list", "another value", "no file", "another file", "another key", "bad signature"] as const;
+  // One report in three is final, or not what the published rule says.
+  const WRONG: Record<string, (old: ReportEnvelope) => Partial<Report>> = {
+    provisional: (old) => ({ status: "final", finalizes: old.hash }), start: () => ({ period_start: 1793491200 + 60 }), rule: () => pick([{ rule: { version: 1, hash: "ab".repeat(32) } }, { rule: { version: 9, hash: ruleHash(rule) } }]),
+    says: () => pick<Partial<Report>>([{ unit: "other" }, { settleable: !rule.settleable }, { decimals: rule.decimals + 1 }]),
+  };
   const lines: string[] = [], ts: string[] = [], reached = new Map<string, number>();
   for (let i = 0; i < cases; i++) {
+    const wrong = pick(["", "", "", "", "", "", "", "", ...Object.keys(WRONG)]);
     const off = pick(OFF), signedAt = FIRST + pick([1, HOUR, 30 * 24 * HOUR]), old = sign(report(address(3), FIRST, "-6000"), 3);
     const now = pick([FIRST, signedAt]) + LIMIT + pick([-1, 0, 1, HOUR]);
-    const env = sign(report(address(1), signedAt, off === "another value" ? "-7000" : "-6000"), 1), other = sign(report(address(3), FIRST + 5, "-6000"), 3);
+    const env = sign({ ...report(address(1), signedAt, off === "another value" ? "-7000" : "-6000"), ...WRONG[wrong]?.(old) }, 1), other = sign(report(address(3), FIRST + 5, "-6000"), 3);
     const entry = (e: ReportEnvelope): Renewal => ({ ticker: "JOBS", period: "2026-11-01", hash: e.hash, publisher: address(3), published_at: e.report.published_at });
     const renewals = off === "no list" ? [] : [entry(off === "another list" ? { ...old, hash: "ef".repeat(32) } : old)];
     const about = off === "another file" ? other : old, by = cosign(about.hash, key(off === "another key" ? 4 : 2));
@@ -185,18 +191,19 @@ async function againCases(cases: number): Promise<number> {
     const got = await recountAndCosign(env, key(2), { publisher: address(1), earlier, renewals, now, fetchImpl });
     if (got.status === "cosigned") assert.deepEqual(got.cosignature, cosign(env.hash, key(2)), "the recount signs this report, with its own key");
     const facts = [!["no list", "another list", "another value"].includes(off), !["no file", "another file"].includes(off), !["no file", "another key"].includes(off), !["no file", "bad signature"].includes(off)];
-    assert.equal(asked === 0, facts.every(Boolean), `again case ${i + 1} (${off}): the source is read unless the number was signed before`);
-    lines.push(`again ${facts.map(Number).join(",")} ${count ?? "_"} ${env.report.value} ${now} ${signedAt} ${FIRST} ${LIMIT}`);
-    ts.push(got.status);
-    const how = `${facts.every(Boolean) ? "again" : facts[0] ? "listed" : "new"} ${got.status}`;
+    assert.equal(asked === 0, wrong !== "" || facts.every(Boolean), `again case ${i + 1} (${off}, ${wrong}): the source is read unless the report is refused or the number was signed before`);
+    lines.push(`again ${[...Object.keys(WRONG).map((k) => k !== wrong), ...facts].map(Number).join(",")} ${count ?? "_"} ${env.report.value} ${now} ${signedAt} ${FIRST} ${LIMIT}`);
+    ts.push(got.status === "rejected" ? `rejected ${got.reason}` : got.status);
+    const how = wrong ? `refused ${wrong}` : `${facts.every(Boolean) ? "again" : facts[0] ? "listed" : "new"} ${got.status}`;
     reached.set(how, (reached.get(how) ?? 0) + 1);
   }
   const run = spawnSync(MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
   assert.equal(run.status, 0, `the Lean model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
   const lean = run.stdout.trim().split("\n");
   for (const [i, line] of lines.entries()) assert.equal(ts[i], lean[i], `again case ${i + 1}: ${line}`);
-  for (const how of ["again cosigned", "listed cosigned", "listed late", "listed dispute", "new cosigned", "new late", "new dispute"]) assert.ok(reached.has(how), `no case reached: ${how}`);
-  console.log(`ok ${reached.get("again cosigned")} numbers signed again without a count and ${cases - reached.get("again cosigned")!} counted agree between recountAndCosign and lean/Recount.lean`);
+  for (const how of ["again cosigned", "listed cosigned", "listed late", "listed dispute", "new cosigned", "new late", "new dispute", ...Object.keys(WRONG).map((k) => `refused ${k}`)]) assert.ok(reached.has(how), `no case reached: ${how}`);
+  const again = reached.get("again cosigned")!, refused = Object.keys(WRONG).reduce((n, k) => n + reached.get(`refused ${k}`)!, 0);
+  console.log(`ok ${again} numbers signed again without a count, ${refused} refused and ${cases - again - refused} counted agree between recountAndCosign and lean/Recount.lean`);
   return cases;
 }
 

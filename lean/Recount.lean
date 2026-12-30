@@ -521,6 +521,49 @@ theorem no_limit_is_never_late (e : Earlier) (recounted : Option String) (signed
   · simp
   · intro h; exact absurd ((late_iff _ _ _).mp h).1 (by simp)
 
+/-! ### The report has to be the published rule's before it is counted (offRule, recountAndCosign) -/
+
+/-- What `recountAndCosign` finds out about a report whose envelope verifies. What the published rule says is a lookup, tested in oracle/. -/
+structure OnRule where
+  provisional : Bool
+  startsRight : Bool
+  ruleIsOurs : Bool
+  saysWhatTheRuleSays : Bool
+
+inductive Answer where
+  | refused (reason : String)
+  | judged (outcome : Outcome)
+  deriving Repr, DecidableEq
+
+/-- `recountAndCosign` after the envelope verifies, with its reasons in its order. -/
+def judgeReport (r : OnRule) (e : Earlier) (recounted : Option String) (signed : String) (now signedAt firstAt : Int)
+    (limit : Option Int) : Answer :=
+  if !r.provisional then .refused "not_provisional"
+  else if !r.startsRight then .refused "not_the_start_of_the_period"
+  else if !r.ruleIsOurs then .refused "not_the_rule_published_here"
+  else if !r.saysWhatTheRuleSays then .refused "not_what_the_rule_says"
+  else .judged (judgeAgain e recounted signed now signedAt firstAt limit)
+
+/-- An equal count is not enough: the recount signs if and only if the report is provisional and the published rule's,
+and it counted exactly the signed value or already had for the report this one signs again. -/
+theorem report_signed_iff (r : OnRule) (e : Earlier) (recounted : Option String) (signed : String)
+    (now signedAt firstAt : Int) (limit : Option Int) :
+    judgeReport r e recounted signed now signedAt firstAt limit = .judged .cosigned ↔
+      r.provisional = true ∧ r.startsRight = true ∧ r.ruleIsOurs = true ∧ r.saysWhatTheRuleSays = true ∧
+      ((e.listed = true ∧ e.ofIt = true ∧ e.mine = true ∧ e.good = true) ∨ recounted = some signed) := by
+  unfold judgeReport
+  repeat' split
+  all_goals simp_all [judgeAgain_iff]
+
+/-- A refusal is about the report alone. No count, no earlier file and no waiting changes it, so the source need not be read. -/
+theorem refused_whatever_the_count (r : OnRule) (e e' : Earlier) (c c' : Option String) (signed : String)
+    (now now' signedAt firstAt : Int) (limit : Option Int) (reason : String)
+    (h : judgeReport r e c signed now signedAt firstAt limit = .refused reason) :
+    judgeReport r e' c' signed now' signedAt firstAt limit = .refused reason := by
+  unfold judgeReport at *
+  repeat' split at h
+  all_goals simp_all
+
 /-- A report, as far as signing it again goes: which number it is of, and what may change. -/
 structure Signable where
   number : String
