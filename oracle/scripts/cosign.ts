@@ -102,20 +102,20 @@ export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<
 
 /** Where the recount's signatures on final reports go, one file per report hash. */
 export const FINALS_DIR = "finals";
-/** Final reports asked for in one run, one at a time: about a minute. */
-const FINALS_PER_RUN = 100;
-/** Each is given up after this long and never the run, so all whose turn it is are asked: under nine minutes if none answers. */
+/** Final reports asked for in one run, one at a time: the newest counts, and each older one once a week on its own day. */
+const FINALS_NEWEST = 50, FINALS_WITHIN_DAYS = 7;
+/** Each is given up after this long and never the run, so all whose turn it is are asked. */
 const FINAL_WAIT_MS = 5_000;
 /** A number counted this long ago that never became final (replaced, withdrawn) is no longer asked for. */
 const FINAL_WITHIN_MS = 120 * 864e5;
 
-/** The numbers this recount co-signed whose period has no signed final report yet: the newest counts, and the day's turn of the older ones. */
+/** The numbers this recount co-signed whose period has no signed final report yet: the newest counts, and the older ones whose day it is. */
 export function owedFinals(out: string, now: number): CountFile[] {
   const read = <T>(dir: string): T[] => (existsSync(path.join(out, dir)) ? readdirSync(path.join(out, dir)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(out, dir, f), "utf8")) as T) : []);
   const done = new Set(read<FinalFile>(FINALS_DIR).map((f) => `${f.ticker}|${f.period}`));
   const owed = read<CountFile>("cosigns").filter((c) => !done.has(`${c.ticker}|${c.period}`) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.report_hash < b.report_hash ? -1 : 1));
-  return turn(owed, Math.floor(now / 864e5), FINALS_PER_RUN / 2);
+  return turn(owed, Math.floor(now / 864e5), FINALS_NEWEST, FINALS_WITHIN_DAYS, (c) => c.report_hash);
 }
 
 /** Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. */

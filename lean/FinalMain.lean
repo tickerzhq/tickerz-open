@@ -9,7 +9,7 @@ Input, one case a line, one of:
   run <tab> runs joined with ;   each run: now=reports joined with |   each report: period,report,facts,signedAt,firstAt
       facts: eleven digits, 1 or 0, in the order of `Facts` without its two times
       prints what each report was judged at its run, then the signatures given
-  turn <tab> length,tick,each    prints the places asked for
+  turn <tab> tick,newest,within <tab> each report's own number, joined with ,    prints the places asked for
 -/
 
 def parseAsked (s : String) : Option Asked :=
@@ -38,10 +38,10 @@ def runLine (line : String) : String :=
       let judged := rs.flatMap fun (now, asked) => asked.map fun a => said (judge a.facts now)
       s!"{" ".intercalate judged} / {" ".intercalate ((runs rs []).map fun g => s!"{g.period}:{g.report}")}"
     | none => "bad_input"
-  | ["turn", t] =>
-    match (t.splitOn ",").mapM String.toNat? with
-    | some [n, tick, each] => " ".intercalate ((turn (List.range n) tick each).map toString)
-    | _ => "bad_input"
+  | ["turn", t, l] =>
+    match (t.splitOn ",").mapM String.toNat?, (if l.isEmpty then some [] else (l.splitOn ",").mapM String.toNat?) with
+    | some [tick, newest, within], some own => " ".intercalate ((turn own.zipIdx tick newest within (·.1)).map (toString ·.2))
+    | _, _ => "bad_input"
   | _ => "bad_input"
 
 partial def loop (h : IO.FS.Stream) (out : IO.FS.Stream) : IO Unit := do

@@ -114,11 +114,11 @@ What the proofs leave out:
 
 | Theorem | Says |
 |---|---|
-| `signed_iff` | The recount signs a final report when eleven things hold, and only then. Among them: it counted the number itself, has no dispute on file, and the dispute time was over when the report was signed. |
+| `signed_iff` | The recount signs a final report when twelve things hold, and only then. Among them: it counted the number itself, has no dispute on file, and the dispute time was over when the report was signed. |
 | `one_a_period` | It signs at most one final report a period, however many of them the publisher's key signs. |
 | `given_was_judged` | Every signature it gave is on a report that passed in the run that read it. |
 | `given_stays`, `signed_later` | A signature stays once given, and a report it would sign now it would also sign later. |
-| `each_gets_its_turn`, `groups_few` | Every owed report is asked for within as many days as the older ones make groups of 50, however many of the others never become final. |
+| `each_gets_its_turn`, `asked_iff` | A run asks for the newest owed reports and for the older ones whose day it is. A report on the list for a week of daily runs is asked for in one of them, whatever else joins or leaves the list. |
 | `window_is` | A number can be disputed for a day, or two hours when it is hourly. |
 
 The model is told whether the signatures, the hashes and the published rule check out. `oracle/` checks those. It also takes the files in `finals/` as the record of what was signed: a file someone removes is not seen.

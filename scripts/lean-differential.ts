@@ -451,9 +451,10 @@ async function finalCases(cases: number): Promise<number> {
     } finally { rmSync(out, { recursive: true }); }
   }
   for (let i = 0; i < cases; i++) {
-    const [n, tick, each] = [Math.floor(r() * 90), Math.floor(r() * 40_000), 1 + Math.floor(r() * 25)];
-    lines.push(`turn\t${n},${tick},${each}`);
-    ts.push(turn(Array.from({ length: n }, (_, k) => k), tick, each).join(" "));
+    const [n, tick, newest, within] = [Math.floor(r() * 90), Math.floor(r() * 40_000), Math.floor(r() * 25), 1 + Math.floor(r() * 25)];
+    const own = Array.from({ length: n }, () => Math.floor(r() * 2 ** 32));
+    lines.push(`turn\t${tick},${newest},${within}\t${own.join(",")}`);
+    ts.push(turn(own.map((_, k) => k), tick, newest, within, (k) => own[k]!.toString(16).padStart(8, "0") + "f".repeat(56)).join(" "));
   }
   const run = spawnSync(FINAL_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
   assert.equal(run.status, 0, `the Lean final-signature model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);

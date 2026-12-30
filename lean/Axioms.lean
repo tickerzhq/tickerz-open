@@ -72,4 +72,4 @@ import Final
 #print axioms Final.each_gets_its_turn
 #print axioms Final.window_is
 #print axioms Final.given_was_judged
-#print axioms Final.groups_few
+#print axioms Final.asked_iff

@@ -1,9 +1,9 @@
 /**
- * Which of a long list to ask for this time: the first `each`, and one group of `each` from the rest, another group
- * every tick. Some are never answered, and no number of those keeps an answered one waiting for ever: each one's group
- * comes round once in as many ticks as there are groups. Proved in tickerz-open's lean/Final.lean.
+ * Which of a long list to ask for this time: the `newest` first ones, and of the rest those whose turn it is. Some are
+ * never answered, and no number of those may keep an answered one waiting. A report's turn comes from its own hash, one
+ * tick in `within`, so nothing that joins or leaves the list moves it: whatever stays on the list is asked for at least
+ * once in any `within` ticks. Proved in tickerz-open's lean/Final.lean.
  */
-export function turn<T>(all: readonly T[], tick: number, each: number): T[] {
-  const rest = all.slice(each), groups = Math.ceil(rest.length / each) || 1, at = (tick % groups) * each;
-  return [...all.slice(0, each), ...rest.slice(at, at + each)];
+export function turn<T>(all: readonly T[], tick: number, newest: number, within: number, hash: (x: T) => string): T[] {
+  return all.filter((x, i) => i < newest || parseInt(hash(x).slice(0, 8), 16) % within === tick % within);
 }
