@@ -59,6 +59,11 @@ async function go(out: string, site: (url: string) => unknown, source: () => Res
   for (const form of [k.secret.slice(1, 40), base58Encode(bytes).slice(0, 24), bytes.toString("hex").slice(0, 32), bytes.toString("base64").slice(0, 24)]) assert.ok(![sent, decodeURIComponent(sent.replace(/%(?![0-9a-f]{2})/gi, "%25")), wrote, lines.join("\n")].some((t) => t.includes(form)), "the key was sent or written");
   return { lines, problems, asked, sources, text: lines.join("\n") };
 }
+/** Who may read a file, and what it says, from one opening of it. */
+function look(file: string) {
+  const f = openSync(file, "r");
+  try { return { mode: fstatSync(f).mode & 0o777, text: readFileSync(f, "utf8") }; } finally { closeSync(f); }
+}
 const files = (out: string, k = me) => (existsSync(path.join(out, k.address)) ? ["cosigns", "disputes", "late", "finals"].flatMap((d) => { const p = path.join(out, k.address, d); return existsSync(p) ? readdirSync(p).map((f) => `${d}/${f}`) : []; }) : []);
 const never = () => { throw new Error("the source was asked"); };
 
@@ -295,12 +300,10 @@ async function main() {
   await check("the key is made once, for its owner alone, outside this repo, and no output or file repeats a secret", () => {
     const file = path.join(TMP, "key.json"), first = cli("own-recount.ts", ["--new-key", file]);
     assert.equal(first.code, 0, first.out);
-    // One open file: its owner and its words are of the same key.
-    const made = openSync(file, "r"), text = readFileSync(made, "utf8");
-    assert.equal(fstatSync(made).mode & 0o777, 0o600);
-    closeSync(made);
+    const { mode, text } = look(file);
+    assert.equal(mode, 0o600);
     assert.ok(first.out.startsWith(`Your recount key: ${keypairFromSecret(text).address}\n`) && !first.out.includes(text.slice(1, 40)));
-    assert.deepEqual([cli("own-recount.ts", ["--new-key", file]), readFileSync(file, "utf8")], [{ code: 2, out: "That file exists. Nothing was written\n" }, text]);
+    assert.deepEqual([cli("own-recount.ts", ["--new-key", file]), look(file)], [{ code: 2, out: "That file exists. Nothing was written\n" }, { mode, text }]);
     for (const inside of ["key.json", path.join(ROOT, "src", "key.json")]) assert.deepEqual([cli("own-recount.ts", ["--new-key", inside]), existsSync(path.resolve(ROOT, inside))], [{ code: 2, out: "Keep the key outside this folder\n" }, false]);
 
     const secret58 = base58Encode(Uint8Array.from(JSON.parse(me.secret) as number[])), shut = (r: { code: number | null; out: string }, code: number, says: RegExp) => {
