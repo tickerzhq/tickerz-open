@@ -206,7 +206,7 @@ The $MINTS day count and the co-sign rule are also proved in Lean. The proof sho
 
 ### When was it signed?
 
-A signature carries no time, and whoever holds a key can write any time in a report. So each time the daily recount has run, `.github/workflows/signature-log.yml` writes each new signature to a file in `signatures/` and stamps the file in Bitcoin. A signature in the file existed before that block.
+A signature carries no time, and whoever holds a key can write any time in a report. So each time the daily recount has run, `.github/workflows/signature-log.yml` writes each new signature to a file in `signatures/` and stamps the file in Bitcoin. A signature in the file existed before that block. The time in the file is when the job wrote it. A file more than an hour old is not published.
 
 ```
 npm run logged                    # checks every signature in the log, and that a Bitcoin block holds each file
@@ -219,7 +219,7 @@ Each run reads the whole list of signed reports. It warns when a new one says it
 
 The log starts on Dec 30 2026. Its first file holds the signatures made before, and proves only that they existed by that day. The post-quantum signature on newer reports is not in the log. `npm run logged` asks a public Bitcoin explorer for the block, so look the block up yourself if you do not want to trust one.
 
-What happens to old numbers and open markets when a key is lost or stolen: [KEYS.md](KEYS.md). It is code and a rehearsal with test keys. No real key list exists yet.
+What happens to old numbers and open markets when a key is lost or stolen: [KEYS.md](KEYS.md). It is code and a rehearsal with test keys. A key list would have its signatures in this log too, on lines that start with `keyset`. No real key list exists yet.
 
 ## The indexes
 

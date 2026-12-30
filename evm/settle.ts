@@ -197,13 +197,13 @@ export function questionId(q: Question): Hex {
   return keccak256(encodeAbiParameters(["bytes32", "uint40", "uint40", "int64", "uint8", "uint40"].map((type) => ({ type })), [o.id, o.periodStart, o.periodEnd, o.above, o.decimals, o.deadline]));
 }
 
-/** What the question pays at `now` (UTC seconds), from the reports seen by then (TickerzResolver.answer, which always waits a day). */
-export function settle(question: Question, seen: readonly Seen[], now: number, keys: KeysFor, wait = WAIT): Settled {
+/** What the question pays at `now` (UTC seconds), from the reports seen by then (TickerzResolver.answer, where a number always waits a day from its recount). */
+export function settle(question: Question, seen: readonly Seen[], now: number, keys: KeysFor, waits = (recountedAt: number): number => recountedAt + WAIT): Settled {
   const q = onchain(question), { kept, refused } = file(seen, keys, now);
   const all = kept.get(place(question.ticker, question.rule, q.periodStart)) ?? [], i = all.findIndex((k) => k.recountedAt !== null), n = all[i], next = all[i + 1];
   let bad: Why = "no_recounted_number";
   if (n) {
-    const fixed = n.recountedAt! + wait;
+    const fixed = waits(n.recountedAt!);
     if (n.recountedAt! >= q.deadline) bad = "came_late";
     else if (!n.f.settleable) bad = "not_settleable";
     else if (n.f.decimals !== q.decimals) bad = "other_decimals";

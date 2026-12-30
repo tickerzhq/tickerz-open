@@ -10,11 +10,11 @@ import { settle, type Seen } from "../evm/settle";
 import { neutral } from "../evm/test/signing";
 import { address, report, rng } from "../evm/test/signing";
 import { SOLANA_PUBLISHER, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
-import { checkReportUnder, fresh, keysetHash, PINNED_KEYSET, loggedKeysets, readKeysets, readLogs, stands, type Closing, type SeenLog } from "../src/keyset";
+import { checkReportUnder, fresh, keysetHash, PINNED_KEYSET, loggedKeysets, proven, readKeysets, readLogs, stands, type Closing, type Keyset, type SeenLog } from "../src/keyset";
 import { settleUnder } from "../src/keysetSettle";
 import { next, refused } from "../src/signature-log";
 import { COSIGNER } from "../src/receipt";
-import { after, ask, closing, dec, drill, FIRST, iso, PUB, PUB2, REC, REC2, seal, sign, signedBy, says, T, World } from "../scripts/key-drill";
+import { after, ask, closing, dec, drill, FIRST, iso, PUB, PUB2, REC, REC2, seal, sign, signedBy, says, T, timeOf, World } from "../scripts/key-drill";
 import { file, text } from "./keyset-make";
 
 let passed = 0;
@@ -113,13 +113,17 @@ ok("a log with a file missing, a byte changed or no time is not read", () => {
   assert.match(stops(() => readLogs([zero, a, c])), /does_not_follow/);
   assert.match(stops(() => readLogs([a, b, c])), /does_not_follow/);
   assert.match(stops(() => readLogs([zero, a, { ...b, text: b.text.replace(/publisher (.)/, (_, x) => `publisher ${x === "0" ? 1 : 0}`) }, c])), /bad_signature/);
-  assert.match(stops(() => readLogs([zero, a, { ...b, at: NaN }])), /no_time/);
-  // A file is there when it and all before it are, whatever is written in it.
-  const times = (l: ReturnType<typeof readLogs>) => [...new Set([...l.held.values()].map((x) => x.at))];
-  assert.deepEqual(times(readLogs([zero, { ...a, at: dec(9) }, b, { ...c, at: dec(10) }])), [dec(1), dec(9), dec(10)]);
-  // One with no block yet holds back the ones after it, which no block can prove were read in this order.
-  const waits = readLogs([zero, a, { ...b, at: null }, c]);
-  assert.deepEqual([times(waits), waits.stamped, readLogs(w.logs()).stamped], [[dec(1), dec(4, 17), null], false, true]);
+  assert.match(stops(() => readLogs([zero, a, { ...b, blocks: [dec(7), NaN] }])), /no_time/);
+  // The time is the one in the text, whatever block confirms it.
+  const times = (l: ReturnType<typeof readLogs>) => [...new Set([...l.held.values()].map((x) => x.at))], days = [dec(1), dec(4, 17), dec(5, 17), dec(6, 17)];
+  assert.deepEqual(times(readLogs([zero, a, { ...b, blocks: [] }, { ...c, blocks: [dec(30)] }])), days);
+  // A block proves its own file and every one before it, for three days after the time each gives.
+  const sure = (...blocks: number[][]) => { const l = readLogs([zero, a, b, c].map((f, i) => ({ ...f, blocks: blocks[i]! }))); return l.times.map((x) => x.proven); };
+  assert.deepEqual(sure([], [], [], [dec(6, 18)]), [false, true, true, true]);
+  assert.deepEqual(sure([dec(1, 1)], [], [dec(7, 18)], []), [true, false, true, false]);
+  assert.deepEqual(sure([dec(4)], [dec(7, 17)], [dec(8, 17) + 1], [dec(30), dec(9, 17)]), [true, true, false, true]);
+  const l = readLogs([zero, a, { ...b, blocks: [] }, { ...c, blocks: [] }]);
+  assert.deepEqual([proven(l, dec(4, 17)), proven(l, dec(5, 17) - 1), proven(l, dec(5, 17))], [true, true, false]);
 });
 
 ok("a new publisher key can make an old provisional number final, once the recount signs that final report", () => {
@@ -139,9 +143,9 @@ ok("what a report carries as the recount's signature is not used: only the one i
 });
 
 ok("a recount signature the site has since replaced pays as it did", () => {
-  const w = new World(), f = w.final(w.provisional("TEST", 4), 5), before = w.pays(ask(), dec(7, 20));
-  w.list(dec(8), { recount: { key: address(REC2) }, closes: [closing("recount", REC, "exposed", null)] });
-  w.recount(f, REC2, dec(9, 17));
+  const w = new World(), f = w.final(w.provisional("TEST", 4), 5), before = w.pays(ask(), dec(8, 20));
+  w.list(dec(9), { recount: { key: address(REC2) }, closes: [closing("recount", REC, "exposed", null)] });
+  w.recount(f, REC2, dec(10, 17));
   w.seen = w.seen.map((s) => ({ report: { ...s.report, cosignatures: [], final_cosignature: sign(REC2, "tickerz-cosign-v1:", s.report.hash) } as Envelope }));
   assert.deepEqual(w.pays(ask(), dec(28)), before);
 });
@@ -160,19 +164,24 @@ function weeks(r: () => number) {
   let at = dec(4) + Math.floor(r() * 200) * 3600 + 1800;
   if (r() < 0.2) w.log(signedBy(after(FIRST, dec(3)), [12, 21]), dec(5, 3));
   if (r() < 0.3) w.log(signedBy(after(FIRST, dec(3, 1)), [12, 13]), at + pick([-30, 0.5, 30]) * 3600);
-  const good = (t: number) => pick([...w.logs().filter((f) => f.at! < t).map((f) => w.head(f.at!)), null]);
+  const good = (t: number) => pick([...w.logs().filter((f) => timeOf(f) < t).map((f) => w.head(timeOf(f))), null]);
   const swap = (reason: Closing["reason"]) => ({ publisher: { key: address(PUB2), from: iso(dec(1)) }, recount: { key: address(REC2) }, closes: [closing("publisher", PUB, reason, good(at)), closing("recount", REC, pick(["lost", "exposed"]), good(at))] });
-  if (r() < 0.8) w.list(at, swap(pick(["lost", "exposed", "exposed", "retired"])));
-  if (r() < 0.4 && w.last.version > 1) w.list(at += Math.floor(r() * 90) * 3600 + 7200, { closes: [closing("publisher", PUB, "exposed", good(at))] });
-  // Each file is published when the World says, and a block holds it some hours later, or says it did an hour before.
-  const files = w.logs().map((f) => ({ ...f, out: f.at!, at: f.at! + pick([-1, 0, 1, 1, 2, 9, 30]) * 3600, mined: 0 }));
-  for (const f of files) f.mined = Math.max(f.at, f.out);
+  // The two holders do not always sign for the same file.
+  const list = (o: Parameters<World["list"]>[1]) => { if (r() < 0.6) return w.list(at, o); w.list(at, o, [pick([11, 12])]); w.log(signedBy(w.last, [11, 12]), at + pick([1, 24, 47, 90]) * 3600); };
+  if (r() < 0.8) list(swap(pick(["lost", "exposed", "exposed", "retired"])));
+  at += Math.floor(r() * 90) * 3600 + 7200;
+  if (r() < 0.4 && w.last.version > 1) list({ closes: [closing("publisher", PUB, "exposed", good(at))] });
+  // Each file is published within the hour, and blocks hold it some hours later. A reader who comes later can know another one.
+  let out = 0;
+  const files = w.logs().map((f) => { const at = timeOf(f), mined = at + pick([1, 1, 2, 9, 30]) * 3600; out = Math.max(out, at + pick([0, 0, 600, 3500])); return { name: f.name, text: f.text, at, out, mined, blocks: [mined, mined + pick([600, 7200])] }; });
   return { w, files, q: ask("TEST", { deadline: iso(dec(pick([6, 9, 12, 16]), pick([0, 17]))) }) };
 }
 type World1 = ReturnType<typeof weeks>;
+/** By then everything is public. */
+const END = dec(45);
 /** What a reader says who comes at `t` with what is public then, gets some of it twice or altered, and asks two places at that moment. */
 function reader({ w, files, q }: World1, t: number, r: () => number, o: { pin?: string; asked?: number; whole?: boolean } = {}) {
-  const there = files.filter((f) => f.out <= t), logs = there.map((f) => ({ name: f.name, text: f.text, at: f.mined <= t ? f.at : null }));
+  const there = files.filter((f) => f.out <= t), logs = there.map((f) => ({ name: f.name, text: f.text, blocks: f.blocks.filter((b) => b <= t && (t === END || r() < 0.9)) }));
   if (!logs.length) return { answer: "nothing", report: null, fixed_at: null };
   const head = readLogs(logs).head!, named = new Set([...readLogs(logs).held.keys()].map((k) => k.split(" ")[1]));
   const given = o.whole ? w.seen : w.seen.filter((s) => named.has(s.report.hash)), lies = given.map((s) => ({ report: { ...s.report, text: canonical(s.report.report), report: { ...s.report.report, published_at: "2026-12-01T00:00:00.000Z", publisher: address(21) } } as unknown as Envelope }));
@@ -184,20 +193,30 @@ function reader({ w, files, q }: World1, t: number, r: () => number, o: { pin?: 
 }
 const paid = (x: { answer: string }) => ["yes", "no", "void"].includes(x.answer);
 
-ok("two honest readers never get two answers, whenever each of them comes, and an answer never changes", () => {
+/** The newest list the whole log leads to, or null when that is still list 1 or there are two. */
+function newest({ w, files }: World1): string | null {
+  try { const ring = loggedKeysets(w.lists, w.pin, readLogs(files)).at(END); return ring.version > 1 ? ring.hash : null; } catch { return null; }
+}
+
+ok("two honest readers never get two answers, whenever each of them comes and whichever list each starts at, and an answer never changes", () => {
   const r = rng(12), tally = new Map<string, number>();
+  let pinned = 0;
   for (let i = 0; i < Number(process.env.ROUNDS ?? 40); i++) {
-    const one = weeks(r), END = dec(45), end = reader(one, END, r), moments = [...new Set(one.files.flatMap((f) => [f.out, f.mined, f.mined + 1, f.at + 86_400, f.at + 2 * 86_400, f.at + 2 * 86_400 + 3 * 3600]))].concat(Date.parse(one.q.deadline) / 1000 + 3 * 3600, dec(30)).sort((a, b) => a - b);
+    const one = weeks(r), end = reader(one, END, r), pin = newest(one), moments = [...new Set(one.files.flatMap((f) => [f.out, f.mined, f.at + 86_400, f.at + 3 * 86_400, f.at + 3 * 86_400 + 3 * 3600]))].concat(Date.parse(one.q.deadline) / 1000 + 3 * 3600, dec(30)).sort((a, b) => a - b);
     let gave = 0;
     for (const t of moments) {
       const now = reader(one, t, r);
       // Someone who comes later and says what held at that moment, with all there is by then.
       const back = reader(one, END, r, { asked: t });
-      for (const x of [now, back]) if (paid(x)) { gave++; assert.deepEqual(x, end, JSON.stringify({ i, t, x, end })); assert.ok(x.fixed_at! <= t); }
+      // And one whose release starts at the newest list, once that list is out.
+      const other = pin && reader(one, t, r, { pin });
+      if (other && paid(other)) pinned++;
+      for (const x of [now, back, ...(other ? [other] : [])]) if (paid(x)) { gave++; assert.deepEqual(x, end, JSON.stringify({ i, t, x, end })); assert.ok(x.fixed_at! <= t); }
     }
     if (paid(end)) assert.ok(gave > 0);
     tally.set(end.answer, (tally.get(end.answer) ?? 0) + 1);
   }
+  assert.ok(pinned > 50, `${pinned}`);
   for (const a of ["yes", "no", "void", "two_lists"]) assert.ok((tally.get(a) ?? 0) >= 2, JSON.stringify([...tally]));
 });
 
@@ -205,7 +224,7 @@ ok("a later list never makes an old key's signature good again, and moving the p
   const r = rng(13);
   let narrowed = 0, moved = 0;
   for (let i = 0; i < 80; i++) {
-    const one = weeks(r), { w } = one, log = readLogs(one.files.map(({ name, text, at }) => ({ name, text, at }))), sets = loggedKeysets(w.lists, w.pin, log), rings: ReturnType<typeof sets.at>[] = [];
+    const one = weeks(r), { w } = one, log = readLogs(one.files), sets = loggedKeysets(w.lists, w.pin, log), rings: ReturnType<typeof sets.at>[] = [];
     let whole = true;
     for (const t of sets.times) { try { const ring = sets.at(t); if (ring.version !== rings.at(-1)?.version) rings.push(ring); } catch { whole = false; break; } }
     for (const [n, ring] of rings.entries()) for (const [by, k] of rings[n - 1]?.keys ?? []) for (const s of w.made) {
@@ -216,7 +235,7 @@ ok("a later list never makes an old key's signature good again, and moving the p
     }
     const last = rings.at(-1)!;
     if (last.version === 1 || !whole) continue;
-    assert.deepEqual(reader(one, dec(45), r, { pin: last.hash }), reader(one, dec(45), r), `round ${i}`);
+    assert.deepEqual(reader(one, END, r, { pin: last.hash }), reader(one, END, r), `round ${i}`);
     moved++;
   }
   assert.ok(narrowed > 20 && moved > 20, `${narrowed} ${moved}`);
@@ -287,6 +306,20 @@ ok("no real key list is claimed: the check never passes a folder without a pin, 
       const x = run("check", dir, "--pin", K1);
       assert.deepEqual([x.code, says.test(x.out), /\x1b|^::|^List 2, all/m.test(x.out)], [1, true, false], x.out);
     }
+    // What each holder must hear before signing: a rival draft, a key that is none, a list about to run out, and a signature in the log on a list nobody has here.
+    const draft = after(w.last, dec(8)), put = (n: number, k: Keyset) => writeFileSync(path.join(dir, `${n}.json`), JSON.stringify(signedBy(k, [])));
+    put(3, draft); put(4, after(w.last, dec(8, 1)));
+    assert.equal(run("check", dir, "--pin", K1).out.match(/this folder has another list 3/g)?.length, 2);
+    rmSync(path.join(dir, "4.json"));
+    put(3, { ...draft, recovery: [address(11), address(12), "1".repeat(32)] });
+    assert.match(run("check", dir, "--pin", K1).out, /1{32} is not a real key/);
+    put(3, { ...draft, expires_at: iso(Math.floor(Date.now() / 1000) + 5 * 86_400) });
+    assert.match(run("check", dir, "--pin", K1).out, /it expires within 30 days/);
+    put(3, draft);
+    assert.deepEqual(run("check", dir, "--pin", K1).out.split("\n").filter((x) => /^[0-9a-f]{64}:|^left out/.test(x)), [`left out: ${keysetHash(draft)} (under_signed)`], "a good draft has nothing else against it");
+    const rival = after(w.last, dec(8, 2)); w.log(signedBy(rival, [11]), dec(8, 3));
+    for (const f of w.logs()) writeFileSync(path.join(dir, "signatures", f.name), f.text);
+    assert.match(run("check", dir, "--pin", K1).out, new RegExp(`${keysetHash(rival)}: the log holds a signature on this list, and it is not in this folder`));
     rmSync(path.join(dir, "3.json")); rmSync(path.join(dir, "signatures"), { recursive: true });
     const fourth = run("check", dir, "--pin", K1);
     assert.deepEqual([fourth.code, /names a log that is not in this folder/.test(fourth.out)], [1, true]);

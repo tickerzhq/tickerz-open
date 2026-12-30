@@ -6,11 +6,14 @@
  * signature counts only when the signature log (signature-log.ts) held it by the last good log the list names. The date
  * written in a report proves nothing, because whoever holds the key writes it.
  *
- * The log is the one clock. The signatures on a list are in it too, and everything counts from the Bitcoin block of the
- * file it is in. When a reader fetched something, or what a copy of it says, changes nothing.
+ * The log is the one clock. The signatures on a list are in it too, and everything counts from the time written in the
+ * file it is in. That time is part of the text each later file names by its hash, so every reader has the same one. A
+ * Bitcoin block has to confirm it, and any block that does will do: two readers can hold proofs of different blocks.
+ * When a reader fetched something, or what a copy of it says, changes nothing.
  *
  * This file only checks. It holds no key and makes none.
  */
+import { ed25519 } from "@noble/curves/ed25519.js";
 import { canonicalHash } from "../oracle/src/lib/oracle/canonical";
 import { COSIGN_PREFIX, REPORT_PREFIX, reportHash, verifySigned, type ReportEnvelope, type Signed } from "../oracle/src/lib/oracle/report";
 import { addressBytes } from "../oracle/src/lib/solanaTx";
@@ -21,8 +24,10 @@ type Role = Exclude<Kind, "keyset">;
 /** The hash of the newest list, moved at each release. Null: Tickerz has no key list yet. */
 export const PINNED_KEYSET: string | null = null;
 export const DAY = 86_400, HOUR = 3_600;
-/** A Bitcoin block can carry a time some hours off. */
+/** How far apart the clocks of the signer, the log's job and the reader can be, with the hour the job has to publish a file. */
 export const SKEW = 3 * HOUR;
+/** A block has to hold a file, or one after it, within this long of the time written in the file. */
+export const PROVEN = 3 * DAY;
 const NEEDED = 2, HELD = 3, LONGEST = 400 * DAY;
 
 /** Only "exposed" says someone else may hold the key. */
@@ -78,6 +83,10 @@ export function checkKeyset(v: unknown): Keyset {
   return k as Keyset;
 }
 export const keysetHash = (k: Keyset): string => canonicalHash(k);
+/** Whether someone can hold this key and nobody can sign without it. Some 32 bytes are no key at all, and for a few anyone can sign. */
+export function realKey(k: string): boolean {
+  try { return ed25519.Point.fromBytes(addressBytes(k)!).isTorsionFree() && !ed25519.Point.fromBytes(addressBytes(k)!).is0(); } catch { return false; }
+}
 
 type Opened = { k: Keyset; hash: string; by: ReadonlySet<string>; at: number };
 
@@ -108,6 +117,7 @@ function follow(ring: Keyring | null, { k, hash: h, by, at }: Opened): Keyring {
   // Last, so a list that is only waiting for its signatures says so, and one with a mistake in it says that instead.
   signed(k.recovery);
   if (ring) signed(ring.recovery);
+  if (![k.publisher.key, k.recount.key, ...k.recovery].every((x) => ring?.used.has(x) || realKey(x))) refuse("not_a_real_key");
   return { version: k.version, hash: h, issuedAt, expiresAt: time(k.expires_at), publisher: k.publisher.key, recount: k.recount.key, recovery: k.recovery, keys, used, chain: [...(ring?.chain ?? []), h], ignored: [] };
 }
 
@@ -120,7 +130,8 @@ function walk(lists: ReadonlyMap<string, Opened>, pin: string, bad: Keyring["ign
   let ring = follow(null, pinned[0]!), waits = false;
   for (const l of pinned.slice(1)) {
     if ((waits = !here.includes(l))) break;
-    ring = follow(ring, l);
+    // Its second signature can be in a later file. Until then the list before it holds, as for a reader with an older pin.
+    try { ring = follow(ring, l); } catch (e) { if (why(e) !== "under_signed") throw e; waits = true; break; }
   }
   const grow = (r: Keyring): Keyring[] => [r, ...here.filter((l) => l.k.previous === r.hash).flatMap((l) => {
     try { return grow(follow(r, l)); } catch (e) { tried.set(l.hash, why(e)); return []; }
@@ -156,41 +167,42 @@ export function readKeysets(given: readonly unknown[], pin: string, now: number)
   return walk(lists, pin, bad);
 }
 
-/** A file of the signature log, and the time of the Bitcoin block that holds it (UTC seconds), or null when none does yet. */
-export type SeenLog = LogFile & { at: number | null };
-export type Held = { signature: string; n: number; at: number | null };
+/** A file of the signature log, and the time of every Bitcoin block the reader knows to hold it (UTC seconds). */
+export type SeenLog = LogFile & { blocks: readonly number[] };
+export type Held = { signature: string; n: number; at: number };
 export type Log = {
   head: string | null;
   /** The place of each file, by its hash. */
   files: ReadonlyMap<string, number>;
-  /** By kind, hash and key: the signature, the place of its file, and when that file was there. */
+  /** The time each file gives, and whether Bitcoin confirms it. */
+  times: readonly { at: number; proven: boolean }[];
+  /** By kind, hash and key: the signature, the place of its file, and the time of that file. */
   held: ReadonlyMap<string, Held>;
-  /** Whether a Bitcoin block holds every file. */
-  stamped: boolean;
 };
 
 /** The whole log, every signature and link checked. A signature by a key no list names is kept, and counts for nothing. */
 export function readLogs(logs: readonly SeenLog[]): Log {
-  const sorted = [...logs].sort((a, b) => (a.name < b.name ? -1 : 1)), by = { publisher: new Set<string>(), recount: new Set<string>(), keyset: new Set<string>() };
-  for (const f of sorted) for (const l of parse(f).lines) by[l.kind].add(l.by);
-  const lines = check(sorted, { publisher: [...by.publisher], recount: [...by.recount], keyset: [...by.keyset] }), files = new Map<string, number>(), place = new Map<string, { n: number; at: number | null }>();
-  let at: number | null = 0;
-  for (const [n, f] of sorted.entries()) {
-    if (f.at !== null && !(Number.isSafeInteger(f.at) && f.at > 0)) throw new Error(`${f.name}: no_time`);
-    // A file is of no use before the ones it names are there. So a file that comes later never moves an earlier one.
-    at = at === null || f.at === null ? null : Math.max(at, f.at);
-    files.set(sha256(f.text), n);
-    place.set(f.name, { n, at });
+  const sorted = [...logs].sort((a, b) => (a.name < b.name ? -1 : 1)), read = sorted.map(parse), of = (kind: Kind) => [...new Set(read.flatMap((f) => f.lines.filter((l) => l.kind === kind).map((l) => l.by)))];
+  const lines = check(sorted, { publisher: of("publisher"), recount: of("recount"), keyset: of("keyset") }), times: { at: number; proven: boolean }[] = [];
+  // A block that holds a later file proves this one too, because the later one names it.
+  let first = Infinity;
+  for (let n = sorted.length - 1; n >= 0; n--) {
+    const at = Date.parse(read[n]!.at) / 1000;
+    for (const b of sorted[n]!.blocks) { if (!(Number.isSafeInteger(b) && b > 0)) throw new Error(`${sorted[n]!.name}: no_time`); first = Math.min(first, b); }
+    times.unshift({ at, proven: first <= at + PROVEN });
   }
-  return { head: sorted.length ? sha256(sorted.at(-1)!.text) : null, files, held: new Map([...lines].map(([k, x]) => [k, { signature: x.line.signature, ...place.get(x.file)! }])), stamped: at !== null };
+  const place = new Map(sorted.map((f, n) => [f.name, { n, at: times[n]!.at }]));
+  return { head: sorted.length ? sha256(sorted.at(-1)!.text) : null, files: new Map(sorted.map((f, n) => [sha256(f.text), n])), times, held: new Map([...lines].map(([k, x]) => [k, { signature: x.line.signature, ...place.get(x.file)! }])) };
 }
+/** Whether Bitcoin confirms every file up to that moment. One that comes later changes nothing before it. */
+export const proven = (log: Log, t: number): boolean => log.times.every((f) => f.at > t || f.proven);
 
 /**
  * The keys at moment `t`, from the signatures on lists that the log holds. `given` are the lists themselves, as published:
  * who signed one is read from the log and never from the copy. A list the log does not hold is not looked at.
  */
 export function loggedKeysets(given: readonly unknown[], pin: string, log: Log): { times: number[]; at: (t: number) => Keyring } {
-  const signed = new Map<string, { by: string; at: number | null }[]>(), found = new Map<string, Keyset>();
+  const signed = new Map<string, { by: string; at: number }[]>(), found = new Map<string, Keyset>();
   for (const [key, { at }] of log.held) {
     const [kind, h, by] = key.split(" ") as [Kind, string, string];
     if (kind === "keyset") signed.set(h, [...(signed.get(h) ?? []), { by, at }]);
@@ -201,21 +213,25 @@ export function loggedKeysets(given: readonly unknown[], pin: string, log: Log):
       if (signed.has(h)) found.set(h, k);
     } catch { continue; } // No list, so not one the log holds: a list missing below is said.
   }
-  // One key alone could name a list that nobody has. Two could do worse.
-  for (const [h, by] of signed) if (by.length >= NEEDED && !found.has(h)) refuse("list_missing");
   return {
-    times: [...new Set([...signed.values()].flat().map((s) => s.at).filter((t) => t !== null))].sort((a, b) => a - b),
-    at: (t) => walk(new Map([...found].map(([h, k]) => {
-      const by = signed.get(h)!, known = k.version === 1 ? by : by.filter((s) => s.at !== null && s.at <= t);
-      // A list counts from its first signature here when its own date is checked, so a later one cannot change that.
-      return [h, { k, hash: h, by: new Set(known.map((s) => s.by)), at: Math.min(...known.map((s) => s.at ?? Infinity), Infinity) }];
-    })), pin),
+    times: [...new Set([...signed.values()].flat().map((s) => s.at))].sort((a, b) => a - b),
+    at: (t) => {
+      const ring = walk(new Map([...found].map(([h, k]) => {
+        const by = signed.get(h)!, known = k.version === 1 ? by : by.filter((s) => s.at <= t);
+        // A list counts from its first signature here when its own date is checked, so a later one cannot change that.
+        return [h, { k, hash: h, by: new Set(known.map((s) => s.by)), at: Math.min(...known.map((s) => s.at), Infinity) }];
+      })), pin);
+      // Only two holders can sign a next list, so only their signatures on a list nobody gave stop anything.
+      const holders = ring.chain.slice(ring.chain.indexOf(pin)).map((h) => found.get(h)?.recovery ?? []);
+      for (const [h, by] of signed) if (!found.has(h) && holders.some((r) => by.filter((s) => s.at <= t && r.includes(s.by)).length >= NEEDED)) refuse("list_missing");
+      return ring;
+    },
   };
 }
 
 /**
  * Whether this key's signature on that hash counts under these lists, and since when. `at` is null when the log does not
- * hold it, which only a current key gets away with, or when no block holds that file yet.
+ * hold it, which only a current key gets away with.
  *
  * @param came when each version of the list came. A key that was lost or retired, not exposed, keeps what the log already held then.
  */
@@ -227,9 +243,9 @@ export function stands(ring: Keyring, log: Log, kind: Role, hash: string, by: st
     const last = c.last_good_log === null ? -1 : log.files.get(c.last_good_log);
     if (last === undefined) return no("log_missing");
     if (!line) return no("not_in_the_log");
-    if (line.n > last && !(c.reason !== "exposed" && line.at !== null && line.at <= came(c.version))) return no("after_the_last_good_log");
+    if (line.n > last && !(c.reason !== "exposed" && line.at <= came(c.version))) return no("after_the_last_good_log");
   }
-  return { why: null, at: line && line.at !== null ? Math.max(line.at, came(k.version)) : null };
+  return { why: null, at: line ? Math.max(line.at, came(k.version)) : null };
 }
 
 /** What one place says is the log's newest file, and when the reader asked it, not whoever handed over the report (UTC seconds). */
@@ -246,7 +262,7 @@ export type Checked = {
   verdict: "good" | "not_checked_for_freshness" | "refused"; reason: string | null;
   /** The recount signed this very report. */
   recounted: boolean;
-  /** When the log held the publisher's signature, or null. A date in the report long before this is a warning. */
+  /** When the log held the publisher's signature, or null while Bitcoin does not confirm it. A date in the report long before this is a warning. */
   logged_at: number | null; keyset: number;
 };
 /** One signed report under the lists. */
@@ -263,6 +279,6 @@ export function checkReportUnder(ring: Keyring, env: ReportEnvelope, log: Log, p
     // On a final report only a signature on the final itself counts. The one on the provisional report cannot say which final is the real one.
     const by = r.status === "final" ? [env.final_cosignature] : r.status === "provisional" ? env.cosignatures : [];
     const is = fresh(log, places, now - 3 * DAY, now) && now <= ring.expiresAt;
-    return { verdict: is ? "good" : "not_checked_for_freshness", reason: null, recounted: by.some((s) => good("recount", s).why === null), logged_at: p.at, keyset: ring.version };
+    return { verdict: is ? "good" : "not_checked_for_freshness", reason: null, recounted: by.some((s) => good("recount", s).why === null), logged_at: p.at !== null && proven(log, p.at) ? p.at : null, keyset: ring.version };
   } catch { return refused("not_a_report"); }
 }

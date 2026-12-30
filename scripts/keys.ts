@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { checkKeyset, keysetHash, PINNED_KEYSET, readKeysets, readLogs, type Keyset } from "../src/keyset";
+import { checkKeyset, DAY, keysetHash, PINNED_KEYSET, readKeysets, readLogs, realKey, type Keyset } from "../src/keyset";
 import { drill } from "./key-drill";
 import { read } from "./signature-log";
 
@@ -32,8 +32,8 @@ function check(dir: string, pin: string): boolean {
     } catch (e) { wrong(`${plain(n)}: no list (${e instanceof SyntaxError ? "not JSON" : plain((e as Error).message)})`); }
   }
   const ring = readKeysets(given, pin, now), files = read(path.join(dir, "signatures"));
-  // Only the order of the files is used here, not when a block held each one.
-  const log = readLogs(files.map((f) => ({ ...f, at: null }))), names = files.map((f) => f.name).sort();
+  // Only the order of the files is used here, not whether Bitcoin confirms them.
+  const log = readLogs(files.map((f) => ({ ...f, blocks: [] }))), names = files.map((f) => f.name).sort();
   console.log(`List ${ring.version}, ${ring.hash}, expires ${day(ring.expiresAt)}`);
   if (ring.expiresAt < now) wrong("  It has expired.");
   for (const [key, k] of ring.keys) {
@@ -44,7 +44,12 @@ function check(dir: string, pin: string): boolean {
   }
   for (const x of ring.ignored) if (x.list !== null) wrong(`left out: ${x.list} (${x.why})`);
   // Said for a list nobody has signed yet too. Once two holders have signed one, none of this can be taken back.
+  for (const h of new Set([...log.held.keys()].filter((x) => x.startsWith("keyset ")).map((x) => x.split(" ")[1]!))) if (!lists.has(h)) wrong(`${h}: the log holds a signature on this list, and it is not in this folder. Do not sign another one before you know what it is`);
   for (const [h, k] of lists) {
+    const rivals = [...lists].filter(([x, y]) => x !== h && y.version === k.version && k.version > ring.version);
+    if (rivals.length) wrong(`${h}: this folder has another list ${k.version}. Signing both would stop every open question`);
+    for (const x of [k.publisher.key, k.recount.key, ...k.recovery]) if (!realKey(x)) wrong(`${h}: ${x} is not a real key`);
+    if ((h === ring.hash || k.version > ring.version) && Date.parse(k.expires_at) / 1000 < now + 30 * DAY) wrong(`${h}: it expires within 30 days`);
     if (!ring.chain.includes(h) && k.version <= ring.version) wrong(`${h}: list ${k.version} is another list already. Signing this one too would stop every open question`);
     if (Date.parse(k.issued_at) / 1000 > now) wrong(`${h}: issued_at has not come yet`);
     if (Date.parse(k.expires_at) / 1000 < now && !ring.chain.includes(h)) wrong(`${h}: it has expired`);

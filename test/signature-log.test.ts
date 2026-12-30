@@ -169,12 +169,15 @@ await ok("a run stamps what it writes, finishes the proof when a block holds it,
 
 await ok("the commit step takes one new file that follows, or a finished proof, and nothing else", () => {
   const yml = readFileSync(path.join(root, ".github/workflows/signature-log.yml"), "utf8");
-  const script = /- name: Commit the log\n {8}run: \|\n((?:(?: {10}.*)?\n)+?) {6}- name/.exec(yml)![1]!.replace(/^ {10}/gm, "").replace("sleep 5", "sleep 0");
+  const script = /- name: Commit the log\n {8}run: \|\n((?:(?: {10}.*)?\n)+?) {6}- name/.exec(yml)![1]!.replace(/^ {10}/gm, "").replace("sleep 5", "sleep 0").replace("$(date +%s)", "$NOW");
   assert.equal(yml.match(/^          ref: main$/gm)?.length, 2);
   const dir = mkdtempSync(path.join(tmpdir(), "logrepo-")), files: LogFile[] = [];
   for (const [i, e] of [a, b, c].entries()) files.push(next(files, [pub(e)], signers, day(28 + i))!);
   const [one, two, three] = files as [LogFile, LogFile, LogFile], late = next([one], [pub(c)], signers, day(30))!;
-  const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", OUR_IGNORE: path.join(root, ".gitignore") } }).toString().trim();
+  // The runner's clock: an hour after the file it commits was written.
+  const hour = (d: number) => day(d).getTime() / 1000 + 3600;
+  let now = hour(28);
+  const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", OUR_IGNORE: path.join(root, ".gitignore"), NOW: String(now) } }).toString().trim();
   const clone = (name: string) => { sh(dir, `git clone -q main.git ${name}`); mkdirSync(path.join(dir, name, "signatures"), { recursive: true }); return path.join(dir, name); };
   const add = (at: string, ...fs: LogFile[]) => fs.forEach((f) => { writeFileSync(path.join(at, "signatures", f.name), f.text); writeFileSync(path.join(at, "signatures", `${f.name}.ots`), `proof ${createHash("sha256").update(f.text).digest("hex")}`); });
   const onMain = () => sh(dir, "git --git-dir main.git ls-tree -r --name-only main").split("\n").filter((n) => n.endsWith(".txt")).length;
@@ -188,12 +191,17 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
     // Two runs from the same commit: the second one's file follows the same file, and does not land.
     const x = clone("x"), y = clone("y");
     add(x, two); add(y, late);
-    sh(x, script);
-    assert.throws(() => sh(y, script));
+    now = hour(29); sh(x, script);
+    now = hour(30); assert.throws(() => sh(y, script), /Command failed/);
     assert.equal(onMain(), 2);
     // Another job pushed in between: the file still follows, and lands.
     const z = clone("z"), other = clone("other");
     sh(other, "git config user.name t && git config user.email t@example.test && echo more >> README && git commit -qam other && git push -q");
+    // A second later it is too old: it would come with a time that readers have passed already.
+    const slow = clone("slow"); add(slow, three); now++;
+    assert.throws(() => sh(slow, script), /Command failed/);
+    assert.equal(onMain(), 2);
+    now = hour(30);
     add(z, three); writeFileSync(path.join(z, "signatures", `${one.name}.ots`), "finished"); sh(z, script);
     assert.equal(onMain(), 3);
     // Nothing new is no failure. Any other change is.

@@ -36,6 +36,9 @@ export const after = (k: Keyset, issued: number, o: Partial<Keyset> = {}): Keyse
 export const signedBy = (keyset: Keyset, keys: readonly number[]): SignedKeyset => ({ keyset, signatures: keys.map((i) => sign(i, KEYSET_PREFIX, keysetHash(keyset))) });
 export const closing = (role: Closing["role"], i: number, reason: Closing["reason"], last_good_log: string | null): Closing => ({ role, key: address(i), reason, last_good_log });
 
+/** The time a file of the log gives. */
+export const timeOf = (f: { text: string }) => T(/^at (.*)$/m.exec(f.text)![1]!);
+
 /** Everything a reader could have, and what a question pays with it. */
 export class World {
   made: { at: number; line: Line }[] = [];
@@ -49,10 +52,10 @@ export class World {
     if (this.kept.of !== this.made || this.kept.n !== this.made.length) {
       const files: SeenLog[] = [], by = (kind: Line["kind"]) => this.made.filter((m) => m.line.kind === kind).map((m) => m.line.by);
       for (const at of [...new Set(this.made.map((m) => m.at))].sort((a, b) => a - b))
-        files.push({ ...next(files, this.made.filter((m) => m.at === at).map((m) => m.line), { publisher: by("publisher"), recount: by("recount"), keyset: by("keyset") }, new Date(at * 1000))!, at });
+        files.push({ ...next(files, this.made.filter((m) => m.at === at).map((m) => m.line), { publisher: by("publisher"), recount: by("recount"), keyset: by("keyset") }, new Date(at * 1000))!, blocks: [at + 3600] });
       this.kept = { of: this.made, n: this.made.length, files };
     }
-    return this.kept.files.filter((f) => f.at! <= until);
+    return this.kept.files.filter((f) => timeOf(f) <= until);
   }
   private kept = { of: this.made, n: 0, files: [] as SeenLog[] };
   head = (until = Infinity) => sha256(this.logs(until).at(-1)!.text);
@@ -97,21 +100,21 @@ export function drill(say: (line: string) => void): number {
   const is = (what: string, got: unknown, want: unknown) => { assert.deepEqual(got, want, what); checks++; say(`   ${what}: ${String(got)}`); };
   const LATER = dec(28);
 
-  say("1. The publisher's key is stolen on December 6.");
+  say("1. The publisher's key is stolen on December 6, and closed on December 9.");
   {
     const w = new World();
     const p = w.provisional("TEST", 4), f = w.final(p, 5), waits = w.provisional("NEXT", 5);
-    const paid = w.pays(ask(), dec(7, 20));
-    is("a market pays before the theft", says(paid), "yes above");
+    const paid = w.pays(ask(), dec(8, 20));
+    is("a market pays before the key is closed", says(paid), "yes above");
     const good = w.head(dec(5, 17)), real = w.final(waits, 7);
     // The thief: a false number, a real recount borrowed from another number, and a report with an old date on it.
     const no = w.provisional("NEXT", 6, { recount: null, value: "1" }), falseFinal = w.final(no, 7, { recount: null }), borrowed = w.final(p, 7, { recount: null, value: "1" });
     const old = w.put(seal(report({ value: "1", published_at: "2026-12-02T15:10:12.000Z" })), dec(7, 18));
-    w.list(dec(8, 9), { publisher: { key: address(PUB2), from: iso(dec(8)) }, closes: [closing("publisher", PUB, "exposed", good)] });
+    w.list(dec(9, 9), { publisher: { key: address(PUB2), from: iso(dec(9)) }, closes: [closing("publisher", PUB, "exposed", good)] });
     is("list 2 closes the key at the log of December 5. The number signed that day", w.check(f, LATER).verdict, "good");
     for (const [name, e] of [["the false number", falseFinal], ["the borrowed recount", borrowed], ["the old date", old], ["the real number signed after that log", real]] as const) is(name, w.check(e, LATER).reason, "after_the_last_good_log");
-    is("the market that was still waiting", says(w.pays(ask("NEXT"), dec(8, 10))), "open waiting_for_the_number");
-    w.final(w.provisional("NEXT", 9, { by: PUB2 }), 10, { by: PUB2 });
+    is("the market that was still waiting", says(w.pays(ask("NEXT"), dec(9, 10))), "open waiting_for_the_number");
+    w.final(w.provisional("NEXT", 10, { by: PUB2 }), 11, { by: PUB2 });
     is("the new key signs that number again, and it pays", says(w.pays(ask("NEXT"), LATER)), "yes above");
     is("the market that had paid says the same", [says(w.pays(ask(), LATER)), w.pays(ask(), LATER).fixed_at], [says(paid), paid.fixed_at]);
   }
@@ -121,7 +124,7 @@ export function drill(say: (line: string) => void): number {
     const w = new World(), f = w.final(w.provisional("TEST", 4), 5), fix = (by: number, day: number) => w.put(seal({ ...f.report, publisher: address(by), status: "corrected", finalizes: null, corrects: f.hash, value: "1", published_at: `${iso(dec(day, 12)).slice(0, -1)}.000Z` }, by), dec(day, 17));
     fix(PUB, 6);
     w.list(dec(8, 9), { publisher: { key: address(PUB2), from: iso(dec(8)) }, closes: [closing("publisher", PUB, "exposed", w.head(dec(5, 17)))] });
-    is("the number waits two days again", [says(w.pays(ask(), dec(8, 10))), iso(w.pays(ask(), dec(8, 10)).fixed_at!)], ["open waiting_for_corrections", "2026-12-10T09:00:00Z"]);
+    is("the number waits three days again", [says(w.pays(ask(), dec(8, 10))), iso(w.pays(ask(), dec(8, 10)).fixed_at!)], ["open waiting_for_corrections", "2026-12-11T09:00:00Z"]);
     fix(PUB2, 9);
     is("the new key signs the correction again, and the wrong number is never paid", says(w.pays(ask(), LATER)), "void corrected_in_time");
   }
@@ -131,7 +134,7 @@ export function drill(say: (line: string) => void): number {
     const w = new World();
     w.final(w.provisional("TEST", 4), 5);
     w.list(dec(6, 9), { publisher: { key: address(PUB2), from: iso(dec(6)) }, closes: [closing("publisher", PUB, "lost", w.head(dec(4, 17)))] });
-    is("a number that was waiting out its day still pays", says(w.pays(ask(), LATER)), "yes above");
+    is("a number that was still waiting waits three days again, and pays", says(w.pays(ask(), LATER)), "yes above");
   }
 
   say("3. The recount's key is lost, then stolen.");
@@ -146,14 +149,14 @@ export function drill(say: (line: string) => void): number {
   }
 
   say("4. Both keys that sign numbers are stolen, and the false number gets into the log.");
-  for (const [when, at, want] of [["within the two days it waits", dec(6, 9), "open waiting_for_the_number"], ["an hour after them", dec(7, 18), "no not_above"]] as const) {
+  for (const [when, at, want] of [["within the three days it waits", dec(6, 9), "open waiting_for_the_number"], ["an hour after them", dec(8, 18), "no not_above"]] as const) {
     const w = new World(), good = w.provisional("OTHER", 2);
     w.final(w.provisional("TEST", 4, { value: "1" }), 5);
     w.list(at, { publisher: { key: address(PUB2), from: iso(dec(6)) }, recount: { key: address(REC2) }, closes: [closing("publisher", PUB, "exposed", w.head(dec(2, 17))), closing("recount", REC, "exposed", w.head(dec(2, 17)))] });
-    is(`list 2 comes ${when}`, says(w.pays(ask(), dec(8))), want);
+    is(`list 2 comes ${when}`, says(w.pays(ask(), dec(9))), want);
     assert.equal(w.check(good, LATER).verdict, "good");
   }
-  say("   NOT PROTECTED: a false number that waited out its two days before anyone acted is paid, and stays paid.");
+  say("   NOT PROTECTED: a false number that waited out its three days before anyone acted is paid, and stays paid.");
 
   say("5. One recovery key is lost or stolen.");
   {
