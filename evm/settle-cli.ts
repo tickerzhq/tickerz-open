@@ -3,7 +3,8 @@
  *
  * Says what a yes or no question on a Tickerz number pays, and why. The signatures are checked here against the two
  * published keys. It uses no network, and it knows only the reports in that file. `--at 2026-12-06T15:10:12Z` answers
- * as of an earlier moment.
+ * as of an earlier moment. `--recount KEY` asks for that recount's signature in place of Tickerz's own, from the files npm
+ * run own-recount wrote (`--recounts DIR`, recounts if left out). Name two, and both have to give the same answer.
  *
  * npm run -s settle -- reports JOBS 2026-11-01 > reports.json
  *
@@ -11,9 +12,10 @@
  */
 import { readFileSync } from "node:fs";
 import { type Envelope } from "./carry";
+import { recountKey, settleAll, take, TICKERZ } from "./recounts";
 import { questionId, reportWith, seconds, seenWhenSigned, settle, type Question } from "./settle";
 
-const LIVE = { publisher: "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE", recount: "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3" };
+const LIVE = { publisher: "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE", recount: TICKERZ };
 type Entry = { report: Envelope };
 
 /** The signed reports that can decide a period: the newest, and each one it corrects. */
@@ -39,26 +41,29 @@ async function reports(ticker: string, day: string): Promise<Entry[]> {
   throw new Error(`no signed report yet for ${ticker} ${day}`);
 }
 
-function answer(question: string, file: string, when: string | null) {
+function answer(question: string, file: string, when: string | null, keys: readonly string[], dir: string) {
   const q = JSON.parse(readFileSync(question, "utf8")) as Question, entries = JSON.parse(readFileSync(file, "utf8")) as Entry[];
   if (!Array.isArray(entries)) throw new Error("the reports file is a list of { report }");
   const today = Math.floor(Date.now() / 1000), now = when ? seconds(when) : today;
   if (now > today) throw new Error(`${when} has not come: reports can still arrive before it`);
   const utc = (t: number | null) => t && new Date(t * 1000).toISOString().replace(".000Z", "Z");
-  const { answer, why, report, fixed_at, refused } = settle(q, seenWhenSigned(entries, LIVE), now, LIVE);
+  const all = keys.length ? settleAll(q, entries, now, LIVE.publisher, keys, dir) : null;
+  const { answer, why, report, fixed_at, ...rest } = all ?? settle(q, seenWhenSigned(entries, LIVE), now, LIVE);
   const number = report && reportWith(entries, report);
   return {
     question_id: questionId(q), at: utc(now), answer, why,
     number: number ? { value: number.value, decimals: number.decimals, unit: number.unit, period: number.period, report } : null,
-    fixed_at: utc(fixed_at), refused,
+    fixed_at: utc(fixed_at),
+    ...(all ? { recounts: all.each.map(({ recount, answer, why, report, fixed_at, refused }) => ({ recount, answer, why, report, fixed_at: utc(fixed_at), refused })) } : rest),
   };
 }
 
 const args = process.argv.slice(2), i = args.indexOf("--at"), when = i < 0 ? null : args.splice(i, 2)[1];
 if (when === undefined) throw new Error("--at needs a time");
-if (args.length === 3 && args[0] === "reports") console.log(JSON.stringify(await reports(args[1]!, args[2]!), null, 1));
-else if (args.length === 2) console.log(JSON.stringify(answer(args[0]!, args[1]!, when), null, 2));
+const keys = take(args, "--recount").map(recountKey), dir = take(args, "--recounts").at(-1) ?? "recounts";
+if (args.length === 3 && args[0] === "reports" && !keys.length) console.log(JSON.stringify(await reports(args[1]!, args[2]!), null, 1));
+else if (args.length === 2) console.log(JSON.stringify(answer(args[0]!, args[1]!, when, keys, dir), null, 2));
 else {
-  console.error("npm run settle -- question.json reports.json [--at 2026-12-06T15:10:12Z]\nnpm run -s settle -- reports JOBS 2026-11-01 > reports.json");
+  console.error("npm run settle -- question.json reports.json [--at 2026-12-06T15:10:12Z] [--recount KEY] [--recounts DIR]\nnpm run -s settle -- reports JOBS 2026-11-01 > reports.json");
   process.exit(2);
 }

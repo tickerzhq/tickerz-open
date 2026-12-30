@@ -44,6 +44,17 @@ npm run receipt -- receipt.json --recount YOUR_KEY --recount tickerz --recounts 
 
 A receipt is refused unless every key you name signed it. For a final number, only a signature on that final report counts. `--recounts` is the folder with the files, `recounts` if you leave it out.
 
+```
+npm run -s settle -- reports JOBS 2026-11-01 > reports.json
+npm run settle -- evm/settle-question.json reports.json --recount YOUR_KEY --recount tickerz
+```
+
+A yes or no question pays only when every key you name gives the same answer. Your signature counts from the time in its file, so one made after the question's deadline is too late.
+
+A market on a chain can hold your key too: [evm/README.md](../evm/README.md#carry-one) prints contracts with your key fixed in them. They are not deployed and not audited. To demand two keys, deploy a set for each and have the market pay only when both resolvers give the same answer. [On Solana](../solana/README.md) another key needs its own build of the program.
+
+Settling a market on a Tickerz number still takes the [settlement license](https://tickerz.com/terms/settlement-license).
+
 ## On GitHub
 
 [recount.yml](recount.yml) runs the command in a repo or fork of yours, and keeps the signatures there.
@@ -56,7 +67,8 @@ A receipt is refused unless every key you name signed it. For a final number, on
 ## What it shows and does not
 
 - **It takes away the need to trust Tickerz's keys, not Tickerz's code.** Your count uses the same code and the same public source. A mistake in that code, in the rule or at the source passes both counts. [cre/tickerz-recount](../cre/tickerz-recount/README.md) has separately written counters for three series.
-- **A signature does not prove that anyone counted, when, or with which code.** The time in a file is the word of whoever wrote it. If you rely on someone else's key, agree when and where their files are published.
+- **A signature does not prove that anyone counted, when, or with which code.** The time in a file is the word of whoever wrote it. If you rely on someone else's key, agree when and where their files are published, or use a contract, which goes by when a signature arrives.
 - **Two keys are two parties only if two parties hold them.** This command cannot tell.
+- **Tickerz can still stop a payment.** It can keep a number from coming out or becoming final, or sign a correction in the day after it. It cannot make a false number pay while your own key is one you demand.
 - **A number whose source changed before you counted cannot be signed by you.**
 - **Do not lose the folder.** It is what stops your key from signing two final reports for one period.

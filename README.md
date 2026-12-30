@@ -139,6 +139,8 @@ The answer here is no: the signed number for November 2026 is -6,000 jobs. The q
 
 The first command asks tickerz.com for the signed reports. The second uses no network: it checks the signatures and prints yes, no, void or open, with the reason. It knows only the reports in the file: add a recount or a correction that was missing, and the answer can change.
 
+`--recount KEY` asks for that recount key's signature in place of Tickerz's own, from the files [`npm run own-recount`](own-recount/README.md) wrote. Name two, `--recount YOUR_KEY --recount tickerz`, and the question pays only when both give the same answer.
+
 [`evm/settle-cases.json`](evm/settle-cases.json) has worked cases for a program in any language. [Lean proves](lean/README.md#settlement) that once a question pays, no report that comes later changes what it pays.
 
 The command moves no money. The contract that follows the same rule is not deployed on any chain. Settling a market on a Tickerz number takes the [settlement license](https://tickerz.com/terms/settlement-license).

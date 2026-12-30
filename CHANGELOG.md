@@ -15,6 +15,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - `npm run own-recount -- JOBS --key FILE --contact EMAIL` counts a signed number again from its source and signs it with your key, first the provisional report and then the final one, one a period. A different count is written down and not signed. Before, the README pointed at the daily job's own script, which in a clone of this repo takes the numbers Tickerz counted as done ([own-recount/README.md](own-recount/README.md)).
 - `npm run receipt -- receipt.json --recount KEY` refuses a receipt unless that key signed this very report. Without `--recount` nothing changes. The `cosigners` list of `verifyReceipt` is another thing: any one key in it is enough.
+- `npm run settle` takes `--recount KEY`, and pays only when every key named gives the same answer. A signature made after the deadline is late, as it is in the contract. `npm run deploy` and `npm run carry` in `evm/` take one `--recount KEY` and print the contracts that hold that key. Without the option all three print what they did before.
 - `own-recount/recount.yml` is a workflow to copy into a repo of your own. It is not run here.
 
 ### A receipt can be held to the checks you need
