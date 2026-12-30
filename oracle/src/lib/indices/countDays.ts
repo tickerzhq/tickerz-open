@@ -29,8 +29,12 @@ export type CountDays = Pick<CountMonths, "from" | "ask" | "total" | "refuse" | 
   body?: string;
   /** The records left out: the same question asked for them alone, as an address or, with `body`, as the JSON sent. */
   less?: string;
-  /** Days after which the source always holds some of the records left out: none on an older day is a filter it no longer knows. */
-  lessBy?: number;
+  /**
+   * How old a day is, in days, when a source that holds back the records left out lets them in: from, to. Such a day is
+   * not counted, since a load between its two questions would take off records its total never had. An older day must
+   * hold some of them, or the source no longer knows the filter.
+   */
+  lessDue?: [number, number];
   /** A day prints once the source holds a record from this many days after it: 1 when not given. */
   settleDays?: number;
 };
@@ -133,11 +137,13 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx & { post?: Poste
   /** The questions one day costs, before its check. */
   const cost = f.less === undefined ? 1 : 2;
   const more = (): boolean => asked + cost <= f.perRun && Date.now() - started + cost * (f.gapMs * countPace.scale + 2000) < COUNT_RUN_MS;
+  /** Whether the records left out may be coming in for a day right now. */
+  const due = (d: string): boolean => f.lessDue !== undefined && d >= addDays(today, -f.lessDue[1]) && d <= addDays(today, -f.lessDue[0]);
   /** Everything the source holds for a day, and what is left of it. */
   const count = async (d: string): Promise<{ all: number; value: number }> => {
     const all = await total(d, d);
     if (f.less === undefined) return { all, value: all };
-    const old = f.lessBy !== undefined && d < addDays(today, -f.lessBy);
+    const old = f.lessDue !== undefined && d < addDays(today, -f.lessDue[1]);
     return { all, value: dayLess(all, await total(d, d, f.less), old) ?? fail("count_less_ignored") };
   };
 
@@ -155,6 +161,7 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx & { post?: Poste
   };
 
   if (period !== undefined) {
+    if (due(period)) return [];
     const from = addDays(period, settle);
     const last = addDays(from, COUNT_DAYS_AFTER - 1);
     let end = last < today ? last : today;
@@ -181,6 +188,7 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx & { post?: Poste
   }
 
   for (const d of dayOrder(since, addDays(day, -1), ctx.have, ctx.now)) {
+    if (due(d)) continue;
     if (!more()) break;
     try {
       out.set(d, (await count(d)).value);

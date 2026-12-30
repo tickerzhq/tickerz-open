@@ -51,7 +51,7 @@ await check("a day with nothing after it yet, or a source that ignores the last 
 });
 
 // $UNCLESAM: asked by POST, Defense left out, a week's wait. Defense's 40 records a day come in on the 90th day.
-const WEEK: CountDays = { from: "2026-01-01", zone: "America/New_York", perRun: 14, gapMs: 0, most: 200_000, total: "results.contracts", ask: "https://p.example/count", body: '{"from":"{first}","to":"{last}"}', less: '{"from":"{first}","to":"{last}","only":"defense"}', lessBy: 100, settleDays: 7 };
+const WEEK: CountDays = { from: "2026-01-01", zone: "America/New_York", perRun: 14, gapMs: 0, most: 200_000, total: "results.contracts", ask: "https://p.example/count", body: '{"from":"{first}","to":"{last}"}', less: '{"from":"{first}","to":"{last}","only":"defense"}', lessDue: [88, 95], settleDays: 7 };
 const posted = (o: { until?: string; lost?: "name" | "filter" } = {}): Poster => async (_url, body) => {
   const q = JSON.parse(body) as { from: string; to: string; only?: string };
   const until = o.until ?? "2026-12-27";
@@ -72,6 +72,11 @@ await check("the records left out are taken off, before and after they come in",
 await check("a day waits for a record from a week after it", async () => {
   assert.deepEqual(await named("2026-12-21"), []);
   assert.deepEqual(await named("2026-12-21", { until: "2026-12-28" }), [{ period: "2026-12-21", value: 100 }]);
+});
+
+await check("a day whose Defense records may be coming in is not counted", async () => {
+  for (const d of ["2026-09-25", "2026-10-02"]) assert.deepEqual(await named(d), [], d);
+  for (const d of ["2026-09-24", "2026-10-03"]) assert.deepEqual(await named(d), [{ period: d, value: 100 }], d);
 });
 
 await check("a source that no longer knows the filter gives no number", async () => {
