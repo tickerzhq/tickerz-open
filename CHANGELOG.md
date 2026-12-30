@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The signature log follows every recount
+
+- `cosign.yml` starts `signature-log.yml` itself. Before, the log waited for GitHub's `workflow_run` event, which GitHub does not send after a run started by a workflow's own token. The recount of 16:52 UTC on Dec 30 2026 was started that way, and no log followed it.
+
 ### The market skill reads the answer itself
 
 - `list-a-market-on-tickerz` now reads the market's answer with the MCP tool `market_answer`. It no longer works the answer out from signed reports, which do not show a hold.
