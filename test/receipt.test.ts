@@ -17,7 +17,7 @@ import { fileURLToPath } from "node:url";
 import { signingMessage } from "../oracle/src/lib/oracle/report";
 import { base58Encode } from "../oracle/src/lib/solanaTx";
 import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, recountNow } from "../src/receiptOnline";
-import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, verifyReceipt, type FactoryReceipt, type ForecastReceipt, type PrintReceipt, type Verdict } from "../src/receipt";
+import { confirmReceipt, COSIGNER, mirrorDigests, mirrorProofDays, unmet, verifyReceipt, type FactoryReceipt, type ForecastReceipt, type PrintReceipt, type Verdict } from "../src/receipt";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const read = (file: string) => JSON.parse(readFileSync(path.join(ROOT, file), "utf8"));
@@ -429,6 +429,32 @@ async function main() {
     }
   });
 
+  await check("a part taken out is only a skip, unless its check is required", async () => {
+    const opts = { cosigners: [COSIGNER], sealDigests: mirrorDigests(), proofDays: mirrorProofDays("MINTS", genuine.anchors.seal!.day) }, ots = { fetch: explorer() };
+    const none = { path: ["vintage", "first_recorded"], value: null }, taken: [string, PrintReceipt][] = [
+      ["cosignatures", change({ path: ["proof", "envelope", "cosignatures"], value: [] })],
+      ["pq_signature", change({ path: ["proof", "envelope", "signature_pq"], value: undefined })],
+      ["bitcoin_stamp", change({ path: ["anchors", "seal", "ots_proof_base64"], value: null })],
+      ["anchor", change({ path: ["anchors", "seal"], value: null }, none, { path: ["vintage", "first_published"], value: null })],
+    ];
+    const all = ["cosignatures", "pq_signature", "bitcoin_stamp", "seal_mirrored", "seal_entry"];
+    assert.deepEqual((({ ok, anchored }) => [ok, anchored])(await confirmReceipt(genuine, { ...opts, require: all }, ots)), [true, true]);
+    for (const [id, r] of taken) {
+      assert.equal((await confirmReceipt(r, opts, ots)).ok, true, `${id}: accepted as before`);
+      const v = await confirmReceipt(r, { ...opts, require: all }, ots);
+      assert.deepEqual([v.ok, v.anchored], [false, false], `${id}: refused when it is needed`);
+      assert.deepEqual(v.checks, (await confirmReceipt(r, opts, ots)).checks, "what each check says does not change");
+    }
+    // The block is not read offline, and an explorer that is down shows nothing.
+    assert.equal(verifyReceipt(genuine, { ...opts, require: ["bitcoin_stamp"] }).ok, false);
+    assert.equal((await confirmReceipt(genuine, { ...opts, require: ["bitcoin_stamp"] }, { fetch: async () => new Response("", { status: 500 }) })).ok, false);
+    // A name that is no check of this receipt is never met, and a required check does not save a receipt that fails another.
+    for (const id of ["cosignature", "", "leaf_in_root", "toString"]) assert.equal(verifyReceipt(genuine, { ...opts, require: [id] }).ok, false, id);
+    assert.equal(verifyReceipt(altered.get("value"), { ...opts, require: ["cosignatures"] }).ok, false);
+    assert.equal(verifyReceipt(null, { require: ["shape"] }).ok, false);
+    assert.deepEqual(unmet([{ id: "a", status: "pass", detail: "" }, { id: "a", status: "skip", detail: "why" }], ["a", "a"]), ["a (why)"]);
+  });
+
   await check("npm run receipt: 0 for the receipt, 1 for each altered copy, 2 when there is nothing to check; it never reads the verdict beside a receipt", () => {
     const dir = mkdtempSync(path.join(tmpdir(), "receipt-"));
     const run = (body: unknown, ...args: string[]) => {
@@ -460,6 +486,13 @@ async function main() {
       assert.equal(run(forecast.receipt).code, 0);
       assert.match(run(forecast.receipt).out, /forecast: 57,688\.1 coins, 8 in 10 between 49,851\.1 and 67,799\.1/);
       assert.equal(run(factory.receipt).code, 1, "a close signed by a test key");
+      const alone = change({ path: ["proof", "envelope", "cosignatures"], value: [] });
+      assert.deepEqual([run(alone).code, run(alone, "--require", "cosignatures").code, run(genuine, "--require", "seal_entry, cosignatures", "--require", "seal_mirrored").code], [0, 1, 0]);
+      assert.match(run(alone, "--require", "seal_entry,cosignatures").out, /^REFUSED: you required cosignatures \(no valid co-signature by a known recount key\)$/m);
+      assert.doesNotMatch(run(alone, "--require", "cosignatures").out, /ACCEPTED/);
+      // The rule's text is only read with --full or from the network: the run says so, and does not blame the receipt.
+      assert.match(run(genuine, "--require", "rule_text").out, /^REFUSED: you required rule_text \(no such check was run\)$/m);
+      assert.deepEqual([run(genuine, "--require", "cosignature").code, run(genuine, "--require", "").code, run(genuine, "--require", "seal_entry,").code], [1, 2, 2]);
       // --bitcoin on a receipt with no seal: nothing refused, nothing confirmed.
       const bare = change({ path: ["anchors", "seal"], value: null }, { path: ["vintage", "first_recorded"], value: null }, { path: ["vintage", "first_published"], value: null });
       assert.deepEqual([run(bare).code, run(bare, "--bitcoin").code], [0, 2]);

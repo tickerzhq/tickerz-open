@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### A receipt can be held to the checks you need
+
+- `npm run receipt -- receipt.json --require cosignatures,seal_mirrored,seal_entry` refuses a receipt unless each named check passes. Before, it accepted one with its recount signature taken out, or its seal and the claims resting on it, and exited 0. Without `--require` nothing changes. `verifyReceipt` and `confirmReceipt` take the same list as `require`.
+
 ### What still counts when a key is lost or stolen
 
 - `src/keyset.ts` checks a list of the current and closed signing keys, signed by two of three recovery keys. It says which signatures of a closed key still count, from when the signature log held them. No real list exists yet, and no recovery key has been made ([KEYS.md](KEYS.md)).
