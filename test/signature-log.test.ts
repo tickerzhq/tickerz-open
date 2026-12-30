@@ -178,6 +178,18 @@ await ok("a run stamps what it writes, finishes the proof when a block holds it,
   for (const f of read(logs)) assert.equal(Buffer.from(parseOts(readFileSync(path.join(logs, `${f.name}.ots`))).timestamp.msg).toString("hex"), sha256(f.text));
 }));
 
+await ok("every recount starts the log, by a dispatch, in a job that can do nothing else", () => {
+  const job = readFileSync(path.join(root, ".github/workflows/cosign.yml"), "utf8").split(/^  log:\n/m)[1]!;
+  assert.match(job, /^ {4}needs: commit\n {4}if: \$\{\{ always\(\) \}\}\n/);
+  assert.match(job, /^ {4}permissions:\n {6}actions: write\n {4}timeout-minutes/m);
+  assert.doesNotMatch(job, /uses:|secrets\.|github\.event/);
+  assert.match(job, /-X POST "repos\/\$GH_REPO\/actions\/workflows\/signature-log\.yml\/dispatches" -f ref=main/);
+  // GitHub starts no workflow_run after a run that a token started, and the clock's token starts the recount.
+  const log = readFileSync(path.join(root, ".github/workflows/signature-log.yml"), "utf8");
+  assert.match(log, /^ {2}workflow_dispatch:$/m);
+  assert.doesNotMatch(log, /^ {2}(workflow_run|schedule):/m);
+});
+
 await ok("the commit step takes one new file that follows, or a finished proof, and nothing else", () => {
   const yml = readFileSync(path.join(root, ".github/workflows/signature-log.yml"), "utf8");
   const script = /- name: Commit the log\n {8}run: \|\n((?:(?: {10}.*)?\n)+?) {6}- name/.exec(yml)![1]!.replace(/^ {10}/gm, "").replace("sleep 5", "sleep 0");

@@ -2,12 +2,7 @@
 # the file is stamped in Bitcoin. src/signature-log.ts says what that proves. No key reaches this workflow.
 name: signature-log
 on:
-  # No clock of its own: it follows the recount, so it never reads before that has signed. It runs after a failed recount
-  # too, because the publisher signs all day.
-  workflow_run:
-    workflows: [cosign]
-    types: [completed]
-    branches: [main]
+  # No clock of its own: the last job of cosign.yml starts it, so it never reads before the recount has signed.
   workflow_dispatch:
 permissions:
   contents: read

@@ -80,3 +80,22 @@ jobs:
           # Other jobs (prints, forecasts) push to main too: replay this commit on top of theirs, then push.
           for i in 1 2 3; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 5; done
           exit 1
+  # Starts the signature log (signature-log.yml), after a failed recount too: the publisher signs all day. GitHub starts no
+  # `workflow_run` after a run that a workflow's own token started, as clock.yml starts this one, but a dispatch always runs
+  # (on Dec 30 2026 the 16:52 recount ended and no log followed). The log is a run of its own, so when it fails the recount
+  # is not red. The next log writes whatever one that did not start left out.
+  log:
+    needs: commit
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    timeout-minutes: 5
+    steps:
+      - name: Start signature-log.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for i in 1 2 3; do gh api -X POST "repos/$GH_REPO/actions/workflows/signature-log.yml/dispatches" -f ref=main && exit 0; sleep 5; done
+          echo "::warning::The signature log was not started. The next one writes these signatures."
