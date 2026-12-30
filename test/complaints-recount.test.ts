@@ -21,22 +21,22 @@ const CLUNKER = indexByTicker("CLUNKER")!;
 const now = Date.parse("2026-12-30T17:00:00Z");
 const answers = (name: string, body: Buffer) => (async (url: string | URL | Request) => String(url).endsWith(`_${name}.zip`) ? new Response(new Uint8Array(body)) : new Response("", { status: 404 })) as typeof fetch;
 
-const file = zip(row("7", "2026-12-24") + row("7", "2026-12-24") + row("8", "2026-12-24") + row("9", "2026-12-28"));
+const file = zip(row("7", "2026-12-20") + row("7", "2026-12-20") + row("8", "2026-12-20") + row("9", "2026-12-28"));
 
 await check("a day is counted again by complaint number, and the hash is the file's", async () => {
-  const r = await readPeriod(CLUNKER, "2026-12-24", { now, fetchImpl: answers("2025-2026", file) });
+  const r = await readPeriod(CLUNKER, "2026-12-20", { now, fetchImpl: answers("2025-2026", file) });
   assert.equal(r.value, 2);
   assert.equal(snapshotHash(r.bytes), snapshotHash(file));
 });
-await check("a day with nothing two days after it is no count", async () => {
+await check("a day with nothing seven days after it is no count", async () => {
   assert.equal((await readPeriod(CLUNKER, "2026-12-28", { now, fetchImpl: answers("2025-2026", file) })).value, null);
 });
 await check("in January the file still has last year's name until the new one is there", async () => {
-  const r = await readPeriod(CLUNKER, "2026-12-24", { now: Date.parse("2027-01-02T17:00:00Z"), fetchImpl: answers("2025-2026", file) });
+  const r = await readPeriod(CLUNKER, "2026-12-20", { now: Date.parse("2027-01-02T17:00:00Z"), fetchImpl: answers("2025-2026", file) });
   assert.equal(r.value, 2);
 });
 await check("a short file is an error, never a lower count", async () => {
-  const r = await readPeriod(CLUNKER, "2026-12-24", { now, fetchImpl: answers("2025-2026", zip(row("7", "2026-12-24") + row("9", "2026-12-28"), 99_999)) });
+  const r = await readPeriod(CLUNKER, "2026-12-20", { now, fetchImpl: answers("2025-2026", zip(row("7", "2026-12-20") + row("9", "2026-12-28"), 99_999)) });
   assert.equal(r.value, null);
   assert.equal(r.error, "complaints_cut_short");
 });

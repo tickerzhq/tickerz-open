@@ -1032,7 +1032,7 @@ function method(def: IndexDef, version = Infinity): { query: Record<string, unkn
     case "nhtsa_complaints":
       return {
         query: { files: "https://static.nhtsa.gov/odi/ffdd/cmpl/COMPLAINTS_RECEIVED_YYYY-YYYY.zip", columns: "ODINO, LDATE" },
-        transform: `days from ${f.from} by LDATE, the day NHTSA received the complaint; each file covers five years and its name ends with the newest year in it; a day prints once the file holds a complaint received two days or more after it; a day with no complaints has no number; refused: a file with a row that does not read, a complaint with two days, or a day outside the file's five years`,
+        transform: `days from ${f.from} by LDATE, the day NHTSA received the complaint; each file covers five years and its name ends with the newest year in it; a day prints once the file holds a complaint received 7 days or more after it; a day with no complaints has no number; refused: a file that is empty or not the size its zip states, or that has a row that does not read, a complaint with two days, a day outside the file's five years or a day still to come`,
         aggregation: "count of distinct ODINO per day",
       };
     case "usgs_quake_months":

@@ -32,9 +32,13 @@ export const COMPLAINT_FILES = "https://static.nhtsa.gov/odi/ffdd/cmpl";
 const ZONE = "America/New_York";
 /** Years a file covers, counted from 1995. */
 const BLOCK_YEARS = 5;
-/** A day prints once the file holds a complaint received this many days after it, or later. */
-export const COMPLAINT_SETTLE_DAYS = 2;
-/** How far from the day asked for a run looks: a block's last days print from a complaint in the next block. */
+/**
+ * A day prints once the file holds a complaint received this many days after it, or later. The newest days miss some:
+ * in the file of Dec 30 2026 the last day had none taken by phone, and 21% of its complaint numbers were not there yet.
+ * Days a week older than the newest were as full as any.
+ */
+export const COMPLAINT_SETTLE_DAYS = 7;
+/** How far past the one day asked for the Oracle looks: a block's last days print from a complaint in the next block. */
 const REACH_DAYS = 10;
 /** Where the two columns sit in a row (CMPL.txt fields 2 and 17), and how many the row must have at least. */
 const NUMBER = 1;
@@ -108,8 +112,7 @@ export async function parseComplaints(zip: Uint8Array, block: number, today: str
 }
 
 /**
- * The days that print, oldest first. The file runs a day or two behind, and a day waits for a complaint received
- * COMPLAINT_SETTLE_DAYS after it. A day with none at all is left without a number: people file about 200 a day, and
+ * The days that print, oldest first: those with a complaint received COMPLAINT_SETTLE_DAYS or more after them. A day with none at all is left without a number: people file about 200 a day, and
  * the one empty day since 2020 (May 26 2025, a holiday) reads as a form that was down.
  */
 export function complaintDays(counts: ReadonlyMap<string, number>, from: string): Observation[] {
@@ -119,19 +122,24 @@ export function complaintDays(counts: ReadonlyMap<string, number>, from: string)
   return [...counts].filter(([day]) => day >= from && day <= settled).sort(([a], [b]) => (a < b ? -1 : 1)).map(([period, value]) => ({ period, value }));
 }
 
-/** Every day on file that may print, from `from` on. `named`: one day, for the Oracle, from the file that holds it. */
+/**
+ * Every day that may print, from `from` on, from every file the window touches, so a rebuilt history is whole. `named`:
+ * one day, for the Oracle.
+ */
 export async function readComplaints(f: { from: string }, ctx: HumanCtx, named?: string): Promise<Observation[]> {
   const today = dayIn(ZONE, ctx.now);
   const window = addDays(today, -ctx.window);
   const from = named ?? (f.from > window ? f.from : window);
   if (from < f.from || from > today) return [];
-  const first = named ?? addDays(today, -REACH_DAYS);
-  const reach = addDays(first, REACH_DAYS);
-  const blocks = new Set([blockOf(first), blockOf(reach < today ? reach : today)]);
+  const reach = addDays(from, REACH_DAYS);
+  const last = named === undefined || reach > today ? today : reach;
+  const blocks: number[] = [];
+  for (let block = blockOf(from); block <= blockOf(last); block += BLOCK_YEARS) blocks.push(block);
 
   const counts = new Map<string, number>();
   let files = 0;
   for (const block of blocks) {
+    const before = files;
     for (const url of complaintFiles(block, today)) {
       const res = await ctx.bytes(url, { timeoutMs: FILE_TIMEOUT_MS });
       if (res.status === 404) continue;
@@ -140,8 +148,9 @@ export async function readComplaints(f: { from: string }, ctx: HumanCtx, named?:
       files++;
       break;
     }
+    // Only a block that has just begun may have no file yet. One missing from an older block would be a hole in history.
+    if (files === before && (block !== blocks.at(-1) || files === 0)) return fail("complaints_no_file");
   }
-  if (!files) return fail("complaints_no_file");
   const days = complaintDays(counts, from);
   return named === undefined ? days : days.filter((d) => d.period === named);
 }
