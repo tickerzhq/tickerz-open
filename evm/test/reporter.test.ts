@@ -1,5 +1,6 @@
 /** TickerzReporter against a stand-in aggregator: which range wins, when, and who may say so. No network. */
 import { test } from "node:test";
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { decodeEventLog, encodeAbiParameters, type Hex } from "viem";
 import { signed, tickerBytes } from "../carry";
@@ -54,6 +55,33 @@ test("ranges: exactly one wins, the one the number is in, for numbers on, betwee
     }
     for (const m of [once, ladder]) assert.equal(await m.got(), BigInt(wins), value);
   }
+});
+
+/** Answers from the proved model, lean/Ranges.lean, which scripts/lean-differential.ts writes and checks. */
+const RANGES = JSON.parse(readFileSync(new URL("./fixtures/ranges.json", import.meta.url), "utf8")) as { number: string | null; markets: { kind: number; slots: number; lines: string[]; pays?: Record<string, string> }[] }[];
+
+test("the contract takes the markets the proved model takes, and gives the model's answer for every condition", async () => {
+  let answers = 0;
+  for (const { number, markets } of RANGES) {
+    const { clock, open, carry, reporter } = await setup(number ?? "4"), taken = [];
+    // A line with more decimals than the number makes the question void.
+    const more = number === null ? { decimals: 1 } : {};
+    for (const x of markets) {
+      const opening = open(x.kind, x.lines.map(BigInt), { ...more, slots: x.slots });
+      if (x.pays) taken.push({ x, m: await opening });
+      else await fails(opening, "BadLines");
+    }
+    await carry();
+    clock.now += 100_000n;
+    for (const { x, m } of taken) for (const [range, pays] of Object.entries(x.pays!)) {
+      const asked = reporter.call("resultOf", [condition(m.event, Number(range)), m.m]);
+      if (pays === "void") await fails(asked, "Void");
+      else if (pays === "none") await fails(asked, "NoSuchRange");
+      else assert.equal((await asked)[0], BigInt(pays), JSON.stringify([number, x, range]));
+      answers++;
+    }
+  }
+  assert.ok(answers > 400, `${answers} answers`);
 });
 
 test("a slot past the last range pays nothing, so every condition of the market can be settled", async () => {

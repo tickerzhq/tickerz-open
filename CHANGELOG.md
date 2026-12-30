@@ -14,6 +14,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - `evm/market.ts` runs a whole market in one simulated call: a stake on a Conditional Tokens contract already on the chain, a number signed by Tickerz and the recount, a refusal before a day has passed, and the payout. Nothing is sent and nothing is deployed.
 - `evm/src/TickerzReporter.sol` reports a signed number to a market on Polymarket's Protocol V2: a yes or no market, one with ranges, or a ladder of ranges and lines. `evm/polymarket.ts` runs a whole market of each against their contracts on Polygon, in simulation. Only Polymarket can give a market this reporter, and it has not reviewed, listed or used it.
+- `lean/Ranges.lean` proves that exactly one range wins, and that it pays the whole stake where ranges resolve one by one. The contract gives the proved answer on every case in `evm/test/fixtures/ranges.json`.
 - `evm/simulate.ts` and the tests carry a real recounted number, the US unemployment rate for October 2026. The recount signed its first final numbers on Dec 30 2026.
 
 ### The market skill reads the answer itself

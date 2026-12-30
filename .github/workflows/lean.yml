@@ -1,7 +1,7 @@
 name: lean
 
 # The Lean proofs of the $MINTS recount (lean/Recount.lean), the mirror (lean/Mirror.lean), the seal (lean/Seal.lean),
-# settlement (lean/Settle.lean), settlement by several recount keys (lean/Together.lean), settlement when the keys change (lean/Keys.lean) and the recount's signature on final reports (lean/Final.lean), and the differential test that ties them to the TypeScript (scripts/lean-differential.ts). Runs when the proofs, the test or the code they
+# settlement (lean/Settle.lean), settlement by several recount keys (lean/Together.lean), settlement when the keys change (lean/Keys.lean) the recount's signature on final reports (lean/Final.lean) and what a market of ranges pays (lean/Ranges.lean), and the differential test that ties them to the TypeScript (scripts/lean-differential.ts). Runs when the proofs, the test or the code they
 # model change. Lean comes from its release file, checked against a pinned sha256 before it is unpacked.
 on:
   pull_request:
@@ -25,6 +25,7 @@ on:
       - "evm/carry.ts"
       - "evm/test/settle-made.ts"
       - "evm/test/signing.ts"
+      - "evm/test/fixtures/ranges.json"
       - ".github/workflows/lean.yml"
   push:
     branches: [main]
@@ -48,6 +49,7 @@ on:
       - "evm/carry.ts"
       - "evm/test/settle-made.ts"
       - "evm/test/signing.ts"
+      - "evm/test/fixtures/ranges.json"
   workflow_dispatch:
 
 permissions:
@@ -84,10 +86,10 @@ jobs:
         run: |
           lake env lean Axioms.lean | tee axioms.txt
           listed="$(grep -c '^#print axioms' Axioms.lean)"
-          test "$listed" -ge 121 # the proofs on Dec 30 2026; raise it when one is added
+          test "$listed" -ge 131 # the proofs on Dec 30 2026; raise it when one is added
           test "$(grep -cE 'depends on axioms|does not depend on any axioms' axioms.txt)" -eq "$listed"
           if grep -q sorryAx axioms.txt; then echo "a theorem uses sorry"; exit 1; fi
       - name: The proofs notice a wrong program
-        run: node scripts/proof-mutants.mjs --known lean/mutants.json lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean lean/Together.lean
+        run: node scripts/proof-mutants.mjs --known lean/mutants.json lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean lean/Together.lean lean/Ranges.lean
       - name: The Lean models and the TypeScript agree
         run: node --import tsx scripts/lean-differential.ts 1000

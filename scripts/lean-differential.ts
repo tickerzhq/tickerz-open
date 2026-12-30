@@ -14,6 +14,10 @@
  *    lean/Keys.lean and src/keysetSettle.ts: the same when the signing keys change. And lean/Together.lean and
  *    evm/recounts.ts: the same when several recount keys each have to give the answer.
  * 5. lean/Final.lean and signFinals, cosignFinal and turn in oracle/: which final reports the recount signs, one a period.
+ * 6. lean/Ranges.lean and evm/src/TickerzReporter.sol: what a market of ranges pays. The contract runs in evm/, which has
+ *    its own packages, so the two meet in evm/test/fixtures/ranges.json: here the model must give every answer in it, and
+ *    evm/test/reporter.test.ts asks the contract for the same ones. After a change to the model or the cases, run
+ *    node --import tsx scripts/lean-differential.ts --write-ranges
  *
  * Recount cases:
  * Each case is a chain answered newest first (the order getSignaturesForAddress returns), with successful and failed
@@ -63,6 +67,8 @@ const MIRROR_MODEL = path.join(root, "lean", ".lake", "build", "bin", "mirror-mo
 const SEAL_MODEL = path.join(root, "lean", ".lake", "build", "bin", "seal-model");
 const SETTLE_MODEL = path.join(root, "lean", ".lake", "build", "bin", "settle-model");
 const FINAL_MODEL = path.join(root, "lean", ".lake", "build", "bin", "final-model");
+const RANGES_MODEL = path.join(root, "lean", ".lake", "build", "bin", "ranges-model");
+const RANGES_FILE = path.join(root, "evm", "test", "fixtures", "ranges.json");
 const RPC = "http://rpc.invalid/";
 const DAY = "2026-11-17";
 const LO = Date.parse(`${DAY}T00:00:00Z`) / 1000;
@@ -606,6 +612,45 @@ async function finalCases(cases: number): Promise<number> {
   return lines.length;
 }
 
+/** Markets on one number: its lines, its slots, and what the model says each condition pays. No `pays` is a market not taken. */
+type Ranges = { number: string | null; markets: { kind: number; slots: number; lines: string[]; pays?: Record<string, string> }[] }[];
+
+function rangesCases(write: boolean): number {
+  const r = rng(20261230), upTo = (n: number) => Math.floor(r() * n), [LOW, HIGH] = [-(2n ** 63n), 2n ** 63n - 1n];
+  const asked: { kind: number; slots: number; lines: bigint[]; ranges: number[]; number: bigint | null }[] = [];
+  for (const number of [4n, 0n, -3n, 1137n, LOW, HIGH, null]) for (let kind = 0; kind < 5; kind++) for (let i = 0; i < 8; i++) {
+    // Lines at the number, beside it and further off, mostly in order.
+    const near = Array.from({ length: kind === 0 ? 1 + upTo(2) * upTo(2) : upTo(6) }, () => (number ?? 4n) + BigInt(upTo(9) - 4)).filter((l) => l >= LOW && l <= HIGH);
+    const sorted = [...new Set(near)].sort((a, b) => (a < b ? -1 : 1)), lines = i % 8 === 7 ? near : sorted, n = lines.length + 1;
+    const slots = kind === 0 ? 0 : kind < 3 ? [n, n + 1, n + 3, 128, 65_535, n, n - 1, n][i]! : [n, n, n, n, n, n + 1, n - 1, n][i]!;
+    const ranges = kind === 0 || kind === 2 || kind === 3 ? [0] : [...new Set([...Array(n + 2).keys(), slots - 1, slots])].filter((x) => x >= 0 && x <= 65_535);
+    asked.push({ kind, slots, lines, ranges, number });
+  }
+  const lines = asked.flatMap((a) => a.ranges.map((range) => [a.kind, a.slots, range, a.number ?? "void", ...a.lines].join(" ")));
+  const run = spawnSync(RANGES_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean ranges model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
+  const said = run.stdout.trim().split("\n");
+  assert.equal(said.length, lines.length);
+  const reached = new Set(said.map((x) => (/^\d+$/.test(x) && !["0", "500000", "1000000"].includes(x) ? "a winner" : x)));
+  assert.deepEqual([...reached].sort(), ["0", "1000000", "500000", "a winner", "none", "refused", "void"], "the cases must reach every answer");
+  const out: Ranges = [];
+  let at = 0;
+  for (const a of asked) {
+    const answers = a.ranges.map((range) => [String(range), said[at++]!] as const), number = a.number === null ? null : String(a.number);
+    if (out.at(-1)?.number !== number || !out.length) out.push({ number, markets: [] });
+    out.at(-1)!.markets.push({ kind: a.kind, slots: a.slots, lines: a.lines.map(String), ...(answers[0]![1] === "refused" ? {} : { pays: Object.fromEntries(answers) }) });
+  }
+  const text = `[\n${out.map((g) => `{"number":${JSON.stringify(g.number)},"markets":[\n${g.markets.map((m) => JSON.stringify(m)).join(",\n")}\n]}`).join(",\n")}\n]\n`;
+  if (write) writeFileSync(RANGES_FILE, text);
+  assert.equal(readFileSync(RANGES_FILE, "utf8"), text, "evm/test/fixtures/ranges.json is not what lean/Ranges.lean says: run this with --write-ranges");
+  console.log(`ok ${lines.length} answers in evm/test/fixtures/ranges.json are the ones lean/Ranges.lean gives, for ${asked.length} markets`);
+  return lines.length;
+}
+
+if (process.argv.includes("--write-ranges")) {
+  rangesCases(true);
+  process.exit();
+}
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + (await againCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + togetherCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases));
+const total = (await recountCases(cases)) + (await againCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + togetherCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases)) + rangesCases(false);
 console.log(`${total} passed`);

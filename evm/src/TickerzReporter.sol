@@ -24,6 +24,8 @@ interface IOracleAggregator {
 /// A void yes or no market pays both sides half. For a void market with ranges `report` refuses, and the market waits
 /// for its arbitrator or for Polymarket to decide.
 ///
+/// What it pays is proved in lean/Ranges.lean. A change to it changes both.
+///
 /// Only Polymarket's operator opens a V2 market and picks its reporters. Polymarket has not reviewed, listed or used
 /// this. Tickerz publishes the number and never runs a market.
 contract TickerzReporter {

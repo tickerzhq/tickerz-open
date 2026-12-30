@@ -1,6 +1,6 @@
 # The recount, the mirror, the seal and settlement, proved in Lean
 
-Seven files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
+Eight files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
 
 - `Recount.lean`: the $MINTS day count and the co-sign rule.
 - `Mirror.lean`: the mirror's rule that the record only grows.
@@ -9,6 +9,7 @@ Seven files state rules this repo relies on in Lean 4 and prove them. They use o
 - `Together.lean`: the same when several recount keys each have to give the answer.
 - `Keys.lean`: the same when a signing key is lost or stolen.
 - `Final.lean`: which final reports the recount signs, one a period.
+- `Ranges.lean`: what a market whose outcomes are ranges of a number pays, with exactly one winner.
 
 ## The $MINTS recount
 
@@ -175,6 +176,22 @@ The model is told whether the signatures, the hashes and the published rule chec
 
 `scripts/lean-differential.ts` runs the real job twice a case, on a folder with up to four counted numbers. Each has one thing wrong or nothing, and some share a period. The answers and the signatures must be the model's, and the cases must reach every reason to refuse.
 
+## A market of ranges
+
+`Ranges.lean` models `initializeReporterModule` and `resultOf` in `evm/src/TickerzReporter.sol`, the reporter for Polymarket's Protocol V2 ([evm/README.md](../evm/README.md)). Lines cut the number into ranges. A market's slots are its outcomes, and it can have more of them than ranges.
+
+| Theorem | What it says |
+|---|---|
+| `opens_iff` | A market is taken only when its lines run upward and its slots fit its ranges. |
+| `the_number_is_in_the_winner` | The number is above every line under the winning range, and at or below every line over it. |
+| `exactly_one_range_wins` | When ranges resolve one by one, the winner is one of the market's slots and pays the whole stake. Every other slot pays nothing, a spare one too. |
+| `at_once_names_the_winner` | When ranges resolve at once, the market is told the same winner. |
+| `yes_above_the_line` | A yes or no market pays yes when the number is above the line. |
+| `void_names_no_winner` | A void yes or no market pays both sides half. A void market with ranges is refused. |
+| `past_the_slots_is_refused` | Only a condition past both the ranges and the slots is refused as missing. |
+
+The model is given the signed number and whether the question is void: `Settle.lean` covers both. The model (`scripts/lean-differential.ts`) and the contract (`evm/test/reporter.test.ts`) are each checked against `evm/test/fixtures/ranges.json`.
+
 ## Run it
 
 Lean 4.37.0 (`lean-toolchain`):
@@ -194,7 +211,7 @@ A checked proof says a theorem follows from its definitions. It does not say the
 If Lean still accepts the file, the theorems hold for the wrong program too. That is certain. If a proof breaks, it is weaker evidence, because the proof may only be brittle.
 
 ```
-node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean lean/Together.lean
+node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean lean/Together.lean lean/Ranges.lean
 ```
 
 On Dec 24 2026, 14 of 60 wrong programs got through. In `Seal.lean`, changing `k' = k` to `k' ≠ k` returned another ticker's value, and all four theorems still held. A mirror that refused every file and a recount that never answered also passed, because a program that never speaks is never wrong. The theorems added that day leave one, which changes no count (`mutants.json`).
