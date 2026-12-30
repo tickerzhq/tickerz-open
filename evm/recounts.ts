@@ -6,10 +6,11 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { base58, signs, type Envelope, type Signature } from "./carry";
+import { RECOUNT } from "./keys";
 import { seenWhenSigned, settle, type Question, type Seen, type Settled, type Why } from "./settle";
 
 /** The key of Tickerz's own public recount (../SECURITY.md). */
-export const TICKERZ = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
+export const TICKERZ = RECOUNT;
 export const COSIGN = "tickerz-cosign-v1:";
 
 /** The key --recount names. What was typed is never repeated: it can be a secret pasted in the wrong place. */
@@ -80,8 +81,8 @@ export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: stri
 export type Combined = { answer: Settled["answer"]; why: Why | "recounts_disagree"; report: string | null; fixed_at: number | null; each: ({ recount: string } & Settled)[] };
 
 /** What the question pays when each of these recount keys has to give the same answer: settle once a key, then all together (../lean/Together.lean). */
-export function settleAll(q: Question, entries: readonly Pick<Seen, "report">[], now: number, publisher: string, keys: readonly string[], dir: string): Combined {
-  const each = [...new Set(keys)].map((recount) => ({ recount, ...settle(q, seenBy(entries, publisher, recount, dir), now, { publisher, recount }) }));
+export function settleAll(q: Question, entries: readonly Pick<Seen, "report">[], now: number, publisher: string, keys: readonly string[], dir: string, filed = (key: string) => (hash: string) => onFile(dir, key, "finals", hash)): Combined {
+  const each = [...new Set(keys)].map((recount) => ({ recount, ...settle(q, seenBy(entries, publisher, recount, dir, filed(recount)), now, { publisher, recount }) }));
   const [first] = each, fixed = (s: Settled) => s.fixed_at!;
   if (!first) throw new Error("name a recount key");
   const [gone] = each.filter((s) => s.answer === "void").sort((a, b) => fixed(a) - fixed(b));

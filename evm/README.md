@@ -74,7 +74,7 @@ npm run settle -- evm/settle-question.json reports.json         # the answer, wi
 
 `settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
-The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
+The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount counts from when it was signed: the reports file says it in `recounted_at`, from the recount's public file in [../finals](../finals). For a file with no `recounted_at` the command looks in that folder itself, and stops when the signature has no file there. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
 
 A report is read only in the one form Tickerz writes: bytes 0x20 to 0x7f only, 3,072 bytes at most, no quote or backslash outside `sources`, no value of -0, no rule hash of zeros, and a time with three digits of thousandths on a day that exists. The Solana program holds a report to the same form. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in it, and the longest is 867 bytes.
 
@@ -91,7 +91,8 @@ To ask your own question, copy `settle-question.json`. `rule` is the hash of the
 ## From the question to the payout
 
 ```
-npm run payout -- question.json                                     # from the repo root: the answer, then the market on Base
+npm ci --prefix evm                                                 # from the repo root, once: the Solidity compiler
+npm run payout -- question.json                                     # the answer, then the market on Base
 npm run payout -- question.json --on polymarket                     # the same yes or no question on Polymarket's Protocol V2
 npm run payout -- question.json --on polymarket --lines 600,800,1000 --ladder
 npm run payout -- question.json --rehearse=950                      # before the number is out, with one of your own
@@ -99,7 +100,7 @@ npm run payout -- question.json --rehearse=950                      # before the
 
 `payout.ts` asks tickerz.com for the signed reports of the question's period, works out the answer with `settle.ts`, and plays the market against a real chain's latest state, without sending anything. It throws if the contract accepts a payout a second before the answer is fixed, or pays any side something else than the answer. `--on` takes base, ethereum, polygon or polymarket.
 
-It counts a recount from the moment it was signed, which the recount's public file gives ([../finals](../finals)). It looks for that file itself, since tickerz.com can show the signature hours later. For an hour after the deadline it calls no number void for want of a recount: one signed just in time may not be public yet. A chain cannot have it sooner. `npm run settle` counts it from the date on the final report. So the two can differ: the recount signed the October unemployment rate on Dec 30 2026, 53 days after the date on the report, and a market could pay on it from Dec 31 at 16:52:58 UTC, not from Nov 8. A market pays later still if nobody carries the reports that day.
+It counts a recount from the moment it was signed, which the recount's public file gives ([../finals](../finals)). It looks for that file itself, since tickerz.com can show the signature hours later. For an hour after the deadline it calls no number void for want of a recount: one signed just in time may not be public yet. A chain cannot have it sooner. The recount signed the October unemployment rate on Dec 30 2026, 53 days after the date on the report, so a market could pay on it from Dec 31 at 16:52:58 UTC, not from Nov 8. A market pays later still if nobody carries the reports that day.
 
 A chain can only be moved forward, so a question from the past is moved with its reports and its deadline, with the same time between them. `question_id` is the id of the question as you wrote it. The one played has a later deadline, so its id is another.
 

@@ -135,7 +135,7 @@ npm run -s settle -- reports UNEMP 2026-10-01 > reports.json
 npm run settle -- evm/settle-question.json reports.json
 ```
 
-The answer here is yes: the signed number is 4.1 percent. The question names a number, the rule it is counted under, a period, a threshold and a deadline: was the US unemployment rate for October 2026 above 4.0?
+The answer here is yes from December 31, 2026 at 16:52:58 UTC, a day after the recount signed: the number is 4.1 percent. Before that it is open. The question names a number, the rule it is counted under, a period, a threshold and a deadline: was the US unemployment rate for October 2026 above 4.0?
 
 The first command asks tickerz.com for the signed reports. The second uses no network: it checks the signatures and prints yes, no, void or open, with the reason. The answer is as of the time in the file, `read_at`, less five minutes, because a file cannot hold a correction signed after it was made. It knows only the reports in the file: add a recount or a correction that was missing, and the answer can change.
 
@@ -146,6 +146,7 @@ The first command asks tickerz.com for the signed reports. The second uses no ne
 #### From the question to the payout
 
 ```
+npm ci --prefix evm      # once: the Solidity compiler
 npm run payout -- evm/settle-question.json
 npm run payout -- evm/formd-question.json --rehearse=950
 ```

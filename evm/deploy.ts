@@ -5,10 +5,10 @@
 import { concatHex, encodeDeployData, getCreate2Address, type Abi, type Hex } from "viem";
 import { keyPoint, tickerBytes } from "./carry";
 import { contract } from "./build.mjs";
+import { PUBLISHER, RECOUNT } from "./keys";
 
 export const DEPLOYER: Hex = "0x4e59b44847b379578588920cA78FbF26c0B4956C";
-export const PUBLISHER = "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE";
-export const RECOUNT = "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3";
+export { PUBLISHER, RECOUNT };
 const SALT: Hex = `0x${"00".repeat(32)}`;
 
 export type Deployment = { name: string; address: Hex; transaction: { to: Hex; data: Hex } };
