@@ -6,6 +6,7 @@ import Settle
 import Keys
 import Final
 import Together
+import Ranges
 
 #print axioms Recount.countPaged_sound
 #print axioms Recount.countPaged_complete
@@ -128,3 +129,13 @@ import Together
 #print axioms Together.Cases.they_disagree
 #print axioms Together.Cases.they_agree_on_two_reports
 #print axioms Together.Cases.nobody_was_asked
+#print axioms Ranges.whole_is
+#print axioms Ranges.ascending_iff
+#print axioms Ranges.opens_iff
+#print axioms Ranges.winner_le
+#print axioms Ranges.the_number_is_in_the_winner
+#print axioms Ranges.exactly_one_range_wins
+#print axioms Ranges.at_once_names_the_winner
+#print axioms Ranges.yes_above_the_line
+#print axioms Ranges.void_names_no_winner
+#print axioms Ranges.past_the_slots_is_refused

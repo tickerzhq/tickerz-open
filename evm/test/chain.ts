@@ -4,7 +4,7 @@ import { createAccount, createAddressFromString } from "@ethereumjs/util";
 import { decodeErrorResult, decodeFunctionResult, encodeDeployData, encodeFunctionData, bytesToHex, hexToBytes, type Abi, type Hex } from "viem";
 import { compile, contract, CONTRACTS } from "../build.mjs";
 
-const all = { ...compile(["@pythnetwork/pyth-sdk-solidity/PythAggregatorV3.sol", "test/ConditionalTokens.sol", "test/Harness.sol"]), ...Object.fromEntries(CONTRACTS.map((n: string) => [n, contract(n)])) };
+const all = { ...compile(["@pythnetwork/pyth-sdk-solidity/PythAggregatorV3.sol", "test/ConditionalTokens.sol", "test/OracleAggregator.sol", "test/Harness.sol"]), ...Object.fromEntries(CONTRACTS.map((n: string) => [n, contract(n)])) };
 export const built = all as Record<string, { abi: Abi; bytecode: Hex; size: number }>;
 const FROM = "0x00000000000000000000000000000000000000aa";
 /** Every error any of the contracts can raise, so one that crosses a contract still has its name. */
@@ -23,15 +23,16 @@ export async function chain() {
     const back = bytesToHex(made.execResult.returnValue);
     if (made.execResult.exceptionError || !made.createdAddress) throw new Error(back === "0x" ? String(made.execResult.exceptionError?.error) : decodeErrorResult({ abi: errors, data: back }).errorName);
     const address = made.createdAddress.toString() as Hex;
-    let gas = 0n;
+    let gas = 0n, logs: { address: Hex; topics: Hex[]; data: Hex }[] = [];
     const call = async (functionName: string, a: unknown[] = [], value = 0n) => {
       const r = await run(address, encodeFunctionData({ abi, functionName, args: a }), value);
       gas = r.execResult.executionGasUsed;
+      logs = (r.execResult.logs ?? []).map(([a, topics, d]) => ({ address: bytesToHex(a), topics: topics.map((t) => bytesToHex(t)), data: bytesToHex(d) }));
       const data = bytesToHex(r.execResult.returnValue);
       if (r.execResult.exceptionError) throw new Error(data === "0x" ? `evm:${String(r.execResult.exceptionError.error)}` : decodeErrorResult({ abi: errors, data }).errorName);
       return decodeFunctionResult({ abi, functionName, data }) as any;
     };
-    return { address, call, gas: () => gas, deployGas: made.execResult.executionGasUsed };
+    return { address, call, gas: () => gas, logs: () => logs, deployGas: made.execResult.executionGasUsed };
   };
   /** Puts code at an address, as a real chain has the deterministic deployer. */
   const put = async (at: Hex, code: Hex) => { await vm.stateManager.putAccount(createAddressFromString(at), createAccount({ nonce: 1n })); await vm.stateManager.putCode(createAddressFromString(at), hexToBytes(code)); };

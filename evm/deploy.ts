@@ -26,5 +26,8 @@ export function deployments(publisher = PUBLISHER, recount = RECOUNT): Deploymen
   return [keys, numbers, { ...plan("TickerzPull", [numbers.address, true]) }, plan("TickerzResolver", [numbers.address])];
 }
 
+/** The reporter for one oracle aggregator of Polymarket's Protocol V2. Only a chain that has the aggregator needs it. */
+export const reporter = (resolver: Hex, aggregator: Hex): Deployment => plan("TickerzReporter", [resolver, aggregator]);
+
 /** One number's feed. It can be deployed once that number has been carried. */
 export const feed = (numbers: Hex, ticker: string, ruleHash: string, recountedOnly = true): Deployment => plan("TickerzFeed", [numbers, tickerBytes(ticker), `0x${ruleHash}`, recountedOnly]);
