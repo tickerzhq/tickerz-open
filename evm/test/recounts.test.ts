@@ -168,7 +168,7 @@ function command(file: string, ...args: string[]) {
 }
 
 test("npm run settle answers for the recount keys named, and as before without one", () => {
-  const list = path.join(DIR, "reports.json"), ask = (...more: string[]) => command("settle-cli.ts", "settle-question.json", list, "--at", "2026-12-12T00:00:00Z", ...more);
+  const list = path.join(DIR, "reports.json"), ask = (...more: string[]) => command("settle-cli.ts", "test/fixtures/jobs-question.json", list, "--at", "2026-12-12T00:00:00Z", ...more);
   writeFileSync(list, JSON.stringify(entries(jobs.provisional, jobs.final)));
   put("finals", jobs.final.hash, 3, { at: "2026-12-10T00:00:00.000Z" });
   const plain = JSON.parse(ask().out), mine = JSON.parse(ask("--recount", ME, "--recounts", DIR).out), two = JSON.parse(ask("--recount", ME, "--recount", "tickerz", "--recounts", DIR).out);
@@ -195,7 +195,7 @@ test("npm run settle answers as of when its reports were read, never later", () 
   const at = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
   const ask = (read_at: string | undefined, ...more: string[]) => {
     writeFileSync(list, JSON.stringify(entries(jobs.provisional, jobs.final).map((e) => ({ ...e, ...(read_at ? { read_at } : {}) }))));
-    return command("settle-cli.ts", "settle-question.json", list, "--recount", ME, "--recounts", DIR, ...more);
+    return command("settle-cli.ts", "test/fixtures/jobs-question.json", list, "--recount", ME, "--recounts", DIR, ...more);
   };
   const says = (r: { out: string }) => { const a = JSON.parse(r.out); return [a.answer, a.why]; };
   // Read an hour after the recount signed the final number: a correction signed since is not in it, however late the command runs.

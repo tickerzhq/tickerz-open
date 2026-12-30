@@ -56,7 +56,7 @@ npm run -s settle -- reports JOBS 2026-11-01 > reports.json
 npm run settle -- question.json reports.json --recount YOUR_KEY --recount tickerz
 ```
 
-Write `question.json` like [evm/settle-question.json](../evm/settle-question.json), with a deadline that has not passed. The example's own is December 31, 2026, and a signature made after a question's deadline is too late for it. Your signature counts from the time in its file, and the answer is fixed 24 hours after it. A yes or no question pays only when every key you name gives the same answer.
+Write `question.json` like [evm/settle-question.json](../evm/settle-question.json), with a deadline that has not passed. The example's own is December 31, 2026. A signature made after a question's deadline is too late for it. Your signature counts from the time in its file, and the answer is fixed 24 hours after it. A yes or no question pays only when every key you name gives the same answer.
 
 A market on a chain can hold your key too: [evm/README.md](../evm/README.md#carry-one) prints the transactions that deploy contracts with your key fixed in them. No contract here has been audited. [On Solana](../solana/README.md) another key needs its own build of the program.
 

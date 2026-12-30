@@ -1,16 +1,20 @@
 /**
- * A whole market on a real chain, without sending anything: "was the US unemployment rate for October 2026 above 4.0?"
+ * A whole market on a real chain, from the stake to the payout, without sending anything. payout.ts runs it on any
+ * question. On its own it asks "was the US unemployment rate for October 2026 above 4.0?":
  *   npx tsx market.ts https://mainnet.base.org        # above 4.0: yes
  *   npx tsx market.ts https://mainnet.base.org 4.1    # above 4.1: no, the number is equal
  * It deploys the contracts, opens the market on a Conditional Tokens contract already there, puts one wrapped coin behind
- * it, carries the number Tickerz and the recount really signed, is refused a payout before a day has passed, moves the
- * clock on, resolves, and redeems both sides. It throws unless the right side pays the whole coin and the other nothing.
+ * it, carries what Tickerz and the recount signed, is refused a second before the answer is fixed, resolves on that
+ * second, and redeems both sides. It throws unless each side is paid what settle.ts says.
  * One eth_simulateV1 call against the chain's latest state: the account, its coin and the later clock are made up there.
  */
-import { decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, encodePacked, keccak256, parseAbi, type Abi, type Hex } from "viem";
-import { signed, tickerBytes } from "./carry";
+import { fileURLToPath } from "node:url";
+import { decodeErrorResult, decodeFunctionResult, encodeFunctionData, encodePacked, keccak256, parseAbi, type Abi, type Hex } from "viem";
+import { signed } from "./carry";
 import { contract } from "./build.mjs";
-import { deployments } from "./deploy";
+import { deployments, PUBLISHER, RECOUNT } from "./deploy";
+import { replay, terms, type Ask } from "./replay";
+import { reportWith, questionId, seenWhenSigned, type Question } from "./settle";
 import { rpcCall, unemployment } from "./simulate";
 
 /**
@@ -28,42 +32,37 @@ const TOKENS = parseAbi([
   "function redeemPositions(address collateralToken, bytes32 parentCollectionId, bytes32 conditionId, uint256[] indexSets)",
 ]) as Abi;
 const COIN = parseAbi(["function deposit() payable", "function approve(address spender, uint256 amount) returns (bool)", "function balanceOf(address) view returns (uint256)"]) as Abi;
-const FROM: Hex = "0x00000000000000000000000000000000000000aa", ONE = 10n ** 18n, DAY = 86_400, NONE: Hex = `0x${"00".repeat(32)}`;
+const FROM: Hex = "0x00000000000000000000000000000000000000aa", ONE = 10n ** 18n, NONE: Hex = `0x${"00".repeat(32)}`;
 /** The index sets of the first outcome and the second. */
 const YES = 1n, NO = 2n;
+/** What each side of one coin is paid. */
+const PAYS = { yes: [ONE, 0n], no: [0n, ONE], void: [ONE / 2n, ONE / 2n] } as const;
 const hex = (n: bigint | number): Hex => `0x${n.toString(16)}`;
 const abi = (n: string) => contract(n).abi as Abi;
 
-type Step = { name: string; to: Hex; data: Hex; value?: bigint; time?: number };
+type Step = { name: string; to: Hex; data: Hex; value?: bigint; time?: number; may?: boolean };
 type Result = { status: Hex; returnData: Hex; gasUsed: Hex; error?: { data?: Hex; message?: string } };
 
-export async function market(rpc: string, above: number) {
+export async function market(rpc: string, ask: Ask) {
   const call = rpcCall(rpc), chain = Number(await call("eth_chainId", [])), on = MARKETS[chain];
   if (!on) throw new Error(`no Conditional Tokens contract is listed for chain ${chain}`);
-  const now = Number((await call("eth_getBlockByNumber", ["latest", false])).timestamp);
-  const report = unemployment(), { ticker, rule, value, decimals } = report.report as { ticker: string; rule: { hash: string }; value: string; decimals: number };
-  const shared = deployments(), at = (n: string) => shared.find((d) => d.name === n)!.address, resolver = at("TickerzResolver");
-  const id = keccak256(encodeAbiParameters([{ type: "string" }, { type: "bytes20" }, { type: "bytes32" }], ["tickerz", tickerBytes(ticker), `0x${rule.hash}`]));
-  const scaled = Number((above * 10 ** decimals).toFixed(6));
-  if (!Number.isInteger(scaled)) throw new Error(`the number has ${decimals} decimals, so the line can have no more`);
-  const q = { id, periodStart: Date.UTC(2026, 9, 1) / 1000, periodEnd: Date.UTC(2026, 10, 1) / 1000, above: BigInt(scaled), decimals, deadline: now + 7 * DAY };
-  const asked = abi("TickerzResolver").find((x) => x.type === "function" && x.name === "questionId") as { inputs: readonly any[] };
-  const question = keccak256(encodeAbiParameters(asked.inputs, [q]));
+  const now = Number((await call("eth_getBlockByNumber", ["latest", false])).timestamp), r = replay(ask, now), q = terms(r), question = questionId(r.question), { answer } = r.settled;
+  const shared = deployments(ask.keys.publisher, ask.keys.recount), at = (n: string) => shared.find((d) => d.name === n)!.address, resolver = at("TickerzResolver");
   const condition = keccak256(encodePacked(["address", "bytes32", "uint256"], [resolver, question, 2n]));
 
   const steps: Step[] = shared.map((d) => ({ name: `deploy ${d.name}`, ...d.transaction }));
-  const add = (name: string, to: Hex, a: Abi, functionName: string, args: unknown[], more: { value?: bigint; time?: number } = {}) => steps.push({ name, to, data: encodeFunctionData({ abi: a, functionName, args }), ...more });
+  const add = (name: string, to: Hex, a: Abi, functionName: string, args: unknown[], more: Pick<Step, "value" | "time" | "may"> = {}) => steps.push({ name, to, data: encodeFunctionData({ abi: a, functionName, args }), ...more });
   const balance = (name: string) => add(name, on.coin, COIN, "balanceOf", [FROM]);
-  const resolve = (name: string, more = {}) => add(name, resolver, abi("TickerzResolver"), "resolve", [on.tokens, q], more);
   balance("before");
   add("wrap", on.coin, COIN, "deposit", [], { value: ONE });
   add("allow", on.coin, COIN, "approve", [on.tokens, ONE]);
   add("open", on.tokens, TOKENS, "prepareCondition", [resolver, question, 2n]);
   add("stake", on.tokens, TOKENS, "splitPosition", [on.coin, NONE, condition, [YES, NO], ONE]);
   balance("staked");
-  add("carry", at("TickerzNumbers"), abi("TickerzNumbers"), "carry", [signed(report)]);
-  resolve("too early");
-  resolve("resolve", { time: now + 2 * DAY });
+  r.events.forEach((e, i) => {
+    if (e.do === "carry") add(`carry ${i}`, at("TickerzNumbers"), abi("TickerzNumbers"), "carry", [signed(e.report)], { time: e.at, may: e.refusable });
+    else add(e.do, resolver, abi("TickerzResolver"), "resolve", [on.tokens, q], { time: e.at, may: e.do === "too early" });
+  });
   add("redeem no", on.tokens, TOKENS, "redeemPositions", [on.coin, NONE, condition, [NO]]);
   balance("no paid");
   add("redeem yes", on.tokens, TOKENS, "redeemPositions", [on.coin, NONE, condition, [YES]]);
@@ -76,14 +75,27 @@ export async function market(rpc: string, above: number) {
   }));
   const blocks = (await call("eth_simulateV1", [{ blockStateCalls }, "latest"])) as { calls: [Result] }[];
   const got = new Map(steps.map((s, i) => [s.name, blocks[i]!.calls[0]]));
-  for (const [name, r] of got) if (name !== "too early" && r.status !== "0x1") throw new Error(`${name}: ${JSON.stringify(r.error)}`);
+  for (const s of steps) if (!s.may && got.get(s.name)!.status !== "0x1") throw new Error(`${s.name}: ${JSON.stringify(got.get(s.name)!.error)}`);
   const early = got.get("too early")!;
   const why = early.status === "0x1" ? "paid" : decodeErrorResult({ abi: abi("TickerzResolver"), data: early.error?.data ?? early.returnData }).errorName;
   const held = (name: string) => decodeFunctionResult({ abi: COIN, functionName: "balanceOf", data: got.get(name)!.returnData }) as bigint;
-  const staked = held("before") + ONE - held("staked"), no = held("no paid") - held("staked"), yes = held("yes paid") - held("no paid");
-  const wins = Number(value) / 10 ** decimals > above;
-  if (why !== "NotReady" || staked !== ONE || no !== (wins ? 0n : ONE) || yes !== (wins ? ONE : 0n)) throw new Error(`the market paid wrong: before a day ${why}, staked ${staked}, no ${no}, yes ${yes}`);
-  return { chain: on.name, question: `$${ticker} for October 2026 above ${above.toFixed(decimals)}`, number: Number(value) / 10 ** decimals, before_a_day: why, yes_pays: Number(yes / ONE), no_pays: Number(no / ONE), resolve_gas: Number(got.get("resolve")!.gasUsed) };
+  const staked = held("before") + ONE - held("staked"), no = held("no paid") - held("staked"), yes = held("yes paid") - held("no paid"), due = PAYS[answer as keyof typeof PAYS];
+  if (why !== "NotReady" || staked !== ONE || yes !== due[0] || no !== due[1]) throw new Error(`the market paid wrong: the answer is ${answer}, a second too soon it was ${why}, staked ${staked}, yes ${yes}, no ${no}`);
+  const number = r.settled.report && reportWith(ask.seen, r.settled.report);
+  return {
+    chain: on.name, question: `${r.question.ticker} above ${r.question.above}, ${ask.question.period_start.slice(0, 10)} to ${ask.question.period_end.slice(0, 10)}`,
+    number: number ? Number(number.value) / 10 ** number.decimals : null, answer, why: r.settled.why, a_second_too_soon: "refused",
+    yes_pays: Number(yes) / Number(ONE), no_pays: Number(no) / Number(ONE), resolve_gas: Number(got.get("resolve")!.gasUsed),
+  };
 }
-const [rpc = "https://mainnet.base.org", above = "4.0"] = process.argv.slice(2);
-console.log(JSON.stringify(await market(rpc, Number(above))));
+
+/** The real question the examples ask: the US unemployment rate for October 2026, 4.1, against a line. */
+export function october(above: string): Ask {
+  const report = unemployment(), { ticker, rule, decimals } = report.report as { ticker: string; rule: { hash: string }; decimals: number }, keys = { publisher: PUBLISHER, recount: RECOUNT };
+  const question: Question = { ticker, rule: rule.hash, period_start: "2026-10-01T00:00:00Z", period_end: "2026-11-01T00:00:00Z", above, decimals, deadline: "2026-12-01T00:00:00Z" };
+  return { question, seen: seenWhenSigned([{ report }], keys), keys };
+}
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const [rpc = "https://mainnet.base.org", above = "4.0"] = process.argv.slice(2);
+  console.log(JSON.stringify(await market(rpc, october(above))));
+}

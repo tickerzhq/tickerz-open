@@ -1,0 +1,9 @@
+{
+  "ticker": "FORMD",
+  "rule": "5a04d3c4d56d98808f7c9a57f7e04402eb37a719d541cbb253b35eee94ca3ffa",
+  "period_start": "2026-12-27T00:00:00Z",
+  "period_end": "2027-01-03T00:00:00Z",
+  "above": "900",
+  "decimals": 0,
+  "deadline": "2027-02-01T00:00:00Z"
+}

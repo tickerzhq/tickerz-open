@@ -131,11 +131,11 @@ It checks the publisher's signature, then runs the same reader on the kept files
 ### Settle a question without Tickerz
 
 ```
-npm run -s settle -- reports JOBS 2026-11-01 > reports.json
+npm run -s settle -- reports UNEMP 2026-10-01 > reports.json
 npm run settle -- evm/settle-question.json reports.json
 ```
 
-The answer here is no: the signed number for November 2026 is -6,000 jobs. The question names a number, the rule it is counted under, a period, a threshold and a deadline: did the US add more than 0 jobs in November 2026?
+The answer here is yes: the signed number is 4.1 percent. The question names a number, the rule it is counted under, a period, a threshold and a deadline: was the US unemployment rate for October 2026 above 4.0?
 
 The first command asks tickerz.com for the signed reports. The second uses no network: it checks the signatures and prints yes, no, void or open, with the reason. The answer is as of the time in the file, `read_at`, less five minutes, because a file cannot hold a correction signed after it was made. It knows only the reports in the file: add a recount or a correction that was missing, and the answer can change.
 
@@ -143,7 +143,16 @@ The first command asks tickerz.com for the signed reports. The second uses no ne
 
 [`evm/settle-cases.json`](evm/settle-cases.json) has worked cases for a program in any language. [Lean proves](lean/README.md#settlement) that once a question pays, no report that comes later changes what it pays.
 
-The command moves no money. The contract that follows the same rule is not deployed on any chain. Settling a market on a Tickerz number takes the [settlement license](https://tickerz.com/terms/settlement-license).
+#### From the question to the payout
+
+```
+npm run payout -- evm/settle-question.json
+npm run payout -- evm/formd-question.json --rehearse=950
+```
+
+One command asks for the signed reports, works out the answer, and plays the whole market on Base in simulation: the contracts go up, one coin is staked, the number is carried, the question resolves and both sides are redeemed. It fails if the contract pays anything but that answer. The second question is about a week that is not over: more than 900 new Form D notices filed with the SEC in the week ending January 2, 2027. `--rehearse` plays it with a number of your own, signed with test keys. [evm/README.md](evm/README.md#from-the-question-to-the-payout) has the other chains and Polymarket.
+
+These commands move no money. The contract that follows the same rule is not deployed on any chain. Settling a market on a Tickerz number takes the [settlement license](https://tickerz.com/terms/settlement-license).
 
 ## What is in this repo
 
