@@ -18,7 +18,7 @@ A key list is a small file that names the key that publishes, the key that recou
 - **Hash:** the sha256 of the list as canonical JSON. A recovery key signs `"tickerz-keyset-v1:"` followed by its 32 bytes (Ed25519). The file is `{ "keyset": ..., "signatures": [{ "by", "signature" }] }`.
 - **The next list** names the hash of the one before. Two of the old recovery keys and two of its own sign it. A key can be in both.
 - **A key** has one role for good. A closed key never returns, and a publisher key's `from` never moves. A list is good for 400 days at most.
-- **A false or broken list is left out** and stops nothing. Two good lists for one version stop every open question.
+- **A false or broken list is left out** and stops nothing. One that two holders signed still has to be given to every reader, because the log names it. Two good lists for one version stop every open question.
 - **The code pins the hash of one list.** Each release should move the pin to the newest one. Old recovery keys then have no power left.
 
 ## The rule
@@ -42,6 +42,7 @@ A key list is a small file that names the key that publishes, the key that recou
 **Order and dates**
 
 - Files count in the order of their times. Inside one file the dates in the reports decide the order.
+- A correction can be in the log before the number it corrects, or before that number's recount. It then counts right after that number.
 - A report dated after its file counts from its own date. One dated more than three hours after its file is refused.
 - A new key's signatures count from the moment its list came, even those already in the log.
 - A list that waits for its second signature is not followed yet. The one before it holds.
@@ -54,7 +55,7 @@ A reader needs four things:
 
 1. The hash of a list, from the code.
 2. The whole log, and the time of every block you know that holds each file.
-3. Every list and every report the log names. `missing` in the answer names the reports nobody gave that could still change it. Do not pay while one of them may be about that number.
+3. Every list and every report the log names. `missing` in the answer names the reports nobody gave that could change it, now or under an earlier list. Do not pay while one of them may be about that number.
 4. The log's newest file as two places show it. Ask them yourself, at least three hours after the answer was fixed. A file is published within an hour of its time, and clocks differ.
 
 Until Bitcoin confirms every file up to the moment the answer was fixed, there is no answer.
@@ -70,7 +71,7 @@ npm run keys -- check <folder> --pin <hash>    # check lists in a folder, with t
 
 1. Stop signing with that key.
 2. Choose the last good log. After a theft, take the last file from before the key could have leaked. If a theft cannot be ruled out, write `exposed`.
-3. Write the next list and run `npm run keys -- check` on it, with an empty `signatures`. The only thing it may say against it is `under_signed`. Then two holders sign it, and it is checked again. Keep every draft in that folder, with the newest log: the check says when there are two lists with one version, or when the log holds a signature on a list you do not have. Two good lists for one version cannot be taken back, nor can one that names a log file nobody has.
+3. Write the next list and run `npm run keys -- check` on it, with an empty `signatures`. The only thing it may say about it is `under_signed`. Then two holders sign it, and it is checked again. Keep every draft in that folder, with the newest log: the check says when there are two lists with one version, or when the log holds a signature on a list you do not have. Two good lists for one version cannot be taken back, nor can one that names a log file nobody has.
 4. Publish the list in two places first. Then put its signatures in the log.
 5. Sign every number after the last good log again with the new key, each number before its own correction. The recount signs each one again. Start with the numbers a market still waits on: a correction has to be in the log within three days of the list.
 6. If a recovery key was used or lost, replace it in the next list, then destroy the old one. Release a new pin before you count on the old keys being dead.
@@ -79,7 +80,8 @@ npm run keys -- check <folder> --pin <hash>    # check lists in a folder, with t
 
 - **Two stolen recovery keys.** With a place in the log, the thief can name their own keys. Tickerz would have to publish a new pin by hand. A new pin also changes what was paid under the thief's list, and a reader on the old release keeps the old answer.
 - **Two recovery keys that were replaced, before the pin moves.** With a place in the log, they can sign a second list for an old version. That stops every open question for a reader whose pin is older.
-- **Whoever writes the log.** They can write a time up to three days early, or keep a file back. An answer given in between can then change. The job that commits a file refuses one that is more than an hour old, and the log is in public git, so a file that appears long after its time shows.
+- **Whoever writes the log.** They can write a time up to three days early, or keep a file back. An answer given in between can then change. The job that commits a file first reads the whole log again. It refuses a file that is more than an hour old, has a time still to come, or holds a line a reader would not take. The log is in public git, so a file that appears long after its time shows.
+- **A hash whose report nobody has.** It stays in `missing` for every question that was open then. Someone with the publisher's key and a place in the log can add one. A number Tickerz no longer serves leaves one too.
 - **Three days without a Bitcoin block** for the log. No question about a number from then on gets an answer from this code.
 - **A theft nobody sees for three days.** With both signing keys and a place in the log, a false number is paid and stays paid.
 - **A void.** Someone with the publisher's key can sign a false correction. The question is void at its deadline unless a list that says `exposed` comes first. So is one whose number was signed again with a new key after its deadline.

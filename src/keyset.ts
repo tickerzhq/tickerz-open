@@ -88,6 +88,14 @@ export function realKey(k: string): boolean {
   try { return ed25519.Point.fromBytes(addressBytes(k)!).isTorsionFree() && !ed25519.Point.fromBytes(addressBytes(k)!).is0(); } catch { return false; }
 }
 
+/** A list as published, read on its own: its hash, and who signed it. Throws a short reason. */
+export function openKeyset(v: unknown): { k: Keyset; hash: string; by: Set<string>; unsigned: number } {
+  const { keyset, signatures } = shape(v, "keyset signatures"), k = checkKeyset(keyset), h = keysetHash(k);
+  if (!Array.isArray(signatures) || signatures.length > 2 * HELD) refuse("bad_shape");
+  const good = (signatures as Signed[]).filter((s) => typeof s?.signature === "string" && s.signature.length <= 88 && addressBytes(s.by) && verifySigned(h, s, KEYSET_PREFIX));
+  return { k, hash: h, by: new Set(good.map((s) => s.by)), unsigned: signatures.length - good.length };
+}
+
 type Opened = { k: Keyset; hash: string; by: ReadonlySet<string>; at: number };
 
 /** The keys after list `l`, which comes right after `ring`, or first. Throws when it may not. */
@@ -157,11 +165,9 @@ export function readKeysets(given: readonly unknown[], pin: string, now: number)
   const lists = new Map<string, Opened>(), bad: Keyring["ignored"][number][] = [];
   for (const v of given) {
     try {
-      const { keyset, signatures } = shape(v, "keyset signatures"), k = checkKeyset(keyset), h = keysetHash(k), by = new Set(lists.get(h)?.by);
-      if (!Array.isArray(signatures) || signatures.length > 2 * HELD) refuse("bad_shape");
-      for (const s of signatures) if (typeof s?.signature === "string" && s.signature.length <= 88 && addressBytes(s.by) && verifySigned(h, s, KEYSET_PREFIX)) by.add(s.by);
+      const { k, hash: h, by } = openKeyset(v);
       // Two copies of one list put their signatures together.
-      lists.set(h, { k, hash: h, by, at: now });
+      lists.set(h, { k, hash: h, by: new Set([...by, ...(lists.get(h)?.by ?? [])]), at: now });
     } catch (e) { bad.push({ list: null, why: why(e) }); }
   }
   return walk(lists, pin, bad);
@@ -202,16 +208,18 @@ export const proven = (log: Log, t: number): boolean => log.times.every((f) => f
  * who signed one is read from the log and never from the copy. A list the log does not hold is not looked at.
  */
 export function loggedKeysets(given: readonly unknown[], pin: string, log: Log): { times: number[]; at: (t: number) => Keyring } {
-  const signed = new Map<string, { by: string; at: number }[]>(), found = new Map<string, Keyset>();
+  const signed = new Map<string, { by: string; at: number }[]>(), found = new Map<string, Keyset>(), broken = new Set<string>();
   for (const [key, { at }] of log.held) {
     const [kind, h, by] = key.split(" ") as [Kind, string, string];
     if (kind === "keyset") signed.set(h, [...(signed.get(h) ?? []), { by, at }]);
   }
   for (const v of given) {
     try {
-      const k = checkKeyset((v as SignedKeyset).keyset), h = keysetHash(k);
-      if (signed.has(h)) found.set(h, k);
-    } catch { continue; } // No list, so not one the log holds: a list missing below is said.
+      const k = (v as SignedKeyset).keyset, h = keysetHash(k);
+      if (!signed.has(h)) continue;
+      // One that is in the log and is no list was given all the same, so it is not missing. Nobody follows it.
+      try { found.set(h, checkKeyset(k)); } catch { broken.add(h); }
+    } catch { continue; } // It has no hash, so it is not one the log holds: a list missing below is said.
   }
   return {
     times: [...new Set([...signed.values()].flat().map((s) => s.at))].sort((a, b) => a - b),
@@ -222,8 +230,9 @@ export function loggedKeysets(given: readonly unknown[], pin: string, log: Log):
         return [h, { k, hash: h, by: new Set(known.map((s) => s.by)), at: Math.min(...known.map((s) => s.at), Infinity) }];
       })), pin);
       // Only two holders can sign a next list, so only their signatures on a list nobody gave stop anything.
-      const holders = ring.chain.slice(ring.chain.indexOf(pin)).map((h) => found.get(h)?.recovery ?? []);
-      for (const [h, by] of signed) if (!found.has(h) && holders.some((r) => by.filter((s) => s.at <= t && r.includes(s.by)).length >= NEEDED)) refuse("list_missing");
+      // Up to the pin the pin says which lists there are, so nothing is missing there.
+      const holders = ring.chain.includes(pin) ? ring.chain.slice(ring.chain.indexOf(pin)).map((h) => found.get(h)?.recovery ?? []) : [];
+      for (const [h, by] of signed) if (!found.has(h) && !broken.has(h) && holders.some((r) => by.filter((s) => s.at <= t && r.includes(s.by)).length >= NEEDED)) refuse("list_missing");
       return ring;
     },
   };
@@ -265,19 +274,21 @@ export type Checked = {
   /** When the log held the publisher's signature, or null while Bitcoin does not confirm it. A date in the report long before this is a warning. */
   logged_at: number | null; keyset: number;
 };
+/** How many recount signatures on one copy are looked at. A copy holds whatever its sender put in it. */
+const LOOKED_AT = 20;
 /** One signed report under the lists. */
 export function checkReportUnder(ring: Keyring, env: ReportEnvelope, log: Log, places: readonly Place[], now: number): Checked {
-  const good = (kind: Role, s: Signed | null | undefined) => (!s || !(s.signature.length <= 88) || !verifySigned(env.hash, s, kind === "publisher" ? REPORT_PREFIX : COSIGN_PREFIX) ? { why: "bad_signature", at: null } : stands(ring, log, kind, env.hash, s.by));
+  const good = (kind: Role, s: Signed | null | undefined) => (typeof s?.signature !== "string" || s.signature.length > 88 || !verifySigned(env.hash, s, kind === "publisher" ? REPORT_PREFIX : COSIGN_PREFIX) ? { why: "bad_signature", at: null } : stands(ring, log, kind, env.hash, s.by));
   const refused = (reason: string): Checked => ({ verdict: "refused", reason, recounted: false, logged_at: null, keyset: ring.version });
   try {
     const r = env.report, p = good("publisher", env.signature);
     if (reportHash(r) !== env.hash) return refused("hash_mismatch");
     if (r.publisher !== env.signature.by) return refused("not_the_publisher");
-    const t = Date.parse(r.published_at) / 1000, from = ring.keys.get(r.publisher)?.from;
-    const bad = p.why ?? (!Number.isFinite(t) ? "bad_time" : from != null && t < from ? "before_its_key" : t > now + HOUR ? "in_the_future" : t > ring.expiresAt ? "key_list_expired" : null);
+    const t = Date.parse(r.published_at) / 1000, from = ring.keys.get(r.publisher)?.from, line = log.held.get(`publisher ${env.hash} ${r.publisher}`);
+    const bad = p.why ?? (!Number.isFinite(t) ? "bad_time" : from != null && t < from ? "before_its_key" : t > Math.min(now + HOUR, line ? line.at + SKEW : Infinity) ? "in_the_future" : t > ring.expiresAt ? "key_list_expired" : null);
     if (bad) return refused(bad);
     // On a final report only a signature on the final itself counts. The one on the provisional report cannot say which final is the real one.
-    const by = r.status === "final" ? [env.final_cosignature] : r.status === "provisional" ? env.cosignatures : [];
+    const by = r.status === "final" ? [env.final_cosignature] : r.status === "provisional" && Array.isArray(env.cosignatures) ? env.cosignatures.filter((s) => ring.keys.get(s?.by)?.role === "recount").slice(0, LOOKED_AT) : [];
     const is = fresh(log, places, now - 3 * DAY, now) && now <= ring.expiresAt;
     return { verdict: is ? "good" : "not_checked_for_freshness", reason: null, recounted: by.some((s) => good("recount", s).why === null), logged_at: p.at !== null && proven(log, p.at) ? p.at : null, keyset: ring.version };
   } catch { return refused("not_a_report"); }

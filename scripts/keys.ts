@@ -9,7 +9,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { parseArgs } from "node:util";
-import { checkKeyset, DAY, keysetHash, PINNED_KEYSET, readKeysets, readLogs, realKey, type Keyset } from "../src/keyset";
+import { DAY, openKeyset, PINNED_KEYSET, readKeysets, readLogs, realKey, type Keyset } from "../src/keyset";
 import { drill } from "./key-drill";
 import { read } from "./signature-log";
 
@@ -25,10 +25,10 @@ function check(dir: string, pin: string): boolean {
   const wrong = (line: string) => { whole = false; console.log(line); };
   for (const n of readdirSync(dir).filter((x) => x.endsWith(".json")).sort()) {
     try {
-      const l = JSON.parse(readFileSync(path.join(dir, n), "utf8")) as { keyset?: unknown };
+      const l: unknown = JSON.parse(readFileSync(path.join(dir, n), "utf8")), { k, hash, unsigned } = openKeyset(l);
       given.push(l);
-      const k = checkKeyset(l?.keyset);
-      lists.set(keysetHash(k), k);
+      lists.set(hash, k);
+      if (unsigned) wrong(`${plain(n)}: ${unsigned} of its signatures ${unsigned === 1 ? "is" : "are"} not good`);
     } catch (e) { wrong(`${plain(n)}: no list (${e instanceof SyntaxError ? "not JSON" : plain((e as Error).message)})`); }
   }
   const ring = readKeysets(given, pin, now), files = read(path.join(dir, "signatures"));
@@ -42,7 +42,7 @@ function check(dir: string, pin: string): boolean {
       console.log(`  list ${c.version}: ${c.reason}, ${c.last_good_log === null ? "no signature of it counts" : `its signatures count up to ${names[log.files.get(c.last_good_log) ?? -1] ?? "a log that is not here"}`}`);
     }
   }
-  for (const x of ring.ignored) if (x.list !== null) wrong(`left out: ${x.list} (${x.why})`);
+  for (const x of ring.ignored) wrong(`left out: ${x.list} (${x.why})`);
   // Said for a list nobody has signed yet too. Once two holders have signed one, none of this can be taken back.
   for (const h of new Set([...log.held.keys()].filter((x) => x.startsWith("keyset ")).map((x) => x.split(" ")[1]!))) if (!lists.has(h)) wrong(`${h}: the log holds a signature on this list, and it is not in this folder. Do not sign another one before you know what it is`);
   for (const [h, k] of lists) {

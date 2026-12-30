@@ -39,7 +39,7 @@ jobs:
           name: signature-log
           path: signatures
           retention-days: 3
-  # The only job that can write. It runs nothing installed.
+  # The only job that can write. It runs one script of this repo and nothing installed.
   commit:
     needs: write
     runs-on: ubuntu-latest
@@ -71,12 +71,6 @@ jobs:
               before=$(sha256sum < "$f" | cut -c1-64)
             done
           }
-          # A file counts from the time written in it, so one that is late is not pushed: the next run writes its lines again.
-          soon() {
-            for f in $new; do
-              test $(( $(date +%s) - $(date -d "$(sed -n '2s/^at //p' "$f")" +%s) )) -le 3600 || { echo "::error::$f was written more than an hour ago"; return 1; }
-            done
-          }
           git add signatures
           git diff --cached --quiet && exit 0
           new=$(git diff --cached --name-only --diff-filter=A -- 'signatures/*.txt')
@@ -85,7 +79,8 @@ jobs:
           for i in 1 2 3; do
             if git pull --rebase origin main; then
               follows || exit 1
-              soon || exit 1
+              # Reads the whole log again: one file that a reader cannot read would stop every reader.
+              node scripts/log-guard.mjs $new || exit 1
               if git push; then exit 0; fi
             else
               git rebase --abort

@@ -130,6 +130,44 @@ export const pays: PayCase[] = [
     return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20) };
   }),
   pay("yes, and one report is missing: a correction the log names was not given", (w) => { const c = correct(w, basic(w), "2026-12-06T12:00:00.000Z", dec(6, 17)); w.seen = w.seen.filter((s) => s.report !== c); return { now: dec(28), answer: "yes above", fixed: FIXED, missing: 1 }; }),
+  pay("no, and one report is missing: the number that had paid before a later list took it away", (w) => { const f = basic(w); close(w, dec(9), "exposed", w.head(dec(4, 17))); w.final(w.provisional("TEST", 10, { by: PUB2, value: "1" }), 11, { by: PUB2 }); w.seen = w.seen.filter((s) => s.report !== f); return { now: dec(28), answer: "no not_above", fixed: dec(14, 17), keyset: 2, missing: 1 }; }),
+  ...[true, false].map((given) => pay(given ? "void: a correction before the deadline, which a list took away after it" : "yes, and one report is missing: that correction, not given", (w) => {
+    const c = correct(w, basic(w), "2026-12-06T12:00:00.000Z", dec(6, 17)), q = { deadline: iso(dec(7)) };
+    close(w, dec(8), "exposed", w.head(dec(5, 17)));
+    if (given) return { now: dec(28), answer: "void corrected_in_time", fixed: dec(7), q };
+    w.seen = w.seen.filter((s) => s.report !== c);
+    return { now: dec(28), answer: "yes above", fixed: dec(11), keyset: 2, missing: 1, q };
+  })),
+  pay("yes, and nothing is missing: a hash logged while the number waited, by a key that a list then closed", (w) => { basic(w); w.put(seal(report({ value: "9" })), dec(6, 17)); w.seen.pop(); close(w, dec(8), "exposed", w.head(dec(5, 17))); return { now: dec(28), answer: "yes above", fixed: dec(11), keyset: 2 }; }),
+  pay("void: a correction logged before the recount of the number it corrects, with another final number ahead of both", (w) => {
+    const p = w.provisional("TEST", 4);
+    w.final(p, 5, { recount: null, value: "9" });
+    const f = w.final(p, 6, { recount: null });
+    correct(w, f, "2026-12-07T12:00:00.000Z", dec(7, 17));
+    w.recount(f, REC, dec(8, 17));
+    return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20), number: 1 };
+  }),
+  pay("void: the same when the recount's key is closed and the new one signs again", (w) => {
+    const p = w.provisional("TEST", 4);
+    w.final(p, 5, { recount: null, value: "9" });
+    const f = w.final(p, 6);
+    correct(w, f, "2026-12-07T12:00:00.000Z", dec(7, 17));
+    w.list(dec(8), { recount: { key: address(REC2) }, closes: [closing("recount", REC, "exposed", w.head(dec(4, 17)))] });
+    w.recount(f, REC2, dec(9, 17));
+    return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20), keyset: 2, number: 1 };
+  }),
+  pay("void: a correction dated half an hour before its number, because one clock ran ahead", (w) => { const f = w.final(w.provisional("TEST", 4), 5, { published_at: "2026-12-05T19:30:00.000Z" }); correct(w, f, "2026-12-05T19:00:00.000Z", dec(5, 19)); return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20) }; }),
+  pay("void: a correction in one file with its number, dated a tenth of a second before it", (w) => { correct(w, basic(w), "2026-12-05T14:59:59.900Z", dec(5, 17)); return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20) }; }),
+  pay("void: a report dated nine days after the file that holds it, by a key whose list came that day", (w) => { w.final(w.provisional("TEST", 4, { by: PUB2 }), 5, { by: PUB2, published_at: "2026-12-14T02:00:00.000Z" }); close(w, dec(14), "lost", null); return { now: dec(28), answer: "void no_recounted_number", fixed: dec(20), keyset: 2 }; }),
+  ...([[1, true, "yes above"], [1, false, "stops list_missing"], [2, true, "yes above"], [2, false, "yes above"]] as const).map(([pin, given, answer]) => pay(`${answer.split(" ")[0]}: two holders signed a list that is good for 401 days, before a good list 2, for a reader who starts at list ${pin} and was ${given ? "" : "not "}given it`, (w) => {
+    basic(w);
+    const bad = signedBy(after(FIRST, dec(6), { expires_at: iso(dec(6) + 401 * 86_400) }), [11, 12]);
+    w.log(bad, dec(6, 12));
+    const k = close(w, dec(9), "exposed", w.head(dec(4, 17)));
+    w.final(w.provisional("TEST", 10, { by: PUB2, value: "1" }), 11, { by: PUB2 });
+    if (!given) w.lists = w.lists.filter((l) => l !== bad);
+    return { now: dec(28), answer, ...(answer === "yes above" ? { fixed: FIXED } : {}), evidence: (e) => (pin === 2 ? pinned(e, k) : e) };
+  })),
   pay("yes, and nothing is missing: a hash logged after the answer was fixed", (w) => { basic(w); w.provisional("TEST", 20); w.seen.pop(); return { now: dec(28), answer: "yes above", fixed: FIXED }; }),
   pay("yes, and nothing is missing: a hash logged before the period began", (w) => { basic(w); w.put(seal(report({ value: "9" })), T("2026-10-31T20:59:59Z")); w.seen.pop(); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
   pay("yes, and nothing is missing: a signed text that was given and is no report of a number", (w) => { basic(w); w.put(seal({ ...report(), kind: "launch" } as never), dec(5, 17)); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),

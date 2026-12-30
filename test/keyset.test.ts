@@ -98,6 +98,11 @@ ok("one report: every way it is refused, and when it is only not known to be fre
     [by(PUB, { published_at: "2026-11-30T23:59:59.000Z" }), "before_its_key"], [by(PUB, { published_at: "2026-12-06T01:00:01.000Z" }), "in_the_future"], [by(PUB, { published_at: "soon" }), "bad_time"], [null, "not_a_report"], [{}, "not_a_report"], [{ ...p, report: null }, "hash_mismatch"], [{ ...p, signature: { ...p.signature, signature: "5".repeat(200_000) } }, "bad_signature"],
   ] as const) assert.equal(at(e), why);
   assert.equal(at(by(PUB, { published_at: "2026-12-06T01:00:00.000Z" })), "good, recounted");
+  // A date more than three hours after the file that holds it is false, however long ago both are.
+  for (const [time, says] of [["20:00:00.000Z", "good, recounted"], ["20:00:01.000Z", "in_the_future"]]) {
+    const x = new World();
+    assert.equal(x.check(x.put(by(PUB, { published_at: `2026-12-04T${time}` }), dec(4, 17)), now).reason ?? "good, recounted", says);
+  }
 });
 
 ok("fresh needs two different places, asked in the time given and not later than now, that show this log", () => {
@@ -248,7 +253,17 @@ ok("what a stranger can send costs a reader next to nothing", () => {
   const e = w.evidence(dec(9)), s = settleUnder(ask(), [...copies, ...w.seen], { ...e, lists: [...lists, ...e.lists] }, dec(9));
   assert.equal(says(s), "yes above");
   assert.equal(readKeysets([one, ...lists], K1, dec(9)).version, 1);
-  assert.ok(Date.now() - start < 5000, `${Date.now() - start} ms`);
+  // Signatures on lists in every file of the log, by keys no list names. They change no list, so nothing is worked out again.
+  const busy = new World(); busy.final(busy.provisional("TEST", 4), 5);
+  for (let d = 1; d < 80; d++) busy.made.push({ at: dec(6) + d * 7200, line: { kind: "keyset", ...{ hash: d.toString(16).padStart(64, "0") }, ...sign(21, "tickerz-keyset-v1:", d.toString(16).padStart(64, "0")) } });
+  for (let i = 0; i < 300; i++) busy.put(seal(report({ ticker: "OTHER", value: String(i) })), dec(5, 17));
+  // Writing the files is not the reader's work, and is not counted.
+  const wrote = Date.now(), all = busy.evidence(dec(24)), writing = Date.now() - wrote;
+  assert.equal(says(settleUnder(ask(), busy.seen, all, dec(24))), "yes above");
+  // Junk beside a good recount on one copy neither hides it nor takes long.
+  const p = w.seen[0]!.report, stranger = address(21), junk = [null, 5, {}, { by: address(REC) }, { by: address(REC), signature: 7 }, ...Array.from({ length: 20_000 }, () => ({ by: stranger, signature: "1".repeat(64) }))];
+  assert.equal(w.check({ ...p, cosignatures: [...junk, ...p.cosignatures] } as never, dec(6)).recounted, true);
+  assert.ok(Date.now() - start - writing < 5000, `${Date.now() - start - writing} ms`);
 });
 
 ok("the log refuses a signature the contracts would, so a good one can still take its place", () => {
@@ -305,6 +320,13 @@ ok("no real key list is claimed: the check never passes a folder without a pin, 
       writeFileSync(path.join(dir, "3.json"), text);
       const x = run("check", dir, "--pin", K1);
       assert.deepEqual([x.code, says.test(x.out), /\x1b|^::|^List 2, all/m.test(x.out)], [1, true, false], x.out);
+    }
+    // A file that is no list, or has a bad signature in it, is said out loud. Left out in silence, its holders would think it was good.
+    const fine = signedBy(after(w.last, dec(8)), []) as object;
+    for (const [bad, said] of [[{ ...fine, signatures: undefined }, /3\.json: no list \(bad_shape\)/], [{ ...fine, signatures: null }, /3\.json: no list \(bad_shape\)/], [{ ...fine, note: "x" }, /3\.json: no list \(bad_shape\)/], [{ ...fine, signatures: [{ by: address(11), signature: "1".repeat(64) }] }, /3\.json: 1 of its signatures is not good/]] as const) {
+      writeFileSync(path.join(dir, "3.json"), JSON.stringify(bad));
+      const r = run("check", dir, "--pin", K1);
+      assert.match(r.out, said); assert.equal(r.code, 1);
     }
     // What each holder must hear before signing: a rival draft, a key that is none, a list about to run out, and a signature in the log on a list nobody has here.
     const draft = after(w.last, dec(8)), put = (n: number, k: Keyset) => writeFileSync(path.join(dir, `${n}.json`), JSON.stringify(signedBy(k, [])));

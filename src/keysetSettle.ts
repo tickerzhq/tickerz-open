@@ -18,7 +18,7 @@ export type Evidence = { pin: string; lists: readonly unknown[]; logs: readonly 
 export type Paid = Settled & {
   /** The version of the list it was decided under. */
   keyset: number;
-  /** Reports the log names, nobody gave, and that could still matter here. One of them can be a correction, so an answer is only as whole as this is empty. */
+  /** Reports the log names, nobody gave, and that could matter here, under this list or an earlier one. One of them can be a correction, so an answer is only as whole as this is empty. */
   missing: string[];
 };
 
@@ -42,31 +42,60 @@ function open(given: readonly { report: Envelope }[]): { reports: Map<string, Re
   return { reports, bad, known };
 }
 
+/** A report whose signature stands: when it counts from, when its recount does, and its place among the reports of one moment. */
+type Placed = { hash: string; text: string; f: Report["f"]; at: number; recount: { by: string; at: number } | null; signed: string; after: 0 | 1 };
 /** The reports as settle takes them: each from the moment it counts, with the keys that signed it, or why it is refused. */
 function under(ring: Keyring, log: Log, came: (version: number) => number, reports: ReadonlyMap<string, Report>) {
-  const held = new Map<Seen, Keys>(), refused: Settled["refused"] = [], order = new Map<Seen, string>();
+  const refused: Settled["refused"] = [], good = new Map<string, Placed>();
   for (const { hash, text, f, signed } of reports.values()) {
     const no = (why: string) => { refused.push({ report: hash, why }); }, p = stands(ring, log, "publisher", hash, f.publisher, came), from = ring.keys.get(f.publisher)?.from;
     if (p.why !== null) { no(p.why); continue; }
     if (p.at === null) { no("not_in_the_log"); continue; }
     if (from != null && f.publishedAt < from) { no("before_its_key"); continue; }
-    if (f.publishedAt > p.at + SKEW) { no("in_the_future"); continue; }
-    // The job writes its time down before it reads the reports, so one can be dated a little later than its file.
-    const at = Math.max(p.at, f.publishedAt), line = (kind: string, by: string) => ({ by, signature: log.held.get(`${kind} ${hash} ${by}`)!.signature });
-    const put = (at: number, keys: Keys, cosigned?: { by: string; signature: string }) => {
-      const s: Seen = { report: { report: {}, text, hash, signature: line("publisher", f.publisher), cosignatures: [], ...(cosigned ? { final_cosignature: cosigned } : {}) }, at };
-      held.set(s, keys);
-      order.set(s, `${signed} ${hash}`);
-    };
+    // Against the file it is in, not the moment its key came: the key's holder cannot have signed it after that file.
+    if (f.publishedAt > log.held.get(`publisher ${hash} ${f.publisher}`)!.at + SKEW) { no("in_the_future"); continue; }
     // The first recount that stands, by any key: a later one by a newer key pays the same.
     const all = f.status === "final" ? [...ring.keys].filter(([, k]) => k.role === "recount").map(([by]) => ({ by, ...stands(ring, log, "recount", hash, by, came) })) : [];
-    const last = all.filter((x) => x.at !== null).sort((a, b) => a.at! - b.at!)[0], paired = last ? Math.max(at, last.at!) : Infinity;
-    if (paired > at) put(at, { publisher: f.publisher, recount: ring.recount });
-    if (last) put(paired, { publisher: f.publisher, recount: last.by }, line("recount", last.by));
-    else if (f.status === "final") no(`recount_${all.find((x) => x.why !== null && x.why !== "not_in_the_log")?.why ?? "not_in_the_log"}`);
+    const last = all.filter((x) => x.at !== null).sort((a, b) => a.at! - b.at!)[0];
+    if (!last && f.status === "final") no(`recount_${all.find((x) => x.why !== null && x.why !== "not_in_the_log")?.why ?? "not_in_the_log"}`);
+    // The job writes its time down before it reads the reports, so one can be dated a little later than its file.
+    const at = Math.max(p.at, f.publishedAt);
+    good.set(hash, { hash, text, f, at, recount: last ? { by: last.by, at: Math.max(at, last.at!) } : null, signed, after: 0 });
   }
+  // A correction in the log before the report it corrects, or before that report's recount, is not lost: it counts right after it.
+  // Only the first correction of a number decides anything, so a correction of a correction keeps its own place.
+  for (const r of good.values()) {
+    const before = r.f.status === "corrected" ? good.get(r.f.replaces!) : undefined;
+    if (!before || before.f.status === "corrected") continue;
+    r.at = Math.max(r.at, before.recount?.at ?? before.at);
+    if (r.signed < before.signed) r.signed = before.signed;
+    r.after = 1;
+  }
+  const keys = new Map<Seen, Keys>(), seen: Seen[] = [];
   // Reports in one file of the log count from the same moment. Their own dates put them in order.
-  return { seen: [...held.keys()].sort((a, b) => (order.get(a)! < order.get(b)! ? -1 : 1)), keys: (s: Seen) => held.get(s)!, refused };
+  for (const r of [...good.values()].sort((a, b) => (a.signed !== b.signed ? (a.signed < b.signed ? -1 : 1) : a.after - b.after || (a.hash < b.hash ? -1 : 1)))) {
+    const line = (kind: string, by: string) => ({ by, signature: log.held.get(`${kind} ${r.hash} ${by}`)!.signature });
+    const put = (at: number, recount: string, more: Partial<Envelope> = {}) => {
+      const s: Seen = { report: { report: {}, text: r.text, hash: r.hash, signature: line("publisher", r.f.publisher), cosignatures: [], ...more }, at };
+      keys.set(s, { publisher: r.f.publisher, recount });
+      seen.push(s);
+    };
+    if (r.recount?.at !== r.at) put(r.at, ring.recount);
+    if (r.recount) put(r.recount.at, r.recount.by, { final_cosignature: line("recount", r.recount.by) });
+  }
+  return { seen, keys: (s: Seen) => keys.get(s)!, refused };
+}
+
+/** The lists in force one after the other, each from the moment it came. Signatures that change no list make no new stretch. */
+function stretches(keysets: ReturnType<typeof loggedKeysets>, now: number): { from: number; ring: Keyring | null; stops: unknown }[] {
+  const all: { from: number; ring: Keyring | null; stops: unknown }[] = [];
+  for (const from of [-Infinity, ...keysets.times.filter((t) => t <= now)]) {
+    let ring: Keyring | null = null, stops: unknown = null;
+    try { ring = keysets.at(from); } catch (e) { stops = e; }
+    const last = all.at(-1);
+    if (!ring || last?.ring?.hash !== ring.hash) all.push({ from, ring, stops });
+  }
+  return all;
 }
 
 /**
@@ -79,11 +108,10 @@ function under(ring: Keyring, log: Log, came: (version: number) => number, repor
 export function settleUnder(q: Question, given: readonly { report: Envelope }[], { pin, lists, logs, places }: Evidence, now: number): Paid {
   const log = readLogs(logs), { reports, bad, known } = open(given), current = () => { if (!fresh(log, places, now - DAY, now)) throw new Error("not_fresh"); };
   if ((log.times.at(-1)?.at ?? 0) > now + HOUR) throw new Error("log_in_the_future");
-  const keysets = loggedKeysets(lists, pin, log), starts = [-Infinity, ...keysets.times.filter((t) => t <= now)], came = new Map<number, number>();
-  for (const [i, from] of starts.entries()) {
-    const end = i === starts.length - 1, to = starts[i + 1] ?? now;
-    let ring: Keyring;
-    try { ring = keysets.at(from); } catch (e) { if (!end) continue; current(); throw e; }
+  const parts = stretches(loggedKeysets(lists, pin, log), now), came = new Map<number, number>(), mattered = new Set<string>();
+  for (const [i, { from, ring, stops }] of parts.entries()) {
+    const end = i === parts.length - 1, to = parts[i + 1]?.from ?? now;
+    if (!ring) { if (!end) continue; current(); throw stops; }
     for (let v = 1; v <= ring.version; v++) if (!came.has(v)) came.set(v, from);
     if ([...ring.keys.values()].some((k) => k.closed.some((c) => c.last_good_log !== null && !log.files.has(c.last_good_log)))) throw new Error("log_missing");
     // Nothing is decided under a list after it expires, or before it came.
@@ -94,8 +122,10 @@ export function settleUnder(q: Question, given: readonly { report: Envelope }[],
     const again = ring.version > 1 ? came.get(ring.version)! : -Infinity, out = settle(q, seen, at, keys, (since) => Math.max(since, again) + LOG_WAIT);
     // A report can only be about this period once it began, and only matters if the log held it before the answer was fixed.
     const since = seconds(q.period_start) - SKEW, until = out.answer === "open" ? at : Math.max(out.fixed_at!, from);
-    const missing = [...log.held].map(([k, line]) => [...k.split(" "), line.at] as [string, string, string, number]).filter(([kind, hash, by, t]) => kind === "publisher" && !known.has(hash) && t >= since && t <= until && stands(ring, log, "publisher", hash, by, (v) => came.get(v)!).why === null).map(([, hash]) => hash);
-    const all = { ...out, refused: [...bad, ...refused, ...out.refused], keyset: ring.version, missing };
+    const missing = [...log.held].map(([k, line]) => [...k.split(" "), line.at] as [string, string, string, number]).filter(([kind, hash, by, t]) => kind === "publisher" && !known.has(hash) && t >= since && t <= until && stands(ring, log, "publisher", hash, by, (v) => came.get(v)!).why === null);
+    // Under an earlier list a report could have decided too, even one that a later list took away. A reader who has it knows that.
+    for (const [, hash, , t] of missing) if (out.answer !== "open" || end || t + LOG_WAIT <= at || seconds(q.deadline) <= at) mattered.add(hash);
+    const all = { ...out, refused: [...bad, ...refused, ...out.refused], keyset: ring.version, missing: [...mattered] };
     if (out.answer !== "open") {
       const fixed_at = Math.max(out.fixed_at!, from);
       if (!proven(log, fixed_at)) throw new Error("waits_for_a_block");
