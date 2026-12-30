@@ -1,14 +1,17 @@
 /-
 Runs the Lean models of settlement on cases read from stdin, one per line:
   question <tab> now <tab> events                            Settle.settle
+  together <tab> question <tab> now <tab> events <tab> files <tab> ...   Together.pays, one list of files for each recount key
   keys <tab> question <tab> came;until;events <tab> ...      Keys.pays, one stretch for each list
   question  number,rule,period,periodEnd,above,decimals,deadline
   events    joined by `|`, each report/recounted/time, with recounted 1 or 0
+  files     joined by `|`, each report/time
   report    hash,number,rule,period,value,decimals,signedAt,status,settleable,replaces
             with status p, f or c, settleable 1 or 0, and replaces `_` for none.
 Prints the answer, after a yes or a no the hash that decided it, and in the first form how many reports were refused. Used by scripts/lean-differential.ts.
 -/
 import Keys
+import Together
 open Settle
 
 def parseReport (s : String) : Option Report :=
@@ -49,12 +52,30 @@ def parseStretch (s : String) : Option Keys.Stretch :=
   | [c, u, es] => do return ⟨← c.toNat?, ← u.toNat?, ← parseEvents es⟩
   | _ => none
 
+def parseFile (s : String) : Option Together.OnFile :=
+  match s.splitOn "/" with
+  | [r, t] => do return ⟨← parseReport r, ← t.toNat?⟩
+  | _ => none
+
+def parseFiles (fs : String) : Option (List Together.OnFile) := if fs.isEmpty then some [] else (fs.splitOn "|").mapM parseFile
+
+/-- A yes or a no of several keys can have no one report behind it. -/
+def saidTogether : Option Together.Said → String
+  | none => "nobody"
+  | some (.yes, none) => "yes"
+  | some (.no, none) => "no"
+  | some s => said s
+
 def runLine (line : String) : String :=
   match line.splitOn "\t" with
   | "keys" :: q :: ls =>
     match parseQuestion q, ls.mapM parseStretch with
     | some q, some ls => said (Keys.pays q ls)
     | _, _ => "bad_input"
+  | "together" :: q :: now :: es :: keys =>
+    match parseQuestion q, now.toNat?, parseEvents es, keys.mapM parseFiles with
+    | some q, some now, some es, some keys => saidTogether (Together.pays aDay q es keys now)
+    | _, _, _, _ => "bad_input"
   | [q, now, es] =>
     match parseQuestion q, now.toNat?, parseEvents es with
     | some q, some now, some es => s!"{said (settle q es now)}, {refused es} refused"

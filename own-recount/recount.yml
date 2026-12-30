@@ -1,0 +1,84 @@
+# A recount of your own on GitHub. Copy this file to .github/workflows/ in a repo or fork of yours, put the full commit SHA
+# of the tickerz-open you have read below, and set up the environment as own-recount/README.md says. It keeps your
+# signatures in recounts/ in your repo. Start it by hand, or take the # off the schedule lines. If the commit job fails, run
+# that job again before the next run: until it passes, your repo does not hold what the key signed.
+name: own-recount
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: "40 15 * * *"
+  #   - cron: "40 20 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: own-recount
+  cancel-in-progress: false
+jobs:
+  # The count and the signature. This job has the key, so it cannot write to the repo, and nothing it installs may run
+  # install scripts.
+  recount:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: own-recount
+    steps:
+      # Your repo as it is now: the run has to see every signature your key already gave.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      # The code your key trusts. It stays at the commit you read until you change this line.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: tickerzhq/tickerz-open
+          ref: PUT_THE_FULL_COMMIT_SHA_YOU_READ_HERE
+          path: tickerz-open
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+        working-directory: tickerz-open
+      # So there is always something to hand on, in a run that signs nothing too.
+      - run: mkdir -p recounts && echo "Written by npm run own-recount in tickerzhq/tickerz-open. Do not delete it." > recounts/README.md
+      - name: Count and sign
+        working-directory: tickerz-open
+        env:
+          RECOUNT_KEY: ${{ secrets.RECOUNT_KEY }}
+          RECOUNT_INDEXES: ${{ vars.RECOUNT_INDEXES }}
+          RECOUNT_CONTACT: ${{ vars.RECOUNT_CONTACT }}
+        run: npm run own-recount -- "$RECOUNT_INDEXES" --out ../recounts
+      # Also when the step above ended red: what it did count is kept.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ !cancelled() }}
+        with:
+          name: recounts
+          path: recounts
+          retention-days: 3
+  # The only job that can write. It has no key and installs nothing.
+  commit:
+    needs: recount
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: recounts
+          path: recounts
+      - name: Keep the signatures
+        run: |
+          # One key signs one final report a period. Two of them mean something went wrong, and neither is kept quietly.
+          find recounts -path '*/finals/*.json' -exec cat {} + | jq -es 'group_by([.by, .ticker, .period, .publisher]) | all(length == 1)' || { echo "A key signed two final reports for one period. Nothing was committed."; exit 1; }
+          # -f: a fork of tickerz-open ignores this folder.
+          git add -f recounts
+          git diff --cached --quiet && exit 0
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "recount: $(date -u +%F)"
+          for i in 1 2 3; do git pull --rebase && git push && exit 0; sleep 5; done
+          exit 1

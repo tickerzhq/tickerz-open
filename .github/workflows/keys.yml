@@ -1,14 +1,18 @@
 name: keys
 
 # The key list (KEYS.md): its rules, what a market pays when a key is closed, and the rehearsal that loses and steals
-# every key. Test keys that anyone can make, no network and no secret. Public repo, so the minutes are free.
+# every key. And the recount with a key of your own (own-recount/README.md). Test keys that anyone can make, no network
+# and no secret. Public repo, so the minutes are free.
 on:
   pull_request:
     paths:
       - "src/**"
       - "scripts/key*.ts"
+      - "scripts/own-recount.ts"
       - "scripts/signature-log.ts"
       - "test/keyset*"
+      - "test/own-recount.test.ts"
+      - "own-recount/**"
       - "test/fixtures/keyset-cases.json"
       - "evm/*.ts"
       - "evm/settle-cases.json"
@@ -22,8 +26,11 @@ on:
     paths:
       - "src/**"
       - "scripts/key*.ts"
+      - "scripts/own-recount.ts"
       - "scripts/signature-log.ts"
       - "test/keyset*"
+      - "test/own-recount.test.ts"
+      - "own-recount/**"
       - "test/fixtures/keyset-cases.json"
       - "evm/*.ts"
       - "evm/settle-cases.json"
@@ -54,5 +61,7 @@ jobs:
         env:
           ROUNDS: 60
         run: npx tsx test/keyset.test.ts
+      - name: Recount with a key of your own
+        run: npx tsx test/own-recount.test.ts
       - name: Lose and steal every key
         run: npm run keys -- drill

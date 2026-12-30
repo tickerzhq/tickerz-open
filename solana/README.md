@@ -13,6 +13,8 @@ Two programs.
 
 There is no owner, admin or fee. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. A final number sits after the provisional one, and a correction after both. Nothing is written over, but for provisional numbers past the 1,000th. The program is meant to be deployed without an upgrade key. A key that leaks cannot be replaced in it: a new program would be deployed with a new key.
 
+A recount key of your own ([own-recount/README.md](../own-recount/README.md)) needs its own build and program id: change `declare_id` and `RECOUNT` in `programs/tickerz_numbers/src/lib.rs`, and `PROGRAM` and `RECOUNT` in `carry.ts`. Neither build is deployed or audited.
+
 Without the recount's key, a thief who holds the publisher's cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a recounted number out:
 
 - A period takes one recounted number, and takes it whatever was carried before it. Until then a period with 1,000 numbers grows no more by provisional ones: a later one takes the place of the last. So nobody can fill the account, and a full period settles every question as an empty one does.

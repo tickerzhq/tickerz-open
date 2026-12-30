@@ -79,6 +79,8 @@ A report is read only in the one form Tickerz writes: bytes 0x20 to 0x7f only, 3
 
 No program reads what is inside `sources`; it is hashed with the rest. To ask `settle.ts` about a report read from a chain, give its bytes as `text` beside `hash` and `signature`. A test changes 1,500 reports by a few bytes each, and `settle.ts` reads one exactly when the contract does.
 
+`--recount KEY` answers for another recount key than Tickerz's own, as contracts deployed with that key would. Its signatures come from the files [`npm run own-recount`](../own-recount/README.md) wrote, in the folder `--recounts` names. Here a recount does carry a time, the one in its file, which is the word of whoever wrote it: a signature made after the deadline came too late. Name more than one key, and the question pays only when each gives the same answer. `recounts` in the output shows each one. If one is void, or one says yes and another no, it is void.
+
 To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 
 `question_id` is the id the contract gives the same question, so a market can name its question before anything is deployed.
@@ -98,6 +100,15 @@ The first two print transactions for your own wallet. Nothing here holds a key.
 
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 
+A set of contracts holds one recount key, fixed in its code. To have your own set, with your key in place of Tickerz's, name the key. It gets addresses of its own:
+
+```
+npm run deploy -- --recount YOUR_KEY
+npm run carry -- JOBS --recount YOUR_KEY   # with your signature, from npm run own-recount
+```
+
+To demand two keys on a chain, deploy a set for each, and have the market pay only when both resolvers give the same answer.
+
 ## What was tested
 
 `npm test` compiles the contracts and runs them in an EVM on your machine, with no network:
@@ -112,6 +123,7 @@ The addresses come from the code and the two public keys through the [determinis
 - false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer
 - Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
 - markets that resolve yes, no on a tie, and void
+- two sets with two recount keys: each takes its own key's signature and refuses the other's, and the two resolvers read together answer as `npm run settle` does with both keys named
 - every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`
 
 The curve code in `vendor/scl` is [Smooth Crypto Library](https://github.com/get-smooth/crypto-lib) at commit d714e98 (MIT), whose Ed25519 code Veridise audited in 2024. Two things differ, and a test checks that nothing else does: its library functions are `internal`, and one import names the Ed25519 field.

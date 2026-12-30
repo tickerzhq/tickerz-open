@@ -11,7 +11,8 @@
  *    checkSeal. For the verdict, SHA-256, JSON.parse, canonicalSealJson and otsDigestHex are run here and their
  *    results passed to the model, which checks only how checkSeal combines them.
  * 4. lean/Settle.lean and evm/settle.ts: what a question on a signed number pays, and which report decides it. Then
- *    lean/Keys.lean and src/keysetSettle.ts: the same when the signing keys change.
+ *    lean/Keys.lean and src/keysetSettle.ts: the same when the signing keys change. And lean/Together.lean and
+ *    evm/recounts.ts: the same when several recount keys each have to give the answer.
  * 5. lean/Final.lean and signFinals, cosignFinal and turn in oracle/: which final reports the recount signs, one a period.
  *
  * Recount cases:
@@ -40,13 +41,14 @@ import { ruleHash, signedRule } from "../oracle/src/lib/oracle/rules";
 import { base58Decode } from "../oracle/src/lib/solanaTx";
 import { turn } from "../oracle/src/lib/oracle/turn";
 import { planPrints } from "./mirror";
-import { onchain, read, settle, type KeysFor, type Question, type Seen } from "../evm/settle";
+import { bare, COSIGN, seenBy, settleAll } from "../evm/recounts";
+import { onchain, read, seenWhenSigned, settle, type KeysFor, type Question, type Seen } from "../evm/settle";
 import { KEYS, made } from "../evm/test/settle-made";
 import { loggedKeysets, readLogs } from "../src/keyset";
 import { open, settleUnder, stretch, stretches } from "../src/keysetSettle";
 import { history, pays } from "../test/keyset-make";
 import { timeOf } from "./key-drill";
-import { address, rng as lcg, secret, to58 } from "../evm/test/signing";
+import { address, finalOf, report as fields, rng as lcg, RULE, seal, secret, sign, to58 } from "../evm/test/signing";
 import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealedFile, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
 declare global {
@@ -454,6 +456,52 @@ function settleCases(cases: number): number {
   return lines.length;
 }
 
+/** Every way settleAll reaches its answer, and a yes or a no with no one report behind it. */
+const TOGETHER = ["above", "not_above", "recounts_disagree", "came_late", "corrected_in_time", "no_recounted_number", "waiting_for_corrections", "waiting_for_the_number", "two reports"];
+
+/**
+ * One to three recount keys, each with its own files: for one of up to three final reports of the same number, or for none.
+ * A file can be from before its report, from the last second before the deadline or from the deadline itself.
+ */
+function togetherCases(cases: number): number {
+  const r = lcg(13), pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]!, dir = mkdtempSync(path.join(tmpdir(), "together-"));
+  const T = 1796396400, DAY = 86_400, iso = (t: number) => new Date(t * 1000).toISOString(), plain = (t: number) => iso(t).replace(".000Z", "Z");
+  const lines: string[] = [], says: string[] = [], reached = new Map<string, number>();
+  try {
+    for (let i = 0; i < cases; i++) {
+      const folder = path.join(dir, String(i)), due = T + pick([2, 3, 4]) * DAY, prov = seal(fields({ value: pick(["3", "5"]), published_at: iso(T) }));
+      const finals = Array.from({ length: pick([1, 1, 2, 3]) }, (_, k) => finalOf(prov, { published_at: iso(T + DAY + k), ...(k ? { value: pick(["3", "5", "9"]) } : {}) }));
+      const reports = [prov, ...finals.map((f) => (r() < 0.8 ? bare(f) : f))];
+      if (r() < 0.3) reports.push(seal(fields({ status: "corrected", corrects: pick(finals).hash, value: "1", published_at: iso(T + pick([1, 2, 3, 4]) * DAY) })));
+      if (r() < 0.2) reports.reverse();
+      const names = Array.from({ length: pick([1, 2, 2, 2, 3]) }, (_, k) => k + 3), same = pick(finals);
+      const files = names.map((key) => new Map(r() < 0.12 ? [] : [r() < 0.65 ? same : pick(finals), ...(r() < 0.1 ? [pick(finals)] : [])].map((f) => [f.hash, pick([T, T + DAY, T + 1.5 * DAY, T + 2 * DAY, due - 1, due])])));
+      for (const [k, key] of names.entries()) for (const [hash, at] of files[k]!) {
+        const to = path.join(folder, address(key), "finals");
+        mkdirSync(to, { recursive: true });
+        writeFileSync(path.join(to, `${hash}.json`), JSON.stringify({ ...sign(key, COSIGN, hash), at: iso(at) }));
+      }
+      const q: Question = { ticker: "TEST", rule: RULE, period_start: "2026-11-01T00:00:00Z", period_end: "2026-12-01T00:00:00Z", above: "4", decimals: 0, deadline: plain(due) };
+      const now = pick([T + 2 * DAY, T + 2.5 * DAY, T + 3 * DAY, due - 1, due, due + DAY - 2, due + DAY - 1, T + 9 * DAY]), list = reports.map((report) => ({ report }));
+      const got = settleAll(q, list, now, address(1), names.map(address), folder);
+      // The model is told when each report came and what is on file. Which signature counts, and from when, is for the model to say.
+      const came = seenWhenSigned(reports.map((report) => ({ report: bare(report) })), { publisher: address(1), recount: address(3) }), all = events(came, Infinity, { publisher: address(1), recount: address(3) });
+      const line = new Map(all.split("|").map((e) => [Number(e.split(",")[0]), e.split("/")[0]!]));
+      lines.push(["together", asked(q), now, all, ...files.map((f) => reports.flatMap(({ hash }) => (f.has(hash) ? [`${line.get(n(hash))}/${f.get(hash)}`] : [])).join("|"))].join("\t"));
+      says.push((got.answer === "yes" || got.answer === "no") && got.report ? `${got.answer} ${n(got.report)}` : got.answer);
+      const way = (got.answer === "yes" || got.answer === "no") && !got.report ? "two reports" : got.why;
+      reached.set(way, (reached.get(way) ?? 0) + 1);
+    }
+  } finally { rmSync(dir, { recursive: true, force: true }); }
+  const run = spawnSync(SETTLE_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean settlement model did not run: ${run.error ?? run.stderr}`);
+  const lean = run.stdout.split("\n");
+  for (const [i, ts] of says.entries()) assert.equal(ts, lean[i], `recount keys case ${i + 1}: TypeScript ${ts}, Lean ${lean[i]}\n${lines[i]}`);
+  assert.deepEqual(TOGETHER.filter((w) => !reached.has(w)), [], `the cases must reach every way to an answer: ${JSON.stringify([...reached])}`);
+  console.log(`ok ${lines.length} questions asked of up to three recount keys agree between evm/recounts.ts and lean/Together.lean (${reached.get("recounts_disagree")} where they disagree)`);
+  return lines.length;
+}
+
 /** When the keys change: every worked case in test/fixtures/keyset-cases.json, and histories made at random. */
 function keysCases(cases: number): number {
   const r = lcg(11), all = [...pays, ...Array.from({ length: cases }, () => { const { question, now, w } = history(r); return { question, now, evidence: w.evidence(now), reports: w.seen }; })];
@@ -559,5 +607,5 @@ async function finalCases(cases: number): Promise<number> {
 }
 
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + (await againCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases));
+const total = (await recountCases(cases)) + (await againCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + togetherCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases));
 console.log(`${total} passed`);

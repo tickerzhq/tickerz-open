@@ -17,6 +17,9 @@ name = "Settle"
 name = "Keys"
 
 [[lean_lib]]
+name = "Together"
+
+[[lean_lib]]
 name = "Final"
 
 [[lean_exe]]

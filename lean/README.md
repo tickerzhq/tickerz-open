@@ -1,11 +1,12 @@
 # The recount, the mirror, the seal and settlement, proved in Lean
 
-Six files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
+Seven files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
 
 - `Recount.lean`: the $MINTS day count and the co-sign rule.
 - `Mirror.lean`: the mirror's rule that the record only grows.
 - `Seal.lean`: the first print a venue settles on, and what a passing seal check means.
 - `Settle.lean`: what a yes or no question on a signed number pays, and that a paid answer never changes.
+- `Together.lean`: the same when several recount keys each have to give the answer.
 - `Keys.lean`: the same when a signing key is lost or stolen.
 - `Final.lean`: which final reports the recount signs, one a period.
 
@@ -124,6 +125,24 @@ What the proofs leave out:
 
 `scripts/lean-differential.ts` puts questions and signed reports made at random through `settle.ts` and through the model, and compares the answers and how many reports each refuses. `evm/test/settle.test.ts` puts questions made the same way through `settle.ts` and through the compiled contracts. So the contracts are tied to the proved rule by two tests, with `settle.ts` in the middle. They are not proved themselves. `solana/test/settle.test.ts` holds the Solana program to `settle.ts` in the same way.
 
+## Settlement by several recount keys
+
+`Together.lean` models `evm/recounts.ts`: when one key's signatures on file count (`seenBy`), and what a question pays when `npm run settle` is given several recount keys (`settleAll`). `Settle.lean` decides for each key.
+
+| Theorem | Says |
+|---|---|
+| `paid_means` | A yes or a no means every key signed a final report about the question's own number, rule and period. Each file gives a time before the deadline, the wait since then is over, and each report gives that answer. |
+| `paid_iff`, `void_iff`, `open_iff`, `none_iff` | It pays yes when every key says yes, and no when every key says no. It is void when one key says void, or when two say the opposite. It is open when it is not void and a key is open. Without a key there is no answer. |
+| `report_iff` | It names a report only when every key decided on that report. |
+| `paid_never_changes`, `always_answered` | What `Settle.lean` proves for one key holds for all of them together. |
+| `another_key_only_withholds`, `one_key`, `order_changes_nothing` | One more key never makes a yes or a no that the others did not give. One key gives its own answer, however often it is named. The order of the keys does not matter. |
+| `seen_iff`, `carried_iff` | A signature counts from the later of the time in its file and the time its report came. One that only came inside a report does not count. |
+| `Cases.*` | What ten ordinary questions pay, checked by Lean itself. |
+
+The proofs take the time in a file as given: it is the word of whoever wrote it. They leave out one rule of `seenBy`: the signature of Tickerz's own recount counts from the report's date when it came inside the report and no file is there. `evm/test/recounts.test.ts` puts two keys and two sets of contracts side by side.
+
+`scripts/lean-differential.ts` writes files for up to three keys, made at random, and puts each question through `settleAll` and through the model.
+
 ## Settlement when the keys change
 
 `Keys.lean` models `settleUnder` in `src/keysetSettle.ts`: the [key lists](../KEYS.md) one after the other, each with the reports that count under it. `Settle.lean` decides inside each one, with a wait of three days from the recount or from the moment the list came, whichever is later.
@@ -175,7 +194,7 @@ A checked proof says a theorem follows from its definitions. It does not say the
 If Lean still accepts the file, the theorems hold for the wrong program too. That is certain. If a proof breaks, it is weaker evidence, because the proof may only be brittle.
 
 ```
-node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean
+node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean lean/Together.lean
 ```
 
 On Dec 24 2026, 14 of 60 wrong programs got through. In `Seal.lean`, changing `k' = k` to `k' ≠ k` returned another ticker's value, and all four theorems still held. A mirror that refused every file and a recount that never answered also passed, because a program that never speaks is never wrong. The theorems added that day leave one, which changes no count (`mutants.json`).
