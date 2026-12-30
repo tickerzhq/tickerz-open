@@ -25,6 +25,8 @@ export type CountDays = Pick<CountMonths, "from" | "ask" | "total" | "refuse" | 
   zone: string;
   /** The most questions one run asks, from the publisher's own limit a minute. */
   perRun: number;
+  /** How many questions a run may have open at once, for a publisher that is slow to answer and sets no limit: 1 when not given. The Oracle always asks one at a time. */
+  atOnce?: number;
   /** For an API asked by POST: the JSON sent to `ask`, with the same blanks. */
   body?: string;
   /** The records left out: the same question asked for them alone, as an address or, with `body`, as the JSON sent. */
@@ -114,7 +116,10 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx & { post?: Poste
   const since = f.from > window ? f.from : window;
   if (newest < since || (period !== undefined && (period < since || period > newest))) return [];
 
+  const atOnce = period === undefined ? f.atOnce ?? 1 : 1;
   let asked = 0;
+  /** Days being read side by side now. */
+  let reading = 0;
   /** Every request counts against the run's limit, one asked again too. */
   const get: Getter = (...a) => { asked++; return ctx.get(...a); };
   const post = (body: string): Getter => (url, _headers, o) => {
@@ -131,20 +136,23 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx & { post?: Poste
   const total = (first: string, last: string, of: string = f.body ?? f.ask): Promise<number> => {
     const next = addDays(last, 1);
     return f.body === undefined
-      ? askTotal(get, countUrl(of, first, next), f, timeoutMs)
-      : askTotal(post(fillDays(of, first, next)), f.ask, f, timeoutMs);
+      ? askTotal(get, countUrl(of, first, next), f, timeoutMs, atOnce)
+      : askTotal(post(fillDays(of, first, next)), f.ask, f, timeoutMs, atOnce);
   };
   /** The questions one day costs, before its check. */
   const cost = f.less === undefined ? 1 : 2;
-  const more = (): boolean => asked + cost <= f.perRun && Date.now() - started + cost * (f.gapMs * countPace.scale + 2000) < COUNT_RUN_MS;
+  const more = (): boolean => asked + cost * (reading + 1) <= f.perRun && Date.now() - started + cost * (f.gapMs * countPace.scale + 2000) < COUNT_RUN_MS;
   /** Whether the records left out may be coming in for a day right now. */
   const due = (d: string): boolean => f.lessDue !== undefined && d >= addDays(today, -f.lessDue[1]) && d <= addDays(today, -f.lessDue[0]);
   /** Everything the source holds for a day, and what is left of it. */
   const count = async (d: string): Promise<{ all: number; value: number }> => {
-    const all = await total(d, d);
-    if (f.less === undefined) return { all, value: all };
+    if (f.less === undefined) {
+      const all = await total(d, d);
+      return { all, value: all };
+    }
     const old = f.lessDue !== undefined && d < addDays(today, -f.lessDue[1]);
-    return { all, value: dayLess(all, await total(d, d, f.less), old) ?? fail("count_less_ignored") };
+    const [all, left] = atOnce > 1 ? await Promise.all([total(d, d), total(d, d, f.less)]) : [await total(d, d), await total(d, d, f.less)];
+    return { all, value: dayLess(all, left, old) ?? fail("count_less_ignored") };
   };
 
   const ahead = await total(addDays(today, COUNT_AHEAD.from), addDays(today, COUNT_AHEAD.from + COUNT_AHEAD.days - 1));
@@ -187,16 +195,24 @@ export async function readCountDays(f: CountDays, ctx: HumanCtx & { post?: Poste
     after += mine.all;
   }
 
-  for (const d of dayOrder(since, addDays(day, -1), ctx.have, ctx.now)) {
-    if (due(d)) continue;
-    if (!more()) break;
-    try {
-      out.set(d, (await count(d)).value);
-    } catch (e) {
-      console.warn(`count_day_failed ${new URL(f.ask).host} ${d} ${e instanceof Error ? e.message : "failed"}`);
-      // A day that cannot be read does not keep the others out. A source that says it is asked too fast is left alone.
-      if (e instanceof Error && e.message === "count_http_429") break;
+  const queue = dayOrder(since, addDays(day, -1), ctx.have, ctx.now).filter((d) => !due(d))[Symbol.iterator]();
+  let refused = false;
+  const reader = async (): Promise<void> => {
+    while (!refused && more()) {
+      const { value: d, done } = queue.next();
+      if (done) return;
+      reading++;
+      try {
+        out.set(d, (await count(d)).value);
+      } catch (e) {
+        console.warn(`count_day_failed ${new URL(f.ask).host} ${d} ${e instanceof Error ? e.message : "failed"}`);
+        // A day that cannot be read does not keep the others out. A source that says it is asked too fast is left alone.
+        if (e instanceof Error && e.message === "count_http_429") refused = true;
+      } finally {
+        reading--;
+      }
     }
-  }
+  };
+  await Promise.all(Array.from({ length: Math.max(1, Math.floor(atOnce / cost)) }, reader));
   return [...out].sort(([x], [y]) => (x < y ? -1 : 1)).map(([p, value]) => ({ period: p, value }));
 }

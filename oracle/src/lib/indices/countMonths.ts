@@ -108,53 +108,60 @@ export function countPrints(mine: number, everything: number | null, ahead: numb
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// One request at a time to each host, `gapMs` apart, across every index in the process
+// One request at a time to each host unless its index says more, `gapMs` apart, across every index in the process
 // ---------------------------------------------------------------------------------------------------------------
 
 /** The tests set `scale` to 0 so nothing waits. */
 export const countPace = { scale: 1 };
-const lines = new Map<string, { tail: Promise<void>; sentAt: number }>();
+/** `open`: requests sent and not answered. `next`: lets the one behind go, held while as many are open as may be. */
+type Line = { tail: Promise<void>; sentAt: number; open: number; next?: (() => void) | undefined };
+const lines = new Map<string, Line>();
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 /**
- * Runs `send` once every request before it to the same host has been answered and the gap since the last one was sent
- * has passed.
+ * Runs `send` once fewer than `atOnce` requests before it to the same host are unanswered and the gap since the last one
+ * was sent has passed.
  */
-async function inTurn<T>(host: string, gapMs: number, send: () => Promise<T>): Promise<T> {
-  const line = lines.get(host) ?? { tail: Promise.resolve(), sentAt: Number.NEGATIVE_INFINITY };
+async function inTurn<T>(host: string, gapMs: number, send: () => Promise<T>, atOnce = 1): Promise<T> {
+  const line: Line = lines.get(host) ?? { tail: Promise.resolve(), sentAt: Number.NEGATIVE_INFINITY, open: 0 };
   lines.set(host, line);
   const before = line.tail;
   let done!: () => void;
   line.tail = new Promise<void>((r) => { done = r; });
+  await before;
   try {
-    await before;
     const gap = gapMs * countPace.scale;
     // A clock set back would put the last request in the future: never wait from later than now.
     line.sentAt = Math.min(line.sentAt, Date.now());
     for (let wait = line.sentAt + gap - Date.now(); wait > 0; wait = line.sentAt + gap - Date.now()) await sleep(wait);
     const was = line.sentAt;
-    line.sentAt = Date.now();
+    const sent = line.sentAt = Date.now();
+    line.open++;
+    if (line.open < atOnce) done();
+    else line.next = done;
     try {
       return await send();
     } catch (e) {
       // A request that could not leave cost the publisher nothing, so the next need not wait for it. One that was sent
       // and never answered did.
-      if ((e as { name?: unknown } | null)?.name !== "TimeoutError") line.sentAt = was;
+      if ((e as { name?: unknown } | null)?.name !== "TimeoutError" && line.sentAt === sent) line.sentAt = was;
       throw e;
     }
   } finally {
-    done();
+    line.open--;
+    line.next?.();
+    line.next = undefined;
   }
 }
 
 const BUSY = new Set([429, 500, 502, 503, 504]);
 
 /** One total. A busy answer, or none in time, is asked once more in its turn. */
-export async function askTotal(get: Getter, url: string, f: Pick<CountMonths, "total" | "refuse" | "most" | "gapMs">, timeoutMs: () => number): Promise<number> {
+export async function askTotal(get: Getter, url: string, f: Pick<CountMonths, "total" | "refuse" | "most" | "gapMs">, timeoutMs: () => number, atOnce = 1): Promise<number> {
   for (let attempt = 0; ; attempt++) {
     let res: { status: number; text: string };
     try {
-      res = await inTurn(new URL(url).host, f.gapMs, () => get(url, {}, { timeoutMs: timeoutMs() }));
+      res = await inTurn(new URL(url).host, f.gapMs, () => get(url, {}, { timeoutMs: timeoutMs() }), atOnce);
     } catch (e) {
       if ((e as { name?: unknown } | null)?.name !== "TimeoutError" || attempt > 0) throw e;
       // Out of time is out of time: no gap is waited for a request that cannot be sent.
