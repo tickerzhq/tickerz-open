@@ -42,8 +42,8 @@ export async function start(now: number, program: Uint8Array = new Uint8Array(re
     }
     const r = svm.sendTransaction(tx);
     svm.expireBlockhash();
-    if (r instanceof FailedTransactionMetadata) return { ok: false as const, size, large, why: `${r.toString()} ${r.meta().logs().join("\n")}`, units: 0 };
-    return { ok: true as const, size, large, why: "", units: Number(r.computeUnitsConsumed()) };
+    if (r instanceof FailedTransactionMetadata) return { ok: false as const, size, large, why: `${r.toString()} ${r.meta().logs().join("\n")}`, units: 0, logs: [] as string[] };
+    return { ok: true as const, size, large, why: "", units: Number(r.computeUnitsConsumed()), logs: r.logs() };
   }
   const data = (a: string): Buffer | null => {
     const x = svm.getAccount(address(a));
@@ -64,7 +64,7 @@ export function numberAt(d: Buffer, i: number): Held {
 }
 /** What both accounts say they are of. */
 export const about = (d: Buffer) => ({ ticker: d.toString("utf8", 8, 28).replace(/\0+$/, ""), ruleHash: d.toString("hex", 28, 60) });
-export const period = (d: Buffer): Held[] => Array.from({ length: d.readUInt32LE(68) }, (_, k) => numberAt(d, 72 + k * NUMBER));
+export const period = (d: Buffer): Held[] => Array.from({ length: d.readUInt32LE(68) }, (_, k) => numberAt(d, 76 + k * NUMBER));
 export const newest = (d: Buffer) => ({ newest: { periodStart: Number(d.readBigInt64LE(60)), ...numberAt(d, 68) }, recounted: { periodStart: Number(d.readBigInt64LE(204)), ...numberAt(d, 212) } });
 /** An account written as it stands, for the tokens a test starts with. */
 export const place = (c: Chain, at: string, owner: string, data: Uint8Array) =>

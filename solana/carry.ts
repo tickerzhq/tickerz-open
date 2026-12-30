@@ -14,7 +14,8 @@ export type Report = {
   period_start: number; published_at: string; publisher: string; rule: { hash: string; version: number }; schema: string; settleable: boolean;
   sources: unknown[]; status: string; ticker: string; unit: string; value: string;
 };
-export type Envelope = { report: Report; hash: string; signature: Signature; cosignatures: Signature[] };
+/** `final_cosignature` is the recount's signature on this final report itself. `cosignatures` are over the provisional report, and the program takes none of those. */
+export type Envelope = { report: Report; hash: string; signature: Signature; cosignatures: Signature[]; final_cosignature?: Signature };
 export type Account = { address: string; writable: boolean; signer: boolean };
 export type Ix = { program: string; accounts: Account[]; data: Uint8Array };
 
@@ -108,9 +109,10 @@ export function fields(r: Report): Uint8Array {
   );
 }
 
+const COSIGN = "tickerz-cosign-v1:";
 const named = (name: string) => sha256(utf8(`global:${name}`)).slice(0, 8);
 /** An instruction to the Ed25519 program: check one signature on a report's hash. Each key signs its own label first. */
-export function signatureIx(s: Signature, hash: string, label = s.by === RECOUNT ? "tickerz-cosign-v1:" : "tickerz-report-v1:"): Ix {
+export function signatureIx(s: Signature, hash: string, label = "tickerz-report-v1:"): Ix {
   const header = [1, 0, ...int(48, 2), 255, 255, ...int(16, 2), 255, 255, ...int(112, 2), ...int(50, 2), 255, 255];
   return { program: ED25519, accounts: [], data: join(Uint8Array.from(header), base58Decode(s.by, 32), base58Decode(s.signature, 64), utf8(label), hash32(hash)) };
 }
@@ -121,17 +123,19 @@ const check = (e: Envelope) => {
 };
 
 /**
- * Keep a signed number. `payer` pays the rent.
+ * Keep a signed number, with the recount's signature when the report carries one. `payer` pays the rent. Sent again once
+ * the recount has signed, it marks the number kept here.
  * @param first the place of the first of these in the transaction
  * @param under for a correction signed under a new rule: the hash of the rule the number it corrects is filed under
  */
 export function carry(e: Envelope, payer: string, first = 0, under?: string): Ix[] {
   check(e);
   const key = { ...keyOf(e.report), ruleHash: under ?? e.report.rule.hash };
-  return [signatureIx(e.signature, e.hash), {
+  const by = e.final_cosignature;
+  return [signatureIx(e.signature, e.hash), ...(by ? [signatureIx(by, e.hash, COSIGN)] : []), {
     program: PROGRAM,
     accounts: [at(payer, true, true), at(periodAddress(key), true), at(newestAddress(key), true), at(INSTRUCTIONS), at(SYSTEM)],
-    data: join(named("carry"), fields(e.report), int(first, 1), under ? join(int(1, 1), hash32(under)) : int(0, 1)),
+    data: join(named("carry"), fields(e.report), int(first, 1), by ? join(int(1, 1), int(first + 1, 1)) : int(0, 1), under ? join(int(1, 1), hash32(under)) : int(0, 1)),
   }];
 }
 
@@ -149,18 +153,6 @@ export async function filedUnder(e: Envelope, read: (hash: string) => Promise<En
     if (at.hash !== hash || at.report.ticker !== e.report.ticker || at.report.period_start !== e.report.period_start) throw new Error(`not_the_one_it_corrects: ${hash}`);
   }
   return at.report.rule.hash;
-}
-
-/** Show the recount's signature for a final number already kept. @param provisional the report the recount signed */
-export function recount(provisional: Envelope, first = 0): Ix[] {
-  check(provisional);
-  const by = provisional.cosignatures.find((c) => c.by === RECOUNT);
-  if (!by) throw new Error("no_recount");
-  return [signatureIx(by, provisional.hash), {
-    program: PROGRAM,
-    accounts: [at(periodAddress(keyOf(provisional.report)), true), at(newestAddress(keyOf(provisional.report)), true), at(INSTRUCTIONS)],
-    data: join(named("recount"), fields(provisional.report), int(first, 1)),
-  }];
 }
 
 /** Yes when the number is above `above` / 10^decimals. Times are UTC seconds. */

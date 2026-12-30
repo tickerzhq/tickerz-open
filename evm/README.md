@@ -8,7 +8,7 @@ These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and nei
 
 ## How it works
 
-1. Tickerz signs each number with Ed25519. When the public recount in this repo counts the same number, it signs too.
+1. Tickerz signs each number with Ed25519. When the public recount in this repo counts the same number, it signs too, and signs again once the number is final. The contracts ask for that last signature, `final_cosignature` in the signed report. It is over the final report's own hash, so it says which final report is the real one.
 2. Anyone sends the signed text and its signatures to `TickerzNumbers`. It checks them against two keys fixed in its code and keeps the number. A number without the recount's signature is kept too, and marked so: `recountedAt` is 0.
 3. Any contract reads it.
 
@@ -16,13 +16,13 @@ There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from bein
 
 ### If the publisher's key leaks
 
-Without the recount's key, a thief cannot make a number count as recounted. They also cannot keep a real one out:
+Without the recount's key, a thief cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a real one out:
 
 - A period takes one recounted final number, and takes it whatever was carried before it.
 - Carrying a number, and answering a market on it, cost the same however many false numbers came first. A test carries 40 of them.
 - A report that says it was signed later than now, or before its own period began, is refused.
 
-They can still sign a false correction within the day, which makes a waiting market void: the recount does not sign corrections. A feed or price reader made for every number, not only recounted ones, would show what they sign.
+They can still sign a false correction, because the recount does not sign corrections. Within the day it makes a waiting market void. At any time it silences the feed for recounted numbers until the next period: a feed that stops is safer than one that gives a number its publisher calls wrong. A feed or price reader made for every number, not only recounted ones, would show what the thief signs.
 
 | Contract | What it is |
 |---|---|
@@ -71,7 +71,7 @@ npm run settle -- evm/settle-question.json reports.json       # the answer, with
 
 `settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
-The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later.
+The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote: someone with the publisher's key could date a correction back, and here it would count as carried in time. On a chain it counts from the moment it arrives.
 
 To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 
@@ -101,7 +101,8 @@ The addresses come from the code and the two public keys through the [determinis
 - real signed reports from tickerz.com, provisional and final
 - all 198 Wycheproof Ed25519 vectors with a 64 byte signature
 - 250 generated reports of every shape, read field by field against their JSON, and 700 with one byte changed
-- the order numbers arrive in, one key without the other, and a recount of another number
+- the order numbers arrive in, one key without the other, and the recount's signature on a provisional report, which counts for nothing here
+- a second final report under the publisher's key, before and after the real one and its correction
 - false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer
 - Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
 - markets that resolve yes, no on a tie, and void

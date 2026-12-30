@@ -7,31 +7,37 @@ Two programs.
 
 ## Any signed number, carried by anyone
 
-1. Tickerz signs each number with Ed25519. For some tickers the public recount in this repo counts the number again from the source and signs too, with a second key. Tickerz holds both keys.
-2. Anyone sends the signed report to `tickerz_numbers`. The program writes the signed text again from its fields, checks the signature against a key fixed in its code and keeps the number.
+1. Tickerz signs each number with Ed25519. For some tickers the public recount in this repo counts the number again from the source and signs too, with a second key. Once the number is final it signs that final report itself, `final_cosignature` in the signed report. Tickerz holds both keys.
+2. Anyone sends the signed report to `tickerz_numbers`. The program writes the signed text again from its fields, checks the signatures against two keys fixed in its code and keeps the number. One without the recount's signature is kept too, and marked so.
 3. Any program reads it.
 
 There is no owner, admin or fee. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. Nothing is written over: a final number sits after the provisional one, and a correction after both. The program is meant to be deployed without an upgrade key. A key that leaks cannot be replaced in it: a new program would be deployed with a new key.
 
+Without the recount's key, a thief who holds the publisher's cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a real one out:
+
+- A period takes one recounted number, and takes it whatever was carried before it. Until then it holds at most 1,000 numbers, so nobody can fill the account.
+- A report dated later than now, or before its own period began, is refused.
+
+They can still sign a false correction, because the recount does not sign corrections. Within the day it makes a waiting market void.
+
 | Instruction | What it does |
 |---|---|
-| `carry` | Keeps a signed number. One that is here already changes nothing |
-| `recount` | Marks a final number as recounted. It takes the provisional report, which is the one the recount signs. The final one must be signed at least 24 hours later, or 2 for an hourly number |
+| `carry` | Keeps a signed number, with the recount's signature when it comes with one. One that is here already changes nothing, unless it now comes with that signature |
 | `resolve` | Settles a yes or no market on [MetaDAO's conditional vault](https://github.com/metaDAOproject/programs) |
 
-`npm run carry -- JOBS YOUR_ADDRESS` prints the instructions that carry the newest $JOBS number, for your own wallet to send once the program is deployed (run `npm ci` in `solana/` first). `carry.ts` makes them from any signed report. Neither holds a key or sends anything. A correction is taken only after the report it corrects: put that report's hash, printed as `carry_first`, after your address to carry it. A number takes about 30,000 compute units.
+`npm run carry -- JOBS YOUR_ADDRESS` prints the transaction that carries the newest $JOBS number, for your own wallet to send once the program is deployed (run `npm ci` in `solana/` first). `carry.ts` makes them from any signed report. Neither holds a key or sends anything. A correction is taken only after the report it corrects: put that report's hash, printed as `carry_first`, after your address to carry it. A number takes about 30,000 compute units.
 
 Most reports fit an ordinary transaction, which holds 1,232 bytes. $LAYOFFS does not: since Dec 24, 2026 it signs the 53 jurisdiction counts it adds up. Send it in a [version 1 transaction](https://solana.com/upgrades/larger-transaction-sizes) (4,096 bytes) with the limits in `carry.ts`.
 
 ### What it costs
 
-Rent on mainnet on Dec 29, 2026, paid once by whoever carries. Each transaction also pays Solana's fee for two signatures: yours, and the check of the report's.
+Rent on mainnet on Dec 30, 2026, paid once by whoever carries. Each transaction also pays Solana's fee for each signature: yours, the publisher's and, when it is there, the recount's.
 
 | | SOL |
 |---|---|
 | Once per ticker and rule, for the account that holds its newest number | 0.00123 |
-| Each period, with its provisional and final number | 0.00122 |
-| Deploying the program, once | 0.560 |
+| Each period, with its provisional and final number | 0.00123 |
+| Deploying the program, once | 0.538 |
 
 ### Read a number
 
@@ -56,7 +62,7 @@ The newest account, little endian, after its 8 byte tag: ticker (20 bytes, zero 
 
 When the newest recounted number is corrected, its entry holds the correction and the recount's time goes back to 0. Check that time before you use the number.
 
-The period's account, after its 8 byte tag: ticker (20), rule hash (32), the period's start (8), how many numbers it holds (4), then each number as above.
+The period's account, after its 8 byte tag: ticker (20), rule hash (32), the period's start (8), how many numbers it holds (4), the place of the recounted one (4, 1 for the first, 0 for none), then each number as above.
 
 ### Settle a market
 
@@ -84,9 +90,10 @@ cd solana && cargo-build-sbf --manifest-path programs/tickerz_numbers/Cargo.toml
 
 The tests run the compiled program in a Solana VM on your machine, with no network:
 
-- real signed reports from tickerz.com, provisional and final, and the recount's real signature
+- real signed reports from tickerz.com, provisional and final
 - every field of a real report changed, one at a time
-- 250 generated reports, 400 numbers in one period, and corrections, signed by keys that replace the two pinned ones in the compiled file. The program has no test switch
+- 250 generated reports, a period filled with 1,000 false numbers, second final reports and corrections, signed by keys that replace the pinned ones in the compiled file. The program has no test switch
+- every question in [`evm/settle-cases.json`](../evm/settle-cases.json), and 400 made at random. The answers are the ones `evm/settle.ts` gives, which the EVM contracts and the [Lean model](../lean/README.md#settlement) are held to as well
 - whole markets on the vault's mainnet bytes: tokens in, the number settles it, the winning side is paid
 - `npm run vault` compares those bytes with mainnet
 

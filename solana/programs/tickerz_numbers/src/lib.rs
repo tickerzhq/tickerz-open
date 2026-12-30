@@ -1,7 +1,8 @@
 //! Every number Tickerz signs, on Solana, carried by anyone.
 //!
-//! Tickerz signs each number with Ed25519. For the numbers a separate public recount covers, the recount counts again
-//! and signs too: `recounted_at` says when that signature was checked here, 0 while it has not been. This program has no
+//! Tickerz signs each number with Ed25519. For the numbers a separate public recount covers, the recount counts again and
+//! signs the final report too: `recounted_at` says when that signature was checked here, 0 while it has not been. The
+//! signature is over the final report itself, so nobody can move it to another one. This program has no
 //! owner, no admin and no fee. Whoever wants a number here sends the signed report and pays the rent of keeping it. The
 //! program checks the signature against a pinned key and keeps the number. Nobody, Tickerz included, can write one that
 //! was not signed, and nothing is written over: a final number sits after the provisional one, and a correction after both.
@@ -51,6 +52,10 @@ pub const PERIOD_SEED: &[u8] = b"period";
 pub const NEWEST_SEED: &[u8] = b"newest";
 pub const RESOLVER_SEED: &[u8] = b"resolver";
 
+/// How many numbers a period takes while none is recounted. An account holds 10 MB, and nobody can fill it ahead of the
+/// recounted one.
+pub const BEFORE_RECOUNT: usize = 1_000;
+
 /// How long a number has been here with its recount before a market can settle on it.
 pub const WAIT: i64 = 86_400;
 
@@ -58,12 +63,23 @@ pub const WAIT: i64 = 86_400;
 pub mod tickerz_numbers {
     use super::*;
 
-    /// Keep a signed number. Anyone can send it. One that is already here changes nothing.
+    /// Keep a signed number. Anyone can send it. One that is already here changes nothing, unless it now comes with the
+    /// recount's signature.
     /// `signature` is the index, in this transaction, of the Ed25519 instruction with the publisher's signature.
+    /// `recount` is the index of the one with the recount's signature on this same report, when it has one.
     /// `under` is for a correction signed under another rule than the number it corrects: that number's rule.
-    pub fn carry(ctx: Context<Carry>, report: Report, signature: u8, under: Option<[u8; 32]>) -> Result<()> {
-        let hash = signed(&report, &PUBLISHER, PUBLISHER_SIGNS, &ctx.accounts.instructions, signature)?;
+    pub fn carry(ctx: Context<Carry>, report: Report, signature: u8, recount: Option<u8>, under: Option<[u8; 32]>) -> Result<()> {
+        let hash = sha256(&[&report.text()?]);
+        signed(&hash, &PUBLISHER, PUBLISHER_SIGNS, &ctx.accounts.instructions, signature)?;
+        if let Some(at) = recount {
+            // The recount signs provisional reports with the same words, so its signature on one is no final number.
+            require!(report.status == FINAL, NumbersError::OnlyAFinalReportIsRecounted);
+            signed(&hash, &RECOUNT, RECOUNT_SIGNS, &ctx.accounts.instructions, at)?;
+        }
         require!(under.is_none() || report.status == CORRECTED, NumbersError::NotTheOneItCorrects);
+        let now = Clock::get()?.unix_timestamp;
+        require!(report.published_at() <= now && report.period_start as i64 <= report.published_at(), NumbersError::WrongTime);
+
         let period = &mut ctx.accounts.period;
         let info = period.to_account_info();
         let count = period.count as usize;
@@ -72,19 +88,34 @@ pub mod tickerz_numbers {
             period.rule_hash = under.unwrap_or(report.rule_hash);
             period.period_start = report.period_start as i64;
         }
-        let (last, recounted) = {
+        // A period takes one recounted number, and takes it whatever was carried before it.
+        let recounted = recount.is_some() && period.recounted == 0;
+        let (last, held) = {
             let data = info.try_borrow_data()?;
-            if Number::find(&data, count, |n| n[REPORT_HASH] == hash).is_some() {
-                return Ok(());
-            }
-            (count.checked_sub(1).map(|i| Number::read(&data, i)).transpose()?, Number::find(&data, count, is_recounted).is_some())
+            (count.checked_sub(1).map(|i| Number::read(&data, i)).transpose()?, Number::find(&data, count, &hash))
         };
-        may_follow(last.as_ref(), &report)?;
+        if let Some(i) = held {
+            if recounted {
+                let mut data = info.try_borrow_mut_data()?;
+                let mut n = Number::read(&data, i)?;
+                n.recounted_at = now;
+                n.write(&mut data, i)?;
+                period.recounted = i as u32 + 1;
+                // A correction may have followed it, and then the period stands at that.
+                ctx.accounts.newest.follow(period.period_start, Number::read(&data, count - 1)?, true);
+                emit!(Recounted { ticker: period.ticker, rule_hash: period.rule_hash, period_start: period.period_start, report_hash: hash });
+            }
+            return Ok(());
+        }
+        if !recounted {
+            may_follow(last.as_ref(), &report)?;
+            require!(period.recounted != 0 || count < BEFORE_RECOUNT, NumbersError::Full);
+        }
         let number = Number {
             value: report.value,
             published_at: report.published_at(),
-            carried_at: Clock::get()?.unix_timestamp,
-            recounted_at: 0,
+            carried_at: now,
+            recounted_at: if recounted { now } else { 0 },
             report_hash: hash,
             replaces: report.replaces,
             unit: sha256(&[report.unit.as_bytes()]),
@@ -103,34 +134,15 @@ pub mod tickerz_numbers {
         info.resize(len)?;
         number.write(&mut info.try_borrow_mut_data()?, count)?;
         period.count += 1;
+        if recounted {
+            period.recounted = period.count;
+        }
 
         let newest = &mut ctx.accounts.newest;
         newest.ticker = period.ticker;
         newest.rule_hash = period.rule_hash;
-        newest.follow(period.period_start, number, recounted);
+        newest.follow(period.period_start, number, period.recounted != 0);
         emit!(Carried { ticker: period.ticker, rule_hash: period.rule_hash, period_start: period.period_start, value: number.value, decimals: number.decimals, status: number.status, report_hash: hash });
-        Ok(())
-    }
-
-    /// Show that the public recount signed the same number. The recount signs the provisional report, and the final one
-    /// names that report by its hash, so this takes the provisional report and marks the final number held here.
-    /// `signature` is the index of the Ed25519 instruction with the recount's signature.
-    pub fn recount(ctx: Context<Recount>, provisional: Report, signature: u8) -> Result<()> {
-        require!(provisional.status == PROVISIONAL, NumbersError::RecountIsOfAnotherNumber);
-        let hash = signed(&provisional, &RECOUNT, RECOUNT_SIGNS, &ctx.accounts.instructions, signature)?;
-        let period = &ctx.accounts.period;
-        let (info, count) = (period.to_account_info(), period.count as usize);
-        let mut data = info.try_borrow_mut_data()?;
-        let at = Number::find(&data, count, |n| n[STATUS] == FINAL && n[REPLACES] == hash).ok_or(NumbersError::RecountIsOfAnotherNumber)?;
-        let mut n = Number::read(&data, at)?;
-        same_number(&n, &provisional)?;
-        if n.recounted_at != 0 {
-            return Ok(());
-        }
-        n.recounted_at = Clock::get()?.unix_timestamp;
-        n.write(&mut data, at)?;
-        ctx.accounts.newest.follow(period.period_start, Number::read(&data, count - 1)?, true);
-        emit!(Recounted { ticker: period.ticker, rule_hash: period.rule_hash, period_start: period.period_start, report_hash: n.report_hash });
         Ok(())
     }
 
@@ -168,12 +180,11 @@ pub mod tickerz_numbers {
     }
 }
 
-/// The report's hash, when the instruction at `at` is the Ed25519 program checking `key`'s signature on it.
-fn signed(report: &Report, key: &Pubkey, label: &[u8; 18], instructions: &AccountInfo, at: u8) -> Result<[u8; 32]> {
-    let hash = sha256(&[&report.text()?]);
+/// The instruction at `at` is the Ed25519 program checking `key`'s signature on the report's hash.
+fn signed(hash: &[u8; 32], key: &Pubkey, label: &[u8; 18], instructions: &AccountInfo, at: u8) -> Result<()> {
     let ix = solana_instructions_sysvar::load_instruction_at_checked(at as usize, instructions)?;
-    require!(ix.program_id == ED25519 && is_signature(&ix.data, key, label, &hash), NumbersError::NotSigned);
-    Ok(hash)
+    require!(ix.program_id == ED25519 && is_signature(&ix.data, key, label, hash), NumbersError::NotSigned);
+    Ok(())
 }
 
 /// One signature, with its key, signature and message inside this same instruction and in this order. The Ed25519
@@ -195,25 +206,14 @@ fn padded(ticker: &str) -> [u8; 20] {
 }
 
 /// What may be kept after the newest number of a period. Only a provisional number is followed by a later provisional or
-/// a final one. A final number is changed by a correction that names it, and by nothing else.
+/// a final one. A final number is changed by a correction that names it, and by nothing else. The recounted number is not
+/// asked: false ones carried first cannot keep it out.
 pub fn may_follow(last: Option<&Number>, report: &Report) -> Result<()> {
     if report.status == CORRECTED {
         require!(last.is_some_and(|n| n.report_hash == report.replaces), NumbersError::NotTheOneItCorrects);
     } else if let Some(n) = last {
         require!(n.status == PROVISIONAL && report.published_at() > n.published_at, NumbersError::NotNewer);
     }
-    Ok(())
-}
-
-/// The final number `n` is the provisional report `p` unchanged, signed after the time in which it could be disputed.
-pub fn same_number(n: &Number, p: &Report) -> Result<()> {
-    require!(
-        n.value == p.value && n.decimals == p.decimals && n.unit == sha256(&[p.unit.as_bytes()]) && n.rule_version == p.rule_version && n.cadence == p.cadence && n.settleable == p.settleable,
-        NumbersError::RecountIsOfAnotherNumber
-    );
-    // A dispute can be raised for 24 hours after the provisional report, or 2 for an hourly number.
-    let window = if p.cadence == 0 { 7_200 } else { 86_400 };
-    require!(n.published_at >= p.published_at() + window, NumbersError::DisputeWindowOpen);
     Ok(())
 }
 
@@ -226,7 +226,7 @@ pub struct Number {
     pub published_at: i64,
     /// When it reached this chain. 0 in an empty slot.
     pub carried_at: i64,
-    /// When the recount's signature on the same number reached this chain, 0 before.
+    /// When the recount's signature on this report reached this chain, 0 before.
     pub recounted_at: i64,
     /// sha256 of the signed report.
     pub report_hash: [u8; 32],
@@ -244,15 +244,8 @@ pub struct Number {
     pub settleable: bool,
 }
 
-/// Where a number's fields sit in its 136 bytes.
-const RECOUNTED_AT: std::ops::Range<usize> = 24..32;
+/// Where the report's hash sits in a number's 136 bytes.
 const REPORT_HASH: std::ops::Range<usize> = 32..64;
-const REPLACES: std::ops::Range<usize> = 64..96;
-const STATUS: usize = 133;
-
-fn is_recounted(n: &[u8]) -> bool {
-    n[RECOUNTED_AT] != [0; 8]
-}
 
 /// Numbers are read and written in place, one at a time. A program has 32 KB of memory for a whole transaction, and a
 /// list read whole would fill it at 60 to 120 numbers, after which nothing could follow, a correction included.
@@ -269,13 +262,13 @@ impl Number {
         Ok(self.serialize(&mut &mut period[Self::slot(i)])?)
     }
 
-    /// The place of the first of `count` numbers whose bytes are what `is` looks for.
-    fn find(period: &[u8], count: usize, is: impl Fn(&[u8]) -> bool) -> Option<usize> {
-        period[Period::space(0)..Period::space(count)].chunks_exact(136).position(is)
+    /// The place of the one of `count` numbers that this report gave.
+    fn find(period: &[u8], count: usize, hash: &[u8; 32]) -> Option<usize> {
+        period[Period::space(0)..Period::space(count)].chunks_exact(136).position(|n| n[REPORT_HASH] == hash[..])
     }
 }
 
-/// Every number held for one period, in the order it was signed: after these fields come `count` numbers of 136 bytes.
+/// Every number held for one period, in the order it came: after these fields come `count` numbers of 136 bytes.
 /// The last one is what the period stands at.
 #[account]
 #[derive(Debug, PartialEq, Eq)]
@@ -284,11 +277,13 @@ pub struct Period {
     pub rule_hash: [u8; 32],
     pub period_start: i64,
     pub count: u32,
+    /// The place of the recounted number, 1 for the first, 0 while there is none.
+    pub recounted: u32,
 }
 
 impl Period {
     pub const fn space(numbers: usize) -> usize {
-        8 + 20 + 32 + 8 + 4 + 136 * numbers
+        8 + 20 + 32 + 8 + 4 + 4 + 136 * numbers
     }
 
     /// The final number the recount signed and when a correction of it was carried, if one was. None while there is no
@@ -298,10 +293,10 @@ impl Period {
             return Ok(None);
         }
         let data = info.try_borrow_data()?;
-        let count = Period::try_deserialize(&mut &data[..])?.count as usize;
-        let Some(i) = Number::find(&data, count, is_recounted) else { return Ok(None) };
-        // Only corrections come after a final number.
-        let corrected = if i + 1 < count { Some(Number::read(&data, i + 1)?.carried_at) } else { None };
+        let period = Period::try_deserialize(&mut &data[..])?;
+        let Some(i) = (period.recounted as usize).checked_sub(1) else { return Ok(None) };
+        // Only corrections of it come after it.
+        let corrected = if i + 1 < period.count as usize { Some(Number::read(&data, i + 1)?.carried_at) } else { None };
         Ok(Some((Number::read(&data, i)?, corrected)))
     }
 }
@@ -392,7 +387,7 @@ impl Question {
 }
 
 #[derive(Accounts)]
-#[instruction(report: Report, signature: u8, under: Option<[u8; 32]>)]
+#[instruction(report: Report, signature: u8, recount: Option<u8>, under: Option<[u8; 32]>)]
 pub struct Carry<'info> {
     #[account(mut)]
     pub payer: Signer<'info>,
@@ -405,18 +400,6 @@ pub struct Carry<'info> {
     #[account(address = INSTRUCTIONS)]
     pub instructions: UncheckedAccount<'info>,
     pub system_program: Program<'info, System>,
-}
-
-#[derive(Accounts)]
-#[instruction(provisional: Report)]
-pub struct Recount<'info> {
-    #[account(mut, seeds = [PERIOD_SEED, provisional.ticker.as_bytes(), &provisional.rule_hash, &provisional.period_start.to_le_bytes()], bump)]
-    pub period: Account<'info, Period>,
-    #[account(mut, seeds = [NEWEST_SEED, provisional.ticker.as_bytes(), &provisional.rule_hash], bump)]
-    pub newest: Account<'info, Newest>,
-    /// CHECK: the instructions sysvar, by address.
-    #[account(address = INSTRUCTIONS)]
-    pub instructions: UncheckedAccount<'info>,
 }
 
 #[derive(Accounts)]
@@ -471,10 +454,12 @@ pub enum NumbersError {
     NotAReport,
     #[msg("The instruction named does not hold that key's signature on this report.")]
     NotSigned,
-    #[msg("The recount signed another number.")]
-    RecountIsOfAnotherNumber,
-    #[msg("The final report was signed before the time for disputes was over.")]
-    DisputeWindowOpen,
+    #[msg("The recount's signature counts only on a final report.")]
+    OnlyAFinalReportIsRecounted,
+    #[msg("The report says it was signed later than now, or before its period began.")]
+    WrongTime,
+    #[msg("This period holds as many numbers as it takes before a recounted one.")]
+    Full,
     #[msg("A later number is already held for this period.")]
     NotNewer,
     #[msg("The report this one corrects is not the newest one held.")]
