@@ -1,8 +1,9 @@
 /**
  * The tickerz command checks receipts with its own code and no dependency, in Node (cli/node/src/receipt.ts) and Python
- * (cli/python/src/tickerz/receipt.py). Here both answer as src/receipt.ts does, check by check, on over a thousand damaged
- * receipts and Bitcoin proofs, and as @noble/post-quantum does on ML-DSA-65 signatures. The keys and renamed tickers
- * they pin are the ones in oracle/. No network. The damage is drawn from a fixed seed, so a failure repeats.
+ * (cli/python/src/tickerz/receipt.py), and a web page checks them with cli/rust, run here from the .wasm it ships as. Here
+ * all three answer as src/receipt.ts does, check by check, on over a thousand damaged receipts and Bitcoin proofs, and
+ * the packages as @noble/post-quantum does on ML-DSA-65 signatures. The keys and renamed tickers they pin are the ones in
+ * oracle/. No network. The damage is drawn from a fixed seed, so a failure repeats.
  * Run: node --import tsx test/cliReceipt.test.ts
  */
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
@@ -13,6 +14,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { mldsaVerify } from "../cli/node/src/mldsa";
 import * as node from "../cli/node/src/receipt";
+import { load } from "../cli/rust/pkg/verify.mjs";
 import { TICKER_TO_STORE } from "../oracle/src/lib/indices/registry";
 import { PQ_PUBLISHER_FINGERPRINTS } from "../oracle/src/lib/oracle/pq";
 import { SOLANA_PUBLISHER } from "../oracle/src/lib/oracle/report";
@@ -105,7 +107,9 @@ print(json.dumps({
 assert.equal(python.status, 0, python.stderr);
 const py = JSON.parse(python.stdout) as { receipts: [boolean, [string, string, string][]][]; signatures: boolean[]; pins: unknown[] };
 
-check(`${cases.length} receipts get the repo's answer from both packages`, () => {
+const rust = await load(readFileSync(path.join(ROOT, "cli/rust/pkg/tickerz_verify.wasm")));
+
+check(`${cases.length} receipts get the repo's answer from both packages and from Rust`, () => {
   let refused = 0;
   cases.forEach(({ receipt, close_key }, i) => {
     // Through JSON, as a receipt comes: -0 and an undefined do not exist there.
@@ -115,6 +119,7 @@ check(`${cases.length} receipts get the repo's answer from both packages`, () =>
     const lines = (cs: readonly { id: string; status: string }[]) => cs.map((c) => `${c.id} ${c.status}`);
     assert.deepEqual([got.ok, lines(got.checks)], [want.ok, lines(want.checks)], `node, case ${i}`);
     assert.deepEqual(py.receipts[i], [got.ok, got.checks.map((c) => [c.id, c.status, c.detail])], `python says what node says, case ${i}`);
+    assert.deepEqual(rust.ask({ receipt: r, close_key, offline: true }), { ...got, wants: [] }, `rust says what node says, case ${i}`);
     if (!want.ok) refused++;
   });
   assert.ok(refused > cases.length / 2 && refused < cases.length, `${refused} refused`);
@@ -130,4 +135,33 @@ check("both packages pin the keys and the renamed tickers oracle/ has", () => {
   assert.deepEqual(py.pins, pins);
   assert.deepEqual(pins, [SOLANA_PUBLISHER, [...PQ_PUBLISHER_FINGERPRINTS], repo.CLOSE_KEY, [repo.COSIGNER], Object.fromEntries(TICKER_TO_STORE)]);
 });
+
+// Online, against a world made here: GitHub and the explorers answer truly, wrongly, or not at all.
+const saved = (name: string) => (JSON.parse(readFileSync(path.join(ROOT, `test/fixtures/receipt-${name}.json`), "utf8")) as { receipt: { anchors: { seal: Json | null } } }).receipt;
+const mints = saved("mints-2026-12-26"), forecast = saved("forecast-test-seal");
+const BLOCK = "00000000000000000001749aef2afd9ba337552c632e118fed7dbb020115c05b";
+const HEADER = "00c00620fdb05de17c5a9d94ac572ef9b67ffda2ee9fbd8a1c0500000000000000000000c13f2c845bc767eedc7f322be00924de8db61b0449770f2f16e66770a9ff95921209316bda380217dc18a678";
+const kept = (r: unknown) => JSON.stringify({ canonical_json: (r as typeof mints).anchors.seal!.canonical_json });
+let held = 0;
+for (let i = 0; i < 400; i++) {
+  const from = pick([mints, mints, forecast]), receipt = structuredClone(from), seal = receipt.anchors.seal!;
+  if (!rand(4)) seal.day = pick(["1969-12-31", "2026-02-30", "2999-01-01", "2026-12-01", "x", "2026-12-28T"]);
+  const truth = { status: 200, text: kept(from) }, mirror = pick([truth, truth, truth, truth, { status: 200, text: pick(["", "{}", "[]", "\ufeff{}", kept(pick([mints, forecast]))]) }, { status: pick([404, 429, 500]), text: "" }, null]);
+  const id = pick([BLOCK, BLOCK, BLOCK, BLOCK, BLOCK, BLOCK, `${BLOCK}\n`, `${BLOCK}\x1c`, "0".repeat(64), "", "<html>"]), header = pick([HEADER, HEADER, HEADER, HEADER, HEADER, HEADER, ` ${HEADER}\r\n`, HEADER.toUpperCase(), HEADER.replace("fdb0", "fdb1"), ""]);
+  const down = rand(4), asked: string[][] = [[], []];
+  const world = (who: number) => async (url: string) => {
+    asked[who]!.push(url);
+    const at = url.startsWith(node.MIRROR) ? mirror : down === 0 ? null : down === 1 && url.includes("blockstream") ? { status: 429, text: "" } : { status: 200, text: url.includes("/block-height/") ? id : header };
+    if (!at) throw new Error("not read yet");
+    return at;
+  };
+  const require = pick([[], [], ["bitcoin_stamp"], ["seal_mirrored", "cosignatures"], ["nothing"]]);
+  const want = await node.confirmReceipt(receipt, world(0), { recountKeys: node.RECOUNT_KEYS, require });
+  const got = await rust.verify(receipt, { get: world(1), require });
+  const words = (v: typeof want) => ({ ...v, checks: v.checks.map((c) => ({ ...c, detail: c.detail.replaceAll("no answer", "not read yet") })) });
+  assert.deepEqual(words(got), words(want), `online, case ${i}`);
+  assert.deepEqual([...new Set(asked[1])].sort(), [...new Set(asked[0])].sort(), `both ask for the same, case ${i}`);
+  if (want.anchored) held++;
+}
+check("400 receipts checked online get Node's answer from Rust, and it asks for no other address", () => assert.ok(held > 10 && held < 200, `${held} held by Bitcoin`));
 console.log(`${passed} passed`);

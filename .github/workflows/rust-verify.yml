@@ -1,0 +1,62 @@
+# Tests the Rust receipt check (cli/rust), rebuilds the .wasm a web page runs from source on GitHub's machines, and checks
+# that the bytes equal cli/rust/pkg/SHA256SUMS. On main it then attests them with Sigstore, so anyone can confirm with
+# gh attestation verify that a given tickerz_verify.wasm was built here from this commit.
+name: rust-verify
+on:
+  push:
+    branches: [main]
+    paths: ["cli/rust/**", "cli/fixtures/ed25519-wycheproof.json", "cli/fixtures/mldsa.json", ".github/workflows/rust-verify.yml"]
+  pull_request:
+    paths: ["cli/rust/**", "cli/fixtures/ed25519-wycheproof.json", "cli/fixtures/mldsa.json", ".github/workflows/rust-verify.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  # The build runs pull request code and crates' build scripts, so it holds no token that can sign or write.
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # rust-toolchain.toml pins the compiler; rustup installs it on first use.
+      - run: rustup show active-toolchain || rustup toolchain install
+        working-directory: cli/rust
+      - run: cargo test --release --locked
+        working-directory: cli/rust
+      - run: cargo run --release --locked -- ../../signatures
+        working-directory: cli/rust
+      - run: bash cli/rust/build.sh out
+      - name: The bytes are the ones in the repo
+        run: |
+          cp cli/rust/pkg/verify.mjs cli/rust/pkg/verify.d.mts out/
+          (cd out && sha256sum tickerz_verify.wasm verify.mjs verify.d.mts) | tee built.txt
+          diff cli/rust/pkg/SHA256SUMS built.txt
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: rust-verify
+          path: out
+          retention-days: 7
+  # Signs only what the build job made and checked, and only on main or a manual run.
+  attest:
+    needs: build
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+      artifact-metadata: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: rust-verify
+          path: out
+      - name: Attest the build
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: out/tickerz_verify.wasm

@@ -9,6 +9,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 ### The tickerz command checks a number by itself
 
 - `tickerz verify` (0.7.0, in [`cli/`](cli)) checks a receipt in Node or Python with no dependency. `test/cliReceipt.test.ts` holds both to `npm run receipt`'s answer on over a thousand damaged receipts and Bitcoin proofs, and to `@noble/post-quantum`'s on ML-DSA-65 signatures.
+- [`cli/rust/`](cli/rust) is the same check in Rust, with its deciding rules in Tock. It runs in a web page, checks a folder of receipts at once, and checks every signature in `signatures/`. Every change to it rebuilds the `.wasm` and compares it byte for byte.
 - `npm run receipt` now refuses a dataset's count whose signed value is not a number.
 
 ### A recount counts from when it was signed

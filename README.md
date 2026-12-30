@@ -177,6 +177,7 @@ These commands move no money. The contract that follows the same rule is not dep
 | [`evm/`](evm) | Contracts that check a signed number on an EVM chain and answer in calls contracts already make. Not deployed yet | On every change (`evm.yml`) |
 | [`solana/`](solana) | A program that checks a signed number on Solana, keeps it and settles a market with it. Not deployed yet | On every change (`solana.yml`) |
 | [`cli/`](cli) | The `tickerz` command for Node and Python, with its tests and the terminal capture | On demand |
+| [`cli/rust/`](cli/rust) | The same receipt check in Rust, for a web page, a folder of receipts and the signature log | On every change (`rust-verify.yml`) |
 | [`skills/`](skills) | Agent Skills for Tickerz, one folder each, installed with `npx skills add tickerzhq/tickerz-open` | |
 | [`cookbook/`](cookbook) | Small runnable recipes on the public API and MCP server | On demand |
 | [`plugin/`](plugin) | The Tickerz plugin for Claude Code: the MCP server and the skills, copied from `skills/` | |
