@@ -154,6 +154,8 @@ function envelopeProblem(env: unknown): string | null {
   if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
   if (env.provisional_at !== undefined && typeof env.provisional_at !== "string") return "proof.envelope.provisional_at";
   if (!env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
+  const fin = env.final_cosignature;
+  if (fin !== undefined && !(isObj(fin) && typeof fin.by === "string" && typeof fin.signature === "string")) return "proof.envelope.final_cosignature";
   if (!Array.isArray(env.report.sources) || !env.report.sources.every((x) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
   return null;
 }
@@ -377,6 +379,7 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
   // this report, the provisional one has to have that hash, or the recount signed another number.
   const tied = sig.ok && safe(() => recountIsOf(env)) === true;
   if (sig.ok && env.cosignatures.some((c) => !verifySigned(rep.finalizes ?? env.hash, c, COSIGN_PREFIX))) add("cosignatures", "fail", "a co-signature on the report is not valid");
+  else if (sig.ok && env.final_cosignature !== undefined && !(rep.status === "final" && verifySigned(env.hash, env.final_cosignature, COSIGN_PREFIX))) add("cosignatures", "fail", "the recount signature on the final report is not valid");
   else if (sig.ok && !tied && env.provisional_at !== undefined) add("cosignatures", "fail", "the recount signature does not match this number");
   else if (sig.ok && !tied && env.cosignatures.length) add("cosignatures", "skip", "no provisional_at, so the recount signature was not checked");
   else add("cosignatures", sig.cosigned.length ? "pass" : "skip", sig.cosigned.length ? `co-signed by the public recount key ${sig.cosigned.join(", ")}` : "no valid co-signature by a known recount key");

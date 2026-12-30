@@ -95,8 +95,8 @@ const explorer = (root = "9295ffa97067e6162f0f7749041bb68dde2409e02b327fdcee67c7
 };
 
 async function main() {
-  await check("the receipt is accepted, its 12 altered copies are refused, and every check answers as Tickerz's verifier does", () => {
-    assert.equal(altered.size, 12);
+  await check("the receipt is accepted, its 14 altered copies are refused, and every check answers as Tickerz's verifier does", () => {
+    assert.equal(altered.size, 14);
     assert.deepEqual(answer(verifyReceipt(genuine)), file.answers.genuine);
     assert.equal(file.answers.genuine.ok, true);
     for (const [name, r] of altered) {

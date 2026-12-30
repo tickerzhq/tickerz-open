@@ -13,6 +13,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - A run asks for the newest 50 owed reports and the older ones whose day of the week it is, so reports that never become final keep no other waiting. A report that does not answer is given up after five seconds, and the run goes on.
 - `cosign.yml` keeps one final report a period: when an older run is committed late, its files give way to those already in.
 - `lean/Final.lean` proves when it signs, that a period gets one signature whatever else the publisher's key signs, and that a report on the list for a week of daily runs is asked for in one of them, when each run finishes in time.
+- A Number Receipt carries that signature as `final_cosignature`, and `npm run receipt` refuses one that is not over the final report.
 - `test/finals.test.ts` checks every file: the recount's signature, the count behind it, and one file a period.
 
 ### A recount's signature counts only for the number it signed
