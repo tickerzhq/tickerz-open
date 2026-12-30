@@ -85,9 +85,11 @@ export type Receipt = PrintReceipt | ForecastReceipt | FactoryReceipt;
 export const KINDS = ["print", "forecast", "factory_count"] as const;
 
 export type Check = { id: string; status: "pass" | "fail" | "skip"; detail: string };
-/** `ok`: no check failed and the publisher's signature checks. `anchored`: only confirmReceipt sets it. */
+/** `ok`: no check failed, the publisher's signature checks and every check in `require` passed. `anchored`: only confirmReceipt sets it. */
 export type Verdict = { ok: boolean; anchored: boolean; checks: Check[] };
 export type ReceiptOptions = {
+  /** Checks that must pass, by id. A part taken out of a receipt makes its checks a skip: without this, that is still ok. */
+  require?: readonly string[];
   /** Recount keys whose co-signature counts. */
   cosigners?: readonly string[];
   /** The rule hash you expect for this index, from a copy you trust. */
@@ -232,8 +234,20 @@ export function mirrorDigests(dir = path.join(ROOT, "daily-proofs")): ReadonlyMa
 type Add = (id: string, status: Check["status"], detail: string) => void;
 type Test = (id: string, ok: boolean, yes: string, no: string) => void;
 
+/** The required checks that did not pass, each with why. One that was never made, or is no check at all, did not pass. */
+export const unmet = (checks: readonly Check[], require: readonly string[] = []): string[] =>
+  [...new Set(require)].flatMap((id) => {
+    const named = checks.filter((c) => c.id === id);
+    return named.length && named.every((c) => c.status === "pass") ? [] : [`${id} (${named.find((c) => c.status !== "pass")?.detail ?? "this receipt has no such check"})`];
+  });
+
 /** Every check that needs no network. Never throws, whatever the receipt holds. */
 export function verifyReceipt(input: unknown, opts: ReceiptOptions = {}): Verdict {
+  const v = checkReceipt(input, opts);
+  return { ...v, ok: v.ok && !unmet(v.checks, opts.require).length };
+}
+
+function checkReceipt(input: unknown, opts: ReceiptOptions): Verdict {
   const checks: Check[] = [];
   const add: Add = (id, status, detail) => void checks.push({ id, status, detail });
   const test: Test = (id, ok, yes, no) => add(id, ok ? "pass" : "fail", ok ? yes : no);
@@ -481,7 +495,12 @@ function tlsProblem(r: PrintReceipt, dir: string): string | null {
 
 /** verifyReceipt, then the one online step: each Bitcoin block the proof names is read from a public explorer and its Merkle root compared. */
 export async function confirmReceipt(input: unknown, opts: ReceiptOptions = {}, ots: OtsOptions = {}): Promise<Verdict> {
-  const v = verifyReceipt(input, opts);
+  const v = await checkBlock(input, opts, ots), met = !unmet(v.checks, opts.require).length;
+  return { ...v, ok: v.ok && met, anchored: v.anchored && met };
+}
+
+async function checkBlock(input: unknown, opts: ReceiptOptions, ots: OtsOptions): Promise<Verdict> {
+  const v = checkReceipt(input, opts);
   const stamp = v.checks.find((c) => c.id === "bitcoin_stamp");
   if (!stamp || stamp.status === "fail") return v;
   const { kind, anchors } = input as Receipt;

@@ -9,22 +9,23 @@
  *   --full        also read the published rule and the Bitcoin block, and count most index numbers again
  *   --bitcoin     only the Bitcoin block of those, from blockstream.info
  *   --rule HASH   hold the receipt to the rule hash you expect
+ *   --require A,B refuse the receipt unless these checks pass, by the names printed. A part taken out is only a SKIP
  *   --save FILE   write the receipt to a file, to check later or pass on
  *
  * The answer comes from src/receipt.ts and src/receiptOnline.ts. The `checked` verdict tickerz.com sends beside a
  * receipt is never read.
- * Exit 0: nothing was refused. Exit 1: refused. Exit 2: no version 2 receipt to check, or --bitcoin or --full could not
+ * Exit 0: nothing was refused. Exit 1: refused, or a check in --require did not pass. Exit 2: no version 2 receipt to check, or --bitcoin or --full could not
  * finish. Exit 3: nothing was refused, and the source now gives another number.
  * README, "Check a receipt", says what an accepted receipt proves and what it does not.
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { confirmReceipt, COSIGNER, KINDS, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, verifyReceipt, type Check, type FactoryReceipt, type Receipt } from "../src/receipt";
+import { confirmReceipt, COSIGNER, KINDS, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, unmet, verifyReceipt, type Check, type FactoryReceipt, type Receipt } from "../src/receipt";
 import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, readPrint, recountNow } from "../src/receiptOnline";
 import { isCalendarDay } from "../src/seal";
 
 const USAGE = `Usage: npm run receipt -- TICKER [YYYY-MM-DD] | TICKER [YYYY-MM-DD] --forecast | --series ID [YYYY-MM-DD] | FILE.json | -
-       [--full] [--bitcoin] [--rule HASH] [--save FILE]`;
+       [--full] [--bitcoin] [--rule HASH] [--require CHECK,CHECK] [--save FILE]`;
 
 function stop(message: string): never {
   console.error(plain(message));
@@ -51,7 +52,7 @@ function closeDay(r: FactoryReceipt): string {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { rule: { type: "string" }, bitcoin: { type: "boolean" }, full: { type: "boolean" }, forecast: { type: "boolean" }, series: { type: "string" }, save: { type: "string" } },
+    options: { rule: { type: "string" }, require: { type: "string", multiple: true }, bitcoin: { type: "boolean" }, full: { type: "boolean" }, forecast: { type: "boolean" }, series: { type: "string" }, save: { type: "string" } },
   });
   const { series, forecast } = values;
   const what = series ?? positionals.shift();
@@ -59,6 +60,9 @@ async function main() {
   const period = positionals.shift();
   if (!what || positionals.length || (period && (isFile || !isCalendarDay(period))) || (forecast && (isFile || series !== undefined))) stop(USAGE);
   if (values.rule !== undefined && !/^[0-9a-f]{64}$/.test(values.rule)) stop("--rule takes a SHA-256: 64 lowercase hex characters");
+  const required = values.require?.flatMap((s) => s.split(",")).map((s) => s.trim());
+  // An empty name would ask for nothing and look like a demand that was met.
+  if (required?.some((id) => !/^[a-z_]+$/.test(id))) stop("--require takes the names of checks, such as cosignatures,seal_entry");
   const ticker = what.replace(/^\$/, "").toUpperCase();
   if (!isFile && series === undefined && !/^[A-Z0-9.]{2,20}$/.test(ticker)) stop(USAGE);
 
@@ -117,6 +121,11 @@ async function main() {
   const refused = all.filter((c) => c.status === "fail").map((c) => c.id);
   if (!verdict.ok || refused.length) {
     console.log(`\nREFUSED: ${refused.join(", ")}`);
+    process.exit(1);
+  }
+  const short = unmet(all, required);
+  if (short.length) {
+    console.log(`\n${plain(`REFUSED: you required ${short.join("; ")}`)}`);
     process.exit(1);
   }
   console.log(`\nACCEPTED: Tickerz signed this ${r?.kind === "forecast" ? "forecast" : "number"} and no check failed. ${all.filter((c) => c.status === "skip").length} skipped, with the reason beside each.`);

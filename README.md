@@ -254,7 +254,7 @@ npm run receipt -- receipt.json                # a file someone gave you, no net
 
 `--series` takes a symbol or a dataset id. A close holds each dataset's newest complete day, which can be before the day it was signed. With `--forecast`, the day is the daily proof's. No proof before Dec 29 2026 stamps forecasts. `--full` also reads the Bitcoin block and, for most indexes, counts the number again from its source ($MINTS takes a few minutes). On a file it also reads the published rule. `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
 
-Each check prints PASS, FAIL or SKIP with its reason. Exit code 0: no check failed. 1: refused. 2: no such receipt, or a check you asked for could not finish. 3: nothing refused, but the source now gives another number. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
+Each check prints PASS, FAIL or SKIP with its reason. Exit code 0: no check failed. 1: refused, or a check you required did not pass. 2: no such receipt, or a check you asked for could not finish. 3: nothing refused, but the source now gives another number. Run `git pull` first: the seals and TLS proofs it compares with are files in this repo.
 
 What a PASS shows:
 
@@ -285,7 +285,7 @@ What an accepted receipt does not prove:
 - **That the number is right.** A signature shows who said it and a Bitcoin timestamp shows when. `recount_now` compares it with the source, and the source can be wrong too.
 - **What the publisher sent,** unless `source_tls` passes. `source_bytes` checks the copy Tickerz kept.
 - **That it still stands.** A later correction is a new receipt.
-- **That nothing was left out or added.** A receipt is accepted with a part taken out, such as its seal and the claims that rest on it, or a second signature. Fields the format does not name are not read.
+- **That nothing was left out or added.** A receipt is accepted with a part taken out, such as its seal and the claims that rest on it, or a second signature. A program should name the checks it needs, and then a part taken out is refused: `npm run receipt -- receipt.json --require cosignatures,seal_mirrored,seal_entry`. In code, pass `require` to `verifyReceipt` or `confirmReceipt`. Fields the format does not name are not read.
 - **That a seal newer than your copy of this repo is real.** `seal_mirrored`, and `first_recorded` or `before_number`, are then a SKIP.
 
 ## Verify a day's proof
