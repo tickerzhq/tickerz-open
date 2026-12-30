@@ -14,6 +14,7 @@
     "receipt": "tsx scripts/verify-receipt.ts",
     "recount": "tsx oracle/scripts/recount.ts",
     "replay": "tsx oracle/scripts/replay.ts",
+    "own-recount": "tsx scripts/own-recount.ts",
     "settle": "tsx evm/settle-cli.ts",
     "logged": "tsx scripts/signature-log.ts",
     "keys": "tsx scripts/keys.ts",

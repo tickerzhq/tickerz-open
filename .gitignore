@@ -16,3 +16,6 @@ cre/tickerz-recount/tickerz-recount.wasm
 # Lean build output
 lean/.lake/
 .wrangler/
+
+# Signatures of your own recount key (npm run own-recount)
+/recounts/

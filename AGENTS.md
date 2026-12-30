@@ -13,6 +13,7 @@ npm run typecheck              # tsc --noEmit over src, scripts and test
 npm run recount -- JOBS        # check one signed report end to end, no key, needs network
 npm run replay -- JOBS         # count it from the source's kept answers instead, without asking the source
 npm run receipt -- MINTS 2026-12-26   # check one receipt: --forecast, --series ID, --full, or a file
+npm run own-recount -- JOBS --key FILE --contact EMAIL   # count again and sign with a key of your own, needs network
 npm run verify -- 2026-10-03   # check one day's seal, writes proofs/ (ignored by git)
 npm run mints -- 2026-11-17    # recount $MINTS from the Solana chain, takes minutes
 npm run gigs -- 2026-10-03     # the retired $GIGS and $WAGE math, kept as history
@@ -37,7 +38,7 @@ Both `.txt` files are written by pip-compile from the `.in` file beside them and
 - `floor.yml`: `node --import tsx test/floor.test.ts`, only when `floor/` or that test changes.
 - `skills.yml`: `npx tsc --noEmit`, `test/skills.test.ts` and `test/cookbook.test.ts`, only when `skills/`, `cookbook/`, `plugin/` or those tests change.
 - `lean.yml`: `lake build` in `lean/` (every proof checked), the axiom check, `scripts/proof-mutants.mjs` (a wrong program every proof accepts fails, unless `lean/mutants.json` says why it is harmless) and `scripts/lean-differential.ts`, only when `lean/`, that script, `oracle/src/lib/oracle/recount.ts`, `cosign.ts`, `oracle/src/lib/indices/fetchers.ts`, `scripts/mirror.ts`, `src/seal.ts`, `evm/settle.ts`, `src/keyset.ts`, `src/keysetSettle.ts` or what its cases are made with change. A change to the $MINTS count, the co-sign rule, the mirror's check, the first print, the seal check or what a question pays must keep the Lean models and their proofs in step.
-- `keys.yml`: `npx tsc --noEmit`, `test/keyset.test.ts` and the key rehearsal, only when the key list, the signature log, `evm/settle.ts` or what the tests are made with changes. After a change to `test/keyset-make.ts` or `scripts/key-drill.ts`, run `npx tsx test/keyset-make.ts`.
+- `keys.yml`: `npx tsc --noEmit`, `test/keyset.test.ts`, `test/own-recount.test.ts` and the key rehearsal, only when the key list, the recount with a key of your own, the signature log, `evm/settle.ts` or what the tests are made with changes. After a change to `test/keyset-make.ts` or `scripts/key-drill.ts`, run `npx tsx test/keyset-make.ts`.
 - `solana.yml`: `solana/` compiled with the pinned Solana release, then its own typecheck and tests, only when it changes. `solana/test/vendor/metadao` is MetaDAO's program under its own license, for tests only.
 - `pi-roam.yml`: the plugin in `pi-roam/`, on Node 26: `npm run check`, `npm test` and `npm run test:page` in that folder, only when it changes.
 - `bandit.yml`: `python models/test_bandit.py` and a ranking of `models/bandit_sample.md`, only when `models/bandit*` changes. "bandit" is the decision model, not the Bandit linter.

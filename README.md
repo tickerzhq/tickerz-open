@@ -148,6 +148,7 @@ The command moves no money. The contract that follows the same rule is not deplo
 | Folder | What it does | When it runs |
 |---|---|---|
 | [`oracle/`](oracle) | The public recount: checks each signed report, counts the period again from its source, co-signs on an exact match | Daily (`cosign.yml`) |
+| [`own-recount/`](own-recount) | The same count, signed with a key of your own | When you run it |
 | [`cosigns/`](cosigns), [`disputes/`](disputes), [`late/`](late) | Its output: one file per co-signed report, one per disagreement read in time, one per different count read past the limit | Daily |
 | `finals/`, from Dec 30 2026 | The recount's signature on each final report it stands behind, one a period | Daily |
 | `signatures/`, from Dec 30 2026 | The signature log: every Ed25519 signature on a number, stamped in Bitcoin, so a report made later with an old date on it shows | After each recount (`signature-log.yml`) |
@@ -198,7 +199,7 @@ The co-signing key is this repo's own, separate from the publisher's:
 | Publisher | `HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE` |
 | Recount (this repo) | `7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3` |
 
-Both are listed, with the exact bytes each one signs, at https://tickerz.com/.well-known/tickerz-signer.json, and [SECURITY.md](SECURITY.md) walks through the check. `npm run recount` (`oracle/scripts/recount.ts`) runs the same check and the same count as the daily job, and writes and signs nothing. To co-sign yourself: `npx tsx oracle/scripts/cosign.ts --out .` with your own `TICKERZ_COSIGNER_KEY`.
+Both are listed, with the exact bytes each one signs, at https://tickerz.com/.well-known/tickerz-signer.json, and [SECURITY.md](SECURITY.md) walks through the check. `npm run recount` (`oracle/scripts/recount.ts`) runs the same check and the same count as the daily job, and writes and signs nothing. To count and sign with a key of your own: `npm run own-recount` ([own-recount/README.md](own-recount/README.md)).
 
 The $MINTS day count and the co-sign rule are also proved in Lean. The proof shows that the paged count of a newest-first chain equals the rule's count, and that a co-signed value equals the recount. A differential test runs the Lean model and the TypeScript on the same chains. [lean/README.md](lean/README.md) lists the theorems and what they assume.
 
@@ -250,6 +251,7 @@ npm run receipt -- MINTS --forecast            # the forecast of the next number
 npm run receipt -- MINTS YYYY-MM-DD --forecast # the forecast in that day's proof
 npm run receipt -- --series EPR 2026-12-26     # a dataset's count in the close signed that day
 npm run receipt -- receipt.json                # a file someone gave you, no network
+npm run receipt -- receipt.json --recount KEY  # refuse it unless this recount key signed it
 ```
 
 `--series` takes a symbol or a dataset id. A close holds each dataset's newest complete day, which can be before the day it was signed. With `--forecast`, the day is the daily proof's. No proof before Dec 29 2026 stamps forecasts. `--full` also reads the Bitcoin block and, for most indexes, counts the number again from its source ($MINTS takes a few minutes). On a file it also reads the published rule. `--bitcoin` reads only the block. `--rule HASH` compares the rule hash with the one you expect. `--save FILE` keeps the receipt.
@@ -264,7 +266,8 @@ What a PASS shows:
 
 For an index number:
 
-- **`cosignatures`:** this repo's recount counted the number again and signed it.
+- **`cosignatures`:** this repo's recount counted the number again and signed it. For a final number, this is its signature on the provisional report.
+- **`recount_key`, with `--recount KEY`:** the key you name signed this very report, the final one once the number is final. KEY is `tickerz`, your own ([own-recount/README.md](own-recount/README.md)) or one you agreed on. Name as many as you need, and the receipt is refused unless each one signed.
 - **`seal_mirrored`, `seal_entry`:** the daily seal is the one in `daily-proofs/`, and it holds this number.
 - **`first_recorded`, `first_published`:** this is the number Tickerz first recorded, and the period was recorded as it came out.
 - **`source_tls`:** the TLS proof is the one this repo's notary workflow made, for this number. Few receipts have one.

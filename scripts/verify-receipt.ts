@@ -10,6 +10,8 @@
  *   --bitcoin     only the Bitcoin block of those, from blockstream.info
  *   --rule HASH   hold the receipt to the rule hash you expect
  *   --require A,B refuse the receipt unless these checks pass, by the names printed
+ *   --recount KEY refuse the receipt unless this recount key signed it: tickerz, your own, or one you agreed on. Once for each key
+ *   --recounts DIR where your own recount's files are (npm run own-recount writes them), if not recounts
  *   --save FILE   write the receipt to a file, to check later or pass on
  *
  * The answer comes from src/receipt.ts and src/receiptOnline.ts. The `checked` verdict tickerz.com sends beside a
@@ -20,12 +22,14 @@
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { recountKey } from "../evm/recounts";
 import { confirmReceipt, COSIGNER, KINDS, mirrorDigests, mirrorProofDays, RECEIPT_SCHEMA, shapeProblem, unmet, verifyReceipt, type Check, type FactoryReceipt, type Receipt } from "../src/receipt";
 import { checkRuleText, checkSourceBytes, readFactoryCount, readForecast, readPrint, recountNow } from "../src/receiptOnline";
+import { recountCheck } from "../src/recountCheck";
 import { isCalendarDay } from "../src/seal";
 
 const USAGE = `Usage: npm run receipt -- TICKER [YYYY-MM-DD] | TICKER [YYYY-MM-DD] --forecast | --series ID [YYYY-MM-DD] | FILE.json | -
-       [--full] [--bitcoin] [--rule HASH] [--require CHECK,CHECK] [--save FILE]`;
+       [--full] [--bitcoin] [--rule HASH] [--require CHECK,CHECK] [--recount KEY] [--recounts DIR] [--save FILE]`;
 
 function stop(message: string): never {
   console.error(plain(message));
@@ -52,7 +56,7 @@ function closeDay(r: FactoryReceipt): string {
 async function main() {
   const { values, positionals } = parseArgs({
     allowPositionals: true,
-    options: { rule: { type: "string" }, require: { type: "string", multiple: true }, bitcoin: { type: "boolean" }, full: { type: "boolean" }, forecast: { type: "boolean" }, series: { type: "string" }, save: { type: "string" } },
+    options: { rule: { type: "string" }, require: { type: "string", multiple: true }, recount: { type: "string", multiple: true }, recounts: { type: "string", default: "recounts" }, bitcoin: { type: "boolean" }, full: { type: "boolean" }, forecast: { type: "boolean" }, series: { type: "string" }, save: { type: "string" } },
   });
   const { series, forecast } = values;
   const what = series ?? positionals.shift();
@@ -63,6 +67,7 @@ async function main() {
   const required = values.require?.flatMap((s) => s.split(",")).map((s) => s.trim());
   // An empty name would ask for nothing and look like a demand that was met.
   if (required?.some((id) => !/^[a-z_]+$/.test(id))) stop("--require takes the names of checks, such as cosignatures,seal_entry");
+  const keys = [...new Set(values.recount?.map(recountKey))];
   const ticker = what.replace(/^\$/, "").toUpperCase();
   if (!isFile && series === undefined && !/^[A-Z0-9.]{2,20}$/.test(ticker)) stop(USAGE);
 
@@ -117,7 +122,10 @@ async function main() {
     }
   }
 
-  const all = [...verdict.checks, ...more];
+  const named = r ? keys.map((key) => recountCheck(r, key, values.recounts)) : [];
+  named.forEach(line);
+
+  const all = [...verdict.checks, ...more, ...named];
   const refused = all.filter((c) => c.status === "fail").map((c) => c.id);
   if (!verdict.ok || refused.length) {
     console.log(`\nREFUSED: ${refused.join(", ")}`);
@@ -128,7 +136,7 @@ async function main() {
     console.log(`\n${plain(`REFUSED: you required ${short.join("; ")}`)}`);
     process.exit(1);
   }
-  console.log(`\nACCEPTED: Tickerz signed this ${r?.kind === "forecast" ? "forecast" : "number"} and no check failed. ${all.filter((c) => c.status === "skip").length} skipped, with the reason beside each.`);
+  console.log(`\nACCEPTED: Tickerz signed this ${r?.kind === "forecast" ? "forecast" : "number"} and no check failed. ${all.filter((c) => c.status === "skip").length} skipped, with the reason beside each.${named.length ? " Each recount key you named signed it too." : ""}`);
   if (differs) {
     console.log("The source now gives another number: see recount_now above.");
     process.exit(3);
