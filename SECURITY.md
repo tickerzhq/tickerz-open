@@ -12,7 +12,7 @@ In scope:
 
 - **This repo's code.** The recount and co-signing in `oracle/`, the $MINTS counter in `src/mints.ts`, the seal check in `src/seal.ts` and `scripts/verify-proof.ts`, the mirror's checks in `scripts/mirror.ts`, the models in `models/`, and the workflows in `.github/workflows` (token permissions, script injection, how secrets are handled).
 - **The recount and signature verification.** A signed report that verifies but should not, a co-signature this repo wrote over a number its recount did not reach, a way to make the recount agree with a wrong number, or a way to make the seal check pass on changed text.
-- **The published files.** `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `forecasts/` and `floor/`: a number as first published that changed, a period that disappeared, a proof whose digest does not match, a co-signature that does not verify, or a private line in a public file.
+- **The published files.** `prints/`, `daily-proofs/`, `cosigns/`, `disputes/`, `finals/`, `forecasts/` and `floor/`: a number as first published that changed, a period that disappeared, a proof whose digest does not match, a co-signature that does not verify, or a private line in a public file.
 
 Not in scope: findings that need a stolen key or a taken-over account, slowing down a public RPC or API, social engineering, and scanner output without a working case. Problems in the sources themselves (the BLS, the Labor Department, the Solana chain) go to those sources. Problems with tickerz.com itself are welcome at the same address and are handled the same way, but the code is not in this repo.
 
@@ -34,9 +34,11 @@ The public keys are published at https://tickerz.com/.well-known/tickerz-signer.
 | Key | Address (Ed25519, Solana format) | Signs |
 |---|---|---|
 | Publisher | `HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE` | `"tickerz-report-v1:"` followed by the 32 bytes of sha256 of the report's canonical JSON |
-| Recount (this repo) | `7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3` | `"tickerz-cosign-v1:"` followed by the 32 bytes of the provisional report's hash |
+| Recount (this repo) | `7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3` | `"tickerz-cosign-v1:"` followed by the 32 bytes of the provisional report's hash, or of the final report's own |
 
-A recount signature on a final report is over the provisional report that `finalizes` names. Check that it is of this number: set `status` to `provisional`, `finalizes` to null and `published_at` to the envelope's `provisional_at`. The sha256 of that canonical JSON must equal `finalizes`. Without this step, someone holding the publisher's key could attach the recount's signature from another number.
+A co-signature shown with a final report is over the provisional report that `finalizes` names. Check that it is of this number: set `status` to `provisional`, `finalizes` to null and `published_at` to the envelope's `provisional_at`. The sha256 of that canonical JSON must equal `finalizes`. Without this step, someone holding the publisher's key could attach the recount's signature from another number.
+
+From Dec 30 2026 the recount also signs the final report's own hash, once a number it co-signed is final: `finals/` here, `final_cosignature` in the report from tickerz.com. It signs one a period. That signature says which final report is the real one, which the signature on the provisional report cannot say.
 
 Canonical JSON means keys sorted at every depth, no whitespace and integers only (values are scaled integers in strings): the integer-only subset of RFC 8785. The same file names the Solana names that point at each key (`oracle.tickerzhq.sns` for the publisher, `recount.tickerzhq.sns` for the recount key), so the file and the names confirm each other.
 

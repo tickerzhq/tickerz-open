@@ -7,13 +7,16 @@
  *
  * The co-signer's public address goes in ORACLE_COSIGNERS on the Tickerz side and in /.well-known/tickerz-signer.json.
  */
+import { isMisread } from "../indices/misreads";
 import { indexByTicker } from "../indices/registry";
 import { scaled } from "./canonical";
 import { blsValue, BLS_FLAT_FILE, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod, recountSolanaDay } from "./recount";
 import { RECOUNT } from "./coverage";
 import { decideRecount, lateRecount, recountIsLate, type LateRecount } from "./late";
 import { compareParts, partsOk, type Parts, type RowsCompared } from "./parts";
-import { cosign, verifyEnvelope, type ReportEnvelope, type Signed } from "./report";
+import { ruleHash, signedRule } from "./rules";
+import { periodStartOf } from "./solanaFeed";
+import { cosign, DISPUTE_WINDOW_MS, recountIsOf, verifyEnvelope, verifySigned, COSIGN_PREFIX, type ReportEnvelope, type Signed } from "./report";
 
 /** `parts`: the rows the recount read, when the index is a sum or an average of named rows (parts.ts; $LAYOFFS, $MODBOT). */
 export type RecountResult = { value: string | null; how: string; error?: string; parts?: Parts };
@@ -92,4 +95,39 @@ export function rowsCompared(report: ReportEnvelope["report"], r: RecountResult)
   if (!r.parts || r.value == null || !partsOk(r.parts, r.value)) return undefined;
   const signed = report.sources.map((s) => s.parts).find((p) => partsOk(p, report.value));
   return compareParts(signed, r.parts);
+}
+
+/** What the recount wrote when it co-signed a provisional report (cosigns/<report hash>.json). */
+export type CountFile = Signed & { report_hash: string; ticker: string; period: string; value: string; at: string };
+/** What it writes when it signs the final report too (finals/<report hash>.json). */
+export type FinalFile = Signed & { report_hash: string; finalizes: string; ticker: string; period: string; value: string; at: string };
+
+/**
+ * The recount's signature on a final report itself. A co-signature on the provisional report says the count agreed on
+ * that day. It cannot say which final report is the real one: whoever holds the publisher's key can sign another final
+ * for the same provisional, one that was corrected or withdrawn since. This signature says it. The recount gives one a
+ * period, only for a number it counted itself in an earlier run, once the dispute time has passed, with the period's
+ * own dates and the index's own rule. Returns the reason when it does not sign.
+ *
+ * @param counted this recount's own file for the provisional report, read back from the public repo
+ * @param opts.disputed whether the recount has a dispute or a late recount on file for that report
+ */
+export function cosignFinal(env: ReportEnvelope, counted: CountFile | null, secret: string, opts: { now: number; disputed?: boolean; publisher?: string }): { ok: true; file: FinalFile } | { ok: false; reason: string } {
+  const no = (reason: string) => ({ ok: false as const, reason });
+  const r = env.report, v = verifyEnvelope(env, { publisher: opts.publisher });
+  if (!v.ok) return no(v.reason ?? "invalid");
+  if (r.status !== "final" || !r.finalizes) return no("not_final");
+  if (!recountIsOf(env) || !env.provisional_at) return no("not_the_number_it_finalizes");
+  const signed = cosign(env.hash, secret);
+  if (!counted || counted.report_hash !== r.finalizes || counted.by !== signed.by || !verifySigned(r.finalizes, counted, COSIGN_PREFIX)) return no("not_counted_here");
+  if (opts.disputed) return no("disputed");
+  if (isMisread(r.ticker, r.period, Number(r.value) / 10 ** r.decimals)) return no("misread");
+  const at = Date.parse(r.published_at), first = Date.parse(env.provisional_at);
+  if (!(at <= opts.now)) return no("signed_later_than_now");
+  if (!(at - first >= DISPUTE_WINDOW_MS[r.cadence])) return no("dispute_time_not_over");
+  if (r.period_start !== periodStartOf(r.period, r.cadence)) return no("not_the_start_of_the_period");
+  const def = indexByTicker(r.ticker), rule = def ? signedRule(def, r.period, r.rule.version) : null;
+  if (!rule || ruleHash(rule) !== r.rule.hash) return no("not_the_rule_published_here");
+  if (rule.cadence !== r.cadence || rule.unit !== r.unit || rule.decimals !== r.decimals || rule.settleable !== r.settleable) return no("not_what_the_rule_says");
+  return { ok: true, file: { report_hash: env.hash, finalizes: r.finalizes, ticker: r.ticker, period: r.period, value: r.value, ...signed, at: new Date(opts.now).toISOString() } };
 }

@@ -9,6 +9,9 @@
  * number at signing. Either keeps the print provisional. Tickerz reads cosigns/ from the public repo
  * (src/lib/oracle/run.ts).
  *
+ * Once a number it co-signed is final, it signs the final report too, one a period, in finals/<report hash>.json
+ * (cosign.ts cosignFinal): that signature says which final report is the real one.
+ *
  *   TICKERZ_COSIGNER_KEY=<solana-keygen JSON or base58> [SOLANA_RPC_URL=<Helius or dRPC URL>] \
  *     npx tsx scripts/oracle/cosign.ts --out <dir> [--base https://tickerz.com]
  *
@@ -17,7 +20,7 @@
  */
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { recountAndCosign } from "../src/lib/oracle/cosign";
+import { cosignFinal, recountAndCosign, type CountFile, type FinalFile } from "../src/lib/oracle/cosign";
 import { CHAIN_LOOKBACK_DAYS, chainInReach, RECOUNTED } from "../src/lib/oracle/coverage";
 import { indexByTicker } from "../src/lib/indices/registry";
 import type { ReportEnvelope } from "../src/lib/oracle/report";
@@ -96,12 +99,60 @@ export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<
   return [...list.filter((w) => !isChain(w.t)), ...list.filter((w) => isChain(w.t)).sort((a, b) => (a.period < b.period ? -1 : 1))];
 }
 
+/** Where the recount's signatures on final reports go, one file per report hash. */
+export const FINALS_DIR = "finals";
+/** Final reports asked for in one run: about a minute, one at a time. */
+const FINALS_PER_RUN = 100;
+/** And none is asked for after this long, so slow answers never take the recount's time. The rest wait for the next run. */
+const FINALS_BUDGET_MS = 2 * 60_000;
+/** A number counted this long ago that never became final (replaced, withdrawn) is no longer asked for. */
+const FINAL_WITHIN_MS = 120 * 864e5;
+
+/** The numbers this recount co-signed whose period has no signed final report yet, the newest count first. */
+export function owedFinals(out: string, now: number): CountFile[] {
+  const read = <T>(dir: string): T[] => (existsSync(path.join(out, dir)) ? readdirSync(path.join(out, dir)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(out, dir, f), "utf8")) as T) : []);
+  const done = new Set(read<FinalFile>(FINALS_DIR).map((f) => `${f.ticker}|${f.period}`));
+  return read<CountFile>("cosigns").filter((c) => !done.has(`${c.ticker}|${c.period}`) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, FINALS_PER_RUN);
+}
+
+/** Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. */
+export async function signFinals(out: string, secret: string, now: number, get: (c: CountFile) => Promise<ReportEnvelope | null>, log: (line: string) => void, publisher?: string): Promise<number> {
+  mkdirSync(path.join(out, FINALS_DIR), { recursive: true });
+  const taken = new Set<string>(), started = Date.now();
+  let n = 0;
+  for (const c of owedFinals(out, now)) {
+    if (Date.now() - started > FINALS_BUDGET_MS) { log("final reports: out of time, the rest wait for the next run"); break; }
+    // One report that cannot be read, or is not one at all, is that report's: the run goes on, and the next run asks again.
+    try {
+      const env = await get(c);
+      if (env?.report?.status !== "final" || taken.has(`${c.ticker}|${c.period}`)) continue;
+      const disputed = ["disputes", "late"].some((d) => existsSync(path.join(out, d, `${c.report_hash}.json`)));
+      const r = cosignFinal(env, c, secret, { now, disputed, publisher });
+      if (!r.ok) { log(`${c.ticker} ${c.period}: final report not signed (${r.reason})`); continue; }
+      writeFileSync(path.join(out, FINALS_DIR, `${env.hash}.json`), JSON.stringify(r.file, null, 2) + "\n");
+      taken.add(`${c.ticker}|${c.period}`);
+      n++;
+    } catch (e) {
+      log(`${c.ticker} ${c.period}: final report not read (${e instanceof Error ? e.message.slice(0, 80) : "failed"})`);
+    }
+  }
+  log(`${n} final reports signed`);
+  return n;
+}
+
 async function main() {
   const secret = process.env.TICKERZ_COSIGNER_KEY;
   if (!secret) throw new Error("TICKERZ_COSIGNER_KEY is not set");
   const rpc = process.env.SOLANA_RPC_URL;
   for (const d of RECOUNT_DIRS) mkdirSync(path.join(out, d), { recursive: true });
   const started = Date.now();
+  // First, from the counts of earlier runs: a number is never counted and called final in the same run.
+  await signFinals(out, secret, started, async (c) => {
+    await new Promise((done) => setTimeout(done, PAUSE_MS));
+    const r = await fetch(`${base}/api/indices/${c.ticker.toLowerCase()}/report?period=${encodeURIComponent(c.period)}`, { headers: UA, signal: AbortSignal.timeout(30_000) });
+    return r.status === 200 ? ((await r.json()) as ReportEnvelope) : null;
+  }, console.log);
   const list = await waiting(started);
   console.log(`${list.length} reports to look at`);
   for (const { t, period, url } of list) {

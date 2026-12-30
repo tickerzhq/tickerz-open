@@ -20,6 +20,9 @@ import { b64decode, b64encode, pqKeysFromSeed, pqSign, pqVerify, PQ_PUBLISHER_FI
 import { checkParts, type Parts } from "./parts";
 import type { Cadence, PrintStatus } from "./solanaFeed";
 
+/** How long a provisional print stays open to the recount before it can be final, by cadence. */
+export const DISPUTE_WINDOW_MS: Record<Cadence, number> = { hour: 2 * 3600e3, day: 24 * 3600e3, week: 24 * 3600e3, month: 24 * 3600e3 };
+
 export const REPORT_PREFIX = "tickerz-report-v1:";
 export const COSIGN_PREFIX = "tickerz-cosign-v1:";
 export const SOLANA_PUBLISHER = "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE";
@@ -77,6 +80,8 @@ export type ReportEnvelope = {
   report: Report; hash: string; signature: Signed; cosignatures: Signed[]; signature_pq?: PqSigned;
   /** On a final report, when the provisional one it finalizes was published. Not signed: recountIsOf checks it by hash. */
   provisional_at?: string;
+  /** On a final report, the recount's signature on this very report, once it has given one (cosign.ts cosignFinal). */
+  final_cosignature?: Signed;
 };
 
 export const reportBytes = (r: Report) => Buffer.from(canonicalJson(r), "utf8");
@@ -215,11 +220,12 @@ export function verifySigned(hash: string, sig: Signed, prefix: string = REPORT_
  * Everything a reader checks on an envelope: the hash is the report's, the publisher signed it, and each co-signature
  * is valid and from a known recount key. Co-signatures are over the provisional report's hash: on a final report,
  * that is `finalizes`, and `cosigned` is empty unless that report is shown to be this number (recountIsOf).
+ * `final_cosigned` is the recount key that signed the final report itself, left out while none has.
  */
 export function verifyEnvelope(
   env: ReportEnvelope,
   opts: { publisher?: string; cosigners?: readonly string[]; pqFingerprints?: readonly string[]; requirePq?: boolean } = {},
-): { ok: boolean; reason?: string; cosigned: string[]; pq?: "absent" | "verified" } {
+): { ok: boolean; reason?: string; cosigned: string[]; final_cosigned?: string; pq?: "absent" | "verified" } {
   const publisher = opts.publisher ?? SOLANA_PUBLISHER;
   if (reportHash(env.report) !== env.hash) return { ok: false, reason: "hash_mismatch", cosigned: [] };
   if (env.signature.by !== publisher || env.report.publisher !== publisher) return { ok: false, reason: "not_the_publisher", cosigned: [] };
@@ -231,5 +237,7 @@ export function verifyEnvelope(
   const known = new Set(opts.cosigners ?? []);
   const target = env.report.finalizes ?? env.hash;
   const cosigned = !recountIsOf(env) ? [] : env.cosignatures.filter((c) => known.has(c.by) && verifySigned(target, c, COSIGN_PREFIX)).map((c) => c.by);
-  return { ok: true, cosigned, pq };
+  const fin = env.report.status === "final" ? env.final_cosignature : undefined;
+  const signed = fin && known.has(fin.by) && verifySigned(env.hash, fin, COSIGN_PREFIX) ? { final_cosigned: fin.by } : {};
+  return { ok: true, cosigned, ...signed, pq };
 }
