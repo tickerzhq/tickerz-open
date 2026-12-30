@@ -3,7 +3,9 @@
  * a number the recount counted, and a period has one. And the workflow keeps every folder the job writes.
  */
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { FINALS_DIR, RECOUNT_DIRS } from "../oracle/scripts/cosign";
@@ -45,9 +47,29 @@ check("a co-signature on the provisional report does not pass for one on the fin
 check("the workflow hands on and commits every folder the job writes, one with nothing in it too", () => {
   const yml = readFileSync(path.join(root, ".github", "workflows", "cosign.yml"), "utf8"), dirs = [...RECOUNT_DIRS, FINALS_DIR];
   assert.deepEqual(/path: \|\n((?: {12}\w+\n)+)/.exec(yml)?.[1]?.trim().split(/\s+/), dirs);
-  assert.ok(yml.includes(`mkdir -p ${dirs.join(" ")}\n          git add ${dirs.join(" ")}\n`));
+  assert.ok(yml.includes(`mkdir -p ${dirs.join(" ")}\n`) && yml.includes(`\n          git add ${dirs.join(" ")}\n`));
   // Both jobs start from main as it is, so a run started again sees every signature already given.
   assert.equal(yml.match(/^          ref: main$/gm)?.length, yml.match(/uses: actions\/checkout@/g)?.length);
+});
+
+check("an older run committed late adds no second final report for a period, and loses none of its others", () => {
+  const steps = /- name: Commit co-signatures\n {8}run: \|\n((?: {10}.*\n?)+)/.exec(readFileSync(path.join(root, ".github", "workflows", "cosign.yml"), "utf8"))![1]!.replace(/^ {10}/gm, "");
+  const run = steps.slice(0, steps.indexOf("# Other jobs")), dir = mkdtempSync(path.join(tmpdir(), "finals-"));
+  const sh = (script: string) => execFileSync("bash", ["-e", "-c", script], { cwd: dir, stdio: "pipe" }).toString().trim().split("\n");
+  const put = (hash: string, ticker: string, period: string) => writeFileSync(path.join(dir, "finals", `${hash}.json`), JSON.stringify({ report_hash: hash, ticker, period }));
+  try {
+    sh("git init -q -b main && git config commit.gpgsign false && mkdir finals cosigns && echo 1 > cosigns/a.json");
+    put("b1", "JOBS", "2026-11"); put("c1", "MINTS", "2026-12-01");
+    sh(run);
+    // The artifact of the run before: another report for JOBS, and two nobody has.
+    put("a1", "JOBS", "2026-11"); put("a2", "JOBS", "2026-10"); put("a3", "PERM", "2026-11");
+    sh(run);
+    assert.deepEqual(sh("git ls-files finals; git status --short"), ["finals/a2.json", "finals/a3.json", "finals/b1.json", "finals/c1.json"]);
+    // Nothing new: no commit, no failure.
+    const at = sh("git rev-parse HEAD");
+    sh(run);
+    assert.deepEqual(sh("git rev-parse HEAD"), at);
+  } finally { rmSync(dir, { recursive: true }); }
 });
 
 console.log(`${passed} passed`);

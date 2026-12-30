@@ -102,10 +102,10 @@ export function pickReports(numbers: readonly SignedNumber[], done: ReadonlySet<
 
 /** Where the recount's signatures on final reports go, one file per report hash. */
 export const FINALS_DIR = "finals";
-/** Final reports asked for in one run: about a minute, one at a time. */
+/** Final reports asked for in one run, one at a time: about a minute. */
 const FINALS_PER_RUN = 100;
-/** And none is asked for after this long, so slow answers never take the recount's time. The rest wait for the next run. */
-const FINALS_BUDGET_MS = 2 * 60_000;
+/** Each is given up after this long and never the run, so all whose turn it is are asked: under nine minutes if none answers. */
+const FINAL_WAIT_MS = 5_000;
 /** A number counted this long ago that never became final (replaced, withdrawn) is no longer asked for. */
 const FINAL_WITHIN_MS = 120 * 864e5;
 
@@ -121,10 +121,9 @@ export function owedFinals(out: string, now: number): CountFile[] {
 /** Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. */
 export async function signFinals(out: string, secret: string, now: number, get: (c: CountFile) => Promise<ReportEnvelope | null>, log: (line: string) => void, publisher?: string): Promise<number> {
   mkdirSync(path.join(out, FINALS_DIR), { recursive: true });
-  const taken = new Set<string>(), started = Date.now();
+  const taken = new Set<string>();
   let n = 0;
   for (const c of owedFinals(out, now)) {
-    if (Date.now() - started > FINALS_BUDGET_MS) { log("final reports: out of time, the rest wait for the next run"); break; }
     // One report that cannot be read, or is not one at all, is that report's: the run goes on, and the next run asks again.
     try {
       const env = await get(c);
@@ -152,7 +151,7 @@ async function main() {
   // First, from the counts of earlier runs: a number is never counted and called final in the same run.
   await signFinals(out, secret, started, async (c) => {
     await new Promise((done) => setTimeout(done, PAUSE_MS));
-    const r = await fetch(`${base}/api/indices/${c.ticker.toLowerCase()}/report?period=${encodeURIComponent(c.period)}`, { headers: UA, signal: AbortSignal.timeout(30_000) });
+    const r = await fetch(`${base}/api/indices/${c.ticker.toLowerCase()}/report?period=${encodeURIComponent(c.period)}`, { headers: UA, signal: AbortSignal.timeout(FINAL_WAIT_MS) });
     return r.status === 200 ? ((await r.json()) as ReportEnvelope) : null;
   }, console.log);
   const list = await waiting(started);
