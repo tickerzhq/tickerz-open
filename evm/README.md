@@ -1,6 +1,6 @@
 # Tickerz numbers in EVM contracts
 
-Contracts that take a number Tickerz signed, check its signatures and hand it to other contracts through calls they already make, `latestRoundData()` or `getPriceNoOlderThan()`. One of them settles prediction markets.
+Contracts that take a number Tickerz signed, check its signatures and hand it to other contracts through calls they already make, `latestRoundData()` or `getPriceNoOlderThan()`. Two of them settle prediction markets.
 
 **Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. The tests run the whole path in an EVM on your machine. `simulate.ts` runs it against a real chain's latest state and sends nothing.
 
@@ -33,6 +33,7 @@ They can still sign a false correction, because the recount does not sign correc
 | `TickerzFeed` | One number under one rule, with its corrections, through `AggregatorV3Interface` |
 | `TickerzPull` | Every number, through the price calls of `IPyth`. Signed reports are the update data, and the update is free. Averages, TWAP and the parse calls revert, `conf` is 0, and the feed ids are Tickerz's own |
 | `TickerzResolver` | Resolves yes or no markets made with Gnosis Conditional Tokens |
+| `TickerzReporter` | Reports the result of a Polymarket Protocol V2 market, if Polymarket names it as that market's reporter. On Polygon only, so it is not in `addresses.json` |
 
 A number is filed under its ticker and the hash of its counting rule. A contract that names a rule is never handed a number counted another way. The exception is a correction made because the rule was wrong: it is signed under the new rule and filed with the number it corrects, with status 2.
 
@@ -95,6 +96,7 @@ npm run deploy             # first: the transactions that deploy the shared cont
 npm run carry -- JOBS      # then: the one that carries the newest $JOBS number, and the one that deploys its feed
 npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain, nothing sent
 npx tsx market.ts https://mainnet.base.org     # a whole market on a real chain, from the stake to the payout, nothing sent
+npx tsx polymarket.ts                          # the same on Polymarket's Protocol V2, with ranges; add `ladder` or `yesno 4.0` for the others
 ```
 
 The first two print transactions for your own wallet. Nothing here holds a key.
@@ -124,6 +126,7 @@ To demand two keys on a chain, deploy a set for each, and have the market pay on
 - false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer
 - Pyth's own `PythAggregatorV3`, unchanged, reading `TickerzPull`
 - markets that resolve yes, no on a tie, and void
+- `TickerzReporter` on all five types of Polymarket market, against a small stand-in for their aggregator: exactly one range wins for numbers on, between and outside the lines, only the aggregator gives it a market, and it reports only on the terms it was given
 - two sets with two recount keys: each takes its own key's signature and refuses the other's, and the two resolvers read together answer as `npm run settle` does with both keys named
 - every question in `settle-cases.json`, and random ones that reach each reason for an answer, against `settle.ts`
 
@@ -135,13 +138,36 @@ To demand two keys on a chain, deploy a set for each, and have the market pay on
 
 That is the gas of running the code, the same on all four. The price of gas differs, and three of them also charge for posting the data to Ethereum, which this run leaves out: Arbitrum One as more gas, Base and OP Mainnet as a fee of its own.
 
-`market.ts` ran the same day on Base, Ethereum and Polygon, on a copy of Gnosis's Conditional Tokens contract already there: Gnosis's own on Ethereum, the one Limitless lists on Base, and on Polygon the one Polymarket lists for its first protocol. Polymarket opens new markets on its second, which this does not cover. None of the three has a part in this or has listed a Tickerz market. One wrapped coin went behind the question, and the clock was moved two days on:
+`market.ts` ran the same day on Base, Ethereum and Polygon, on a Conditional Tokens contract already deployed there: Gnosis's own on Ethereum, the one Limitless lists on Base, and on Polygon the one Polymarket lists for its first protocol. Polymarket opens new markets on its second, which is `polymarket.ts` below. None of the three has a part in this or has listed a Tickerz market. One wrapped coin was staked on each question, and the clock was moved two days on:
 
 | Question on that number | Before a day | Yes pays | No pays |
 |---|---|---|---|
 | above 4.0 | refused | 1 | 0 |
 | above 4.1, a tie | refused | 0 | 1 |
 
-`resolve` took 100,686 to 127,576 gas. No test runs `market.ts`, since it needs a node; `npm test` puts the same `TickerzResolver` through yes, no on a tie, void and too early on your machine, with a small stand-in for Conditional Tokens.
+`resolve` took 100,686 to 127,576 gas. No test runs `market.ts`, since it needs a live chain; `npm test` puts the same `TickerzResolver` through yes, no on a tie, void and too early on your machine, with a small stand-in for Conditional Tokens.
+
+### Polymarket's Protocol V2
+
+A market on Polymarket's [Protocol V2](https://docs.polymarket.com/migrate/polymarket-v2/overview) takes its result from the reporters it was given. `TickerzReporter` is such a reporter. It is given lines that cut the number into ranges, and the range the number is in wins. A number equal to a line is in the range below it. So one contract does a yes or no market, a market with ranges, and a ladder, which has ranges and a bet above or below each line. It waits for a number, and finds one void, by the same rule as `TickerzResolver`.
+
+`polymarket.ts` ran all three on Dec 30 2026 against their contracts as they are on Polygon, with one reporter, their finalizer and a dispute window of 300 seconds, as most of the markets they opened that day have. The number was 4.1, the US unemployment rate for October 2026. The ranges are those of their market on the rate for December 2026, whose rules say "Any revisions to the data after the first release will not count toward this market's resolution." This reporter never pays on a correction either. On the ladder, one report paid all of these:
+
+| Ranges | 3.8 or less | 3.9 | 4.0 | 4.1 | above 4.1 | none of them |
+|---|---|---|---|---|---|---|
+| pays | 0 | 0 | 0 | 1 | 0 | 0 |
+
+| Lines | 3.8 | 3.9 | 4.0 | 4.1 |
+|---|---|---|---|---|
+| above it pays | 1 | 1 | 1 | 0 |
+| that or less pays | 0 | 0 | 0 | 1 |
+
+In each run a report before a day had passed was refused, and so was finalizing inside their dispute window.
+
+Polymarket runs ladders today, on [US measles cases in 2027](https://polymarket.com/event/measles-cases-in-us-in-2027) and on film grosses. Those we read have room for 101 or 128 ranges. This reporter needs a line between every two of them, so 127 lines for 128 ranges. Their measles market puts a count equal to a bound in the range above it. For that, set each line one unit lower.
+
+**Only Polymarket can give a market this reporter. It has not reviewed, listed or used it.** The simulation makes up the account, its pUSD, the clock and Polymarket's part: opening the market and finalizing it. A real market would also pay later than theirs do today: the number has to be final and recounted, and then a day passes.
+
+When the question is void, a yes or no market pays both sides half. With ranges the reporter says nothing, and the market waits for its arbitrator or for Polymarket to decide. That differs from the rules of their December market, which use the last month with data if none comes for December.
 
 The curve code in `vendor/scl` is [Smooth Crypto Library](https://github.com/get-smooth/crypto-lib) at commit d714e98 (MIT), whose Ed25519 code Veridise audited in 2024. Two things differ, and a test checks that nothing else does: its library functions are `internal`, and one import names the Ed25519 field.
