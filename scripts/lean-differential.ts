@@ -181,7 +181,7 @@ async function againCases(cases: number): Promise<number> {
     const count = pick([env.report.value, env.report.value, "-9000", null]);
     const data = [{ year: "2026", period: "M10", value: "159500" }, ...(count == null ? [] : [{ year: "2026", period: "M11", value: String(159500 + Number(count) / 1000) }])];
     let asked = 0;
-    const fetchImpl = (async (url: string | URL | Request) => { asked++; return String(url).includes("api.bls.gov") ? new Response(JSON.stringify({ status: "REQUEST_SUCCEEDED", Results: { series: [{ data }] } })) : new Response("", { status: 404 }); }) as typeof fetch;
+    const fetchImpl = (async (url: string | URL | Request) => { asked++; return String(url) === "https://api.bls.gov/publicAPI/v1/timeseries/data/" ? new Response(JSON.stringify({ status: "REQUEST_SUCCEEDED", Results: { series: [{ data }] } })) : new Response("", { status: 404 }); }) as typeof fetch;
     const got = await recountAndCosign(env, key(2), { publisher: address(1), earlier, renewals, now, fetchImpl });
     if (got.status === "cosigned") assert.deepEqual(got.cosignature, cosign(env.hash, key(2)), "the recount signs this report, with its own key");
     const facts = [!["no list", "another list", "another value"].includes(off), !["no file", "another file"].includes(off), !["no file", "another key"].includes(off), !["no file", "bad signature"].includes(off)];
