@@ -490,6 +490,8 @@ async function main() {
       assert.deepEqual([run(alone).code, run(alone, "--require", "cosignatures").code, run(genuine, "--require", "seal_entry, cosignatures", "--require", "seal_mirrored").code], [0, 1, 0]);
       assert.match(run(alone, "--require", "seal_entry,cosignatures").out, /^REFUSED: you required cosignatures \(no valid co-signature by a known recount key\)$/m);
       assert.doesNotMatch(run(alone, "--require", "cosignatures").out, /ACCEPTED/);
+      // The rule's text is only read with --full or from the network: the run says so, and does not blame the receipt.
+      assert.match(run(genuine, "--require", "rule_text").out, /^REFUSED: you required rule_text \(no such check was run\)$/m);
       assert.deepEqual([run(genuine, "--require", "cosignature").code, run(genuine, "--require", "").code, run(genuine, "--require", "seal_entry,").code], [1, 2, 2]);
       // --bitcoin on a receipt with no seal: nothing refused, nothing confirmed.
       const bare = change({ path: ["anchors", "seal"], value: null }, { path: ["vintage", "first_recorded"], value: null }, { path: ["vintage", "first_published"], value: null });

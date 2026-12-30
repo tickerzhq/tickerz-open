@@ -88,7 +88,7 @@ export type Check = { id: string; status: "pass" | "fail" | "skip"; detail: stri
 /** `ok`: no check failed, the publisher's signature checks and every check in `require` passed. `anchored`: only confirmReceipt sets it. */
 export type Verdict = { ok: boolean; anchored: boolean; checks: Check[] };
 export type ReceiptOptions = {
-  /** Checks that must pass, by id. A part taken out of a receipt makes its checks a skip: without this, that is still ok. */
+  /** Checks that must pass, by id. Without this, a receipt with a part taken out can still be ok. */
   require?: readonly string[];
   /** Recount keys whose co-signature counts. */
   cosigners?: readonly string[];
@@ -238,7 +238,7 @@ type Test = (id: string, ok: boolean, yes: string, no: string) => void;
 export const unmet = (checks: readonly Check[], require: readonly string[] = []): string[] =>
   [...new Set(require)].flatMap((id) => {
     const named = checks.filter((c) => c.id === id);
-    return named.length && named.every((c) => c.status === "pass") ? [] : [`${id} (${named.find((c) => c.status !== "pass")?.detail ?? "this receipt has no such check"})`];
+    return named.length && named.every((c) => c.status === "pass") ? [] : [`${id} (${named.find((c) => c.status !== "pass")?.detail ?? "no such check was run"})`];
   });
 
 /** Every check that needs no network. Never throws, whatever the receipt holds. */

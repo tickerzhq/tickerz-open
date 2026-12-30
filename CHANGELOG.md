@@ -8,7 +8,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### A receipt can be held to the checks you need
 
-- `npm run receipt -- receipt.json --require cosignatures,seal_entry` refuses a receipt unless each named check passes. A receipt with its recount signature or its seal taken out was accepted, with a SKIP beside the check, and a program that read only the exit code could not tell. Without `--require` nothing changes. `verifyReceipt` and `confirmReceipt` take the same list as `require`.
+- `npm run receipt -- receipt.json --require cosignatures,seal_mirrored,seal_entry` refuses a receipt unless each named check passes. Before, it accepted one with its recount signature taken out, or its seal and the claims resting on it, and exited 0. Without `--require` nothing changes. `verifyReceipt` and `confirmReceipt` take the same list as `require`.
 
 ### What still counts when a key is lost or stolen
 

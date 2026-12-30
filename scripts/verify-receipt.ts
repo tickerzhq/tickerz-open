@@ -9,7 +9,7 @@
  *   --full        also read the published rule and the Bitcoin block, and count most index numbers again
  *   --bitcoin     only the Bitcoin block of those, from blockstream.info
  *   --rule HASH   hold the receipt to the rule hash you expect
- *   --require A,B refuse the receipt unless these checks pass, by the names printed. A part taken out is only a SKIP
+ *   --require A,B refuse the receipt unless these checks pass, by the names printed
  *   --save FILE   write the receipt to a file, to check later or pass on
  *
  * The answer comes from src/receipt.ts and src/receiptOnline.ts. The `checked` verdict tickerz.com sends beside a
