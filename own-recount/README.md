@@ -23,7 +23,7 @@ npm run own-recount -- JOBS TSA --key ~/recount-key.json --contact you@example.c
 npm run own-recount -- JOBS:2026-11-01 --key ~/recount-key.json --contact you@example.com
 ```
 
-`JOBS` and `TSA` are tickers, listed at [tickerz.com/x](https://tickerz.com/x). A date is the first day of the period. `--contact` takes your email address or web page. Each source is told who is asking, and that is you. tickerz.com is not given it. Without a date, the command looks at the newest signed numbers of the indexes you name, at most 50 in a run. To reach an older one, name its period.
+`JOBS` and `TSA` are tickers, listed at [tickerz.com/x](https://tickerz.com/x). A date names a period as its page does: a month by its first day, a week by its last. `--contact` takes your email address or web page. Each source is told who is asking, and that is you. tickerz.com is not given it. Without a date, the command looks at the newest signed numbers of the indexes you name, at most 50 in a run. To reach an older one, name its period.
 
 A number is provisional when Tickerz first signs it, and final about a day later.
 
