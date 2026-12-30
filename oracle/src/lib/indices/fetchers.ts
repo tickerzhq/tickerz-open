@@ -23,6 +23,7 @@ import { readCloseApproaches, readCo2Monthly, readGcatReentries, readKpStorms, r
 import { readFrExecutiveOrders, readTsaWeekly } from "./federal";
 import { readGridWeekly } from "./energy";
 import { readDgecPetrol, readEiaGasoline, readMasePetrol } from "./fuel";
+import { readNndssWeekly } from "./nndss";
 import { readBfsWeekly, readFormD } from "./startups";
 import { readDefenseObligations } from "./spending";
 import { readCpscMonths } from "./industry";
@@ -351,6 +352,8 @@ export async function readSource(
       return readOverdose(human);
     case "cdc_mental_health":
       return readMentalHealthVisits(human);
+    case "cdc_nndss_weekly":
+      return readNndssWeekly(f, human);
     case "nyc_shelter":
       return readShelter(human);
     case "census_lonely":
