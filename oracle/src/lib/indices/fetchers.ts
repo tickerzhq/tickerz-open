@@ -33,6 +33,7 @@ import { readH100 } from "./compute";
 import { readFxFix, type RpcPost } from "./fx";
 import { sensesDays, sensesUrl } from "./senses";
 import { TOCK_ROW_LIMIT, TOCK_ROW_RULES } from "./tockRows";
+import { readComplaints } from "./complaints";
 import { readCountDays } from "./countDays";
 import { readCountMonths } from "./countMonths";
 import { readCoe, readHibp, readKev, readNySnap, readSeaIce, readSocrataMonths, readSocrataWide, readStatcanVector, readTorOnions } from "./fringe";
@@ -380,6 +381,8 @@ export async function readSource(
       return readCountMonths(f, human, ctx.day);
     case "count_days":
       return readCountDays(f, { ...human, post: ctx.post ?? fetchPoster }, ctx.day);
+    case "nhtsa_complaints":
+      return readComplaints(f, human, ctx.day);
     case "usgs_quake_months":
       return readQuakeMonths(f, human);
     case "noaa_co2_monthly":

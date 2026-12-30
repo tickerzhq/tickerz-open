@@ -15,8 +15,11 @@ export type XlsxCell = string | number | null;
 export type XlsxRow = { r: number; cells: Record<string, XlsxCell> };
 export type XlsxSheet = { name: string; rows: XlsxRow[] };
 
-/** The files in a zip, by name, inflated on demand. Throws on a zip it cannot read. */
-export function unzip(buf: Uint8Array): Map<string, () => Buffer> {
+/** One file as a zip holds it: how it is packed, its packed bytes, and its size once unpacked. */
+export type ZipEntry = { method: number; packed: Buffer; size: number };
+
+/** The files in a zip, by name, still packed. Throws on a zip it cannot read. */
+export function zipEntries(buf: Uint8Array): Map<string, () => ZipEntry> {
   const b = Buffer.from(buf.buffer, buf.byteOffset, buf.byteLength);
   // End of central directory: signature 0x06054b50, searched from the end (a comment may follow it).
   let eocd = -1;
@@ -26,11 +29,12 @@ export function unzip(buf: Uint8Array): Map<string, () => Buffer> {
   if (eocd < 0) throw new Error("zip_no_directory");
   const count = b.readUInt16LE(eocd + 10);
   let at = b.readUInt32LE(eocd + 16);
-  const out = new Map<string, () => Buffer>();
+  const out = new Map<string, () => ZipEntry>();
   for (let n = 0; n < count; n++) {
     if (b.readUInt32LE(at) !== 0x02014b50) throw new Error("zip_bad_entry");
     const method = b.readUInt16LE(at + 10);
-    const size = b.readUInt32LE(at + 20);
+    const packedSize = b.readUInt32LE(at + 20);
+    const size = b.readUInt32LE(at + 24);
     const nameLen = b.readUInt16LE(at + 28);
     const extraLen = b.readUInt16LE(at + 30);
     const commentLen = b.readUInt16LE(at + 32);
@@ -39,14 +43,21 @@ export function unzip(buf: Uint8Array): Map<string, () => Buffer> {
     out.set(name, () => {
       if (b.readUInt32LE(local) !== 0x04034b50) throw new Error("zip_bad_local");
       const start = local + 30 + b.readUInt16LE(local + 26) + b.readUInt16LE(local + 28);
-      const data = b.subarray(start, start + size);
-      if (method === 0) return Buffer.from(data);
-      if (method === 8) return inflateRawSync(data);
-      throw new Error(`zip_method_${method}`);
+      return { method, packed: b.subarray(start, start + packedSize), size };
     });
     at += 46 + nameLen + extraLen + commentLen;
   }
   return out;
+}
+
+/** The files in a zip, by name, inflated on demand. Throws on a zip it cannot read. */
+export function unzip(buf: Uint8Array): Map<string, () => Buffer> {
+  return new Map([...zipEntries(buf)].map(([name, open]) => [name, () => {
+    const { method, packed } = open();
+    if (method === 0) return Buffer.from(packed);
+    if (method === 8) return inflateRawSync(packed);
+    throw new Error(`zip_method_${method}`);
+  }]));
 }
 
 const unescapeXml = (s: string) =>
