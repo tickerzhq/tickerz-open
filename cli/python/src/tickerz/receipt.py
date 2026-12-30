@@ -27,6 +27,8 @@ SCHEMA = "tickerz-receipt/2"
 KINDS = ("print", "forecast", "factory_count")
 PUBLISHER = "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE"
 """The key that signs every number, base58 (Ed25519). Also at https://tickerz.com/.well-known/tickerz-signer.json."""
+MOST_COSIGNATURES = 16
+"""More than anyone has given. A longer list is refused before any of it is checked."""
 PQ_KEYS = ("d3d457fcf7cd83ed13a9654de4ea05c77ba78651b603b568675c54429c0c563f",)
 """SHA-256 of the publisher's ML-DSA-65 key."""
 CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a"
@@ -124,7 +126,16 @@ _LONE = re.compile("[\ud800-\udfff]")
 
 def text_json(v: Any, **options: Any) -> str:
     """json.dumps as JavaScript writes it: half of a surrogate pair is an escape, never a character no encoder takes."""
-    return _LONE.sub(lambda m: f"\\u{ord(m[0]):04x}", json.dumps(v, ensure_ascii=False, **options))
+    return _LONE.sub(lambda m: f"\\u{ord(m[0]):04x}", json.dumps(_finite(v), ensure_ascii=False, **options))
+
+
+def _finite(v: Any) -> Any:
+    """1e400 is Infinity in JavaScript too, and written as null."""
+    if isinstance(v, dict):
+        return {k: _finite(x) for k, x in v.items()}
+    if isinstance(v, list):
+        return [_finite(x) for x in v]
+    return None if isinstance(v, float) and not math.isfinite(v) else v
 
 
 def _utf8(s: str) -> bytes:
@@ -172,7 +183,7 @@ def _same(a: Any, b: Any) -> bool:
 
 
 def _same_json(a: Any, b: Any) -> bool:
-    return _safe(lambda: json.dumps(a, sort_keys=True) == json.dumps(b, sort_keys=True)) is True
+    return _safe(lambda: json.dumps(_finite(a), sort_keys=True) == json.dumps(_finite(b), sort_keys=True)) is True
 
 
 def _safe(fn: Callable[[], Any]) -> Any:
@@ -321,7 +332,7 @@ def _envelope_problem(env: Any) -> Optional[str]:
         return "proof.envelope.signature_pq"
     if "provisional_at" in env and not isinstance(env["provisional_at"], str):
         return "proof.envelope.provisional_at"
-    if not all(_is_signature(c) for c in env["cosignatures"]):
+    if len(env["cosignatures"]) > MOST_COSIGNATURES or not all(_is_signature(c) for c in env["cosignatures"]):
         return "proof.envelope.cosignatures"
     if "final_cosignature" in env and not _is_signature(env["final_cosignature"]):
         return "proof.envelope.final_cosignature"
@@ -491,12 +502,14 @@ def _check_print(r: Dict[str, Any], c: _Checks, recount_keys: Sequence[str], mir
             if ok and unmirrored:
                 c.add("first_recorded", "skip", "the number first recorded is the one in this seal, but nothing here shows Tickerz made the seal")
             else:
-                c.test("first_recorded", ok, "the number first recorded is the one in this seal, never revised", no)
+                c.test("first_recorded", ok, "the number first recorded is the one in this seal, not revised by then", no)
             return ok
 
         day, rows = _rows(seal["canonical_json"])
         row = next((x for x in rows if _sealed_as(x["ticker"]) == subject["ticker"].upper() and x["period"] == subject["period"]), None)
-        if not digest_ok or row is None:
+        if digest_ok and seal["day"] != day:
+            c.add("seal_entry", "fail", "the seal is for another day than its own text says")
+        elif not digest_ok or row is None:
             c.add("seal_entry", "fail", "the seal has no row for this index and period" if digest_ok else "the seal is not its digest, so its rows show nothing")
         else:
             level = row.get("value")
@@ -545,7 +558,7 @@ def _check_seal(seal: Dict[str, Any], c: _Checks, mirror: Optional[Mirror]) -> T
     if mirror is None:
         return digest_ok, False
     if mirror.digest is None:
-        c.add("seal_mirrored", "skip", "tickerzhq/tickerz-open has no copy of that day's seal yet, or it could not be read")
+        c.add("seal_mirrored", "skip", "the seal was not compared: tickerzhq/tickerz-open has no copy for that day yet, or it was not read")
         return digest_ok, True
     c.test("seal_mirrored", mirror.digest == seal["digest_sha256"], "the seal is the one kept in tickerzhq/tickerz-open", "the seal is not the one kept in tickerzhq/tickerz-open for its day")
     return digest_ok, False
@@ -803,7 +816,7 @@ def read_mirror(day: str, read: Read) -> Mirror:
         age = (datetime.datetime.now(datetime.timezone.utc).date() - datetime.datetime.strptime(day, "%Y-%m-%d").date()).days
     except ValueError:
         return Mirror("")
-    if age < 0 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day):
+    if age < 0 or not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", day) or day < "1970":
         return Mirror("")
     try:
         status, body = read(f"{MIRROR}/{day}.json")
@@ -818,7 +831,7 @@ def read_mirror(day: str, read: Read) -> Mirror:
 
 def _header(id: str, text: str) -> Tuple[bytes, int]:
     """The Merkle root and time in a block's 80 byte header. Raises unless its hash is the id and shows the work of a
-    block mined in the 2020s: 76 zero bits."""
+    block mined since late 2021: 76 zero bits."""
     if not re.fullmatch(r"[0-9a-f]{160}", text):
         raise ValueError("gave no block header")
     header = bytes.fromhex(text)
@@ -827,23 +840,24 @@ def _header(id: str, text: str) -> Tuple[bytes, int]:
     return header[36:68], int.from_bytes(header[68:72], "little")
 
 
-def _block(height: int, read: Read) -> Tuple[bytes, int]:
+def _block(height: int, read: Read) -> Tuple[bytes, int, str]:
     failed = []
     for at in EXPLORERS:
+        host = at.split("/")[2]
 
         def get(path: str) -> str:
             status, body = read(f"{at}/{path}")
             if status != 200:
                 raise ValueError(f"answered {status}")
-            return body.decode("utf-8", errors="replace").strip()
+            return body.decode("utf-8", errors="replace").strip(" \t\r\n")
 
         try:
             id = get(f"block-height/{height}")
             if not _hex64(id):
                 raise ValueError("gave no block hash")
-            return _header(id, get(f"block/{id}/header"))
+            return (*_header(id, get(f"block/{id}/header")), host)
         except _BROKEN as e:
-            failed.append(f"{at.split('/')[2]}: {e}")
+            failed.append(f"{host}: {e}")
     raise ValueError("; ".join(failed))
 
 
@@ -865,19 +879,21 @@ def confirm_receipt(receipt: Any, read: Read, *, require: Sequence[str] = (), **
     ok = v.ok and v.checks[at].status != "fail" if at is not None else v.ok
     ok = ok and not unmet(v.checks, require)
     entry = {"print": "seal_entry", "forecast": "forecast_sealed", "factory_count": "leaf_in_root"}.get(r["kind"]) if whole else None
-    return Verdict(ok, ok and {"bitcoin_stamp", "seal_digest", entry} <= passed, v.checks)
+    # A seal carries no signature. Without its copy on GitHub anyone could have made it, before the period even came.
+    ours = whole and r["kind"] == "factory_count" or "seal_mirrored" in passed
+    return Verdict(ok, bool(ok and ours and {"bitcoin_stamp", "seal_digest", entry} <= passed), v.checks)
 
 
 def _read_blocks(blocks: List[Tuple[int, bytes]], read: Read) -> Check:
     times = []
     try:
         for height, msg in blocks[:16]:
-            root, time = _block(height, read)
+            root, time, host = _block(height, read)
             if msg != root:
                 return Check("bitcoin_stamp", "fail", "the Bitcoin block does not hold the digest")
-            times.append((time, height))
+            times.append((time, height, host))
     except _BROKEN as e:
         return Check("bitcoin_stamp", "skip", f"the Bitcoin block could not be read ({e})")
-    time, height = min(times)
+    time, height, host = min(times)
     when = datetime.datetime.fromtimestamp(time, datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    return Check("bitcoin_stamp", "pass", f"Bitcoin block {height}, timed {when}, holds the digest")
+    return Check("bitcoin_stamp", "pass", f"Bitcoin block {height}, timed {when}, holds the digest (its number by {host})")

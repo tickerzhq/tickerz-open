@@ -55,7 +55,7 @@ const world = (header, mirror) => async (url) => {
 const mirror = JSON.stringify({ canonical_json: genuine.anchors.seal.canonical_json });
 const good = await confirmReceipt(genuine, world(header, mirror), { require: ["bitcoin_stamp", "seal_mirrored", "first_recorded"] });
 ok(() => assert.deepEqual([good.ok, good.anchored], [true, true]));
-ok(() => assert.match(good.checks.find((c) => c.id === "bitcoin_stamp").detail, /^Bitcoin block 981835, timed 2026-12-27 \d\d:\d\d UTC, holds the digest$/));
+ok(() => assert.match(good.checks.find((c) => c.id === "bitcoin_stamp").detail, /^Bitcoin block 981835, timed 2026-12-27 \d\d:\d\d UTC, holds the digest \(its number by blockstream\.info\)$/));
 for (const [why, w] of [["a seal that is not the one on GitHub", world(header, '{"canonical_json":"{}"}')]]) {
   const v = await confirmReceipt(genuine, w);
   ok(() => assert.deepEqual([v.ok, v.anchored], [false, false], why));

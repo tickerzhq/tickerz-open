@@ -155,7 +155,7 @@ function envelopeProblem(env: unknown): string | null {
   if (!isObj(env) || !isObj(env.report) || typeof env.hash !== "string" || !isObj(env.signature) || !Array.isArray(env.cosignatures)) return "proof.envelope";
   if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
   if (env.provisional_at !== undefined && typeof env.provisional_at !== "string") return "proof.envelope.provisional_at";
-  if (!env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
+  if (env.cosignatures.length > 16 || !env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
   const fin = env.final_cosignature;
   if (fin !== undefined && !(isObj(fin) && typeof fin.by === "string" && typeof fin.signature === "string")) return "proof.envelope.final_cosignature";
   if (!Array.isArray(env.report.sources) || !env.report.sources.every((x) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
@@ -423,7 +423,7 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
   const testRecorded = (ok: boolean, no: string) => {
     recorded = ok;
     if (ok && unmirrored) add("first_recorded", "skip", "the number first recorded is the one in this seal, but nothing here shows Tickerz made the seal");
-    else test("first_recorded", ok, "the number first recorded is the one in this seal, never revised", no);
+    else test("first_recorded", ok, "the number first recorded is the one in this seal, not revised by then", no);
   };
   if (!seal) {
     add("anchor", "skip", "no daily seal on this receipt");
@@ -434,7 +434,8 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
     unmirrored = mirrored.unmirrored;
     const text = rowsOf(seal.canonical_json);
     const row = text.rows.find((x) => sealedAs(x.ticker) === r.subject.ticker.toUpperCase() && x.period === r.subject.period);
-    if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
+    if (digestOk && seal.day !== text.day) add("seal_entry", "fail", "the seal is for another day than its own text says");
+    else if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
     else {
       if (typeof row.value === "number" && same) {
         // The seal holds the full level, the report the level rounded to the rule's decimals.

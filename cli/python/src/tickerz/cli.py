@@ -73,7 +73,7 @@ def fetch_json(url: str, timeout: float = 15.0) -> Tuple[int, Any]:
 
 
 def slug_of(raw: str) -> Optional[str]:
-    s = raw.strip().lstrip("$").lower()
+    s = raw.strip().replace("$", "", 1).lower() if raw.strip().startswith("$") else raw.strip().lower()
     return s if re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,31}", s) else None
 
 
@@ -103,7 +103,7 @@ def amount(scaled: str, decimals: int, trim: bool = False) -> str:
 
 
 def period_words(period: str, kind: Optional[str] = None) -> str:
-    m = re.match(r"(\d{4})-(\d{2})-(\d{2})", period or "")
+    m = re.match(r"([0-9]{4})-([0-9]{2})-([0-9]{2})", period or "")
     if not m or not 1 <= int(m.group(2)) <= 12:
         return period
     mon = MONTHS[int(m.group(2)) - 1]
@@ -218,6 +218,8 @@ def parse(argv: Sequence[str]) -> Tuple[List[str], Dict[str, Any]]:
             flags["version"] = True
         elif a.startswith("--"):
             k, eq, v = a[2:].partition("=")
+            if k in flags:
+                flags["twice"] = k  # the last would win, and a check asked for would not be made
             if eq:
                 flags[k] = v
             elif k in VALUE_FLAGS and i + 1 < len(argv):
@@ -291,6 +293,8 @@ class Command(NamedTuple):
 
     def misuse(self, most: int, known: Sequence[str]) -> Optional[str]:
         """What is wrong with the flags and words, or None. A flag dropped without a word would leave a check unmade."""
+        if "twice" in self.flags:
+            return f"--{self.flags['twice']} is given twice"
         for k, v in self.flags.items():
             if k not in ("json", "base-url", *known):
                 return f"--{k} is not a flag of this command"
@@ -326,18 +330,20 @@ def forecast_receipt(c: Command, ticker: str, day: Optional[str]) -> Optional[Di
     f, seal = parts(lambda: a["receipt"]), None
     try:
         p = answer(c, "getIndexProof", query={"day": day})
-        status, raw = c.read(f"{c.tz.base_url}/virgil/sealed?day={urllib.parse.quote(str(p['day']), safe='')}")
-        found = {**{k: p[k] for k in ("day", "digest_sha256", "canonical_json", "ots_proof_base64", "bitcoin_height")}, "forecasts": raw.decode("utf-8", errors="replace")}
-        if status == 200 and (day or rc.holds_forecast(found, f)):
-            seal = found
-    except (TickerzError, OSError, KeyError, TypeError):
+        sealed = p.get("day") if isinstance(p, dict) else None
+        if isinstance(sealed, str) and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", sealed):
+            status, raw = c.read(f"{c.tz.base_url}/virgil/sealed?day={sealed}")
+            found = {**{k: p[k] for k in ("day", "digest_sha256", "canonical_json", "ots_proof_base64", "bitcoin_height") if k in p}, "forecasts": raw.decode("utf-8", errors="replace")}
+            if status == 200 and (day or rc.holds_forecast(found, f)):
+                seal = found
+    except (TickerzError, OSError, http.client.HTTPException):
         if day:
             raise
     return parts(lambda: {
         "schema": rc.SCHEMA, "kind": "forecast", "subject": {"ticker": f["ticker"], "period": f["period"], "cadence": f["period_kind"]},
         "value": {"scaled": f["output"]["p50"], "decimals": f["output"]["decimals"], "unit": ""}, "rule": {k: f["inputs"]["rule"][k] for k in ("version", "hash")},
         "vintage": {"status": "forecast", "first_recorded": None, "first_published": None, "revisions": 0, "corrects": None, "finalizes": None},
-        "source": {"reads": [], "run_root": None, "recount": None}, "proof": {"virgil": {"receipt": f, "hash": a["hash"], "signature": a["signature"], **({"signature_pq": a["signature_pq"]} if a.get("signature_pq") else {})}}, "anchors": {"seal": seal, "factory_close": None},
+        "source": {"reads": [], "run_root": None, "recount": None}, "proof": {"virgil": {"receipt": f, "hash": a["hash"], "signature": a["signature"], **({"signature_pq": a["signature_pq"]} if a.get("signature_pq") is not None else {})}}, "anchors": {"seal": seal, "factory_close": None},
     })
 
 
@@ -450,7 +456,7 @@ def verify(c: Command) -> int:
     # A forecast carries no day it was made. Only the day's seal shows it, and only the copy on GitHub shows the seal is real.
     need = [*require, *(["seal_mirrored"] if forecast and day else [])]
     options: Dict[str, Any] = {"recount_keys": rc.RECOUNT_KEYS, "rule_hash": rule, "require": need}
-    v = rc.check_receipt(receipt, **options) if offline else rc.confirm_receipt(receipt, c.read, **options)
+    v = rc.check_receipt(receipt, **options, mirror=rc.Mirror(None)) if offline else rc.confirm_receipt(receipt, c.read, **options)
     other = bool(r) and not is_file and is_other(r, slug.upper(), series, forecast, day)
     ok = v.ok and bool(r) and not other
     # A forecast's unit is not signed, so it is left out here and below.
@@ -473,7 +479,9 @@ def verify(c: Command) -> int:
     out("")
     failed = [x.id for x in v.checks if x.status == "fail"]
     if other and not failed:
-        got = f"${r['subject']['ticker']} {r['subject']['period'] if named else 'in the close of ' + close_day(r)}"
+        seal = r["anchors"]["seal"]
+        dated = "" if not forecast or not day else f", sealed on {seal['day']}" if seal else ", with no seal to show the day it was made"
+        got = f"${r['subject']['ticker']} {r['subject']['period'] if named else 'in the close of ' + close_day(r)}{dated}"
         asked = plain(series if series is not None else "$" + slug.upper()) + (f" {day}" if day else "")
         out(f"{paint.bold('Refused.')} You asked for {asked} and this receipt is for {plain(got)}.")
         return 3
@@ -567,6 +575,11 @@ def wait(c: Command) -> int:
 def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], err: Callable[[str], None], color: bool, base_url: Optional[str] = None, write_bytes: Optional[Callable[[bytes], None]] = None, stdin: Callable[[], str] = lambda: sys.stdin.read(), sleep: Callable[[float], None] = time.sleep) -> int:
     words, flags = parse(argv)
     as_json = bool(flags.get("json"))
+    say, warn = out, err
+    err = lambda s: warn(plain(s))  # noqa: E731
+    # JSON and api answers go out as they are. In lines for a person, only a colour may start with an escape.
+    if not as_json and words[:1] != ["api"]:
+        out = lambda s: say("".join(x if i % 2 else plain(x) for i, x in enumerate(re.split(r"(\x1b\[[0-9;]*m|\n)", s))))  # noqa: E731
     paint = Paint(color and not as_json)
     if flags.get("version"):
         out(__version__)
@@ -769,6 +782,7 @@ def run(argv: Sequence[str], send: Optional[Send], out: Callable[[str], None], e
         return 4
     except TickerzError as e:
         detail = (e.problem or {}).get("detail")
+        detail = detail if isinstance(detail, str) else None
         if e.status == 404 and cmd != "api":
             err(f"tickerz: not found ({detail or 'HTTP 404'}).")
             return 1

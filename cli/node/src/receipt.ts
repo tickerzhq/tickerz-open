@@ -166,11 +166,14 @@ export function shapeProblem(r: unknown): string | null {
   return null;
 }
 
+/** More co-signatures than anyone has given. A longer list is refused before any of it is checked. */
+const MOST_COSIGNATURES = 16;
+
 function envelopeProblem(env: unknown): string | null {
   if (!isObj(env) || !isObj(env.report) || typeof env.hash !== "string" || !isObj(env.signature) || !Array.isArray(env.cosignatures)) return "proof.envelope";
   if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
   if (env.provisional_at !== undefined && typeof env.provisional_at !== "string") return "proof.envelope.provisional_at";
-  if (!env.cosignatures.every(isSignature)) return "proof.envelope.cosignatures";
+  if (env.cosignatures.length > MOST_COSIGNATURES || !env.cosignatures.every(isSignature)) return "proof.envelope.cosignatures";
   if (env.final_cosignature !== undefined && !isSignature(env.final_cosignature)) return "proof.envelope.final_cosignature";
   if (!Array.isArray(env.report.sources) || !env.report.sources.every((x: unknown) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
   return null;
@@ -276,11 +279,12 @@ function checkPrint(r: Obj, opts: ReceiptOptions, add: Add, test: Test) {
     const testRecorded = (ok: boolean, no: string) => {
       recorded = ok;
       if (ok && unmirrored) add("first_recorded", "skip", "the number first recorded is the one in this seal, but nothing here shows Tickerz made the seal");
-      else test("first_recorded", ok, "the number first recorded is the one in this seal, never revised", no);
+      else test("first_recorded", ok, "the number first recorded is the one in this seal, not revised by then", no);
     };
     const { day, rows } = rowsOf(seal.canonical_json);
     const row = rows.find((x) => sealedAs(x.ticker) === subject.ticker.toUpperCase() && x.period === subject.period);
-    if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
+    if (digestOk && seal.day !== day) add("seal_entry", "fail", "the seal is for another day than its own text says");
+    else if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
     else {
       if (typeof row.value === "number" && same) {
         const equal = safe(() => scaled(row.value, value.decimals)) === value.scaled;
@@ -321,7 +325,7 @@ function checkSeal(seal: Obj, opts: ReceiptOptions, add: Add, test: Test): { dig
   test("seal_digest", digestOk, "the seal hashes to its digest", "the seal does not hash to its digest");
   if (!opts.mirror) return { digestOk, unmirrored: false };
   if (opts.mirror.digest === null) {
-    add("seal_mirrored", "skip", "tickerzhq/tickerz-open has no copy of that day's seal yet, or it could not be read");
+    add("seal_mirrored", "skip", "the seal was not compared: tickerzhq/tickerz-open has no copy for that day yet, or it was not read");
     return { digestOk, unmirrored: true };
   }
   test("seal_mirrored", opts.mirror.digest === seal.digest_sha256, "the seal is the one kept in tickerzhq/tickerz-open", "the seal is not the one kept in tickerzhq/tickerz-open for its day");
@@ -522,7 +526,7 @@ export async function readMirror(day: string, read: ReadUrl): Promise<Mirror> {
   }
 }
 
-/** The Merkle root and time in a block's 80 byte header. Throws unless its hash is the id and shows the work of a block mined in the 2020s: 76 zero bits. */
+/** The Merkle root and time in a block's 80 byte header. Throws unless its hash is the id and shows the work of a block mined since late 2021: 76 zero bits. */
 function readHeader(id: string, hex: string): { root: Buffer; time: number } {
   if (!/^[0-9a-f]{160}$/.test(hex)) throw new Error("gave no block header");
   const header = Buffer.from(hex, "hex"), once = createHash("sha256").update(header).digest();
@@ -530,20 +534,21 @@ function readHeader(id: string, hex: string): { root: Buffer; time: number } {
   return { root: header.subarray(36, 68), time: header.readUInt32LE(68) };
 }
 
-async function readBlock(height: number, read: ReadUrl): Promise<{ root: Buffer; time: number }> {
+async function readBlock(height: number, read: ReadUrl): Promise<{ root: Buffer; time: number; host: string }> {
   const failed: string[] = [];
   for (const at of EXPLORERS) {
+    const host = new URL(at).hostname;
     const get = async (path: string) => {
       const { status, text } = await read(`${at}/${path}`);
       if (status !== 200) throw new Error(`answered ${status}`);
-      return text.trim();
+      return text.replace(/^[ \t\r\n]+|[ \t\r\n]+$/g, "");
     };
     try {
       const id = await get(`block-height/${height}`);
       if (!hex64(id)) throw new Error("gave no block hash");
-      return readHeader(id, await get(`block/${id}/header`));
+      return { ...readHeader(id, await get(`block/${id}/header`)), host };
     } catch (e) {
-      failed.push(`${new URL(at).hostname}: ${why(e)}`);
+      failed.push(`${host}: ${why(e)}`);
     }
   }
   throw new Error(failed.join("; "));
@@ -552,14 +557,14 @@ async function readBlock(height: number, read: ReadUrl): Promise<{ root: Buffer;
 async function readBlocks(blocks: Stamp["blocks"], read: ReadUrl): Promise<Check> {
   const id = "bitcoin_stamp";
   try {
-    const found: { height: number; time: number }[] = [];
+    const found: { height: number; time: number; host: string }[] = [];
     for (const { height, msg } of blocks.slice(0, 16)) {
-      const { root, time } = await readBlock(height, read);
+      const { root, time, host } = await readBlock(height, read);
       if (!msg.equals(root)) return { id, status: "fail", detail: "the Bitcoin block does not hold the digest" };
-      found.push({ height, time });
+      found.push({ height, time, host });
     }
-    const { height, time } = found.sort((a, b) => a.time - b.time || a.height - b.height)[0];
-    return { id, status: "pass", detail: `Bitcoin block ${height}, timed ${new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC, holds the digest` };
+    const { height, time, host } = found.sort((a, b) => a.time - b.time || a.height - b.height)[0];
+    return { id, status: "pass", detail: `Bitcoin block ${height}, timed ${new Date(time * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC, holds the digest (its number by ${host})` };
   } catch (e) {
     return { id, status: "skip", detail: `the Bitcoin block could not be read (${why(e)})` };
   }
@@ -581,5 +586,7 @@ export async function confirmReceipt(receipt: unknown, read: ReadUrl, opts: Rece
   const pass = (id: string) => v.checks.some((c) => c.id === id && c.status === "pass");
   const ok = v.ok && v.checks[at]?.status !== "fail" && !unmet(v.checks, opts.require).length;
   const entry = r?.kind === "print" ? "seal_entry" : r?.kind === "forecast" ? "forecast_sealed" : "leaf_in_root";
-  return { ok, anchored: ok && pass("bitcoin_stamp") && pass("seal_digest") && pass(entry), checks: v.checks };
+  // A seal carries no signature. Without its copy on GitHub anyone could have made it, before the period even came.
+  const ours = r?.kind === "factory_count" || pass("seal_mirrored");
+  return { ok, anchored: ok && ours && pass("bitcoin_stamp") && pass("seal_digest") && pass(entry), checks: v.checks };
 }

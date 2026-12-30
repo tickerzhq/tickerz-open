@@ -19,6 +19,7 @@ const VALUE_FLAGS = ["period", "class", "limit", "body", "base-url", "series", "
 
 /** What is wrong with a command's flags and words, or null. A flag dropped without a word would leave a check unmade. */
 function misuse({ words, flags }: Command, most: number, known: string[]): string | null {
+  if (flags.twice) return `--${flags.twice} is given twice`;
   for (const [k, v] of Object.entries(flags)) {
     if (!["json", "base-url", ...known].includes(k)) return `--${k} is not a flag of this command`;
     if (VALUE_FLAGS.includes(k) ? typeof v !== "string" || !v.trim() : v !== true) return VALUE_FLAGS.includes(k) ? `--${k} needs a value` : `--${k} takes no value`;
@@ -28,13 +29,14 @@ function misuse({ words, flags }: Command, most: number, known: string[]): strin
 
 /** --name value and --name=value flags, and the words left over. */
 function parse(argv: string[]): { words: string[]; flags: Record<string, string | true> } {
-  const words: string[] = [], flags: Record<string, string | true> = {};
+  const words: string[] = [], flags: Record<string, string | true> = Object.create(null);
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "-h") flags.help = true;
     else if (a === "-v") flags.version = true;
     else if (a.startsWith("--")) {
       const [k, v] = a.slice(2).split(/=(.*)/s);
+      if (k in flags) flags.twice = k; // the last would win, and a check asked for would not be made
       if (v !== undefined) flags[k] = v;
       else if (VALUE_FLAGS.includes(k) && i + 1 < argv.length) flags[k] = argv[++i];
       else flags[k] = true;
@@ -73,13 +75,14 @@ function candidates(list: Json[] | undefined, paint: Paint): string[] {
 /** Reads a URL as text, in the exact bytes sent, for the parts of a receipt that are hashed. */
 const reader = (io: IO): ReadUrl => async (url) => {
   const res = await io.fetcher(url, { method: "GET", headers: { "User-Agent": USER_AGENT }, signal: AbortSignal.timeout(30_000) });
-  return { status: res.status, text: await res.text() };
+  // In the bytes sent: text() would drop a byte order mark, which is part of what was hashed.
+  return { status: res.status, text: res.arrayBuffer ? Buffer.from(await res.arrayBuffer()).toString("utf8") : await res.text() };
 };
 
 /** An answer read as plain JSON, so a part that is wrong is refused by its check, by name. Null when it is not JSON. */
 async function answer({ tz }: Command, op: "getIndexReceipt" | "getVirgilReceipt" | "getIndexProof" | "getCrawlerClose", args: { path?: Record<string, string>; query?: Record<string, unknown> }): Promise<Json | null> {
-  const text = await tz.request<string>(op, { ...args, text: true });
-  return parts(() => readJson(text) as Json);
+  const bytes = await tz.request<Uint8Array>(op, { ...args, binary: true });
+  return parts(() => readJson(Buffer.from(bytes).toString("utf8")) as Json);
 }
 /** A receipt made from an answer's parts, or null when one is not there. */
 function parts<T>(build: () => T): T | null {
@@ -96,16 +99,18 @@ async function forecastReceipt(c: Command, read: ReadUrl, ticker: string, day?: 
   let seal: Json | null = null;
   try {
     const { day: sealed, digest_sha256, canonical_json, ots_proof_base64, bitcoin_height } = (await answer(c, "getIndexProof", { query })) ?? {};
-    const file = await read(`${c.tz.baseUrl}/virgil/sealed?day=${encodeURIComponent(sealed)}`);
-    const found = { day: sealed, digest_sha256, canonical_json, ots_proof_base64, bitcoin_height, forecasts: file.text };
-    if (file.status === 200 && (day || holdsForecast(found, f))) seal = found;
+    if (typeof sealed === "string" && /^\d{4}-\d{2}-\d{2}$/.test(sealed)) {
+      const file = await read(`${c.tz.baseUrl}/virgil/sealed?day=${sealed}`);
+      const found = { day: sealed, digest_sha256, canonical_json, ots_proof_base64, bitcoin_height, forecasts: file.text };
+      if (file.status === 200 && (day || holdsForecast(found, f))) seal = found;
+    }
   } catch (e) {
     if (day) throw e;
   }
   return parts(() => ({
     schema: RECEIPT_SCHEMA, kind: "forecast", subject: { ticker: f.ticker, period: f.period, cadence: f.period_kind }, value: { scaled: f.output.p50, decimals: f.output.decimals, unit: "" },
     rule: { version: f.inputs.rule.version, hash: f.inputs.rule.hash }, vintage: { status: "forecast", first_recorded: null, first_published: null, revisions: 0, corrects: null, finalizes: null },
-    source: { reads: [], run_root: null, recount: null }, proof: { virgil: { receipt: f, hash: a!.hash, signature: a!.signature, ...(a!.signature_pq ? { signature_pq: a!.signature_pq } : {}) } }, anchors: { seal, factory_close: null },
+    source: { reads: [], run_root: null, recount: null }, proof: { virgil: { receipt: f, hash: a!.hash, signature: a!.signature, ...(a!.signature_pq != null ? { signature_pq: a!.signature_pq } : {}) } }, anchors: { seal, factory_close: null },
   }));
 }
 
@@ -159,7 +164,7 @@ async function verify(c: Command): Promise<number> {
   if (isFile) {
     let raw: string;
     try {
-      raw = what === "-" ? (io.stdin ?? (() => readFileSync(0, "utf8")))() : readFileSync(what, "utf8");
+      raw = what === "-" ? (io.stdin ?? (() => new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(0))))() : new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(readFileSync(what));
     } catch {
       io.err(`tickerz: ${what} could not be opened.`);
       return 1;
@@ -190,7 +195,7 @@ async function verify(c: Command): Promise<number> {
   // A forecast carries no day it was made. Only the day's seal shows it, and only the copy on GitHub shows the seal is real.
   const need = [...require, ...(forecast && day ? ["seal_mirrored"] : [])];
   const opts: ReceiptOptions = { recountKeys: RECOUNT_KEYS, ruleHash: rule, closeKey: CLOSE_KEY, require: need };
-  const v = offline ? checkReceipt(receipt, opts) : await confirmReceipt(receipt, read, opts);
+  const v = offline ? checkReceipt(receipt, { ...opts, mirror: { digest: null } }) : await confirmReceipt(receipt, read, opts);
   const other = !!r && !isFile && isOther(r, slug.toUpperCase(), series, forecast, day);
   const ok = v.ok && !!r && !other;
   // A forecast's unit is not signed, so it is left out here and below.
@@ -209,7 +214,8 @@ async function verify(c: Command): Promise<number> {
   io.out("");
   const failed = v.checks.filter((k) => k.status === "fail").map((k) => k.id), short = unmet(v.checks, need);
   if (other && !failed.length) {
-    const got = `$${r.subject.ticker} ${series === undefined ? r.subject.period : `in the close of ${closeDay(r)}`}`;
+    const dated = !forecast || !day ? "" : r.anchors.seal ? `, sealed on ${r.anchors.seal.day}` : ", with no seal to show the day it was made";
+    const got = `$${r.subject.ticker} ${series === undefined ? r.subject.period : `in the close of ${closeDay(r)}`}${dated}`;
     io.out(`${paint.bold("Refused.")} You asked for ${plain(series ?? `$${slug.toUpperCase()}`)}${day ? ` ${day}` : ""} and this receipt is for ${plain(got)}.`);
     return 3;
   }
@@ -276,9 +282,12 @@ async function wait(c: Command): Promise<number> {
 }
 
 /** Runs one command; returns the exit code. out and err take whole lines. */
-export async function run(argv: string[], io: IO): Promise<number> {
+export async function run(argv: string[], given: IO): Promise<number> {
   const { words, flags } = parse(argv);
   const json = Boolean(flags.json);
+  // JSON and api answers go out as they are. In lines for a person, only a colour may start with an escape.
+  const exact = json || words[0] === "api";
+  const io: IO = { ...given, err: (s) => given.err(plain(s)), out: exact ? given.out : (s) => given.out(s.replace(/\x1b\[[\d;]*m|[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, (c) => (c.length > 2 || c === "\n" ? c : "?"))) };
   const paint = io.color && !json ? ANSI : PLAIN;
   if (flags.version) { io.out(VERSION); return 0; }
   if (flags.help || words.length === 0) { HELP.forEach((l) => io.out(l)); return words.length === 0 && !flags.help ? 1 : 0; }
@@ -420,8 +429,9 @@ export async function run(argv: string[], io: IO): Promise<number> {
     if (e instanceof ResponseValidationError) { io.err(`tickerz: ${e.message}`); return 2; }
     if (e instanceof PaymentRequiredError) { io.err(`tickerz: ${e.message}`); return 4; }
     if (e instanceof TickerzError) {
-      if (e.status === 404 && cmd !== "api") { io.err(`tickerz: not found (${e.problem?.detail ?? "HTTP 404"}).`); return 1; }
-      io.err(`tickerz: ${cmd === "list" ? "the list" : cmd} could not be read just now (HTTP ${e.status}${e.problem?.detail ? `: ${e.problem.detail}` : ""}). Try again in a minute.`);
+      const detail = typeof e.problem?.detail === "string" ? e.problem.detail : "";
+      if (e.status === 404 && cmd !== "api") { io.err(`tickerz: not found (${detail || "HTTP 404"}).`); return 1; }
+      io.err(`tickerz: ${cmd === "list" ? "the list" : cmd} could not be read just now (HTTP ${e.status}${detail && `: ${detail}`}). Try again in a minute.`);
       return 2;
     }
     io.err(`tickerz: could not reach tickerz.com (${e instanceof Error ? e.message : String(e)}).`);

@@ -5,7 +5,8 @@ Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a 
 ## 0.7.0 (2026-12-30)
 
 - `tickerz verify` checks a number, a forecast or a dataset's count on your machine: the Ed25519 and ML-DSA-65 signatures, the recount's signature, the daily seal and its Bitcoin block. It also checks a receipt from a file, with no request under `--offline`. In code: `check_receipt` and `confirm_receipt` in Python, `tickerz/receipt` in Node. No dependency was added.
-- A Bitcoin block is read as its 80 byte header, whose hash must show the work of a real block. The explorer is trusted only for which height it has.
+- A Bitcoin block is read as its 80 byte header, whose hash must show the work of a real block. The explorer is trusted only for the height, and the line names it.
+- A block counts for a print or a forecast only when the copy on GitHub shows that Tickerz made the seal.
 - `tickerz at <ticker> <day>` gives the number as it stood on a past day, and what it was changed to since.
 - `tickerz wait <ticker>` returns when the next number is out.
 - `check` now prints the number on record. When it cannot tell which index a claim is about, it lists the ones it may be and exits 1; it printed `null` and exited 0. A claim that could not be checked exits 1 too.
