@@ -35,6 +35,8 @@ The rule: a signature counts for a UTC day when `err` is null and its block time
 | `in_time_other_count_disputes` | In time, any other count is a dispute, as before. |
 | `late_iff` | A late recount is written only past the limit, and only for a count that differs from the signed value. |
 | `judgeAgain_iff` | When the publisher's key is replaced, the recount signs a number again if and only if it counts the signed value, or the report is on the reviewed list and the recount's own good signature on the old one is on file. |
+| `report_signed_iff` | The recount signs a provisional report if and only if it is the published rule applied to its period, and the count gave exactly the signed value or it is a number the recount already signed, signed again under a new key. An equal count alone is not enough. |
+| `refused_whatever_the_count` | A report refused for its rule is refused whatever the source says, so the source is not read. |
 | `judgeAgain_unlisted` | A report that is not on the list is judged as before. |
 | `listed_keeps_its_age` | A number signed again is as old as its first signature, so a source that has changed since then is no dispute. |
 | `no_limit_is_never_late` | A source that does not change, such as a finished day on a chain, is never read late. |
@@ -48,7 +50,7 @@ All but `cosign_iff`, the three late recount theorems, the five about signing ag
 
 The theorems are about the Lean model. `scripts/lean-differential.ts` checks that the model and the TypeScript give the same answer. It builds chains from a fixed seed: signatures that failed, have no block time, or fall on either side of the day. Chains run up to 3.5 pages long, and one case in five has a page cap of 1 to 3 pages. Each chain goes to the real `countSolanaDay` through a fake RPC, and to the model's executable. Both must give the same count, or both must stop at the cap. Each chain runs a second time through the whole-day read, where both must also refuse the same way: `start_not_after_day_end` or `history_ends_inside_day`.
 
-The co-sign rule is compared too. `recountAndCosign` gets real signed reports, some signed again under a new key, with the list, the recount's file or its signature right or wrong, and a made-up answer from the source. The model must reach the same outcome.
+The co-sign rule is compared too. `recountAndCosign` gets real signed reports, some signed again under a new key, with the list, the recount's file or its signature right or wrong, some under another unit, rule or period start, and a made-up answer from the source. The model must reach the same outcome.
 
 Changing the TypeScript to stop at the day's first second (`<=` instead of `<`) makes the test fail on seed 260.
 
