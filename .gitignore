@@ -2,6 +2,8 @@ node_modules/
 .env
 .env.*
 *.ots
+# The proofs of the signature log are kept with it.
+!signatures/*.txt.ots
 tickerz-seal-*
 proofs/
 .DS_Store

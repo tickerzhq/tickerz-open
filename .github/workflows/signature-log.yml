@@ -62,11 +62,12 @@ jobs:
           # New: one dated file and its proof. Changed: only a proof, when Bitcoin holds it. Nothing else, and nothing gone.
           odd=$(git status --porcelain --untracked-files=all | grep -vE '^(\?\? signatures/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}-[0-9]{2}-[0-9]{2}Z\.txt(\.ots)?| M signatures/[0-9TZ-]+\.txt\.ots)$' || true)
           test -z "$odd" || { echo "::error::not a change this job makes"; echo "$odd"; exit 1; }
-          # Every file names the sha256 of the one before it.
+          # Every file names the sha256 of the one before it, and has its proof beside it.
           follows() {
             before=none
             for f in $(git ls-files 'signatures/*.txt' | sort); do
               test "$(sed -n 3p "$f")" = "previous $before" || { echo "::error::$f does not follow the file before it"; return 1; }
+              git ls-files --error-unmatch "$f.ots" > /dev/null || { echo "::error::$f has no proof"; return 1; }
               before=$(sha256sum < "$f" | cut -c1-64)
             done
           }

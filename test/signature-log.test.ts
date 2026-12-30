@@ -174,13 +174,17 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
   const dir = mkdtempSync(path.join(tmpdir(), "logrepo-")), files: LogFile[] = [];
   for (const [i, e] of [a, b, c].entries()) files.push(next(files, [pub(e)], signers, day(28 + i))!);
   const [one, two, three] = files as [LogFile, LogFile, LogFile], late = next([one], [pub(c)], signers, day(30))!;
-  const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null" } }).toString().trim();
+  const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", OUR_IGNORE: path.join(root, ".gitignore") } }).toString().trim();
   const clone = (name: string) => { sh(dir, `git clone -q main.git ${name}`); mkdirSync(path.join(dir, name, "signatures"), { recursive: true }); return path.join(dir, name); };
   const add = (at: string, ...fs: LogFile[]) => fs.forEach((f) => { writeFileSync(path.join(at, "signatures", f.name), f.text); writeFileSync(path.join(at, "signatures", `${f.name}.ots`), `proof ${createHash("sha256").update(f.text).digest("hex")}`); });
   const onMain = () => sh(dir, "git --git-dir main.git ls-tree -r --name-only main").split("\n").filter((n) => n.endsWith(".txt")).length;
   try {
-    sh(dir, "git init -q --bare -b main main.git && git clone -q main.git seed && cd seed && git config user.name t && git config user.email t@example.test && git checkout -qb main && echo hi > README && git add README && git commit -qm seed && git push -q origin main");
+    sh(dir, "git init -q --bare -b main main.git && git clone -q main.git seed && cd seed && git config user.name t && git config user.email t@example.test && git checkout -qb main && echo hi > README && cp $OUR_IGNORE .gitignore && git add README .gitignore && git commit -qm seed && git push -q origin main");
+    // What this repo's own .gitignore leaves out would never land, and a file without its proof does not.
+    const bare = clone("bare"); add(bare, one); rmSync(path.join(bare, "signatures", `${one.name}.ots`));
+    assert.throws(() => sh(bare, script), /has no proof/);
     const first = clone("first"); add(first, one); sh(first, script);
+    assert.deepEqual(sh(dir, "git --git-dir main.git ls-tree -r --name-only main signatures").split("\n"), [`signatures/${one.name}`, `signatures/${one.name}.ots`]);
     // Two runs from the same commit: the second one's file follows the same file, and does not land.
     const x = clone("x"), y = clone("y");
     add(x, two); add(y, late);
