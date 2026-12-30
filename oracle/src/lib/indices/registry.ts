@@ -79,6 +79,11 @@ export type SourceKind =
   | { kind: "tx_bars" }
   | { kind: "cdc_overdose" }
   | { kind: "cdc_mental_health" }
+  /**
+   * The CDC's weekly tables of notifiable diseases (nndss.ts): what the national running total for the year grew by in a
+   * week, for the diseases in `labels` added up. It can fall below zero. `from` is the Saturday the first week ends on.
+   */
+  | { kind: "cdc_nndss_weekly"; labels: readonly string[]; from: string }
   | { kind: "nyc_shelter" }
   | { kind: "census_lonely" }
   | { kind: "tor_onions" }
@@ -5633,6 +5638,44 @@ export const INDICES: IndexDef[] = [
       manipulation: "Easy: anyone can file a complaint online.",
       fallback: "A day stays open until NHTSA's file holds a complaint received seven days or more after it. A day with no complaints is void.",
       precision: "Whole complaints, by the day NHTSA received them.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "MEASLES",
+    slug: "measles",
+    lead: true,
+    name: "US measles cases",
+    counts: "Measles cases the CDC added to its national total in a week, older cases reported late included. Below zero when it takes back more than it adds. The figures are provisional. Weeks run Sunday to Saturday, from January 2025. Cases that reach the CDC after a year's last table are in no week.",
+    why: "Measles was declared eliminated from the US in 2000. The Pan American Health Organization said in November 2026 that the US had lost that status.",
+    unit: ["measles case", "measles cases"],
+    format: "count",
+    moves: "difference",
+    scale: "signed",
+    source: {
+      name: "CDC, National Notifiable Diseases Surveillance System, weekly data",
+      url: "https://data.cdc.gov/d/x9gk-5huc",
+      terms: "US government work, public domain.",
+      termsUrl: "https://www.cdc.gov/other/agencymaterials.html",
+      attribution: "Source: CDC. The CDC, HHS and the US government do not endorse Tickerz. The data is free at data.cdc.gov.",
+    },
+    fetch: { kind: "cdc_nndss_weekly", labels: ["Measles, Imported", "Measles, Indigenous"], from: "2025-01-04" },
+    cadence: "Weekly. The CDC usually posts a week on the Wednesday after it ends.",
+    step: 7,
+    baseline: "weekly",
+    close: false,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 6,
+    window: 1100,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "A federal count, read as the CDC posts it each week. It is new here, so it is shown and not settled on. It is not the CDC's own measles page, which counts confirmed cases and can differ.",
+      manipulation: "Not practical. It means changing what state health departments report to the CDC.",
+      fallback: "A week stays open until the CDC's table for it and the one before are both out with every row filled. A week the CDC never posts is void, and so is the next one of the same year, which is counted from it.",
+      precision: "Whole cases: the national running total for the year less the week before's. The first week of a year is its running total.",
       version: RULEBOOK_VERSION,
     },
   },

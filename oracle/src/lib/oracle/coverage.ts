@@ -113,6 +113,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   LOBBY: {},
   UNCLESAM: {},
   CLUNKER: {},
+  MEASLES: {},
 };
 
 /**
@@ -257,7 +258,7 @@ export const offSettlement = (def: Pick<IndexDef, "ticker" | "harm">) => Boolean
 export type Family = "portal" | "agency" | "science" | "publisher" | "chain" | "senses";
 export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>> = {
   socrata_months: "portal", socrata_wide: "portal", typeshi_rows: "portal", nyc_shelter: "portal", ny_snap: "portal", tx_bars: "portal",
-  cdc_overdose: "portal", cdc_mental_health: "portal",
+  cdc_overdose: "portal", cdc_mental_health: "portal", cdc_nndss_weekly: "portal",
   dsa_day: "agency", cfpb_weekly: "agency", cfpb_monthly: "agency", cisa_kev: "agency", nics: "agency", census_lonely: "agency", tsa_checkpoint: "agency", fr_executive_orders: "agency",
   noaa_co2_monthly: "science", nsidc_extent: "science", gfz_kp_storms: "science", gcat_reentries: "science", usgs_quake_months: "science",
   edgar_8k_item: "agency", edgar_text: "agency",
