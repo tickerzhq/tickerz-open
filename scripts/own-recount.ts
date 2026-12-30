@@ -21,13 +21,11 @@ import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { countFile, FINALS_DIR, RECOUNT_DIRS, signFinals } from "../oracle/scripts/cosign";
 import { indexByTicker } from "../oracle/src/lib/indices/registry";
-import { recount, rowsCompared, type FinalFile } from "../oracle/src/lib/oracle/cosign";
+import { offRule, recount, rowsCompared, type FinalFile } from "../oracle/src/lib/oracle/cosign";
 import { FAMILY, RECOUNTED } from "../oracle/src/lib/oracle/coverage";
 import { decideRecount, lateRecount, recountIsLate } from "../oracle/src/lib/oracle/late";
 import { takenBack } from "../oracle/src/lib/oracle/renew";
 import { checkReport, cosign, FIRST_PUBLISHER, recountIsOf, SOLANA_PUBLISHER, verifyEnvelope, type Report, type ReportEnvelope } from "../oracle/src/lib/oracle/report";
-import { ruleHash, signedRule } from "../oracle/src/lib/oracle/rules";
-import { periodStartOf } from "../oracle/src/lib/oracle/solanaFeed";
 import { base58Encode, keypairFromSecret } from "../oracle/src/lib/solanaTx";
 import { COSIGNER } from "../src/receipt";
 import { isCalendarDay } from "../src/seal";
@@ -109,9 +107,7 @@ export async function run(wanted: readonly Wanted[], out: string, secret: string
     // Counted before. The source may have moved since, so it is not asked again.
     if (on("cosigns", hash)) return tell(`${n}: counted before, and equal`);
     if (on("disputes", hash) || on("late", hash)) return problem(`${n}: counted before, and your count was another number`);
-    const def = indexByTicker(r.ticker), rule = def ? signedRule(def, r.period, r.rule.version) : null;
-    if (!rule || ruleHash(rule) !== r.rule.hash || rule.cadence !== r.cadence || rule.unit !== r.unit || rule.decimals !== r.decimals || rule.settleable !== r.settleable || periodStartOf(r.period, r.cadence) !== r.period_start)
-      return problem(`${n}: not the rule in this copy. Update your copy, or do not trust this number`);
+    if (offRule(r)) return problem(`${n}: not the rule in this copy. Update your copy, or do not trust this number`);
     if (takenBack(was)) return tell(`${n}: Tickerz took this number back, so it is not signed`);
     const c = await recount(was, { fetchImpl: source, solanaRpc, solanaStopAt: started + COUNT_MS, now: now() }).catch((e: unknown) => ({ value: null, how: "", error: reason(e) }));
     if (c.value === null) return problem(`${n}: no count (${c.error ?? "unknown"}), nothing written`);

@@ -90,7 +90,7 @@ export type Verdict = { ok: boolean; anchored: boolean; checks: Check[] };
 export type ReceiptOptions = {
   /** Checks that must pass, by id. Without this, a receipt with a part taken out can still be ok. */
   require?: readonly string[];
-  /** Recount keys whose co-signature counts. Any one of them is enough: to demand each, use recountCheck (src/recountCheck.ts). */
+  /** Recount keys whose co-signature counts. */
   cosigners?: readonly string[];
   /** The rule hash you expect for this index, from a copy you trust. */
   ruleHash?: string;
