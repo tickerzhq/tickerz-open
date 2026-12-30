@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### An old file of reports no longer settles a question
+
+- `npm run -s settle -- reports` writes when each report was read, as `read_at`, and `npm run settle` answers as of five minutes before that. Before, a file read an hour after a number was final gave yes or no once a day had passed, though it could not hold a correction signed since. A file with no `read_at` answers as before.
+- The skill `list-a-market-on-tickerz` tells an agent to wait 24 hours and 5 minutes after the final report, and to review a correction signed in the 24 hours.
+
 ### The recount checks the rule before it signs
 
 - Our recount signs a provisional report only when its unit, decimals, cadence, settleable flag, period start and rule hash match the index's published rule. Before, an equal amount was enough. All 687 reports read from a source in the Dec 29 record match, so no signature on file changes. Signatures on final reports already needed this. `lean/Recount.lean` states and proves the new condition, and `test/recount-rule.test.ts` covers it here.

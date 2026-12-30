@@ -189,6 +189,27 @@ test("npm run settle answers for the recount keys named, and as before without o
   assert.equal(command("settle-cli.ts", "reports", "JOBS", "2026-11-01", "--recount", ME).code, 2, "asking for reports takes no key");
 });
 
+test("npm run settle answers as of when its reports were read, never later", () => {
+  const list = path.join(DIR, "read.json"), signed = Date.parse("2026-12-10T00:00:00Z"), day = 86_400_000, run = 300_000;
+  put("finals", jobs.final.hash, 3, { at: new Date(signed).toISOString() });
+  const at = (ms: number) => new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const ask = (read_at: string | undefined, ...more: string[]) => {
+    writeFileSync(list, JSON.stringify(entries(jobs.provisional, jobs.final).map((e) => ({ ...e, ...(read_at ? { read_at } : {}) }))));
+    return command("settle-cli.ts", "settle-question.json", list, "--recount", ME, "--recounts", DIR, ...more);
+  };
+  const says = (r: { out: string }) => { const a = JSON.parse(r.out); return [a.answer, a.why]; };
+  // Read an hour after the recount signed the final number: a correction signed since is not in it, however late the command runs.
+  assert.deepEqual(says(ask(at(signed + 3_600_000))), ["open", "waiting_for_corrections"]);
+  // A correction carries the time its run began, so the day is over for this file only a run later.
+  assert.deepEqual(says(ask(at(signed + day + run - 1_000))), ["open", "waiting_for_corrections"]);
+  assert.deepEqual(says(ask(at(signed + day + run))), ["no", "not_above"]);
+  assert.deepEqual(says(ask(undefined)), ["no", "not_above"], "a file with no read time answers as of now, as before");
+  const later = ask(at(signed + 3_600_000), "--at", at(signed + 2 * day));
+  assert.ok(later.code !== 0 && later.out === "" && later.all.includes("ask for them again"), later.all);
+  const read = JSON.parse(command("settle-cli.ts", "reports", "JOBS", "2026-11-01").out);
+  assert.ok(Math.abs(Date.parse(read[0].read_at) - Date.now()) < 120_000 && read[0].report.hash === jobs.final.hash);
+});
+
 test("npm run deploy and npm run carry print the contracts of the recount key named", () => {
   const theirs = deployments(PUBLISHER, ME);
   put("finals", jobs.final.hash, 3);

@@ -137,7 +137,7 @@ npm run settle -- evm/settle-question.json reports.json
 
 The answer here is no: the signed number for November 2026 is -6,000 jobs. The question names a number, the rule it is counted under, a period, a threshold and a deadline: did the US add more than 0 jobs in November 2026?
 
-The first command asks tickerz.com for the signed reports. The second uses no network: it checks the signatures and prints yes, no, void or open, with the reason. It knows only the reports in the file: add a recount or a correction that was missing, and the answer can change.
+The first command asks tickerz.com for the signed reports. The second uses no network: it checks the signatures and prints yes, no, void or open, with the reason. The answer is as of the time in the file, `read_at`, less five minutes, because a file cannot hold a correction signed after it was made. It knows only the reports in the file: add a recount or a correction that was missing, and the answer can change.
 
 `--recount KEY` asks for that recount key's signature in place of Tickerz's own, from the files [`npm run own-recount`](own-recount/README.md) wrote. Name two, `--recount YOUR_KEY --recount tickerz`, and the question pays only when both give the same answer.
 
