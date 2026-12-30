@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.5.0 (2026-12-30)
+
+- From the API on 2026-12-30. New: `diffRecord`, `getArenaCoins`, `getArenaFloor`, `getArenaMachines`, `getBadge`, `getCloseCard`, `getConnections`, `getHistoryFile`, `getHistoryManifest`, `getIndexEvidence`, `getIndexSettlementFeed`, `getLeverage`, `getObservedSeries`, `getPaperRecord`, `getReleasedFiles`, `getStudyData`, `getStudyProof`, `getTockReplay`, `getVirgilInputs`, `getVirgilReceipt`, `getVirgilRecord`, `getVirgilSealed`, `getVirgilTrials`, `getWeeklyEmail`, `listChains`, `listCrawlerSeriesNames`, `listFuturesPositions`, `listMachinePaymentDays`, `listOnchainStocks`, `listSignedReports`, `scoreArenaFloorQuotes`, `searchCrawler`. Changed: `checkNumber`, `confirmWebhook`, `countNamedNumbers`, `findIndex`, `getArena`, `getArenaQuestion`, `getBoardAt`, `getCite`, `getCiteBadge`, `getCrawlerClose`, `getCrawlerSource`, `getGym`, `getGymSample`, `getHistory`, `getIndexAppendixC`, `getIndexEvm`, `getIndexListingKit`, `getIndexPlatforms`, `getIndexProof`, `getIndexReceipt`, `getIndexReport`, `getIndexRule`, `getLaunchedTicker`, `getLongBook`, `getLongBookProof`, `getNumber`, `getNumberAt`, `getObservedAt`, `getObservedBatch`, `getPumps`, `getQuestion`, `getReceiptProof`, `getReceiptsFull`, `getSheet`, `getTape`, `listCrawlerSeries`, `listOracleFeeds`, `listRevisedNumbers`, `listSignedNumbers`, `startNumber`. Changed types: `IndexDetailResponse`, `IndexProof`, `ReceiptProof`.
+
 ## 0.4.1 (2026-12-29)
 
 - A read that can answer with text or JSON is now read by the answer's own content type, in both packages and the command.
