@@ -5,18 +5,30 @@
  * --recount KEY means the contracts that hold that recount key in place of Tickerz's own. carry reads its signature from
  * the files npm run own-recount wrote (--recounts DIR, ../recounts if left out).
  */
+import { parseArgs } from "node:util";
 import { encodeFunctionData, type Abi } from "viem";
 import { filedUnder, signed, signs, updateData, type Envelope } from "./carry";
 import { contract } from "./build.mjs";
 import { deployments, feed, PUBLISHER } from "./deploy";
-import { COSIGN, recountKey, take, TICKERZ, withRecount } from "./recounts";
+import { COSIGN, recountKey, TICKERZ, withRecount } from "./recounts";
 
-const args = process.argv.slice(2), keys = new Set(take(args, "--recount").map(recountKey)), dir = take(args, "--recounts").at(-1) ?? "../recounts";
+function usage(): never {
+  console.error("npm run deploy [-- --recount KEY]\nnpm run carry -- TICKER [PERIOD or REPORT_HASH] [--recount KEY --recounts DIR]");
+  process.exit(1);
+}
+function readArgs() {
+  try {
+    return parseArgs({ allowPositionals: true, options: { recount: { type: "string", multiple: true, default: [] }, recounts: { type: "string", default: "../recounts" } } });
+  } catch { return usage(); } // Never the error: it repeats what was typed, and that can be a secret.
+}
+const { values, positionals: args } = readArgs(), keys = new Set(values.recount.map(recountKey)), dir = values.recounts;
 if (keys.size > 1) {
   console.error("One set of contracts holds one recount key. Print each set on its own");
   process.exit(1);
 }
 const [what, ticker, which] = args, [mine] = keys, key = mine ?? TICKERZ;
+// A word left over can be a key typed without --recount, and the contracts printed would then hold Tickerz's.
+if (args.length > (what === "carry" ? 3 : 1) || (which !== undefined && !/^([0-9a-f]{64}|\d{4}-\d\d-\d\d(T\d\d)?)$/.test(which))) usage();
 const shared = deployments(PUBLISHER, key);
 if (what === "deploy") console.log(JSON.stringify(shared, null, 2));
 else if (what === "carry" && ticker) {
@@ -45,7 +57,4 @@ else if (what === "carry" && ticker) {
     // The feed of recounted numbers only. It can be deployed once a number of this ticker and rule is there with the recount's signature.
     feed: feed(numbers, r.ticker, rule),
   }, null, 2));
-} else {
-  console.error("npm run deploy, or npm run carry -- TICKER [PERIOD or REPORT_HASH]");
-  process.exitCode = 1;
-}
+} else usage();

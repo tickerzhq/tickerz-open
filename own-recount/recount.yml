@@ -1,10 +1,12 @@
 # A recount of your own on GitHub. Copy this file to .github/workflows/ in a repo or fork of yours, put the full commit SHA
 # of the tickerz-open you have read below, and set up the environment as own-recount/README.md says. It keeps your
-# signatures in recounts/ in your repo. Start it by hand, or take the # off the two schedule lines.
+# signatures in recounts/ in your repo. Start it by hand, or take the # off the schedule lines. If the commit job fails, run
+# that job again before the next run: until it passes, your repo does not hold what the key signed.
 name: own-recount
 on:
   workflow_dispatch:
   # schedule:
+  #   - cron: "40 15 * * *"
   #   - cron: "40 20 * * *"
 permissions:
   contents: read

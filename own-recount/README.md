@@ -6,12 +6,15 @@ It works for the indexes Tickerz's own recount reads from their source, except t
 
 ## Make a key
 
+You need Node 20 or newer.
+
 ```
+git clone https://github.com/tickerzhq/tickerz-open && cd tickerz-open
 npm ci
 npm run own-recount -- --new-key ~/recount-key.json
 ```
 
-It prints the key's public address, which you can give to anyone. Keep the file secret and outside this folder. Use the key for nothing else, and never send money to it.
+It prints the key's public address, `YOUR_KEY` below, which you can give to anyone. Keep the file secret and outside this folder. Use the key for nothing else, and never send money to it.
 
 ## Run it
 
@@ -20,18 +23,22 @@ npm run own-recount -- JOBS TSA --key ~/recount-key.json --contact you@example.c
 npm run own-recount -- JOBS:2026-11-01 --key ~/recount-key.json --contact you@example.com
 ```
 
-`--contact` takes your email address or web page. Each source is told who is asking, and that is you. tickerz.com is not given it. Without a date, the command looks at the index's newest signed numbers, 50 in a run.
+`JOBS` and `TSA` are tickers, listed at [tickerz.com/x](https://tickerz.com/x). A date is the first day of the period. `--contact` takes your email address or web page. Each source is told who is asking, and that is you. tickerz.com is not given it. Without a date, the command looks at the newest signed numbers of the indexes you name, at most 50 in a run. To reach an older one, name its period.
+
+A number is provisional when Tickerz first signs it, and final about a day later.
 
 | Your count | What it writes in `recounts/YOUR_KEY/` |
 |---|---|
 | Equal | Your signature on the provisional report, in `cosigns/`. Once the number is final, your signature on the final report too, in `finals/`, one a period |
-| Another number within 6 hours of signing (2 for an hourly number) | Both numbers in `disputes/`, and no signature |
-| Another number after that | Both numbers in `late/`, and no signature: the source may have changed since |
+| Another number within 6 hours of signing, 2 for an hourly one | Both numbers in `disputes/`, and no signature |
+| Another number after that, when the source can change | Both numbers in `late/`, and no signature: the source may have changed since |
 | None, because the source did not answer | Nothing |
 
-Exit code 0: every number was looked at, and each one counted was equal. 1: a problem, listed under PROBLEMS. 2: bad arguments, key or index.
+Your key signs one value for a number. If a new report of the same number comes with another value, or your own counts of it differ, the command says so and signs nothing for it.
 
-Tickerz signs at about 15:10 UTC, and a number is final about a day later. Run it from your own scheduler near 15:40 UTC and again near 20:40 UTC, so that a different count is in time to be a dispute.
+Exit code 0: no problem. 1: a problem, listed under PROBLEMS. 2: bad arguments, key or index.
+
+Tickerz signs at about 15:10 UTC. Run the command from your own scheduler at about 15:40 UTC and again at about 20:40 UTC, so that a different count is in time to be a dispute. One run at a time can use a key.
 
 You run Tickerz's code with your key, so choose the commit you run. Read what changed before you move to a newer one.
 
@@ -46,12 +53,12 @@ A receipt is refused unless every key you name signed it. For a final number, on
 
 ```
 npm run -s settle -- reports JOBS 2026-11-01 > reports.json
-npm run settle -- evm/settle-question.json reports.json --recount YOUR_KEY --recount tickerz
+npm run settle -- question.json reports.json --recount YOUR_KEY --recount tickerz
 ```
 
-A yes or no question pays only when every key you name gives the same answer. Your signature counts from the time in its file, so one made after the question's deadline is too late.
+Write `question.json` like [evm/settle-question.json](../evm/settle-question.json), with a deadline that has not passed. The example's own is December 31, 2026, and a signature made after a question's deadline is too late for it. Your signature counts from the time in its file, and the answer is fixed 24 hours after it. A yes or no question pays only when every key you name gives the same answer.
 
-A market on a chain can hold your key too: [evm/README.md](../evm/README.md#carry-one) prints contracts with your key fixed in them. They are not deployed and not audited. To demand two keys, deploy a set for each and have the market pay only when both resolvers give the same answer. [On Solana](../solana/README.md) another key needs its own build of the program.
+A market on a chain can hold your key too: [evm/README.md](../evm/README.md#carry-one) prints the transactions that deploy contracts with your key fixed in them. No contract here has been audited. [On Solana](../solana/README.md) another key needs its own build of the program.
 
 Settling a market on a Tickerz number still takes the [settlement license](https://tickerz.com/terms/settlement-license).
 
@@ -62,13 +69,15 @@ Settling a market on a Tickerz number still takes the [settlement license](https
 1. Copy it to `.github/workflows/` on your default branch, and put in the full SHA of the tickerz-open commit you have read.
 2. In the repo's settings, make an environment named `own-recount` and limit it to your default branch by name. Put the text of the key file in it as the secret `RECOUNT_KEY`. As a repository secret, anyone who can push a branch could read it. On GitHub Free, only public repos have environment secrets.
 3. Add two variables: `RECOUNT_INDEXES`, such as `JOBS CPI TSA`, and `RECOUNT_CONTACT`. The log shows both, and in a public repo anyone can read it.
-4. Start it by hand, or take the `#` off the two schedule lines. GitHub can start scheduled runs hours late, which can make a different count late. It turns schedules off in a new fork of a public repo, and in a public repo with no activity for 60 days.
+4. Start it by hand, or take the `#` off the schedule lines. GitHub can start scheduled runs hours late, which can make a different count late. It turns schedules off in a new fork of a public repo, and in a public repo with no activity for 60 days.
+5. To use the signatures on your machine, pull that repo and add `--recounts path/to/it/recounts` to the commands above.
+
+If the job named `commit` fails, run that job again before the next run starts. Until it passes, your repo does not hold what the key signed, and the next run could sign another final report for the same period.
 
 ## What it shows and does not
 
-- **It takes away the need to trust Tickerz's keys, not Tickerz's code.** Your count uses the same code and the same public source. A mistake in that code, in the rule or at the source passes both counts. [cre/tickerz-recount](../cre/tickerz-recount/README.md) has separately written counters for three series.
+- **You need not trust Tickerz's recount key. You still trust its code.** Your count uses the same code and the same public source. A mistake in that code, in the rule or at the source passes both counts. [cre/tickerz-recount](../cre/tickerz-recount/README.md) has separately written counters for three series.
 - **A signature does not prove that anyone counted, when, or with which code.** The time in a file is the word of whoever wrote it. If you rely on someone else's key, agree when and where their files are published, or use a contract, which goes by when a signature arrives.
 - **Two keys are two parties only if two parties hold them.** This command cannot tell.
-- **Tickerz can still stop a payment.** It can keep a number from coming out or becoming final, or sign a correction in the day after it. It cannot make a false number pay while your own key is one you demand.
-- **A number whose source changed before you counted cannot be signed by you.**
+- **Tickerz can still stop a payment.** It can keep a number from coming out or becoming final, or sign a correction in the day after it. But nothing pays unless your key signed it.
 - **Do not lose the folder.** It is what stops your key from signing two final reports for one period.

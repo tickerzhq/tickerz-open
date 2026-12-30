@@ -72,6 +72,8 @@ test("a signature on file counts from its own time, and one made after the deadl
   // Also when the report brings the same signature with it, and no time.
   const brings = entries(prov, { ...final, final_cosignature: sign(3, COSIGN, final.hash) });
   assert.equal(settle(Q, seenBy(brings, PUB, ME, DIR), LATE, keys).why, "came_late");
+  // And when there is no file at all: nothing says when it was made, so it does not count. Tickerz's own does.
+  assert.equal(settle(Q, seenBy(brings, PUB, ME, path.join(DIR, "none")), LATE, keys).why, "no_recounted_number");
 });
 
 test("another key's signature is left out, and what is no report is refused as it is without a key", () => {
@@ -177,6 +179,11 @@ test("npm run settle answers for the recount keys named, and as before without o
     const r = ask(...bad);
     assert.ok(r.code !== 0 && r.out === "" && !r.all.includes("5".repeat(20)), r.all);
   }
+  assert.deepEqual(JSON.parse(ask(`--recount=${ME}`, `--recounts=${DIR}`).out), mine, "both spellings of an option are one");
+  // A wrong folder is an error. Read as a key that never signed, it would void the question.
+  const lost = ask("--recount", ME, "--recounts", path.join(DIR, "none"));
+  assert.ok(lost.code !== 0 && lost.out === "" && lost.all.includes(`has no folder for ${ME}`), lost.all);
+  for (const bad of [["--recuont", ME], ["--at"], [ME]]) assert.deepEqual([ask(...bad).code, ask(...bad).out], [2, ""], bad.join(" "));
   assert.equal(command("settle-cli.ts", "reports", "JOBS", "2026-11-01", "--recount", ME).code, 2, "asking for reports takes no key");
 });
 
@@ -189,6 +196,12 @@ test("npm run deploy and npm run carry print the contracts of the recount key na
   assert.deepEqual([mine.recounted, mine.recount_key, mine.carry.to], [true, ME, theirs[1]!.address]);
   const [r] = signed({ ...jobs.final, final_cosignature: sign(3, COSIGN, jobs.final.hash) }).recount;
   assert.ok([mine.carry.data, mine.pyth_style_update].every((data: string) => data.includes(r.slice(2))));
+  assert.deepEqual(JSON.parse(command("show.ts", "deploy", `--recount=${ME}`).out), theirs);
+  // What npm passes when -- is left out, a misspelling, and a key in another word's place: never Tickerz's contracts.
+  for (const bad of [["deploy", ME], ["deploy", "--recuont", ME], ["carry", "JOBS", ME], ["carry", "JOBS", "2026-11-01", ME], ["carry"], []]) {
+    const r = command("show.ts", ...bad);
+    assert.ok(r.code === 1 && r.out === "" && r.all.startsWith("npm run deploy"), `${bad}: ${r.all}`);
+  }
   const two = command("show.ts", "deploy", "--recount", ME, "--recount", "tickerz");
   assert.deepEqual([two.code, two.all], [1, "One set of contracts holds one recount key. Print each set on its own\n"]);
 });

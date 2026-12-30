@@ -104,10 +104,10 @@ A set of contracts holds one recount key, fixed in its code. To have your own se
 
 ```
 npm run deploy -- --recount YOUR_KEY
-npm run carry -- JOBS --recount YOUR_KEY --recounts ../recounts   # with your signature, from npm run own-recount
+npm run carry -- JOBS --recount YOUR_KEY   # with your signature, from npm run own-recount
 ```
 
-To demand two keys on a chain, deploy a set for each, and have the market pay only when both resolvers give the same answer. No contract here does that for you.
+To demand two keys on a chain, deploy a set for each, and have the market pay only when both resolvers give the same answer.
 
 ## What was tested
 

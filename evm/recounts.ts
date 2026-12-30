@@ -40,17 +40,6 @@ export function onFile(dir: string, key: string, kind: "cosigns" | "finals", has
   throw new Error(`${file}: not that key's signature on this report`);
 }
 
-/** Every value of an option, taken out of the arguments. */
-export function take(args: string[], name: string): string[] {
-  const out: string[] = [];
-  for (let i = args.indexOf(name); i >= 0; i = args.indexOf(name)) {
-    const value = args.splice(i, 2)[1];
-    if (value === undefined) throw new Error(`${name} needs a value`);
-    out.push(value);
-  }
-  return out;
-}
-
 const own = (e: Envelope, key: string) => signs(key, COSIGN, e.hash, e.final_cosignature);
 /** Without a recount's signature. Another key's would have settle.ts and the contracts refuse the whole report. */
 const bare = ({ final_cosignature: _, ...e }: Envelope): Envelope => e;
@@ -63,7 +52,8 @@ export function withRecount(e: Envelope, key: string, dir: string): Envelope {
 
 /**
  * The reports as one recount key saw them. A signature on file counts from the time in its file and not from the report's
- * date, as a contract counts it from when it arrives. If not, one made after the deadline would still decide a question.
+ * date, as a contract counts it from when it arrives. If not, one made after the deadline would still decide a question. So
+ * a signature that came inside the report, with no file to give its time, counts for Tickerz's own recount alone.
  */
 export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: string, key: string, dir: string): Seen[] {
   const files = new Map<string, OnFile>();
@@ -72,7 +62,7 @@ export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: stri
     if (!s?.report || typeof s.report.hash !== "string") return s;
     const file = onFile(dir, key, "finals", s.report.hash);
     if (file) files.set(s.report.hash, file);
-    return { ...s, report: !file && own(s.report, key) ? s.report : bare(s.report) };
+    return { ...s, report: !file && key === TICKERZ && own(s.report, key) ? s.report : bare(s.report) };
   });
   const seen = seenWhenSigned(reports, { publisher, recount: key });
   // The last one with a hash is the real one: a changed copy sits at the start.

@@ -10,9 +10,11 @@
  *
  * Asks tickerz.com for the signed reports of one period, named by its first day, and prints them.
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { parseArgs } from "node:util";
 import { type Envelope } from "./carry";
-import { recountKey, settleAll, take, TICKERZ } from "./recounts";
+import { recountKey, settleAll, TICKERZ } from "./recounts";
 import { questionId, reportWith, seconds, seenWhenSigned, settle, type Question } from "./settle";
 
 const LIVE = { publisher: "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE", recount: TICKERZ };
@@ -41,11 +43,13 @@ async function reports(ticker: string, day: string): Promise<Entry[]> {
   throw new Error(`no signed report yet for ${ticker} ${day}`);
 }
 
-function answer(question: string, file: string, when: string | null, keys: readonly string[], dir: string) {
+function answer(question: string, file: string, when: string | undefined, keys: readonly string[], dir: string) {
   const q = JSON.parse(readFileSync(question, "utf8")) as Question, entries = JSON.parse(readFileSync(file, "utf8")) as Entry[];
   if (!Array.isArray(entries)) throw new Error("the reports file is a list of { report }");
-  const today = Math.floor(Date.now() / 1000), now = when ? seconds(when) : today;
+  const today = Math.floor(Date.now() / 1000), now = when === undefined ? today : seconds(when);
   if (now > today) throw new Error(`${when} has not come: reports can still arrive before it`);
+  // A wrong folder would read as a key that never signed, and that voids a question.
+  for (const key of keys) if (key !== TICKERZ && !existsSync(path.join(dir, key))) throw new Error(`${dir} has no folder for ${key}. Name the folder npm run own-recount wrote with --recounts`);
   const utc = (t: number | null) => t && new Date(t * 1000).toISOString().replace(".000Z", "Z");
   const all = keys.length ? settleAll(q, entries, now, LIVE.publisher, keys, dir) : null;
   const { answer, why, report, fixed_at, ...rest } = all ?? settle(q, seenWhenSigned(entries, LIVE), now, LIVE);
@@ -58,12 +62,17 @@ function answer(question: string, file: string, when: string | null, keys: reado
   };
 }
 
-const args = process.argv.slice(2), i = args.indexOf("--at"), when = i < 0 ? null : args.splice(i, 2)[1];
-if (when === undefined) throw new Error("--at needs a time");
-const keys = take(args, "--recount").map(recountKey), dir = take(args, "--recounts").at(-1) ?? "recounts";
-if (args.length === 3 && args[0] === "reports" && !keys.length) console.log(JSON.stringify(await reports(args[1]!, args[2]!), null, 1));
-else if (args.length === 2) console.log(JSON.stringify(answer(args[0]!, args[1]!, when, keys, dir), null, 2));
-else {
-  console.error("npm run settle -- question.json reports.json [--at 2026-12-06T15:10:12Z] [--recount KEY] [--recounts DIR]\nnpm run -s settle -- reports JOBS 2026-11-01 > reports.json");
+const USAGE = "npm run settle -- question.json reports.json [--at 2026-12-06T15:10:12Z] [--recount KEY] [--recounts DIR]\nnpm run -s settle -- reports JOBS 2026-11-01 > reports.json";
+function usage(): never {
+  console.error(USAGE);
   process.exit(2);
 }
+function readArgs() {
+  try {
+    return parseArgs({ allowPositionals: true, options: { at: { type: "string" }, recount: { type: "string", multiple: true, default: [] }, recounts: { type: "string", default: "recounts" } } });
+  } catch { return usage(); } // Never the error: it repeats what was typed, and that can be a secret.
+}
+const { values, positionals: args } = readArgs(), keys = values.recount.map(recountKey);
+if (args.length === 3 && args[0] === "reports" && !keys.length) console.log(JSON.stringify(await reports(args[1]!, args[2]!), null, 1));
+else if (args.length === 2) console.log(JSON.stringify(answer(args[0]!, args[1]!, values.at, keys, values.recounts), null, 2));
+else usage();

@@ -167,6 +167,70 @@ async function main() {
     assert.equal(recountCheck(receiptOf(one), me.address, out).status, "pass");
   });
 
+  await check("a number counted once is never signed with another value, whichever report brings it", async () => {
+    const net = { publisher: PUB.address, now: () => LATER + 60 * HOUR }, worth = (value: string, published_at?: string) => made("JOBS", "2026-11-01", { value, sources: [{ provider: "x", value, snapshot_sha256: "cd".repeat(32), fetched_at: "2026-12-29T15:10:12.000Z" }], ...(published_at ? { published_at } : {}) });
+    const first = worth("-6000"), again = "2026-12-29T15:10:12.001Z";
+    // Counted and signed at one value. The source moves, and the same number comes in a new report with the new value.
+    const a = fresh();
+    assert.deepEqual((await go(a, () => first, () => bls(-6000), net)).problems, []);
+    for (const env of [worth("12000", again), finalOf(worth("12000", again))]) {
+      const r = await go(a, () => env, () => bls(12000), net);
+      assert.deepEqual([files(a), r.sources.length], [[`cosigns/${first.hash}.json`], 0], r.text);
+      assert.match(r.problems[0]!, /you counted -6000 before, and this report says 12000/);
+    }
+    // Disputed, and the same value is signed again once the source gives it. The right value, signed again, is signed.
+    const b = fresh();
+    assert.equal((await go(b, () => first, () => bls(12000), net)).problems.length, 1);
+    const same = await go(b, () => finalOf(worth("-6000", again)), () => bls(-6000), net);
+    assert.deepEqual([files(b).length, same.problems.length, same.sources.length], [1, 1, 0], same.text);
+    assert.deepEqual((await go(b, () => finalOf(worth("12000", again)), () => bls(12000), net)).problems, []);
+    // Equal first, another count of a second report later: no final report of the first is signed either.
+    const c = fresh(), second = worth("-6000", again);
+    await go(c, () => first, () => bls(-6000), net);
+    assert.match((await go(c, () => second, () => bls(12000), net)).text, /you counted both -6000 and 12000, so no final report is signed/);
+    const last = await go(c, () => finalOf(first), never, net);
+    assert.deepEqual([files(c).filter((f) => f.startsWith("finals/")), last.problems.length], [[], 1], last.text);
+  });
+
+  await check("one run at a time with a key, and a file the key did not write stops the run", async () => {
+    const out = fresh(), folder = path.join(out, me.address);
+    let open: (() => void) | undefined;
+    const slow = go(out, () => FINAL, () => new Promise<Response>((done) => { open = () => done(bls(-6000)); }));
+    while (!existsSync(path.join(folder, ".lock"))) await new Promise((done) => setTimeout(done, 1));
+    const beside = await go(out, never, never);
+    assert.match(beside.problems.join(), /^Another run holds .*\.lock, or one was stopped halfway\. If none is running, delete that file\. Nothing was counted or signed$/);
+    while (!open) await new Promise((done) => setTimeout(done, 1));
+    open();
+    assert.deepEqual([(await slow).problems, existsSync(path.join(folder, ".lock")), files(out).length], [[], false, 2]);
+
+    const good = json<Record<string, unknown>>(path.join(folder, "cosigns", `${FINAL.report.finalizes}.json`)), h = "ab".repeat(32);
+    const planted: [string, string, unknown][] = [
+      ["cosigns", h, { ...good, report_hash: h }], ["finals", h, { ...good, report_hash: h }], ["cosigns", h, good], ["cosigns", FINAL.report.finalizes!, { ...good, by: other.address }],
+      ["cosigns", FINAL.report.finalizes!, { ...good, ...cosign(FINAL.report.finalizes!, other.secret) }], ["disputes", h, { report_hash: h }], ["late", h, null], ["finals", "x", good],
+    ];
+    for (const [kind, file, body] of planted) {
+      const dir = fresh();
+      mkdirSync(path.join(dir, me.address, kind), { recursive: true });
+      writeFileSync(path.join(dir, me.address, kind, `${file}.json`), JSON.stringify(body));
+      const r = await go(dir, never, never);
+      assert.deepEqual([r.problems, r.asked], [[`${kind}/${file}.json is not a file this key wrote. Nothing was counted or signed`], []]);
+      assert.ok(!existsSync(path.join(dir, me.address, ".lock")));
+    }
+  });
+
+  await check("a report that could decide no question is not signed, and a hash that is a path hides nothing", async () => {
+    const was = { publisher: PUB.address };
+    for (const [change, why] of [[{ kind: "launch" }, /not in the one form/], [{ extra: 1 }, /not in the one form/], [{ published_at: "2026-10-30T15:10:12.000Z" }, /dated before its period began/]] as const) {
+      const out = fresh(), r = await go(out, () => made("JOBS", "2026-11-01", change as Partial<Report>), never, was);
+      assert.deepEqual([files(out), r.problems.length], [[], 1], r.text);
+      assert.match(r.problems[0]!, why);
+    }
+    const out = fresh();
+    await go(out, () => jobs.provisional, () => bls(-6000), { now: () => FIRST + HOUR });
+    const r = await go(out, (url) => (url.includes("/jobs/") ? { ...FINAL, hash: `../cosigns/${jobs.provisional.hash}` } : FINAL), never, { wanted: [{ ticker: "CPI", period: "2026-11-01" }] });
+    assert.ok(r.problems.includes("$JOBS 2026-11-01: final, and not signed"), r.text);
+  });
+
   await check("every request to a source says who is asking, and none names Tickerz, for every index that can be counted", async () => {
     const mine = RECOUNTED.filter((t) => FAMILY[indexByTicker(t)!.fetch.kind] !== "senses"), day = { month: "2026-11-01", week: "2026-12-19", day: "2026-12-18", hour: "2026-12-28T05" };
     const reports = mine.map((t) => made(t, day[ruleForPeriod(indexByTicker(t)!, "2026-12-19").cadence])), quiet = new Set(mine);
@@ -207,7 +271,7 @@ async function main() {
     const out = fresh(), r = await go(out, never, () => new Response("", { status: 404 }), { site, publisher: PUB.address, pauseMs: 20, wanted: [{ ticker: "TSA", period: null }] });
     assert.deepEqual([asked, most, files(out)], [51, 1, []]);
     assert.ok(shortest >= 18, `only ${shortest} ms between two`);
-    assert.equal(r.problems.at(-1), "5 numbers left for the next run");
+    assert.equal(r.problems.at(-1), "5 more were not looked at. Name a period to reach one");
     // No list: said, and the newest report is still looked at.
     const none = await go(fresh(), (url) => (url.includes("/signed?") ? undefined : FINAL), () => bls(-6000), { wanted: [{ ticker: "JOBS", period: null }] });
     assert.deepEqual([none.asked[1], none.problems], ["/api/indices/jobs/report", ["The list of signed numbers was not read (tickerz.com answered 404)"]]);
