@@ -5,6 +5,7 @@ import Seal
 import Settle
 import Keys
 import Final
+import Together
 
 #print axioms Recount.countPaged_sound
 #print axioms Recount.countPaged_complete
@@ -101,3 +102,29 @@ import Final
 #print axioms Final.window_is
 #print axioms Final.given_was_judged
 #print axioms Final.asked_iff
+#print axioms Together.all_say
+#print axioms Together.every_key
+#print axioms Together.paid_iff
+#print axioms Together.void_iff
+#print axioms Together.open_iff
+#print axioms Together.report_iff
+#print axioms Together.order_changes_nothing
+#print axioms Together.one_key
+#print axioms Together.another_key_only_withholds
+#print axioms Together.none_iff
+#print axioms Together.seen_iff
+#print axioms Together.seen_in_order
+#print axioms Together.carried_iff
+#print axioms Together.paid_means
+#print axioms Together.paid_never_changes
+#print axioms Together.always_answered
+#print axioms Together.Cases.both_signed
+#print axioms Together.Cases.one_still_waits_out_its_day
+#print axioms Together.Cases.one_is_missing
+#print axioms Together.Cases.one_can_still_come
+#print axioms Together.Cases.one_signed_at_the_deadline
+#print axioms Together.Cases.a_file_from_before_the_report_counts_from_the_report
+#print axioms Together.Cases.a_signature_that_came_inside_does_not_count
+#print axioms Together.Cases.they_disagree
+#print axioms Together.Cases.they_agree_on_two_reports
+#print axioms Together.Cases.nobody_was_asked

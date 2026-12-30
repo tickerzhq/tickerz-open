@@ -110,6 +110,16 @@ async function main() {
     assert.match(two.problems[0]!, /^\$CPI 2026-11-01: not looked at \(tickerz\.com answered 404\)$/);
   });
 
+  await check("a final report's signature is dated after the last report was read, not when the reading began", async () => {
+    const out = fresh();
+    await go(out, () => jobs.provisional, () => bls(-6000), { now: () => FIRST + HOUR });
+    // Tickerz's answer takes an hour, and a question's deadline passes in between.
+    let clock = LATER;
+    const r = await go(out, (url) => { clock += HOUR; return url.includes("/jobs/") ? FINAL : undefined; }, never, { now: () => clock, wanted: [{ ticker: "CPI", period: "2026-11-01" }] });
+    assert.equal(r.asked.length, 2, r.text);
+    assert.equal(json<{ at: string }>(path.join(out, me.address, "finals", `${FINAL.hash}.json`)).at, new Date(LATER + 2 * HOUR).toISOString());
+  });
+
   await check("another count is a dispute in time and late after it, from the provisional date, and is never signed", async () => {
     for (const env of [jobs.provisional, FINAL]) for (const [hours, kind] of [[1, "disputes"], [7, "late"]] as const) {
       const out = fresh(), r = await go(out, () => env, () => bls(12000), { now: () => FIRST + hours * HOUR }), at = `${kind}/${jobs.provisional.hash}.json`;

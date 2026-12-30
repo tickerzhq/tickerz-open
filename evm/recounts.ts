@@ -42,7 +42,7 @@ export function onFile(dir: string, key: string, kind: "cosigns" | "finals", has
 
 const own = (e: Envelope, key: string) => signs(key, COSIGN, e.hash, e.final_cosignature);
 /** Without a recount's signature. Another key's would have settle.ts and the contracts refuse the whole report. */
-const bare = ({ final_cosignature: _, ...e }: Envelope): Envelope => e;
+export const bare = ({ final_cosignature: _, ...e }: Envelope): Envelope => e;
 
 /** The report with this key's recount on it, from its file or as it came. Without one when this key did not sign. */
 export function withRecount(e: Envelope, key: string, dir: string): Envelope {
@@ -75,7 +75,7 @@ export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: stri
 
 export type Combined = { answer: Settled["answer"]; why: Why | "recounts_disagree"; report: string | null; fixed_at: number | null; each: ({ recount: string } & Settled)[] };
 
-/** What the question pays when each of these recount keys has to give the same answer: settle once a key, then all together. */
+/** What the question pays when each of these recount keys has to give the same answer: settle once a key, then all together (../lean/Together.lean). */
 export function settleAll(q: Question, entries: readonly Pick<Seen, "report">[], now: number, publisher: string, keys: readonly string[], dir: string): Combined {
   const each = [...new Set(keys)].map((recount) => ({ recount, ...settle(q, seenBy(entries, publisher, recount, dir), now, { publisher, recount }) }));
   const [first] = each, fixed = (s: Settled) => s.fixed_at!;

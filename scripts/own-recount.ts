@@ -177,7 +177,7 @@ async function count(mine: Mine, wanted: readonly Wanted[], folder: string, secr
   /** Final reports asked for because this key counted the number in an earlier run. */
   const owed = new Set<string>(), split = new Set<string>();
   let last = "";
-  const finals = await signFinals(folder, secret, now(), async (c) => {
+  const fetched = async (c: { ticker: string; period: string; value: string }) => {
     const n = name(c), other = otherCount(n, c.value);
     if (other !== undefined) {
       if (!split.has(n)) problem(`${n}: you counted both ${c.value} and ${other}, so no final report is signed`);
@@ -190,7 +190,11 @@ async function count(mine: Mine, wanted: readonly Wanted[], folder: string, secr
       try { read.set(n, (await ask(`/api/indices/${c.ticker.toLowerCase()}/report?period=${encodeURIComponent(c.period)}`)) as ReportEnvelope); } catch (e) { problem(`${n}: final report not read (${reason(e)})`); }
     }
     return read.get(n) ?? null;
-  }, (line) => { if (line.includes(": ")) tell(`$${line}`); else last = line; }, publisher, started + FINALS_MS);
+  };
+  // Every owed report is read first, and nothing is signed. Then all are signed at one time, taken after the last was read:
+  // a file dated before its signature was made could make one that missed a deadline count (evm/recounts.ts).
+  await signFinals(folder, secret, now(), async (c) => { await fetched(c); return null; }, (line) => { last = line; }, publisher, started + FINALS_MS);
+  const finals = await signFinals(folder, secret, now(), async (c) => (read.has(name(c)) ? fetched(c) : null), (line) => { if (line.includes(": ")) tell(`$${line}`); }, publisher);
   if (last.includes("not asked for")) problem(last);
   for (const [n, env] of read)
     if (env?.report?.status === "final" && !split.has(n) && !on(FINALS_DIR, env.hash) && (owed.has(n) || on("cosigns", env.report.finalizes))) problem(`${n}: final, and not signed`);
