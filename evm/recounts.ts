@@ -58,7 +58,7 @@ export function withRecount(e: Envelope, key: string, dir: string): Envelope {
 /**
  * The reports as one recount key saw them. A signature on file counts from the time in its file and not from the report's
  * date, as a contract counts it from when it arrives. If not, one made after the deadline would still decide a question. So
- * a signature that came inside the report, with no file to give its time, counts for Tickerz's own recount alone.
+ * a signature that came inside the report never counts by itself: `filed` gives it with its time, or it is left out.
  */
 export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: string, key: string, dir: string, filed = (hash: string) => onFile(dir, key, "finals", hash)): Seen[] {
   const files = new Map<string, OnFile>();
@@ -67,7 +67,7 @@ export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: stri
     if (!s?.report || typeof s.report.hash !== "string") return s;
     const file = filed(s.report.hash);
     if (file) files.set(s.report.hash, file);
-    return { ...s, report: !file && key === TICKERZ && own(s.report, key) ? s.report : bare(s.report) };
+    return { ...s, report: bare(s.report) };
   });
   const seen = seenWhenSigned(reports, { publisher, recount: key });
   // The last one with a hash is the real one: a changed copy sits at the start.

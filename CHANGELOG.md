@@ -8,7 +8,7 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### A recount counts from when it was signed
 
-- `npm run settle` counted Tickerz's recount from the date on the final report, so it could say yes before a contract could pay, and would have missed a correction signed before the recount. It now counts from the time in the recount's public file, as `npm run payout` does. `npm run settle -- reports` writes that time as `recounted_at`. A reports file whose signature has no time, here or in `finals/`, is refused: ask for the reports again.
+- `npm run settle` counted Tickerz's recount from the date on the final report, so it could say yes before a contract could pay, and would have missed a correction signed before the recount. It now counts from the time in the recount's public file, as `npm run payout` does. `npm run settle -- reports` writes that time as `recounted_at`. A reports file whose signature has no time, here or in `finals/`, is refused: ask for the reports again. The same report listed twice, once without its signature, no longer hides that time.
 - The market skill says what `awaiting_recount` means. tickerz.com answers with it for a number made final from January 1, 2027 that the recount has not signed.
 
 ### From a question to its payout in one command

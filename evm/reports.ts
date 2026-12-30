@@ -91,15 +91,20 @@ export async function withRecounts(entries: readonly Entry[]): Promise<Entry[]> 
   });
 }
 
-/** What a file of reports says of Tickerz's recount, for seenBy. No network: a signature with no time is an error, as above. */
+/**
+ * What a file of reports says of Tickerz's recount, for seenBy. No network: a signature with no time is an error, as above.
+ * The same report can be there more than once, with the signature and without, so every copy is read. Two times are an error too.
+ */
 export function recountIn(entries: readonly Entry[]): (hash: string) => OnFile | null {
-  const of = new Map(entries.filter(isFinal).map((e) => [e.report.hash, e]));
+  const signed = entries.filter((e) => isFinal(e) && e.report.final_cosignature?.by === RECOUNT);
   return (hash) => {
-    const e = of.get(hash), signature = e?.report.final_cosignature;
-    if (!e || signature?.by !== RECOUNT) return null;
-    if (e.recounted_at !== undefined) return dated(JSON.stringify({ signature: signature.signature, at: e.recounted_at }), RECOUNT, hash, "recounted_at in the reports file");
-    const local = here(hash);
-    if (!local) throw new Error(`the reports file does not say when the recount signed ${hash}: ask for them again`);
-    return local;
+    const copies = signed.filter((e) => e.report.hash === hash);
+    if (!copies.length) return null;
+    const files = copies.flatMap(({ report, recounted_at }) =>
+      recounted_at === undefined ? [] : [dated(JSON.stringify({ signature: report.final_cosignature!.signature, at: recounted_at }), RECOUNT, hash, "recounted_at in the reports file")]);
+    const file = files[0] ?? here(hash);
+    if (!file) throw new Error(`the reports file does not say when the recount signed ${hash}: ask for them again`);
+    if (files.some((f) => f.at !== file.at)) throw new Error(`the reports file gives two times for the recount of ${hash}: ask for them again`);
+    return file;
   };
 }

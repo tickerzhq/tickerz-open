@@ -72,7 +72,7 @@ npm run -s settle -- reports UNEMP 2026-10-01 > reports.json   # from the repo r
 npm run settle -- evm/settle-question.json reports.json         # the answer, with no network
 ```
 
-`settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
+`settle.ts` answers the question `TickerzResolver` answers, from the signed reports and the time the recount signed. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
 The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount counts from when it was signed: the reports file says it in `recounted_at`, from the recount's public file in [../finals](../finals). For a file with no `recounted_at` the command looks in that folder itself, and stops when the signature has no file there. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
 

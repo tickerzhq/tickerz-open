@@ -238,6 +238,15 @@ test("npm run settle counts Tickerz's recount from when it was signed, and never
   for (const recounted_at of ["0", "2026-12-30", "soon"]) assert.match(ask({ report: real, recounted_at }, "2026-12-30T12:00:00Z").all, /recounted_at in the reports file: not that key's signature/);
   assert.throws(() => recountIn([{ report: { ...real, hash: "0".repeat(64) } }])("0".repeat(64)), /does not say when the recount signed 0+: ask for them again/);
   assert.deepEqual(says(ask({ report: bare(real) }, "2026-12-30T12:00:00Z")), ["open", "waiting_for_the_number", null], "no signature in the file, none looked for");
+  // The same report beside it without the signature hides nothing, before or after it.
+  const timed = { report: real, recounted_at: "2026-12-30T16:52:58.000Z" }, plain = { report: bare(real) }, then = seconds("2026-11-20T00:00:00Z");
+  for (const list of [[timed, plain], [plain, timed], [{ report: real }, plain], [plain, { report: real }]]) {
+    assert.deepEqual(seenBy(list, PUBLISHER, TICKERZ, "", recountIn(list)).filter((x) => x.report.final_cosignature).map((x) => utc(x.at)), ["2026-12-30T16:52:58Z"]);
+    assert.equal(settle(QUESTION, seenBy(list, PUBLISHER, TICKERZ, "", recountIn(list)), then, TICKERZ_KEYS).answer, "open");
+  }
+  assert.throws(() => recountIn([timed, { ...timed, recounted_at: "2026-11-08T16:52:58.000Z" }])(real.hash), /gives two times for the recount/);
+  // With nothing to give its time, a signature inside a report is left out, whoever's it is.
+  assert.equal(settle(QUESTION, seenBy([{ report: real }], PUBLISHER, TICKERZ, path.join(DIR, "none")), seconds("2027-06-01T00:00:00Z"), TICKERZ_KEYS).why, "no_recounted_number");
 });
 
 test("npm run deploy and npm run carry print the contracts of the recount key named", () => {

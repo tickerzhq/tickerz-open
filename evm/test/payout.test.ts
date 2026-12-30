@@ -4,8 +4,9 @@ import { readFileSync } from "node:fs";
 import { signed } from "../carry";
 import { payout, periodName, rehearsal, stands } from "../payout";
 import { replay, SETUP, terms, type Ask } from "../replay";
-import { reports, seenOnChain } from "../reports";
-import { questionId, seconds, seenWhenSigned, settle, type Keys, type Question } from "../settle";
+import { seenBy } from "../recounts";
+import { recountIn, reports, seenOnChain, utc } from "../reports";
+import { questionId, seconds, settle, type Keys, type Question } from "../settle";
 import { bare, contracts, finalOf, PUBLISHER, read, RECOUNT, report, rng, seal, type Fields } from "./help";
 import { file } from "./settle-make";
 import { KEYS, made } from "./settle-made";
@@ -75,9 +76,10 @@ test("a $FORMD question pays on a number above its line, and not on a tie", asyn
 });
 
 test("the example question is about a real number, and the answer the README gives is the one it has", () => {
-  const keys = { publisher: PUBLISHER, recount: RECOUNT }, q = question("settle-question.json"), s = settle(q, seenWhenSigned([{ report: read("unemp-2026-10-01.json") }], keys), seconds("2026-12-31T00:00:00Z"), keys);
-  assert.deepEqual([s.answer, s.why], ["yes", "above"]);
-  assert.ok(readFileSync(new URL("../../README.md", import.meta.url), "utf8").includes("The answer here is yes: the signed number is 4.1 percent."));
+  const keys = { publisher: PUBLISHER, recount: RECOUNT }, q = question("settle-question.json"), real = read("unemp-2026-10-01.json"), at = "2026-12-31T16:52:58Z";
+  const seen = seenBy([{ report: real }], PUBLISHER, RECOUNT, "", recountIn([{ report: real }])), says = (now: number) => { const a = settle(q, seen, now, keys); return [a.answer, a.why, utc(a.fixed_at!)]; };
+  assert.deepEqual([says(seconds(at) - 1), says(seconds(at))], [["open", "waiting_for_corrections", at], ["yes", "above", at]]);
+  assert.ok(readFileSync(new URL("../../README.md", import.meta.url), "utf8").includes("The answer here is yes from December 31, 2026 at 16:52:58 UTC, a day after the recount signed: the number is 4.1 percent. Before that it is open."));
 });
 
 test("a period is named the way tickerz.com names it, and no other span is one", () => {
