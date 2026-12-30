@@ -123,8 +123,10 @@ export function settleUnder(q: Question, given: readonly { report: Envelope }[],
     // A report can only be about this period once it began, and only matters if the log held it before the answer was fixed.
     const since = seconds(q.period_start) - SKEW, until = out.answer === "open" ? at : Math.max(out.fixed_at!, from);
     const missing = [...log.held].map(([k, line]) => [...k.split(" "), line.at] as [string, string, string, number]).filter(([kind, hash, by, t]) => kind === "publisher" && !known.has(hash) && t >= since && t <= until && stands(ring, log, "publisher", hash, by, (v) => came.get(v)!).why === null);
-    // Under an earlier list a report could have decided too, even one that a later list took away. A reader who has it knows that.
-    for (const [, hash, , t] of missing) if (out.answer !== "open" || end || t + LOG_WAIT <= at || seconds(q.deadline) <= at) mattered.add(hash);
+    // Under an earlier list a report could have decided too, even one that a later list took away: a number whose recount and
+    // whose wait were over by then, or a correction once the deadline had passed. A reader who has it knows that.
+    const recountedBy = (hash: string, t: number) => [...ring.keys].some(([by, k]) => k.role === "recount" && (stands(ring, log, "recount", hash, by, (v) => came.get(v)!).at ?? Infinity) <= t);
+    for (const [, hash, , t] of missing) if (out.answer !== "open" || end || seconds(q.deadline) <= at || (Math.max(t, again) + LOG_WAIT <= at && recountedBy(hash, at - LOG_WAIT))) mattered.add(hash);
     const all = { ...out, refused: [...bad, ...refused, ...out.refused], keyset: ring.version, missing: [...mattered] };
     if (out.answer !== "open") {
       const fixed_at = Math.max(out.fixed_at!, from);

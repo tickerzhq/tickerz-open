@@ -164,7 +164,13 @@ await ok("a run stamps what it writes, finishes the proof when a block holds it,
   said.length = 0;
   assert.equal(await logged(dir, undefined, say, { ots, signers }), false);
   assert.deepEqual([said.length, /does not check out \(the proof is of another file\)/.test(said[0]!)], [3, true]);
-  await assert.rejects(go(33, [listed(a)]), /the proof is of another file/);
+  // The next run makes that proof again, and one that is junk, and still writes what is new.
+  writeFileSync(path.join(logs, at.at(-1)!), "junk");
+  put(dir, "cosigns", rec(jobs.final.hash)); said.length = 0;
+  assert.equal(await go(33, [listed(a)]), 3, "two bad proofs, and the recount file that is not the recount's");
+  assert.equal(said.filter((s) => /stamped again, its proof was no good/.test(s)).length, 2);
+  assert.equal(read(logs).length, 3);
+  for (const f of read(logs)) assert.equal(Buffer.from(parseOts(readFileSync(path.join(logs, `${f.name}.ots`))).timestamp.msg).toString("hex"), sha256(f.text));
 }));
 
 await ok("the commit step takes one new file that follows, or a finished proof, and nothing else", () => {
@@ -183,7 +189,8 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
   let now = hour(28);
   const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", OUR_IGNORE: path.join(root, ".gitignore"), GUARD: guard, NOW: String(now) } }).toString().trim();
   const clone = (name: string) => { sh(dir, `git clone -q main.git ${name}`); mkdirSync(path.join(dir, name, "signatures"), { recursive: true }); return path.join(dir, name); };
-  const add = (at: string, ...fs: LogFile[]) => fs.forEach((f) => { writeFileSync(path.join(at, "signatures", f.name), f.text); writeFileSync(path.join(at, "signatures", `${f.name}.ots`), `proof ${createHash("sha256").update(f.text).digest("hex")}`); });
+  const proofFor = (text: string) => Buffer.concat([Buffer.from("004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e892940108", "hex"), createHash("sha256").update(text).digest(), Buffer.from("rest")]);
+  const add = (at: string, ...fs: LogFile[]) => fs.forEach((f) => { writeFileSync(path.join(at, "signatures", f.name), f.text); writeFileSync(path.join(at, "signatures", `${f.name}.ots`), proofFor(f.text)); });
   const onMain = () => sh(dir, "git --git-dir main.git ls-tree -r --name-only main").split("\n").filter((n) => n.endsWith(".txt")).length;
   try {
     sh(dir, "git init -q --bare -b main main.git && git clone -q main.git seed && cd seed && git config user.name t && git config user.email t@example.test && git checkout -qb main && echo hi > README && cp $OUR_IGNORE .gitignore && mkdir scripts && printf %s \"$GUARD\" > scripts/log-guard.mjs && git add README .gitignore scripts/log-guard.mjs && git commit -qm seed && git push -q origin main");
@@ -206,7 +213,7 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
     assert.throws(() => sh(slow, script), /Command failed/);
     assert.equal(onMain(), 2);
     now = hour(30);
-    add(z, three); writeFileSync(path.join(z, "signatures", `${one.name}.ots`), "finished"); sh(z, script);
+    add(z, three); writeFileSync(path.join(z, "signatures", `${one.name}.ots`), Buffer.concat([proofFor(one.text), Buffer.from("finished")])); sh(z, script);
     assert.equal(onMain(), 3);
     // One file no reader could read would stop them all, so none of these lands: each is well placed and has its proof.
     const four = next(files, [pub(signed({ value: "77" }))], signers, day(31))!, line = four.text.split("\n")[3]!, other77 = pub(signed({ value: "78" }));
@@ -230,6 +237,12 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
       if (i) assert.throws(() => check([...files, f], signers), what);
     }
     assert.equal(onMain(), 3);
+    // A proof that is junk or of another file, beside a good file or in place of an old proof, and a link instead of a file.
+    now = hour(31);
+    for (const [i, [change, says]] of ([[`echo junk > signatures/${four.name}.ots`, /its proof is of something else/], [`cp signatures/${one.name}.ots signatures/${four.name}.ots`, /its proof is of something else/], [`echo junk > signatures/${one.name}.ots`, /its proof is of something else/], [`mv signatures/${four.name} ../four && ln -s ../../four signatures/${four.name}`, /is no plain file/]] as const).entries()) {
+      const c = clone(`proof${i}`); add(c, four); sh(c, change);
+      assert.throws(() => sh(c, script), (e: { stdout: Buffer }) => says.test(String(e.stdout)), change);
+    }
     now = hour(31) - 3600 - 299; { const c = clone("ahead"); add(c, four); sh(c, script); }
     assert.equal(onMain(), 4);
     // Nothing new is no failure. Any other change is.

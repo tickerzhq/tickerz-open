@@ -138,6 +138,21 @@ export const pays: PayCase[] = [
     w.seen = w.seen.filter((s) => s.report !== c);
     return { now: dec(28), answer: "yes above", fixed: dec(11), keyset: 2, missing: 1, q };
   })),
+  ...([["with no recount in the log", null, false, 0], ["recounted, and its three days were over before a list took it away", 4, false, 1], ["recounted a day before a list took it away", 7, false, 0], ["recounted, and another list had started its three days again", 4, true, 0]] as const).map(([what, recounted, between, missing]) => pay(`yes, and ${missing ? "one report" : "nothing"} is missing: a hash nobody gave, ${what}`, (w) => {
+    const e = w.put(seal(report({ value: "9" })), dec(4, 17));
+    w.seen.pop();
+    if (recounted) w.recount(e, REC, dec(recounted, 17));
+    if (between) w.list(dec(6), {});
+    w.list(dec(8), { publisher: { key: address(PUB2), from: iso(dec(7)) }, closes: [closing("publisher", PUB, "exposed", w.head(dec(1)))] });
+    w.final(w.provisional("TEST", 7, { by: PUB2 }), 8, { by: PUB2 });
+    return { now: dec(28), answer: "yes above", fixed: dec(11, 17), keyset: between ? 3 : 2, missing };
+  })),
+  ...([[7, "void corrected_in_time"], [8, "yes above"]] as const).map(([day, answer]) => pay(`${answer.split(" ")[0]}: after the deadline, a false correction ${day === 7 ? "in the very file" : "a file after the one"} that brings the list that closes its key`, (w) => {
+    const f = basic(w), log = w.head(dec(5, 17));
+    correct(w, f, `2026-12-0${day}T15:00:00.000Z`, dec(day, 17));
+    close(w, dec(7, 17), "exposed", log);
+    return { now: dec(28), answer, fixed: day === 7 ? dec(7, 17) : dec(10, 17), keyset: day === 7 ? 1 : 2, q: { deadline: iso(dec(6)) } };
+  })),
   pay("yes, and nothing is missing: a hash logged while the number waited, by a key that a list then closed", (w) => { basic(w); w.put(seal(report({ value: "9" })), dec(6, 17)); w.seen.pop(); close(w, dec(8), "exposed", w.head(dec(5, 17))); return { now: dec(28), answer: "yes above", fixed: dec(11), keyset: 2 }; }),
   pay("void: a correction logged before the recount of the number it corrects, with another final number ahead of both", (w) => {
     const p = w.provisional("TEST", 4);

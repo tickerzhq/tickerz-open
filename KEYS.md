@@ -51,7 +51,7 @@ A false or broken list is left out and stops nothing. Two good lists for one ver
 - A correction can be in the log before the number it corrects, or before that number's recount. It then counts right after that number.
 - A report dated after its file counts from its own date. One dated more than three hours after its file is refused.
 - A new key's signatures count from the moment its list came, even those already in the log.
-- Until a list has all its signatures, the one before it holds.
+- Until a list has all its signatures, the one before it holds. What is fixed at the very time of the file that completes it is still decided under the one before.
 - After a list expires nothing is decided until the next one comes.
 
 ## To settle

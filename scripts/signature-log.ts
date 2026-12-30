@@ -104,7 +104,9 @@ export async function write(out: string, base: string, say: (s: string) => void,
   for (const f of files) {
     const at = path.join(dir, `${f.name}.ots`);
     if (!names.has(`${f.name}.ots`)) { writeFileSync(at, await stamp(Buffer.from(sha256(f.text), "hex"), ots)); say(`${f.name}: stamped`); continue; }
-    const proof = proofOf(dir, f);
+    let proof: OtsFile;
+    // A proof that cannot be read, or is of another file, is made again. The files after this one prove it too.
+    try { proof = proofOf(dir, f); } catch (e) { failed++; say(warning(`${f.name}: stamped again, its proof was no good (${why(e)})`)); writeFileSync(at, await stamp(Buffer.from(sha256(f.text), "hex"), ots)); continue; }
     if (bitcoinHeight(proof.timestamp) !== null) continue;
     const { file, changed } = await upgrade(proof, ots);
     const height = bitcoinHeight(file.timestamp);
