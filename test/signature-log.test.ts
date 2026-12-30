@@ -116,9 +116,9 @@ function chain(state: { mined: boolean; wrong?: boolean }): NonNullable<Net["ots
   const bytes = (tag: string, body: Buffer) => Buffer.concat([Buffer.from(`00${tag}`, "hex"), Buffer.from([body.length]), body]), cal = "https://a.pool.opentimestamps.org", held = "https://alice.btc.calendar.opentimestamps.org";
   let merkle = Buffer.alloc(32);
   return { calendars: [cal], explorer: "https://explorer.test", fetch: (async (u: string | URL) => {
-    const url = String(u);
-    if (url.startsWith(cal)) return new Response(new Uint8Array(bytes("83dfe30d2ef90c8e", Buffer.concat([Buffer.from([held.length]), Buffer.from(held)]))));
-    if (url.startsWith(held)) {
+    const url = String(u), { origin } = new URL(url);
+    if (origin === cal) return new Response(new Uint8Array(bytes("83dfe30d2ef90c8e", Buffer.concat([Buffer.from([held.length]), Buffer.from(held)]))));
+    if (origin === held) {
       if (!state.mined) return new Response("Pending", { status: 404 });
       // One more hash leads from the promise to the root of the block.
       merkle = createHash("sha256").update(Buffer.from(url.split("/").at(-1)!, "hex")).digest().reverse();

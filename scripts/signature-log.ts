@@ -98,11 +98,12 @@ function proofOf(dir: string, f: LogFile): OtsFile {
 export async function write(out: string, base: string, say: (s: string) => void, net: Net = {}): Promise<number> {
   const { ots, now = new Date(), signers = SIGNERS } = net, dir = path.join(out, "signatures"), files = read(dir), held = check(files, signers);
   mkdirSync(dir, { recursive: true });
+  const names = new Set(readdirSync(dir));
   let failed = 0;
   // Earlier proofs first: a calendar holds a promise until Bitcoin does, a few hours later.
   for (const f of files) {
     const at = path.join(dir, `${f.name}.ots`);
-    if (!existsSync(at)) { writeFileSync(at, await stamp(Buffer.from(sha256(f.text), "hex"), ots)); say(`${f.name}: stamped`); continue; }
+    if (!names.has(`${f.name}.ots`)) { writeFileSync(at, await stamp(Buffer.from(sha256(f.text), "hex"), ots)); say(`${f.name}: stamped`); continue; }
     const proof = proofOf(dir, f);
     if (bitcoinHeight(proof.timestamp) !== null) continue;
     const { file, changed } = await upgrade(proof, ots);
