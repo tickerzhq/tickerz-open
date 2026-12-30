@@ -77,11 +77,11 @@ function RECOVERY(n: number) { return [11, 12, 13, 14].slice(0, n).map(address);
 
 /** What a question pays. Everything is in the file: the lists, the log's files with the time of the block that holds each, and the reports. */
 type PayCase = { name: string; question: Question; now: number; evidence: Evidence; reports: { report: Envelope }[]; gives: { answer: string; why: string; report: string | null; fixed_at: number | null; keyset: number; missing: number } | { stops: string } };
-const pay = (name: string, run: (w: World) => { now: number; answer: string; fixed?: number | null; keyset?: number; missing?: number; q?: Partial<Question>; evidence?: (e: Evidence) => Evidence }): PayCase => {
-  const w = new World(), { now, answer, fixed = null, keyset = 1, missing = 0, q, evidence = (e) => e } = run(w), [a, why] = answer.split(" "), question = ask("TEST", q), decides = why === "above" || why === "not_above" || why === "waiting_for_corrections" || why === "came_late" || why === "corrected_in_time";
+const pay = (name: string, run: (w: World) => { now: number; answer: string; fixed?: number | null; keyset?: number; missing?: number; number?: number; q?: Partial<Question>; evidence?: (e: Evidence) => Evidence }): PayCase => {
+  const w = new World(), { now, answer, fixed = null, keyset = 1, missing = 0, number, q, evidence = (e) => e } = run(w), [a, why] = answer.split(" "), question = ask("TEST", q), decides = why === "above" || why === "not_above" || why === "waiting_for_corrections" || why === "came_late" || why === "corrected_in_time";
   const finals = w.seen.filter((s) => s?.report?.report?.status === "final" && s.report.report.ticker === "TEST");
   // The number that decides is the first final one signed by the key that list calls current, or by the key it closed when there is no other.
-  const by = finals.find((s) => s.report.report.publisher === address(keyset > 1 ? PUB2 : PUB)) ?? finals[0];
+  const by = number !== undefined ? finals[number] : finals.find((s) => s.report.report.publisher === address(keyset > 1 ? PUB2 : PUB)) ?? finals[0];
   return { name, question, now, evidence: evidence(w.evidence(now)), reports: w.seen, gives: a === "stops" ? { stops: why! } : { answer: a!, why: why!, report: decides ? by!.report.hash : null, fixed_at: fixed, keyset, missing } };
 };
 const basic = (w: World, o = {}) => w.final(w.provisional("TEST", 4, o), 5);
@@ -108,6 +108,8 @@ export const pays: PayCase[] = [
   pay("stops: no block holds the number's file yet", (w) => (basic(w), { now: dec(9), answer: "stops waits_for_a_block", evidence: (e) => block(e, 0) })),
   pay("stops: the first block that holds it came more than three days after the time in the file", (w) => (basic(w), { now: dec(9), answer: "stops waits_for_a_block", evidence: (e) => block(e, 0, FIXED + 1) })),
   pay("yes: a block that came three days after it, beside a later one", (w) => (basic(w), { now: dec(9), answer: "yes above", fixed: FIXED, evidence: (e) => block(e, 0, FIXED + 9000, FIXED) })),
+  pay("yes: the same two blocks, named the other way round", (w) => (basic(w), { now: dec(9), answer: "yes above", fixed: FIXED, evidence: (e) => block(e, 0, FIXED, FIXED + 9000) })),
+  pay("yes: the block of the number's file came too late, and the next file's did not", (w) => { basic(w); w.provisional("NEXT", 6); return { now: dec(10), answer: "yes above", fixed: FIXED, evidence: (e) => block(e, 1, dec(9)) }; }),
   pay("yes: no block holds the number's file, and one holds the next file, which names it", (w) => { basic(w); w.provisional("NEXT", 6); return { now: dec(9), answer: "yes above", fixed: FIXED, evidence: (e) => block(e, 1) }; }),
   ...[17, 18].map((hour) => pay(`yes: a correction logged half an hour after the three days changes nothing, for a reader whose block is from ${hour}:00`, (w) => { correct(w, basic(w), "2026-12-08T12:00:00.000Z", FIXED + 1800); return { now: dec(28), answer: "yes above", fixed: FIXED, evidence: (e) => block(e, 1, dec(5, hour)) }; })),
   pay("open: a number the log does not hold yet", (w) => (basic(w), { now: dec(5, 16), answer: "open waiting_for_the_number" })),
@@ -170,6 +172,14 @@ export const pays: PayCase[] = [
   ...([[THIEF[0]!, THIEF[1]!], [PUB, REC], [13, THIEF[0]!]] as const).map((keys, i) => pay(`yes: a list nobody gave, signed by ${["two made-up keys", "the two keys that sign numbers", "one recovery key and a made-up one"][i]}, stops nothing`, (w) => { basic(w); w.log(signedBy(after(FIRST, dec(5), swap), keys), dec(6)); w.lists.pop(); return { now: dec(9), answer: "yes above", fixed: FIXED }; })),
   pay("yes: a list nobody gave, signed by two holders after the answer was fixed, changes nothing", (w) => { basic(w); w.log(signedBy(after(FIRST, dec(6), swap), [11, 12]), dec(8, 18)); w.lists.pop(); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
   pay("stops: the newest file of the log has a time that has not come", (w) => { basic(w); w.provisional("NEXT", 12); return { now: dec(12, 15), answer: "stops log_in_the_future" }; }),
+  pay("yes: a third list while the number waits starts the three days once more", (w) => { basic(w); close(w, dec(6), "lost", w.head(dec(5, 17))); w.list(dec(7), {}); return { now: dec(28), answer: "yes above", fixed: dec(10), keyset: 3 }; }),
+  pay("yes: a new key's number that the log held before its list came does not go ahead of the one that was waiting", (w) => {
+    const p = w.provisional("TEST", 4);
+    w.final(p, 7, { by: PUB2, publisher: address(PUB2), value: "1" }); w.final(p, 8);
+    close(w, dec(9), "lost", w.head(dec(8, 17)));
+    return { now: dec(28), answer: "yes above", fixed: dec(12), keyset: 2, number: 1 };
+  }),
+  pay("stops: a deadline that passes after one list expired and before the next one came, which has expired too", (w) => { const gives = short(w, dec(5), { now: dec(28), answer: "stops key_list_expired", q: { deadline: iso(dec(5, 10)) } }); w.log(signedBy(after(w.last, dec(6), { expires_at: iso(dec(7)) }), [11, 12]), dec(9)); return gives; }),
   pay("yes: false lists posted by anyone are not in the log, and change nothing", (w) => { basic(w); w.lists.push(signedBy(after(FIRST, dec(5), swap), [THIEF[0]!, THIEF[1]!]), "garbage" as never, null as never); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
   pay("yes: nor does a good list that the log does not hold", (w) => { basic(w); w.lists.push(signedBy(after(FIRST, dec(5), swap), [11, 12])); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
   pay("yes: a list with one good signature in the log changes nothing", (w) => { basic(w); w.log(signedBy(after(FIRST, dec(5), swap), [11, THIEF[1]!]), dec(5, 18)); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
