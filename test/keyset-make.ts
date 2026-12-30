@@ -1,0 +1,175 @@
+/** Writes fixtures/keyset-cases.json: key lists, logs and reports, and what follows from them. `npx tsx test/keyset-make.ts` after a change. */
+import { writeFileSync } from "node:fs";
+import { canonical, type Envelope } from "../evm/carry";
+import type { Question } from "../evm/settle";
+import { keysetHash, type Keyset } from "../src/keyset";
+import type { Evidence } from "../src/keysetSettle";
+import { address } from "../evm/test/signing";
+import { seal, after, ask, closing, dec, FIRST, iso, PUB, PUB2, REC, REC2, signedBy, T, THIEF, World } from "../scripts/key-drill";
+
+const K1 = keysetHash(FIRST), one = signedBy(FIRST, [11, 12]), swap = { publisher: { key: address(PUB2), from: iso(dec(6)) }, closes: [closing("publisher", PUB, "exposed", "ab".repeat(32))] };
+const two = after(FIRST, dec(6), swap), three = after(two, dec(7));
+
+/** Which list a reader ends at. `leaves` is why the others were left out. */
+type ListCase = { name: string; pin: string; now: number; lists: unknown[]; gives: { version: number; leaves: string[] } | { stops: string } };
+const list = (name: string, lists: unknown[], gives: ListCase["gives"], pin = K1): ListCase => ({ name, pin, now: dec(10), lists, gives });
+/** List 2 with something else in it, signed by two keys of list 1 all the same. */
+const odd = (name: string, why: string, o: Partial<Keyset> | ((k: Keyset) => unknown), keys = [11, 12]) => {
+  const k = (typeof o === "function" ? o(two) : { ...two, ...o }) as Keyset;
+  return list(`left out: ${name}`, [one, signedBy(k, keys)], { version: 1, leaves: [why] });
+};
+const key = (i: number, from = two.publisher.from) => ({ key: address(i), from });
+export const lists: ListCase[] = [
+  list("list 1 alone", [one], { version: 1, leaves: [] }),
+  list("three lists, in any order", [signedBy(three, [12, 13]), one, signedBy(two, [11, 13])], { version: 3, leaves: [] }),
+  list("the pin at list 2: the list before it is known by its hash", [one, signedBy(two, [11, 12]), signedBy(three, [11, 12])], { version: 3, leaves: [] }, keysetHash(two)),
+  list("the pin at list 2: another list 2 changes nothing", [one, signedBy(two, [11, 12]), signedBy(after(FIRST, dec(6, 1)), [12, 13])], { version: 2, leaves: ["does_not_follow"] }, keysetHash(two)),
+  list("two copies of one list put their signatures together", [one, signedBy(two, [11]), signedBy(two, [13])], { version: 2, leaves: [] }),
+  list("a list 2 that breaks a rule does not stand in the way of a good one", [one, signedBy({ ...two, closes: [] }, [11, 12]), signedBy(two, [11, 12])], { version: 2, leaves: ["not_closed"] }),
+  list("new recovery keys: two of the old and two of the new sign", [one, signedBy(after(FIRST, dec(6), { recovery: [14, 15, 16].map(address) }), [11, 12, 14, 15])], { version: 2, leaves: [] }),
+  list("stops: the pinned list is not there", [signedBy(two, [11, 12])], { stops: "no_pinned_list" }),
+  list("stops: the list before the pinned one is not there", [signedBy(two, [11, 12])], { stops: "list_missing" }, keysetHash(two)),
+  list("stops: one signature on the pinned list", [signedBy(FIRST, [11])], { stops: "under_signed" }),
+  list("stops: two good lists for one version", [one, signedBy(two, [11, 12]), signedBy(after(FIRST, dec(6)), [12, 13])], { stops: "two_lists" }),
+  list("left out: a list whose list before is not here", [one, signedBy(three, [11, 12])], { version: 1, leaves: ["does_not_follow"] }),
+  list("left out: something that is no list", [one, { hello: 1 }, null, signedBy({ ...two, note: 1 } as unknown as Keyset, [11, 12])], { version: 1, leaves: ["bad_shape", "bad_shape", "bad_shape"] }),
+  odd("one recovery signature", "under_signed", {}, [11]),
+  odd("one recovery signature, twice", "under_signed", {}, [11, 11]),
+  odd("the two keys that sign numbers", "under_signed", {}, [PUB, REC]),
+  odd("only the new recovery keys", "under_signed", { recovery: [14, 15, 16].map(address) }, [14, 15]),
+  odd("only the old recovery keys", "under_signed", { recovery: [14, 15, 16].map(address) }, [11, 12]),
+  odd("a version is skipped", "does_not_follow", { version: 3 }),
+  odd("another list before it", "does_not_follow", { previous: "cd".repeat(32) }),
+  odd("no list before it", "bad_version", { previous: null }),
+  odd("signed no later than the list before", "issued_before_the_last", { issued_at: FIRST.issued_at, expires_at: FIRST.expires_at }),
+  odd("a changed publisher that is not closed", "not_closed", { closes: [] }),
+  odd("a changed recount that is not closed", "not_closed", { recount: { key: address(REC2) } }),
+  odd("a key closed and still named", "bad_closing", { publisher: FIRST.publisher }),
+  odd("a closing of a key nobody has named", "bad_closing", { closes: [...two.closes, closing("recount", REC2, "lost", null)] }),
+  odd("a closing in the wrong role", "bad_closing", { closes: [...two.closes, closing("publisher", REC, "lost", null)] }),
+  odd("a key that keeps signing but starts earlier", "from_moved", { publisher: key(PUB, "2026-11-01T00:00:00Z"), closes: [] }),
+  odd("a new key that starts before list 1 was signed", "from_too_early", { publisher: key(PUB2, "2026-11-30T23:59:59Z") }),
+  odd("the recount's key as publisher", "key_returns", { publisher: key(REC), recount: { key: address(REC2) }, closes: [...two.closes, closing("recount", REC, "lost", null)] }),
+  odd("a recovery key as publisher", "one_key_two_roles", { publisher: key(11) }),
+  odd("an old recovery key as publisher", "key_returns", { publisher: key(11), recovery: [12, 13, 14].map(address) }, [12, 13]),
+  odd("two recovery keys", "not_three_recovery_keys", { recovery: RECOVERY(2) }),
+  odd("four recovery keys", "not_three_recovery_keys", { recovery: RECOVERY(4) }),
+  odd("one recovery key named twice", "one_key_two_roles", { recovery: [11, 11, 12].map(address) }),
+  odd("good for longer than 400 days", "bad_expiry", { expires_at: iso(dec(6) + 400 * 86_400 + 1) }),
+  odd("expired when it was signed", "bad_expiry", { expires_at: two.issued_at }),
+  odd("a time written another way", "bad_time", { issued_at: "2026-12-06T00:00:00.000Z" }),
+  odd("a day that does not exist", "bad_time", { publisher: key(PUB2, "2027-02-30T00:00:00Z") }),
+  odd("a key written another way", "bad_key", { publisher: key(PUB2), recount: { key: `1${address(REC)}` } }),
+  odd("another schema", "bad_schema", { schema: "tickerz-keyset/2" as never }),
+  odd("a reason that is none", "bad_closing", { closes: [{ ...two.closes[0]!, reason: "tired" as never }] }),
+  odd("dated a day after it is read", "issued_in_the_future", { issued_at: iso(dec(11)), expires_at: iso(dec(300)) }),
+  odd("a new key that starts after the list expires", "from_after_it_expires", { publisher: key(PUB2, "2062-12-06T00:00:00Z") }),
+  odd("more than twenty closings", "bad_shape", { closes: Array.from({ length: 21 }, () => two.closes[0]!) }),
+  list("left out: more signatures than keys that can sign", [one, signedBy(two, [11, 12, 13, 14, 15, 16, 17])], { version: 1, leaves: ["bad_shape"] }),
+  odd("a log that is no hash", "bad_hash", { closes: [{ ...two.closes[0]!, last_good_log: "log" }] }),
+  odd("a closing with one more field", "bad_shape", { closes: [{ ...two.closes[0]!, note: "" } as never] }),
+  list("left out: a closed key that comes back", [one, signedBy(two, [11, 12]), signedBy(after(two, dec(7), { publisher: key(PUB), closes: [closing("publisher", PUB2, "retired", null)] }), [11, 12])], { version: 2, leaves: ["key_returns"] }),
+];
+function RECOVERY(n: number) { return [11, 12, 13, 14].slice(0, n).map(address); }
+
+/** What a question pays. Everything is in the file: the lists, the log's files with the time of the block that holds each, and the reports. */
+type PayCase = { name: string; question: Question; now: number; evidence: Evidence; reports: { report: Envelope }[]; gives: { answer: string; why: string; report: string | null; fixed_at: number | null; keyset: number; missing: number } | { stops: string } };
+const pay = (name: string, run: (w: World) => { now: number; answer: string; fixed?: number | null; keyset?: number; missing?: number; q?: Partial<Question>; evidence?: (e: Evidence) => Evidence }): PayCase => {
+  const w = new World(), { now, answer, fixed = null, keyset = 1, missing = 0, q, evidence = (e) => e } = run(w), [a, why] = answer.split(" "), question = ask("TEST", q), decides = why === "above" || why === "not_above" || why === "waiting_for_corrections" || why === "came_late" || why === "corrected_in_time";
+  const finals = w.seen.filter((s) => s?.report?.report?.status === "final" && s.report.report.ticker === "TEST");
+  // The number that decides is the first final one signed by the key that list calls current, or by the key it closed when there is no other.
+  const by = finals.find((s) => s.report.report.publisher === address(keyset > 1 ? PUB2 : PUB)) ?? finals[0];
+  return { name, question, now, evidence: evidence(w.evidence(now)), reports: w.seen, gives: a === "stops" ? { stops: why! } : { answer: a!, why: why!, report: decides ? by!.report.hash : null, fixed_at: fixed, keyset, missing } };
+};
+const basic = (w: World, o = {}) => w.final(w.provisional("TEST", 4, o), 5);
+/** The number logged on December 5 at 17:00 waits two days. Its answer can be given three hours later. */
+const FIXED = dec(7, 17), SAID = dec(7, 20);
+const close = (w: World, at: number, reason: "lost" | "exposed" | "retired", log: string | null) => w.list(at, { publisher: { key: address(PUB2), from: iso(dec(5)) }, closes: [closing("publisher", PUB, reason, log)] });
+const again = (w: World, day: number) => w.final(w.provisional("TEST", day, { by: PUB2 }), day + 1, { by: PUB2 });
+const correct = (w: World, f: Envelope, signed: string, at: number, by = PUB) => w.put(seal({ ...f.report, publisher: address(by), status: "corrected", finalizes: null, corrects: f.hash, value: "1", published_at: signed }, by), at);
+const block = (e: Evidence, i: number, at: number | null): Evidence => ({ ...e, logs: e.logs.map((l, n) => (n === (i + e.logs.length) % e.logs.length ? { ...l, at } : l)) });
+const asked = (e: Evidence, at: number): Evidence => ({ ...e, places: e.places.map((x) => ({ ...x, at })) });
+export const pays: PayCase[] = [
+  pay("yes: two days after the log held the number and its recount", (w) => (basic(w), { now: SAID, answer: "yes above", fixed: FIXED })),
+  pay("open: one second before the two days are over", (w) => (basic(w), { now: FIXED - 1, answer: "open waiting_for_corrections", fixed: FIXED })),
+  pay("stops: the two days are over, and the places were asked less than three hours later", (w) => (basic(w), { now: SAID - 1, answer: "stops not_fresh" })),
+  pay("stops: two places asked before the two days were over, by a reader who settles later", (w) => (basic(w), { now: dec(9), answer: "stops not_fresh", evidence: (e) => asked(e, dec(6, 17)) })),
+  pay("stops: a place asked in the future", (w) => (basic(w), { now: dec(9), answer: "stops not_fresh", evidence: (e) => asked(e, dec(9) + 1) })),
+  pay("yes: two places asked weeks ago, but after the answer was fixed", (w) => (basic(w), { now: dec(28), answer: "yes above", fixed: FIXED, evidence: (e) => asked(e, SAID) })),
+  pay("stops: the newest file of the log is not in a block yet", (w) => (basic(w), w.provisional("NEXT", 9), { now: dec(9, 18), answer: "stops waits_for_a_block", evidence: (e) => block(e, -1, null) })),
+  pay("open: a number whose file is not in a block yet", (w) => (basic(w), { now: dec(5, 18), answer: "open waiting_for_the_number", evidence: (e) => block(e, -1, null) })),
+  pay("open: a number the log does not hold yet", (w) => (basic(w), { now: dec(5, 16), answer: "open waiting_for_the_number" })),
+  pay("yes: a report dated an hour after the block that holds it counts from its own date", (w) => (basic(w), { now: dec(9), answer: "yes above", fixed: T("2026-12-07T15:00:00Z"), evidence: (e) => block(e, -1, dec(5, 14)) })),
+  pay("yes: a recount logged a day after its number starts the two days", (w) => { const f = w.final(w.provisional("TEST", 4), 5, { recount: null }); w.recount(f, REC, dec(6, 17)); return { now: dec(9), answer: "yes above", fixed: dec(8, 17) }; }),
+  pay("void: the log holds the recount's signatures and not the publisher's", (w) => { const f = basic(w); w.made = w.made.filter((m) => m.line.hash !== f.hash || m.line.kind === "recount"); return { now: dec(28), answer: "void no_recounted_number", fixed: dec(20) }; }),
+  pay("void: a number and its correction in one file of the log are read in the order of their dates", (w) => {
+    const f = basic(w), c = ["1", "2", "3", "4", "6", "7", "8", "9"].map((value) => seal({ ...f.report, status: "corrected", finalizes: null, corrects: f.hash, value, published_at: "2026-12-05T16:00:00.000Z" })).find((x) => x.hash < f.hash)!;
+    w.put(c, dec(5, 17));
+    return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20) };
+  }),
+  pay("void: a correction signed within a day, in the next day's file, which came an hour later than usual", (w) => { correct(w, basic(w), "2026-12-06T14:00:00.000Z", dec(6, 18)); return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20) }; }),
+  pay("void: a copy of the correction with another date beside its signed text", (w) => {
+    // In one file with its number, so only its date says it came second.
+    const c = correct(w, basic(w), "2026-12-05T16:00:00.000Z", dec(5, 17));
+    w.seen = w.seen.map((s) => (s.report === c ? { report: { ...c, text: canonical(c.report), report: { ...c.report, published_at: "2026-12-05T01:00:00.000Z" } } as Envelope } : s));
+    return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20) };
+  }),
+  pay("yes, and one report is missing: a correction the log names was not given", (w) => { const c = correct(w, basic(w), "2026-12-06T12:00:00.000Z", dec(6, 17)); w.seen = w.seen.filter((s) => s.report !== c); return { now: dec(28), answer: "yes above", fixed: FIXED, missing: 1 }; }),
+  pay("yes: entries that are no reports are refused alone", (w) => { basic(w); w.seen.unshift(...[null, {}, { report: null }, { report: { report: { publisher: { toString: null } } } }, { report: { report: {}, hash: { toString: null } } }, { report: { text: 5 } }] as never[]); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("void: a number logged after the deadline, though it was signed before", (w) => (basic(w), { now: dec(9), answer: "void came_late", fixed: dec(5, 16), q: { deadline: iso(dec(5, 16)) } })),
+  pay("void: the recount signed the provisional report and never the final one", (w) => { w.final(w.provisional("TEST", 4), 5, { recount: null }); return { now: dec(28), answer: "void no_recounted_number", fixed: dec(20) }; }),
+  pay("void: a report dated more than three hours after the block that holds it", (w) => { w.final(w.provisional("TEST", 4), 5, { published_at: "2026-12-05T20:00:01.000Z" }); return { now: dec(28), answer: "void no_recounted_number", fixed: dec(20) }; }),
+  pay("open: a list that says exposed, one second before the two days are over, takes the number away", (w) => { basic(w); close(w, FIXED - 1, "exposed", w.head(dec(4, 17))); return { now: dec(9), answer: "open waiting_for_the_number", keyset: 2 }; }),
+  pay("yes: the same list one second later changes nothing", (w) => { basic(w); close(w, FIXED, "exposed", w.head(dec(4, 17))); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("yes: a number the last good log holds stays, and waits two days again from the list that says exposed", (w) => { basic(w); close(w, dec(6), "exposed", w.head(dec(5, 17))); return { now: dec(9), answer: "yes above", fixed: dec(8), keyset: 2 }; }),
+  pay("yes: a lost key's waiting number stays, though it is past the last good log", (w) => { basic(w); close(w, dec(6), "lost", w.head(dec(4, 17))); return { now: dec(9), answer: "yes above", fixed: FIXED, keyset: 2 }; }),
+  pay("yes: a retired key's waiting number stays, with no good log named", (w) => { basic(w); close(w, dec(6), "retired", null); return { now: dec(9), answer: "yes above", fixed: FIXED, keyset: 2 }; }),
+  pay("yes: a lost key's number that is logged in the same file as the list stays", (w) => { basic(w); close(w, dec(5, 17), "lost", w.head(dec(4, 17))); return { now: dec(9), answer: "yes above", fixed: FIXED, keyset: 2 }; }),
+  pay("yes: a number by a new key counts from the moment the list that names the key comes", (w) => { w.final(w.provisional("TEST", 6, { by: PUB2 }), 7, { by: PUB2 }); close(w, dec(10), "lost", null); return { now: dec(28), answer: "yes above", fixed: dec(12), keyset: 2 }; }),
+  pay("open: a lost key's number that is logged after the list came does not count", (w) => { basic(w); close(w, dec(5, 12), "lost", w.head(dec(4, 17))); return { now: dec(9), answer: "open waiting_for_the_number", keyset: 2 }; }),
+  pay("yes: a second recount by a new key does not start the two days again", (w) => {
+    const f = basic(w);
+    w.list(dec(6), { recount: { key: address(REC2) }, closes: [closing("recount", REC, "lost", w.head(dec(5, 17)))] });
+    w.recount(f, REC2, dec(6, 12));
+    return { now: dec(9), answer: "yes above", fixed: FIXED, keyset: 2 };
+  }),
+  pay("open: a key first said to be lost, then exposed, with an earlier log", (w) => { basic(w); close(w, dec(6), "lost", w.head(dec(5, 17))); w.list(dec(6, 12), { closes: [closing("publisher", PUB, "exposed", w.head(dec(4, 17)))] }); return { now: dec(9), answer: "open waiting_for_the_number", keyset: 3 }; }),
+  pay("open: a later list that names a later log gives nothing back", (w) => { basic(w); close(w, dec(6), "exposed", w.head(dec(4, 17))); w.list(dec(6, 12), { closes: [closing("publisher", PUB, "exposed", w.head(dec(5, 17)))] }); return { now: dec(9), answer: "open waiting_for_the_number", keyset: 3 }; }),
+  pay("yes: signed again with the new key, in time", (w) => { basic(w); close(w, dec(6), "exposed", w.head(dec(4, 17))); again(w, 8); return { now: dec(28), answer: "yes above", fixed: dec(11, 17), keyset: 2 }; }),
+  pay("void: signed again with the new key, too late", (w) => { basic(w); close(w, dec(6), "exposed", w.head(dec(4, 17))); again(w, 20); return { now: dec(28), answer: "void came_late", fixed: dec(20), keyset: 2 }; }),
+  pay("yes: a list that takes a false correction away frees the number, two days after it came", (w) => { correct(w, basic(w), "2026-12-06T15:10:12.000Z", dec(6, 16)); close(w, dec(8), "exposed", w.head(dec(5, 17))); return { now: dec(28), answer: "yes above", fixed: dec(10), keyset: 2 }; }),
+  pay("void: a true correction taken away with the key is signed again with the new one in those two days", (w) => { const f = basic(w); correct(w, f, "2026-12-06T12:00:00.000Z", dec(6, 17)); close(w, dec(8), "exposed", w.head(dec(5, 17))); correct(w, f, "2026-12-09T12:00:00.000Z", dec(9, 17), PUB2); return { now: dec(28), answer: "void corrected_in_time", fixed: dec(20), keyset: 2 }; }),
+  pay("yes: false lists posted by anyone are not in the log, and change nothing", (w) => { basic(w); w.lists.push(signedBy(after(FIRST, dec(5), swap), [THIEF[0]!, THIEF[1]!]), "garbage" as never, null as never); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("yes: nor does a good list that the log does not hold", (w) => { basic(w); w.lists.push(signedBy(after(FIRST, dec(5), swap), [11, 12])); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("yes: a list with one good signature in the log changes nothing", (w) => { basic(w); w.log(signedBy(after(FIRST, dec(5), swap), [11, THIEF[1]!]), dec(5, 18)); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("yes: a list dated a day after the log held it is never followed", (w) => { basic(w); w.log(signedBy(after(FIRST, dec(7), swap), [11, 12]), dec(6)); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("yes: two good lists that come after the two days change nothing", (w) => { basic(w); const rival = signedBy(after(FIRST, dec(7)), [12, 13]); close(w, dec(8), "exposed", null); w.log(rival, dec(8, 1)); return { now: dec(9), answer: "yes above", fixed: FIXED }; }),
+  pay("stops: two good lists while the number waits", (w) => { basic(w); const rival = signedBy(after(FIRST, dec(5)), [12, 13]); close(w, dec(6), "lost", null); w.log(rival, dec(6, 1)); return { now: dec(9), answer: "stops two_lists" }; }),
+  pay("yes: an old list still pays what was fixed before it expired", (w) => short(w, FIXED, { now: dec(28), answer: "yes above", fixed: FIXED })),
+  pay("stops: a list that expired while the number waited", (w) => short(w, FIXED - 1, { now: dec(28), answer: "stops key_list_expired" })),
+  pay("stops: a list that had expired before it came", (w) => { const gives = short(w, FIXED - 1, { now: dec(28), answer: "stops key_list_expired" }); w.log(signedBy(after(w.last, dec(6), { expires_at: iso(dec(7)) }), [11, 12]), dec(8)); return gives; }),
+  pay("stops: nor does such a list decide what was fixed before it expired", (w) => { const gives = short(w, FIXED - 1, { now: dec(28), answer: "stops key_list_expired" }); w.log(signedBy(after(w.last, dec(6), { expires_at: iso(FIXED + 3600) }), [11, 12]), dec(8)); return gives; }),
+  pay("void: the deadline passed under an expired list, so it is void from the moment the next one came", (w) => { const gives = short(w, dec(5), { now: dec(28), answer: "void came_late", fixed: dec(22), keyset: 2, q: { deadline: iso(dec(5, 10)) } }); w.log(signedBy(after(w.last, dec(22)), [11, 12]), dec(22)); return gives; }),
+  pay("stops: an open question, with places asked two days ago", (w) => { w.provisional("TEST", 4); return { now: dec(9), answer: "stops not_fresh", evidence: (e) => asked(e, dec(7)) }; }),
+  pay("stops: the file of the log a list names is not there", (w) => { basic(w); close(w, dec(6), "exposed", "ab".repeat(32)); return { now: dec(9), answer: "stops log_missing" }; }),
+  pay("stops: the log names a list the reader does not have", (w) => { basic(w); close(w, dec(6), "exposed", null); return { now: dec(9), answer: "stops list_missing", evidence: (e) => ({ ...e, lists: e.lists.slice(0, 1) }) }; }),
+  pay("stops: a log older than the one two places show", (w) => { basic(w); close(w, dec(6), "exposed", null); return { now: dec(9), answer: "stops not_fresh", evidence: (e) => ({ ...e, logs: e.logs.slice(0, -1) }) }; }),
+  pay("stops: a log with one more file than two places show", (w) => (basic(w), { now: dec(9), answer: "stops not_fresh", evidence: (e) => ({ ...e, places: e.places.map((p) => ({ ...p, log: w.head(dec(4, 17)) })) }) })),
+  pay("stops: one place asked twice", (w) => (basic(w), { now: dec(9), answer: "stops not_fresh", evidence: (e) => ({ ...e, places: [e.places[0]!, e.places[0]!] }) })),
+];
+/** The number under a list 1 that expires at `t`. */
+function short<T>(w: World, t: number, gives: T): T {
+  const k: Keyset = { ...FIRST, expires_at: iso(t) };
+  Object.assign(w, { made: [], lists: [], last: k, pin: keysetHash(k) });
+  w.log(signedBy(k, [11, 12]), dec(1));
+  basic(w);
+  return gives;
+}
+
+export const file = {
+  about: "What key lists lead to, for a program in any language. KEYS.md says the rules. `lists`: where a reader who starts at `pin` at `now` ends, whatever order the lists are given in. `leaves` is why each list left out was left out. `stops` means there is no answer. `pays`: what a question pays at `now`, from key lists, signed reports and the files of the signature log, each with the time of the Bitcoin block that holds it (UTC seconds, null for none yet). Nothing says when a reader got a list or a report, because it changes nothing. `missing` is how many reports the log names that are not given. Every key is a test key that anyone can make. No real key list exists yet.",
+  lists, pays,
+};
+const rows = (a: unknown[]) => `[\n${a.map((x) => JSON.stringify(x)).join(",\n")}\n]`;
+export const text = `{"about": ${JSON.stringify(file.about)},\n"lists": ${rows(lists)},\n"pays": ${rows(pays)}}\n`;
+if (process.argv[1]?.endsWith("keyset-make.ts")) writeFileSync(new URL("fixtures/keyset-cases.json", import.meta.url), text);

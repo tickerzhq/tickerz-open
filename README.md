@@ -219,6 +219,8 @@ Each run reads the whole list of signed reports. It warns when a new one says it
 
 The log starts on Dec 30 2026. Its first file holds the signatures made before, and proves only that they existed by that day. The post-quantum signature on newer reports is not in the log. `npm run logged` asks a public Bitcoin explorer for the block, so look the block up yourself if you do not want to trust one.
 
+What happens to old numbers and open markets when a key is lost or stolen: [KEYS.md](KEYS.md). It is code and a rehearsal with test keys. No real key list exists yet.
+
 ## The indexes
 
 Tickerz publishes indexes of what people actually do. The human ones came first: porn sites among the web's most visited ($GOON), lonely adults ($LONELY), phone bets in New York ($TILT), debt collector complaints ($BROKE), the New York City shelter census ($SHELTER) and evictions ($EVICTED). Then the streets, the wild, the net and the planet, from potholes to Arctic sea ice, and the markets, from memecoin launches ($MINTS) and airport checkpoints ($TSA) to the US jobs and CPI numbers as first published, and power: executive orders signed each week ($EO). Each index counts one thing from a named public source, daily, weekly or monthly. The full list is at https://tickerz.com/x.
@@ -477,6 +479,7 @@ src/
   gigsRange.ts      The 95% range printed beside $GIGS (retired): parsing, and a reader for the public API.
   receipt.ts        Checks a receipt offline: its signatures, fields, seal or close, timestamp and TLS proof.
   receiptOnline.ts  Reads a receipt from tickerz.com, its rule and source response, and counts a number again.
+  keyset.ts, keysetSettle.ts  The key list: which signatures stand after a key is closed, and what a question pays then.
   seal.ts           The daily seal: its canonical JSON, the numbers as first published, the .ots header, and checkSeal.
   rulebook.ts       The published rulebook lines for the three indexes, as data.
   publicApi.ts      Reads what Tickerz printed from https://tickerz.com/api/v1 (no key).
@@ -487,6 +490,7 @@ scripts/
   recompute-gigs-wage.ts  npm run gigs: recompute $GIGS and $WAGE for a day from the chain.
   mirror.ts         The twice-daily mirror of the prints and daily proofs. node scripts/mirror.ts
   source-snapshots.ts  Count public city rows, verify saved totals or compare them to a new read.
+  keys.ts           npm run keys: check a folder of key lists, or rehearse losing each key (key-drill.ts).
   test-all.ts       npm test: runs every file in test/.
 test/               Plain-assert tests, no network. Most are copied from Tickerz's own suite.
   *.property.test.ts   Property tests (fast-check) for the recount and the seal check.
