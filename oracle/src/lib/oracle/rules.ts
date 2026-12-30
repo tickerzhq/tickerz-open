@@ -905,12 +905,18 @@ const RIGHTS: Record<string, Rights> = {
     clause: "\"Unless otherwise indicated (e.g. in individual copyright notices), content owned by the EU on this website is licensed under the Creative Commons Attribution 4.0 International (CC BY 4.0) licence. This means that reuse is allowed, provided appropriate credit is given and changes are indicated.\" (DSA Transparency Database, Data license, read December 29 2026). Only counts are read, never a statement itself. The index carries the credit and says what Tickerz worked out.",
     checked: "2026-12-29",
   },
+  LOBBY: {
+    status: "clean",
+    url: "https://lda.gov/api/tos/",
+    clause: "\"Data accessed through LDA.gov do not, and should not, include controls over its end use.\" Users \"should cite the date that data were accessed\" and \"must clearly state that 'Senate Office of Public Records cannot vouch for the data or analyses derived from these data after the data have been retrieved from LDA.gov.'\" The Senate seal may not be used (LDA.gov API terms of service, read December 29 2026). Tickerz publishes counts and names no lobbyist or client.",
+    checked: "2026-12-29",
+  },
 };
 
 /** Decimals of the scaled integer a print carries: whole counts 0, dollars to the cent 2, $WAGE to six (USDC), percents 1. */
 const DECIMALS: Record<string, number> = {
   QFEAR: 0, AIFIRED: 0, RESTATED: 0, CHAPTER11: 0, DELIST: 0, GOINGCONCERN: 0,
-  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1 };
+  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0 };
 
 /** How the source is read into the number, in code-checkable words, by source kind. */
 function method(def: IndexDef, version = Infinity): { query: Record<string, unknown>; transform: string; aggregation: string } {
@@ -1004,6 +1010,12 @@ function method(def: IndexDef, version = Infinity): { query: Record<string, unkn
         query: { ask: f.ask, total: f.total, ...(f.all ? { all: f.all } : {}) },
         transform: `months from ${f.from}, ${f.lagDays} days after they end; {first} and {last} are the month's first and last day and {next} the day after it; refused: a total of ${f.most} or more; any month while the source counts records on days still to come; a month that holds as many records as it does together with the month after it${f.all ? "; a count not under the same month's count without the filter is refused; a 0 prints only when that count is above 0" : "; a 0 is no answer"}`,
         aggregation: "the source's own total for the month",
+      };
+    case "count_days":
+      return {
+        query: { ask: f.ask, total: f.total },
+        transform: `days from ${f.from}, in ${f.zone} time; {first} and {last} are both the day counted; a day prints once the source holds a record from after it, and not while it counts records on days still to come, nor when the day and the days after it add up to more than the same days asked for at once; refused: a total of ${f.most} or more; a 0 is a count`,
+        aggregation: "the source's own total for the day",
       };
     case "usgs_quake_months":
       return { query: { api: "https://earthquake.usgs.gov/fdsnws/event/1/count", minmagnitude: f.minMagnitude, eventtype: "earthquake" }, transform: `UTC months from ${f.from}, ${f.lagDays} days after they end; an answer of 0 is no answer`, aggregation: "the service's count for the month" };
@@ -1166,6 +1178,7 @@ export type RuleSpec = {
 
 /** Indexes that joined after the human indexes' day, with the day their version 1 applies from (the eighth batch). */
 const JOINED: Record<string, string> = {
+  LOBBY: "2026-12-29",
   GALLON: "2026-12-29", LITRE: "2026-12-29", BENZINA: "2026-12-29",
   MODBOT: "2026-12-29",
   BURNOFF: "2026-12-26",
