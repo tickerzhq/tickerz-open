@@ -8,12 +8,13 @@ import { readFileSync } from "node:fs";
 import { scaled, seconds, settle as answer, type Keys, type Question as Asked, type Seen } from "../../evm/settle";
 import { KEYS, made, START } from "../../evm/test/settle-made";
 import { recounted as countedBy, report, rng, RULE, seal } from "../../evm/test/signing";
-import { PROGRAM, carry, marketAddress, newestAddress, periodAddress, resolve, type Envelope, type Question } from "../carry.ts";
+import { PROGRAM, carry as withKeys, marketAddress, newestAddress, periodAddress, resolve, type Envelope, type Question } from "../carry.ts";
 import { openAnyway, period, place, start, type Chain } from "./chain.ts";
 import { swapped } from "./keys.ts";
 
 const file = JSON.parse(readFileSync(new URL("../../evm/settle-cases.json", import.meta.url), "utf8")) as { keys: Record<string, Keys>; reports: Record<string, Envelope>; cases: { name: string; keys?: string; question: Asked; seen: { report: string; at: number }[]; now: number; pays: { answer: string; report: string | null } }[] };
 const built = new Map<string, Uint8Array>();
+const carry = (e: Envelope, payer: string, keys = KEYS, under?: string) => withKeys(e, payer, 0, under, keys);
 const program = (k: Keys) => { const at = JSON.stringify(k); if (!built.has(at)) built.set(at, swapped(k)); return built.get(at)!; };
 
 /** What the compiled program and the vault say, after the same reports came at the same moments. */
@@ -28,7 +29,7 @@ async function onSolana(asked: Asked, seen: readonly Seen[], now: number, keys: 
     const e = s.report as unknown as Envelope, rule = (e.report.corrects && under.get(e.report.corrects)) || e.report.rule.hash;
     let ixs;
     // carry.ts makes no transaction from a text that does not hash to what was signed.
-    try { ixs = carry(e, c.payer.address, 0, rule === e.report.rule.hash ? undefined : rule); } catch { continue; }
+    try { ixs = carry(e, c.payer.address, keys, rule === e.report.rule.hash ? undefined : rule); } catch { continue; }
     if ((await c.send(ixs)).ok) under.set(e.hash, rule);
   }
   c.setTime(now);

@@ -7,6 +7,7 @@
 //! One text has one set of fields. No string sent may hold a quote or a backslash, so everything before `sources` reads
 //! one way from the front, and everything after it reads one way from the last byte back. What is left between is
 //! `sources`, which the program passes through without reading. So a signature on the text is a signature on the fields.
+//! The whole text is ASCII with no control character, and at most `MAX` bytes: the same reports the EVM contracts take.
 //!
 //! The schema also has room for a ticker someone launched (`kind: "launch"`). Tickerz has signed none. The program
 //! writes `"index"`, so one could never be filed here beside an index of the same name.
@@ -21,6 +22,8 @@ const STATUS: [&str; 3] = ["provisional", "final", "corrected"];
 const CADENCE: [&str; 4] = ["hour", "day", "week", "month"];
 /// The first millisecond of the year 10000, which the text has no room for.
 const YEAR_10000_MS: u64 = 253_402_300_800_000;
+/// The longest report. Real ones are under 1,500 bytes, and one this long still fits a version 1 transaction.
+const MAX: usize = 3072;
 
 #[derive(AnchorSerialize, AnchorDeserialize, Clone, Debug, PartialEq, Eq)]
 pub struct Report {
@@ -58,6 +61,7 @@ impl Report {
         // A period start past the largest i64 is no time, and every reader keeps it as one.
         require!(i64::try_from(self.period_start).is_ok(), NumbersError::NotAReport);
         require!((self.status == PROVISIONAL) == (self.replaces == [0; 32]), NumbersError::NotAReport);
+        require!(self.rule_hash != [0; 32] && self.sources.iter().all(|&c| ascii(c)), NumbersError::NotAReport);
         let status = STATUS.get(self.status as usize).ok_or(NumbersError::NotAReport)?;
         let cadence = CADENCE.get(self.cadence as usize).ok_or(NumbersError::NotAReport)?;
         let named = |on: u8| if self.status == on { format!("\"{}\"", hex(&self.replaces)) } else { "null".into() };
@@ -99,6 +103,7 @@ impl Report {
         t.extend_from_slice(b"\",\"value\":\"");
         t.extend_from_slice(self.value.to_string().as_bytes());
         t.extend_from_slice(b"\"}");
+        require!(t.len() <= MAX, NumbersError::NotAReport);
         Ok(t)
     }
 
@@ -114,7 +119,11 @@ pub fn is_ticker(s: &str) -> bool {
 
 /// Text that stands in a JSON string as it is.
 fn plain(s: &str) -> bool {
-    s.bytes().all(|c| c >= 0x20 && c != b'"' && c != b'\\')
+    s.bytes().all(|c| ascii(c) && c != b'"' && c != b'\\')
+}
+
+fn ascii(c: u8) -> bool {
+    (0x20..0x80).contains(&c)
 }
 
 fn hex(b: &[u8; 32]) -> String {

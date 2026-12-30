@@ -1,7 +1,7 @@
 /** The compiled program with the two pinned keys swapped for keys a test holds. Nothing else in it changes, and the program has no test switch. */
 import { readFileSync } from "node:fs";
 import { ed25519 } from "@noble/curves/ed25519.js";
-import { PUBLISHER, RECOUNT, base58, base58Decode, canonical, carry, sha256, signatureIx, type Envelope, type Report } from "../carry.ts";
+import { PUBLISHER, RECOUNT, base58, base58Decode, canonical, carry as withKeys, sha256, signatureIx, type Envelope, type Report } from "../carry.ts";
 import { BUILT } from "./chain.ts";
 
 /** A key whose text is as long as the publisher's, so it fits in the same place. */
@@ -13,6 +13,8 @@ function key(from: number) {
   }
 }
 const publisher = key(1), counter = key(100);
+/** The instructions for a report, signed by whom the test says. `carry` itself names the two keys the program is built with. */
+export const carry = (e: Envelope, payer: string, first?: number, under?: string) => withKeys(e, payer, first, under, { publisher: e.signature.by, recount: e.final_cosignature?.by ?? RECOUNT });
 
 /** Both keys swapped, or only the ones named. */
 export function swapped(keys: { publisher?: string; recount?: string } = { publisher: publisher.address, recount: counter.address }): Uint8Array {

@@ -3,7 +3,8 @@ pragma solidity 0.8.30;
 
 /// Reads the fields of a Tickerz signed report (tickerz-report/1) from its canonical JSON: keys sorted at every depth,
 /// no whitespace, integers only. Every byte outside `sources` is matched against that one form, so a document that
-/// is not a report reverts. It proves nothing on its own: call it on bytes whose signature has been checked.
+/// is not a report reverts. The whole text is ASCII with no control character, and at most MAX bytes, so what is a
+/// report here is one on Solana too. It proves nothing on its own: call it on bytes whose signature has been checked.
 library SignedReport {
     struct Fields {
         bytes20 ticker; // ASCII, zero padded
@@ -21,9 +22,13 @@ library SignedReport {
         bytes32 publisher; // keccak256 of the publisher's base58 address
     }
 
+    uint256 private constant SPACES = 0x2020202020202020202020202020202020202020202020202020202020202020;
     uint8 internal constant PROVISIONAL = 0;
     uint8 internal constant FINAL = 1;
     uint8 internal constant CORRECTED = 2;
+
+    /// The longest report. Real ones are under 1,500 bytes, and one this long still fits a Solana transaction.
+    uint256 internal constant MAX = 3072;
 
     error NotAReport(uint256 at);
 
@@ -32,6 +37,7 @@ library SignedReport {
     /// one reverts: a raw quote cannot sit inside a JSON string, so those bytes can only be the end of the list, and
     /// everything from there to the last byte is matched.
     function read(bytes calldata j, uint256 tail) internal pure returns (Fields memory f) {
+        ascii(j);
         uint256 i;
         bytes calldata s;
         (, i) = text(j, lit(j, 0, '{"agreement":"'));
@@ -57,6 +63,7 @@ library SignedReport {
         f.publisher = keccak256(s);
         i = lit(j, i, ',"rule":{"hash":"');
         f.ruleHash = hash(j, i);
+        if (f.ruleHash == 0) revert NotAReport(i);
         (n, i) = digits(j, lit(j, i + 64, '","version":'));
         if (n > type(uint32).max) revert NotAReport(i);
         f.ruleVersion = uint32(n);
@@ -90,6 +97,16 @@ library SignedReport {
             f.value = minus ? int64(uint64(0) - uint64(n)) : int64(uint64(n));
         }
         if (lit(j, i, '"}') != j.length) revert NotAReport(i);
+    }
+
+    /// Every byte is 0x20 to 0x7f, read 32 at a time: the top bit is clear, and one of the two below it is set.
+    function ascii(bytes calldata j) private pure {
+        if (j.length > MAX) revert NotAReport(MAX);
+        for (uint256 i; i < j.length; i += 32) {
+            uint256 left = j.length - i;
+            uint256 w = left < 32 ? uint256(bytes32(j[i:])) | (type(uint256).max >> (8 * left)) & SPACES : uint256(bytes32(j[i:i + 32]));
+            if (w & (SPACES << 2) != 0 || (w | (w << 1)) & (SPACES << 1) != SPACES << 1) revert NotAReport(i);
+        }
     }
 
     /// The bytes at `i` must be `want`; returns the position after them.

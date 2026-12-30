@@ -1,9 +1,9 @@
 /** Real signed reports, through the compiled program: what it keeps, and everything it must refuse. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { PUBLISHER, RECOUNT, carry, fields, newestAddress, periodAddress, signatureIx, type Envelope, type Ix, type Report } from "../carry.ts";
+import { PUBLISHER, RECOUNT, fields, newestAddress, periodAddress, signatureIx, type Envelope, type Ix, type Report } from "../carry.ts";
 import { about, load, newest, period, start } from "./chain.ts";
-import { realButRecount, recounted } from "./keys.ts";
+import { carry, realButRecount, recounted } from "./keys.ts";
 
 const reports = load<Record<string, Envelope>>("reports");
 const jobs = load<{ provisional: Envelope; final: Envelope }>("jobs-2026-11-01");

@@ -9,9 +9,8 @@ The code this models:
 
 The model starts after `read`: each report has the shape of a report and good signatures. Ed25519, SHA-256 and the
 reading of the text are not modelled. Where the code compares two hashes to see that a report is already here, the model
-compares the reports. The code files a correction of a number whose rule hash is all zeros under the correction's own
-rule; the model does not have that case. The model gives the answer and the report behind a yes or a no, not the reason,
-the refusals or the moment. Times are UTC seconds.
+compares the reports. The model gives the answer and the report behind a yes or a no, not the reason, the refusals or
+the moment. Times are UTC seconds.
 
 scripts/lean-differential.ts checks that this and settle.ts give the same answer on questions made at random, and
 evm/test/settle.test.ts checks settle.ts against the contracts.

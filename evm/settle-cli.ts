@@ -46,7 +46,7 @@ function answer(question: string, file: string, when: string | null) {
   const today = Math.floor(Date.now() / 1000), now = when ? seconds(when) : today;
   if (now > today) throw new Error(`${when} has not come: reports can still arrive before it`);
   const utc = (t: number | null) => t && new Date(t * 1000).toISOString().replace(".000Z", "Z");
-  const { answer, why, report, fixed_at, refused } = settle(q, seenWhenSigned(entries), now, LIVE);
+  const { answer, why, report, fixed_at, refused } = settle(q, seenWhenSigned(entries, LIVE), now, LIVE);
   // The number from the report that was used. A copy that was changed carries the same hash and does not match it.
   const number = entries.map((p) => p?.report?.report).find((r) => r && createHash("sha256").update(canonical(r)).digest("hex") === report);
   return {

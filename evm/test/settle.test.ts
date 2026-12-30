@@ -1,11 +1,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { base58, signed, type Envelope } from "../carry";
-import { onchain, questionId, scaled, seconds, seenWhenSigned, settle, type Keys, type Question, type Seen, type Settled } from "../settle";
+import { base58, canonical, hex, signed, type Envelope } from "../carry";
+import { onchain, questionId, read as readIt, scaled, seconds, seenWhenSigned, settle, type Keys, type Question, type Seen, type Settled } from "../settle";
 import { createHash } from "node:crypto";
 import { ed25519, ED25519_TORSION_SUBGROUP } from "@noble/curves/ed25519.js";
 import { address, contracts, finalOf, recounted, report, RULE, rng, seal, secret, to58, type Fields } from "./help";
+import { random } from "./help";
+import { chain } from "./chain";
+import { sign as signWith } from "./signing";
 import { file, text } from "./settle-make";
 import { KEYS, made, START } from "./settle-made";
 
@@ -85,6 +88,9 @@ const F = seconds("2026-12-05T15:10:12Z"), DUE = seconds(Q.deadline);
 /** A final report with the recount's signature, with odd fields put in before it is signed. */
 const pair = (o: Fields = {}, last: Fields = {}): Seen => { const p = seal(report(o)); return { report: finalOf(p, last), at: F }; };
 
+/** A final report whose text is this many bytes. */
+const long = (size: number): Seen => { const at = (n: number) => pair({ sources: [{ provider: "a".repeat(n) }] }, {}); return at(size - canonical(at(0).report.report).length); };
+
 /** The publisher's signature with a point of order 8 added to R. A check that clears the cofactor takes it. */
 function loose(hash: string): string {
   const P = ed25519.Point, n = P.Fn.ORDER, le = (b: Uint8Array) => BigInt(`0x${Buffer.from(b).reverse().toString("hex")}`), half = Buffer.from(createHash("sha512").update(secret(1)).digest().subarray(0, 32));
@@ -106,7 +112,10 @@ test("a report in an odd shape is read, or refused, just as the contract does", 
     ["a day past the end of its month", [{ ...pair({ published_at: "2026-11-30T00:00:00.000Z" }, { published_at: "2026-11-31T00:00:00.000Z" }) }], "void"],
     ["the last day of a leap February", [pair({ period_start: 1709164800, published_at: "2024-02-29T00:00:00.000Z" }, { published_at: "2024-02-29T00:00:01.000Z" })], "yes", { period_start: "2024-02-29T00:00:00Z", period_end: "2024-02-29T00:00:01Z" }],
     ["the same day in a year that has none", [pair({}, { published_at: "2027-02-29T00:00:01.000Z" })], "void"],
-    ["a unit with a letter outside ASCII", [pair({ unit: "é 日本" })], "yes"],
+    ["a unit with a letter outside ASCII", [pair({ unit: "é 日本" })], "void"],
+    ["a source with a letter outside ASCII", [pair({ sources: [{ provider: "é" }] })], "void"],
+    ["a report of 3,072 bytes", [long(3072)], "yes"],
+    ["a report of 3,073 bytes", [long(3073)], "void"],
     ["half a letter in its unit", [pair({ unit: "\ud800" })], "void"],
     ["a year before 1970", [pair({}, { published_at: "1969-12-31T00:00:00.000Z" })], "void"],
     ["decimals written -0 in the file", [{ ...plain, report: { ...f, report: { ...f.report, decimals: -0 } } }], "yes"],
@@ -114,7 +123,7 @@ test("a report in an odd shape is read, or refused, just as the contract does", 
     ["the recount's signature under another name", [{ ...plain, report: { ...f, final_cosignature: { ...f.final_cosignature!, by: address(3) } } }], "yes"],
     ["the recount's signature on the provisional report", [{ ...plain, report: recounted(f, String(f.report.finalizes)) }], "void"],
     ["a signature only a looser check takes", [{ ...plain, report: { ...f, signature: { by: address(1), signature: loose(f.hash) } } }], "void"],
-    ["a rule whose hash is all zeros, corrected under a new one", [under, { report: seal(report({ status: "corrected", corrects: under.report.hash, value: "1", published_at: "2026-12-06T12:00:00.000Z", rule: { hash: "ee".repeat(32), version: 2 } })), at: F + 3600 }], "yes", { rule: zero }],
+    ["a rule whose hash is all zeros", [under], "void", { rule: zero }],
   ];
   for (const [name, seen, answer, q] of odd) {
     const mine = settle({ ...Q, ...q }, seen, DUE, KEYS);
@@ -127,25 +136,62 @@ test("an entry that is no report is refused alone, and the order in the file cha
   const a = pair(), c = seal(report({ status: "corrected", corrects: a.report.hash, value: "1", published_at: "2026-12-05T15:10:12.900Z" }));
   const none = [null, {}, { report: null }, { report: { report: null, hash: "0" } }, { report: { report: { published_at: "x" }, hash: "0", signature: {}, cosignatures: [] } }] as unknown as Seen[];
   for (const files of [[{ report: c }, ...none, a], [a, { report: c }, ...none], [...none, { report: c }, a]]) {
-    const { answer, why, refused } = settle(Q, seenWhenSigned(files), DUE, KEYS);
+    const { answer, why, refused } = settle(Q, seenWhenSigned(files, KEYS), DUE, KEYS);
     assert.deepEqual([answer, why, refused.length], ["void", "corrected_in_time", none.length], JSON.stringify(refused));
   }
-  assert.equal(settle(Q, seenWhenSigned([...none, a]), DUE, KEYS).answer, "yes");
+  assert.equal(settle(Q, seenWhenSigned([...none, a], KEYS), DUE, KEYS).answer, "yes");
   // A signed report with no time, between two that came the other way round.
   const mixed = settle(Q, [{ report: c, at: F + 60 }, { report: c, at: NaN }, a], DUE, KEYS);
   assert.deepEqual([mixed.answer, mixed.why, mixed.refused], ["void", "corrected_in_time", [{ report: c.hash, why: "not_a_report" }]]);
+});
+
+test("a copy of a correction with another date, or 20,000 entries that name each other, moves nothing", () => {
+  const a = pair(), c = seal(report({ status: "corrected", corrects: a.report.hash, value: "1", published_at: "2026-12-05T16:10:12.000Z" }));
+  const later = { report: { ...c, report: { ...c.report, published_at: "2099-01-01T00:00:00.000Z" } } }, stranger = { report: { ...later.report, signature: { by: address(3), signature: c.signature.signature } } };
+  const chained = Array.from({ length: 20_000 }, (_, i) => ({ report: { hash: String(i), report: { corrects: String(i + 1), published_at: "2026-12-05T00:00:00.000Z" } } })) as unknown as Seen[];
+  for (const files of [[a, { report: c }, later], [later, a, { report: c }], [a, stranger, { report: c }], [...chained, a, { report: c }]]) {
+    const { answer, why, refused } = settle(Q, seenWhenSigned(files, KEYS), DUE, KEYS);
+    assert.deepEqual([answer, why, refused.length], ["void", "corrected_in_time", files.length - 2]);
+  }
+  // A thousand corrections, each of the one before it, in the worst order.
+  const chain = [c];
+  while (chain.length < 1000) chain.push({ ...seal(report({ status: "corrected", corrects: chain.at(-1)!.hash, value: "1", published_at: "2026-12-05T16:10:12.000Z" })) });
+  assert.deepEqual(settle(Q, seenWhenSigned([...chain.map((report) => ({ report })).reverse(), a], KEYS), DUE, KEYS).refused, []);
+});
+
+test("any text the publisher's key could sign is read here exactly when the contract reads it", async () => {
+  const reader = await (await chain()).deploy("Harness"), r = rng(61);
+  let taken = 0, refused = 0;
+  for (let i = 0; i < 1500; i++) {
+    const start = Buffer.from(canonical(random(r))), from = start.indexOf('"sources":[') + 11, to = start.lastIndexOf('],"status":"');
+    // One to three bytes changed, added or dropped, half of them inside the sources, which neither reads.
+    let b = start;
+    for (let n = Math.floor(r() * 3); n >= 0; n--) {
+      const at = Math.floor(r() < 0.5 ? from + r() * (to - from) : r() * b.length), byte = Buffer.of(r() < 0.8 ? 32 + Math.floor(r() * 95) : Math.floor(r() * 256)), how = r();
+      b = Buffer.concat([b.subarray(0, at), how < 0.67 ? byte : Buffer.alloc(0), b.subarray(how < 0.33 ? at : at + 1)]);
+    }
+    // A byte over 0x7f stands here as a letter outside ASCII, which no report may hold.
+    const text = b.toString("latin1"), hash = createHash("sha256").update(text).digest("hex");
+    let here = "read", there = "read";
+    // Who signed it is asked after it is read, and is not this test's question.
+    try { readIt({ report: { report: {}, text, hash, signature: signWith(1, "tickerz-report-v1:", hash), cosignatures: [] }, at: 0 }, KEYS); } catch (e) { here = (e as Error).message === "not_signed_by_tickerz" ? "read" : (e as Error).message; }
+    try { await reader.call("read", [hex(b), BigInt(Math.max(0, b.lastIndexOf('],"status":"')))]); } catch (e) { there = (e as Error).message; }
+    assert.equal(here === "read", there === "read", `round ${i}: ${here}, ${there}: ${text}`);
+    if (here === "read") taken++; else refused++;
+  }
+  assert.ok(taken > 200 && refused > 200, `${taken} taken, ${refused} refused`);
 });
 
 test("a correction dated before its number is placed right after it, as a chain would take it", () => {
   const a = pair(), back = (of: Envelope, t: string, value = "1") => ({ report: seal(report({ status: "corrected", corrects: of.hash, value, published_at: t })) });
   const early = back(a.report, "2026-12-05T15:10:11.000Z"), again = back(early.report, "2026-12-01T00:00:00.000Z", "2");
   for (const files of [[early, a], [a, early], [again, early, a], [a, again, early]]) {
-    const { answer, why, refused } = settle(Q, seenWhenSigned(files), DUE, KEYS);
+    const { answer, why, refused } = settle(Q, seenWhenSigned(files, KEYS), DUE, KEYS);
     assert.deepEqual([answer, why, refused], ["void", "corrected_in_time", []]);
   }
   // Two that name each other, which no hash allows, end the search and not the program.
   const loop = [{ report: { hash: "a", report: { corrects: "b", published_at: "2026-12-05T00:00:00.000Z" } } }, { report: { hash: "b", report: { corrects: "a", published_at: "2026-12-06T00:00:00.000Z" } } }] as unknown as Seen[];
-  assert.equal(settle(Q, seenWhenSigned([...loop, a]), DUE, KEYS).answer, "yes");
+  assert.equal(settle(Q, seenWhenSigned([...loop, a], KEYS), DUE, KEYS).answer, "yes");
 });
 
 test("a question that is not written one way is refused, never guessed", () => {

@@ -1,9 +1,9 @@
 /** What no real report shows yet: corrections, odd values and times, on the program with a test's own keys in place of the pinned ones. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, carry as bring, checkQuestion, fields, filedUnder, marketAddress, questionFields, newestAddress, periodAddress, resolve, type Envelope, type Question, type Report } from "../carry.ts";
+import { PUBLISHER, RECOUNT, RESOLVER, canonical, carry as live, checkQuestion, fields, filedUnder, marketAddress, questionFields, newestAddress, periodAddress, resolve, type Envelope, type Question, type Report } from "../carry.ts";
 import { about, load, newest, openAnyway, period, start, type Chain } from "./chain.ts";
-import { crossed, envelope, recounted, swapped } from "./keys.ts";
+import { carry as bring, crossed, envelope, recounted, swapped } from "./keys.ts";
 
 const NOW = Date.parse("2026-12-05T00:00:00Z") / 1000, DAY = 86_400;
 const iso = (t: number) => new Date(t * 1000).toISOString();
@@ -183,14 +183,14 @@ test("the text is written as Tickerz writes it, for any report", async () => {
   let seed = 7;
   const pick = (n: number) => { seed = (seed * 48_271) % 2_147_483_647; return seed % n; };
   const values = ["0", "-1", "1", "9223372036854775807", "-9223372036854775808", "-9223372036854775807", "1000000000000"];
-  const units = ["things", "°C", "US$ '000", "百万", "a/b", "é", "🙂", ""];
-  const sources: unknown[][] = [[], [{ b: 1, a: [null, true, "q\"\\\n"] }], [{ url: "https://例.jp" }, "x"], [{ nested: { z: 0, y: [[]] } }]];
+  const units = ["things", "deg C", "US$ '000", "~", "a/b", "{}", "],'x':[", ""];
+  const sources: unknown[][] = [[], [{ b: 1, a: [null, true, "q\"\\\n"] }], [{ url: "https://xn--fsq.jp/a?b=%E4%BE%8B" }, "x"], [{ nested: { z: 0, y: [[]] } }]];
   for (let i = 0; i < 250; i++) {
     const t = i < 8 ? [0, 0.001, 951_782_399.999, 951_782_400, 1_709_164_800, 4_107_542_399, 253_402_300_799.999, 1_798_761_599.01][i] : pick(2_000_000_000) * 2 + pick(1000) / 1000;
     const status = ["provisional", "final"][pick(2)];
     const e = envelope({
       ticker: ["AB", "A.B2", "ABCDEFGHIJKLMNOPQRST"][pick(3)], period_start: Math.min(i * 3600, Math.floor(Math.round(t * 1000) / 1000)), period: `p${i}`, published_at: new Date(Math.round(t * 1000)).toISOString(), value: values[pick(values.length)], decimals: pick(13), unit: units[pick(units.length)],
-      status, finalizes: status === "final" ? "0f".repeat(32) : null, cadence: ["hour", "day", "week", "month"][pick(4)], settleable: pick(2) === 1, sources: sources[pick(sources.length)], agreement: ["exact", "", "é/2"][pick(3)],
+      status, finalizes: status === "final" ? "0f".repeat(32) : null, cadence: ["hour", "day", "week", "month"][pick(4)], settleable: pick(2) === 1, sources: sources[pick(sources.length)], agreement: ["exact", "", "e/2"][pick(3)],
       rule: { hash: i.toString(16).padStart(64, "c"), version: [0, 1, 4_294_967_295][pick(3)] },
     });
     await carry(c, e);
@@ -266,6 +266,26 @@ test("once the day is over the answer is fixed, whoever comes first", async () =
     c.setTime(question.deadline);
     assert.deepEqual(await settle(c), pays, `corrected ${after} seconds after the recount`);
   }
+});
+
+test("a letter outside ASCII, a rule of zeros or a text over 3,072 bytes is no report, and one of 3,072 fits a transaction with everything it can need", async () => {
+  const c = await begin();
+  for (const o of [{ unit: "\u00e9" }, { agreement: "\u767e" }, { period: "\u00e9" }, { sources: [{ provider: "\u00e9" }] }, { rule: { hash: "00".repeat(32), version: 1 } }]) await no(c, bring(envelope(o), c.payer.address), /NotAReport/, JSON.stringify(o));
+  const of = (size: number, o: Partial<Report>) => { const at = (n: number) => envelope({ ...o, sources: [{ provider: "a".repeat(n) }] }); return at(size - canonical(at(0).report).length); };
+  await no(c, bring(of(3073, {}), c.payer.address), /NotAReport/);
+  const whole = of(3072, { status: "final", finalizes: first.hash, published_at: "2026-12-03T10:00:00.000Z", ticker: "ABCDEFGHIJKLMNOPQRST", value: "-9223372036854775808" });
+  await carry(c, recounted(whole));
+  const r = await ok(c, bring(of(3072, { status: "corrected", corrects: whole.hash, published_at: "2026-12-04T10:00:00.000Z", ticker: "ABCDEFGHIJKLMNOPQRST", rule: { hash: "cd".repeat(32), version: 2 } }), c.payer.address, 0, whole.report.rule.hash));
+  console.log(`  ${r.size} bytes, ${r.units} compute units`);
+});
+
+test("who an envelope says signed it is not used: the two keys the program is built with are", async () => {
+  const keys = { publisher: first.signature.by, recount: recounted(final).final_cosignature!.by }, c = await begin(), e = recounted(final), wrong = "x";
+  const said = { ...e, signature: { ...e.signature, by: wrong }, final_cosignature: { ...e.final_cosignature!, by: wrong } };
+  await ok(c, live(said, c.payer.address, 0, undefined, keys));
+  const real = load<Record<string, Envelope>>("reports").PERM;
+  assert.deepEqual(live({ ...real, signature: { ...real.signature, by: wrong } }, c.payer.address), live(real, c.payer.address));
+  assert.deepEqual([real.signature.by, RECOUNT.length], [PUBLISHER, 44]);
 });
 
 test("a question no report can answer still closes, void, and the client does not make one", async () => {

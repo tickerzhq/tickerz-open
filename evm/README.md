@@ -75,7 +75,9 @@ npm run settle -- evm/settle-question.json reports.json       # the answer, with
 
 The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
 
-A report is read only in the one form Tickerz writes: no backslash or control character outside `sources`, no value of -0, and a time with three digits of thousandths on a day that exists. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in that form. The contracts hash `sources` and do not read it. `settle.ts` reads a report from JSON, so it refuses one whose `sources` were signed in another form, which a contract would keep.
+A report is read only in the one form Tickerz writes: ASCII with no control character, 3,072 bytes at most, no quote or backslash outside `sources`, no value of -0, no rule hash of zeros, and a time with three digits of thousandths on a day that exists. The Solana program holds a report to the same form. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in it, and the longest is 867 bytes.
+
+No program reads what is inside `sources`; it is hashed with the rest. To ask `settle.ts` about a report read from a chain, give its bytes as `text` beside `hash` and `signature`. A test changes 1,500 reports by a few bytes each, and `settle.ts` reads one exactly when the contract does.
 
 To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 

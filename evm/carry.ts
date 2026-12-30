@@ -5,7 +5,7 @@ import { encodeAbiParameters, type Hex } from "viem";
 
 export type Signature = { by: string; signature: string };
 /** `final_cosignature` is the recount's signature on this final report itself. `cosignatures` are over the provisional report, and no contract takes those. */
-export type Envelope = { report: Record<string, unknown>; hash: string; signature: Signature; cosignatures: Signature[]; final_cosignature?: Signature | null };
+export type Envelope = { report: Record<string, unknown>; hash: string; signature: Signature; cosignatures: Signature[]; final_cosignature?: Signature | null; /** The signed text itself, for a report read from a chain. It is used in place of `report`. */ text?: string };
 export type Signed = { report: Hex; tail: bigint; signature: [Hex, Hex]; recount: [Hex, Hex] };
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
@@ -30,8 +30,9 @@ export function canonical(v: unknown): string {
   return JSON.stringify(v);
 }
 
+export const textOf = (e: Envelope): string => e.text ?? canonical(e.report);
 function text(e: Envelope): { bytes: Buffer; tail: bigint } {
-  const bytes = Buffer.from(canonical(e.report), "utf8");
+  const bytes = Buffer.from(textOf(e), "utf8");
   if (createHash("sha256").update(bytes).digest("hex") !== e.hash) throw new Error("hash_mismatch");
   return { bytes, tail: BigInt(bytes.lastIndexOf('],"status":"')) };
 }

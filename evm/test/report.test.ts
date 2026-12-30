@@ -41,12 +41,28 @@ test("a byte changed outside the sources is refused, or read exactly as the JSON
     if (bytes[at] === c) continue;
     let f: any;
     try { f = await h.call("read", [hex(bytes), BigInt(tail)]); } catch { refused++; continue; }
-    // Whatever is still read is the JSON it always was, but for half a letter, which JSON.parse reads as another letter.
+    // Whatever is still read is the JSON it always was.
     const x = JSON.parse(bytes.toString("utf8")) as any;
     assert.deepEqual([f.value, f.periodStart, f.publishedAt, f.decimals, f.ruleHash, f.ticker], [BigInt(x.value), x.period_start, Math.floor(Date.parse(x.published_at) / 1000), x.decimals, `0x${x.rule.hash}`, tickerBytes(x.ticker)], bytes.toString());
     read++;
   }
   assert.ok(refused > 300 && read > 50, `${refused} refused, ${read} read`);
+});
+
+test("a byte outside ASCII is refused wherever it stands, and so is a text over 3,072 bytes and a rule of zeros", async () => {
+  const { deploy } = await chain();
+  const h = await deploy("Harness"), get = (b: Buffer) => h.call("read", [hex(b), BigInt(b.lastIndexOf('],"status":"'))]);
+  const at = (n: number) => Buffer.from(canonical(report({ sources: [{ provider: "a".repeat(n) }] }))), empty = at(0).length;
+  // Every length a last word can have, and every place in the sources.
+  for (let n = 1; n <= 96; n++) {
+    const good = at(n), k = good.indexOf('provider":"') + 11 + Math.floor((n * 37) % n), last = good.indexOf('provider":"') + 10 + n;
+    await get(good);
+    for (const place of [k, last]) for (const byte of [0x00, 0x1f, 0x80, 0xff]) { const b = Buffer.from(good); b[place] = byte; await fails(get(b), "NotAReport"); }
+    for (const byte of [0x20, 0x7f]) { const b = Buffer.from(good); b[last] = byte; await get(b); }
+  }
+  await get(at(3072 - empty));
+  await fails(get(at(3073 - empty)), "NotAReport");
+  await fails(get(Buffer.from(canonical(report({ rule: { hash: "00".repeat(32), version: 1 } })))), "NotAReport");
 });
 
 test("a report not written in the one form is refused: escapes, control characters, -0, thousandths, and days that do not exist", async () => {

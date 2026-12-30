@@ -25,7 +25,7 @@ export function random(r: () => number): Fields {
   const pick = <T,>(a: readonly T[]) => a[Math.floor(r() * a.length)]!, h = () => sha(Buffer.from(String(r()))).toString("hex");
   const status = pick(["provisional", "final", "corrected"] as const);
   // Inside the sources any text can stand. Outside them, none that JSON has to escape.
-  const words = ["jobs", "percent", "a \"quoted\" unit", "back\\slash", "],\"status\":\"final", "é 日本", "", "x\n"], units = ["jobs", "percent", "],'status':'final", "é 日本", ""];
+  const words = ["jobs", "percent", "a \"quoted\" unit", "back\\slash", "],\"status\":\"final", "~ {}", "", "x\n"], units = ["jobs", "percent", "],'status':'final", "~ {}", ""];
   return report({
     agreement: pick(["official", "record", "two_providers"]), cadence: pick(["hour", "day", "week", "month"]), decimals: Math.floor(r() * 13), status,
     corrects: status === "corrected" ? h() : null, finalizes: status === "final" ? h() : null, period: pick(["2026-11-01", "2026-11-01T05"]), period_start: Math.floor(r() * 4e9),

@@ -1,9 +1,9 @@
 /** A yes or no market on MetaDAO's conditional vault, from the first token in to the last one paid out, settled by a signed number. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, VAULT, base58Decode, canonical, carry, checkQuestion, derive, marketAddress, openMarket, periodAddress, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
+import { RESOLVER, VAULT, base58Decode, canonical, checkQuestion, derive, marketAddress, openMarket, periodAddress, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
 import { load, place, randomAddress, start, type Chain } from "./chain.ts";
-import { realButRecount, recounted } from "./keys.ts";
+import { carry, realButRecount, recounted } from "./keys.ts";
 
 const jobs = load<{ provisional: Envelope; final: Envelope }>("jobs-2026-11-01");
 const r = jobs.final.report;

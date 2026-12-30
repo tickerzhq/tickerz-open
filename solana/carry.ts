@@ -113,9 +113,9 @@ export function fields(r: Report): Uint8Array {
 const COSIGN = "tickerz-cosign-v1:";
 const named = (name: string) => sha256(utf8(`global:${name}`)).slice(0, 8);
 /** An instruction to the Ed25519 program: check one signature on a report's hash. Each key signs its own label first. */
-export function signatureIx(s: Signature, hash: string, label = "tickerz-report-v1:"): Ix {
+export function signatureIx(s: Signature, hash: string, label = "tickerz-report-v1:", by = s.by): Ix {
   const header = [1, 0, ...int(48, 2), 255, 255, ...int(16, 2), 255, 255, ...int(112, 2), ...int(50, 2), 255, 255];
-  return { program: ED25519, accounts: [], data: join(Uint8Array.from(header), base58Decode(s.by, 32), base58Decode(s.signature, 64), utf8(label), hash32(hash)) };
+  return { program: ED25519, accounts: [], data: join(Uint8Array.from(header), base58Decode(by, 32), base58Decode(s.signature, 64), utf8(label), hash32(hash)) };
 }
 const at = (address: string, writable = false, signer = false): Account => ({ address, writable, signer });
 const keyOf = (r: Report) => ({ ticker: r.ticker, ruleHash: r.rule.hash, periodStart: r.period_start });
@@ -128,12 +128,13 @@ const check = (e: Envelope) => {
  * the recount has signed, it marks the number kept here.
  * @param first the place of the first of these in the transaction
  * @param under for a correction signed under a new rule: the hash of the rule the number it corrects is filed under
+ * @param keys the keys the program is built with. Who an envelope says signed it is not used
  */
-export function carry(e: Envelope, payer: string, first = 0, under?: string): Ix[] {
+export function carry(e: Envelope, payer: string, first = 0, under?: string, keys = { publisher: PUBLISHER, recount: RECOUNT }): Ix[] {
   check(e);
   const key = { ...keyOf(e.report), ruleHash: under ?? e.report.rule.hash };
   const by = e.final_cosignature;
-  return [signatureIx(e.signature, e.hash), ...(by ? [signatureIx(by, e.hash, COSIGN)] : []), {
+  return [signatureIx(e.signature, e.hash, undefined, keys.publisher), ...(by ? [signatureIx(by, e.hash, COSIGN, keys.recount)] : []), {
     program: PROGRAM,
     accounts: [at(payer, true, true), at(periodAddress(key), true), at(newestAddress(key), true), at(INSTRUCTIONS), at(SYSTEM)],
     data: join(named("carry"), fields(e.report), int(first, 1), by ? join(int(1, 1), int(first + 1, 1)) : int(0, 1), under ? join(int(1, 1), hash32(under)) : int(0, 1)),
@@ -188,6 +189,7 @@ const endOf = (cadence: string, start: number): number => {
 export function checkQuestion(q: Question, like: Envelope, now = Math.floor(Date.now() / 1000), publisher = PUBLISHER): void {
   check(like);
   if (!signedBy(publisher, like)) throw new Error("not_signed_by_tickerz");
+  if (like.report.kind !== "index") throw new Error(`not_an_index: ${like.report.kind}`);
   const r = like.report, wrong = (why: string) => { throw new Error(`question_cannot_settle: ${why}`); };
   if (!r.settleable) wrong(`the rule of ${r.ticker} does not let a market settle on it`);
   if (q.ticker !== r.ticker) wrong(`the number is ${r.ticker}, not ${q.ticker}`);
@@ -201,6 +203,7 @@ export function checkQuestion(q: Question, like: Envelope, now = Math.floor(Date
   // A final number is signed after the time for disputes, so none can be here sooner.
   const soonest = end + (r.cadence === "hour" ? 2 * HOUR : DAY);
   if (q.deadline <= soonest) wrong(`no final number can be signed before ${soonest}, and the deadline is ${q.deadline}`);
+  if (![q.periodStart, q.periodEnd, q.deadline, now].every(Number.isSafeInteger)) wrong("a time is not a whole number of seconds");
   if (q.deadline <= now) wrong(`its deadline, ${q.deadline}, is over`);
   if (q.deadline > end + 400 * DAY) wrong(`the deadline ${q.deadline} is more than 400 days after the period`);
 }

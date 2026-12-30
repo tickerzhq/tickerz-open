@@ -29,7 +29,7 @@ They can still sign a false correction, because the recount does not sign correc
 
 `npm run carry -- JOBS YOUR_ADDRESS` prints the transaction that carries the newest $JOBS number, for your own wallet to send once the program is deployed (run `npm ci` in `solana/` first). `carry.ts` makes them from any signed report. Neither holds a key or sends anything. A correction is taken only after the report it corrects: put that report's hash, printed as `carry_first`, after your address to carry it. A number takes about 30,000 compute units.
 
-Most reports fit an ordinary transaction, which holds 1,232 bytes. $LAYOFFS does not: since Dec 24, 2026 it signs the 53 jurisdiction counts it adds up. Send it in a [version 1 transaction](https://solana.com/upgrades/larger-transaction-sizes) (4,096 bytes) with the limits in `carry.ts`.
+Most reports fit an ordinary transaction, which holds 1,232 bytes. $LAYOFFS does not: since Dec 24, 2026 it signs the 53 jurisdiction counts it adds up. Send it in a [version 1 transaction](https://solana.com/upgrades/larger-transaction-sizes) (4,096 bytes) with the limits in `carry.ts`. The program takes a report of 3,072 bytes at most, as the EVM contracts do, and one that long still fits.
 
 ### What it costs
 
