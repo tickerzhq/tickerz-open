@@ -170,12 +170,19 @@ export class Tickerz extends Operations {
 
   private async fetchOnce(url: string, init: { method: string; headers: Record<string, string>; body?: string }) {
     const ctl = typeof AbortController !== "undefined" ? new AbortController() : undefined;
-    const timer = ctl ? setTimeout(() => ctl.abort(), this.timeoutMs) : undefined;
+    // The answer may start within the timeout and arrive whole within ten. Without an end, one byte at a time holds a caller forever.
+    let timer = ctl && setTimeout(() => ctl.abort(), this.timeoutMs);
     const fetcher = this.fetcher; // called on its own: a browser's fetch refuses to run as another object's method
-    const r = await fetcher(url, { ...init, signal: ctl?.signal }).finally(() => { if (timer) clearTimeout(timer); });
-    // A custom fetch may only offer text(); real Responses give bytes, which keeps binary answers intact.
-    const bytes = r.arrayBuffer ? new Uint8Array(await r.arrayBuffer()) : new TextEncoder().encode(await r.text());
-    return { ok: r.ok, status: r.status, bytes, header: (name: string) => r.headers.get(name) };
+    try {
+      const r = await fetcher(url, { ...init, signal: ctl?.signal });
+      if (timer) clearTimeout(timer);
+      timer = ctl && setTimeout(() => ctl.abort(), this.timeoutMs * 10);
+      // A custom fetch may only offer text(); real Responses give bytes, which keeps binary answers intact.
+      const bytes = r.arrayBuffer ? new Uint8Array(await r.arrayBuffer()) : new TextEncoder().encode(await r.text());
+      return { ok: r.ok, status: r.status, bytes, header: (name: string) => r.headers.get(name) };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   private parse<T>(op: OperationId, args: RequestArgs, raw: Raw): T {

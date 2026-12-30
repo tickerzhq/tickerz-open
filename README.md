@@ -256,6 +256,8 @@ The counting code is extracted from Tickerz's production code with the counting 
 
 A receipt is one JSON document that holds a number, its signatures and its timestamps ([the format](https://tickerz.com/spec)). This command checks a version 2 receipt of each kind Tickerz issues.
 
+Without this repo, `uvx tickerz verify mints` makes most of the same checks ([`cli/`](cli)). It cannot count a number again, compare a source's TLS proof, or read the seals before the one on the receipt.
+
 ```
 npm run receipt -- MINTS 2026-12-26            # an index number
 npm run receipt -- MINTS 2026-12-26 --full     # and count it again from its source

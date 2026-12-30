@@ -10,6 +10,7 @@ raise PaymentRequiredError with their price until a payment header is attached.
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import time
@@ -39,10 +40,28 @@ def urllib_send(method: str, url: str, headers: Dict[str, str], body: Optional[b
     """The default transport: one request with urllib."""
     req = urllib.request.Request(url, data=body, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as r:  # noqa: S310 (the base URL is https by default)
-            return r.status, {k.lower(): v for k, v in r.headers.items()}, r.read()
+        r: Any = urllib.request.urlopen(req, timeout=timeout)  # noqa: S310 (the base URL is https by default)
     except urllib.error.HTTPError as e:
-        return e.code, {k.lower(): v for k, v in (e.headers or {}).items()}, e.read()
+        r = e
+    with r:
+        return r.status, {k.lower(): v for k, v in (r.headers or {}).items()}, _body(r, time.monotonic() + BODY_TIMEOUTS * timeout)
+
+
+BODY_TIMEOUTS = 10
+"""An answer may take this many timeouts to arrive whole. Without an end, one byte at a time holds a caller forever."""
+
+
+def _body(r: Any, until: float) -> bytes:
+    parts = []
+    while True:
+        part = r.read1(65536)
+        if not part:
+            if getattr(r, "length", None):  # the connection closed before the length it gave
+                raise http.client.IncompleteRead(b"".join(parts), r.length)
+            return b"".join(parts)
+        parts.append(part)
+        if time.monotonic() > until:
+            raise TimeoutError("the answer took too long to arrive")
 
 
 class TickerzError(Exception):

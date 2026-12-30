@@ -39,17 +39,15 @@ def _times(n: int, p: Point) -> Point:
 def _decode(raw: bytes) -> Optional[Point]:
     y = int.from_bytes(raw, "little")
     sign = y >> 255
-    y &= (1 << 255) - 1
-    if y >= P:
-        return None
+    y = (y & (1 << 255) - 1) % P  # OpenSSL takes a key that is not written in its smallest form, and so does this
     x2 = (y * y - 1) * pow(D * y * y + 1, P - 2, P) % P
     x = pow(x2, (P + 3) // 8, P)
     if (x * x - x2) % P:
         x = x * SQRT_M1 % P
-    if (x * x - x2) % P or (x == 0 and sign):
+    if (x * x - x2) % P:
         return None
     if x & 1 != sign:
-        x = P - x
+        x = -x % P
     return (x, y, 1, x * y % P)
 
 

@@ -37,7 +37,7 @@ const CLOSE_CONTEXT = "tickerz-factory-close-v1";
 /** The file of the day's forecasts that a daily seal stamps, and the format of its text. */
 const FORECASTS_FILE = "virgil-forecasts.json";
 const FORECASTS_SCHEMA = "tickerz-virgil-forecasts/1";
-const CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
+export const CLOSE_KEY = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a";
 
 export type SealedNumber = { seal_day: string; seal_digest_sha256: string; value: number };
 type ReceiptOf<Kind extends string, Proof> = {
@@ -155,7 +155,7 @@ function envelopeProblem(env: unknown): string | null {
   if (!isObj(env) || !isObj(env.report) || typeof env.hash !== "string" || !isObj(env.signature) || !Array.isArray(env.cosignatures)) return "proof.envelope";
   if (env.signature_pq !== undefined && !isObj(env.signature_pq)) return "proof.envelope.signature_pq";
   if (env.provisional_at !== undefined && typeof env.provisional_at !== "string") return "proof.envelope.provisional_at";
-  if (!env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
+  if (env.cosignatures.length > 16 || !env.cosignatures.every((c) => isObj(c) && typeof c.by === "string" && typeof c.signature === "string")) return "proof.envelope.cosignatures";
   const fin = env.final_cosignature;
   if (fin !== undefined && !(isObj(fin) && typeof fin.by === "string" && typeof fin.signature === "string")) return "proof.envelope.final_cosignature";
   if (!Array.isArray(env.report.sources) || !env.report.sources.every((x) => isObj(x) && typeof x.snapshot_sha256 === "string")) return "proof.envelope.report.sources";
@@ -355,6 +355,7 @@ function checkFactory(r: FactoryReceipt, opts: ReceiptOptions, add: Add, test: T
   test("leaf_in_root", root !== null && root === doc.series_root, "the count is in the signed close, by its inclusion proof", "the count is not in the signed close");
   const signed = safe(() => {
     if (!pq || pq.alg !== "ML-DSA-65" || pq.context !== CLOSE_CONTEXT || pq.message_sha256 !== sha256Hex(canonical)) return false;
+    if (typeof pq.public_key !== "string" || typeof pq.signature !== "string") return false;
     const key = Buffer.from(pq.public_key, "base64");
     const pin = opts.closeKey ?? CLOSE_KEY;
     return HEX64.test(pin) && pqFingerprint(key) === pin && pq.public_key_sha256 === pin &&
@@ -363,7 +364,7 @@ function checkFactory(r: FactoryReceipt, opts: ReceiptOptions, add: Add, test: T
   test("signature", signed, "the Tickerz company key signed the close (ML-DSA-65)", "the close is not signed by the Tickerz company key");
   const v = r.vintage;
   const same = (leaf.code ?? leaf.id) === r.subject.ticker && leaf.period === r.subject.period && r.subject.cadence === "day" &&
-    String(leaf.value) === r.value.scaled && r.value.decimals === 0 && r.value.unit === "rows" && leaf.rule_sha256 === r.rule.hash && r.rule.version === 1 &&
+    typeof leaf.value === "number" && String(leaf.value) === r.value.scaled && r.value.decimals === 0 && r.value.unit === "rows" && leaf.rule_sha256 === r.rule.hash && r.rule.version === 1 &&
     v.status === "counted" && v.revisions === 0 && v.corrects === null && v.finalizes === null;
   test("fields_match", same, "the count, day and rule are the signed ones", "a field is not what the signed close says");
   test("recount", isText(leaf.recount) && r.source.recount === leaf.recount, "the query to count it again is the signed one", "the query to count it again is not the signed one");
@@ -422,7 +423,7 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
   const testRecorded = (ok: boolean, no: string) => {
     recorded = ok;
     if (ok && unmirrored) add("first_recorded", "skip", "the number first recorded is the one in this seal, but nothing here shows Tickerz made the seal");
-    else test("first_recorded", ok, "the number first recorded is the one in this seal, never revised", no);
+    else test("first_recorded", ok, "the number first recorded is the one in this seal, not revised by then", no);
   };
   if (!seal) {
     add("anchor", "skip", "no daily seal on this receipt");
@@ -433,7 +434,8 @@ function checkPrint(r: PrintReceipt, opts: ReceiptOptions, add: Add, test: Test)
     unmirrored = mirrored.unmirrored;
     const text = rowsOf(seal.canonical_json);
     const row = text.rows.find((x) => sealedAs(x.ticker) === r.subject.ticker.toUpperCase() && x.period === r.subject.period);
-    if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
+    if (digestOk && seal.day !== text.day) add("seal_entry", "fail", "the seal is for another day than its own text says");
+    else if (!digestOk || !row) add("seal_entry", "fail", digestOk ? "the seal has no row for this index and period" : "the seal is not its digest, so its rows show nothing");
     else {
       if (typeof row.value === "number" && same) {
         // The seal holds the full level, the report the level rounded to the rule's decimals.
