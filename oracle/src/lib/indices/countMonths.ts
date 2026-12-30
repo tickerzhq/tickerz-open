@@ -57,10 +57,15 @@ export const COUNT_RUN_MS = 26_000;
 /** The longest one request may take. The NVD answers in a fifth of a second, and over 8 s for an old month nobody has asked for lately (Dec 25 2026). */
 export const COUNT_TRY_MS = 10_000;
 
-/** The question for the days from `first` up to, not including, `next`. */
-export function countUrl(template: string, first: string, next: string): string {
+/** A question's blanks filled for the days from `first` up to, not including, `next`. */
+export function fillDays(template: string, first: string, next: string): string {
   const day: Record<string, string> = { first, last: addDays(next, -1), next };
-  const url = template.replace(/\{(first|last|next)(8|\/)?\}/g, (_, k: string, as?: string) => (as === "8" ? must(day[k]).replaceAll("-", "") : as === "/" ? must(day[k]).replaceAll("-", "/") : must(day[k])));
+  return template.replace(/\{(first|last|next)(8|\/)?\}/g, (_, k: string, as?: string) => (as === "8" ? must(day[k]).replaceAll("-", "") : as === "/" ? must(day[k]).replaceAll("-", "/") : must(day[k])));
+}
+
+/** The address for the days from `first` up to, not including, `next`. */
+export function countUrl(template: string, first: string, next: string): string {
+  const url = fillDays(template, first, next);
   if (/[{}]/.test(url)) fail("count_unknown_blank");
   return url;
 }
