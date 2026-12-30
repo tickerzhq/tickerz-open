@@ -917,12 +917,18 @@ const RIGHTS: Record<string, Rights> = {
     clause: "USAspending.gov's About page, under Licensing: \"The data on this site is available to copy, adapt, redistribute, or otherwise use for non-commercial or for commercial purposes, subject to the Limitation on Permissible Use of Dun & Bradstreet, Inc. Data noted on the homepage.\" That limitation covers D&B Open Data (business name and address fields) and D&B data; a day's count of actions carries none, and Tickerz reads it through USAspending's public API (read December 30 2026).",
     checked: "2026-12-30",
   },
+  CLUNKER: {
+    status: "clean",
+    url: "https://www.nhtsa.gov/about-nhtsa/terms-use",
+    clause: "NHTSA's Terms of Use, under Ownership: \"Information presented on this web site is considered public information and may be distributed or copied.\" What people send NHTSA belongs to NHTSA; Tickerz publishes a day's count and none of their words (read December 30 2026).",
+    checked: "2026-12-30",
+  },
 };
 
 /** Decimals of the scaled integer a print carries: whole counts 0, dollars to the cent 2, $WAGE to six (USDC), percents 1. */
 const DECIMALS: Record<string, number> = {
   QFEAR: 0, AIFIRED: 0, RESTATED: 0, CHAPTER11: 0, DELIST: 0, GOINGCONCERN: 0,
-  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0, UNCLESAM: 0 };
+  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0, UNCLESAM: 0, CLUNKER: 0 };
 
 /** How the source is read into the number, in code-checkable words, by source kind. */
 function method(def: IndexDef, version = Infinity): { query: Record<string, unknown>; transform: string; aggregation: string } {
@@ -1022,6 +1028,12 @@ function method(def: IndexDef, version = Infinity): { query: Record<string, unkn
         query: { ask: f.ask, ...(f.body ? { method: "POST", body: f.body } : {}), ...(f.less ? { less: f.less } : {}), total: f.total },
         transform: `days from ${f.from}, in ${f.zone} time; {first} and {last} are both the day counted; a day prints once the source holds a record from ${f.settleDays ? `${f.settleDays} days or more after it` : "after it"}, and not while it counts records on days still to come, nor when the day and the days after it add up to more than the same days asked for at once; refused: a total of ${f.most} or more${f.less ? `; the records left out are asked for the same way and taken off; refused: as many of them as the whole day holds${f.lessDue ? `, or none on a day more than ${f.lessDue[1]} days ago; a day ${f.lessDue[0]} to ${f.lessDue[1]} days ago waits, since that is when they come in` : ""}` : ""}; a 0 is a count`,
         aggregation: f.less ? "the source's own total for the day, less its own total of the records left out" : "the source's own total for the day",
+      };
+    case "nhtsa_complaints":
+      return {
+        query: { files: "https://static.nhtsa.gov/odi/ffdd/cmpl/COMPLAINTS_RECEIVED_YYYY-YYYY.zip", columns: "ODINO, LDATE" },
+        transform: `days from ${f.from} by LDATE, the day NHTSA received the complaint; each file covers five years and its name ends with the newest year in it; a day prints once the file holds a complaint received 7 days or more after it; a day with no complaints has no number; refused: a file that is empty or not the size its zip states, or that has a row that does not read, a complaint with two days, a day outside the file's five years or a day still to come`,
+        aggregation: "count of distinct ODINO per day",
       };
     case "usgs_quake_months":
       return { query: { api: "https://earthquake.usgs.gov/fdsnws/event/1/count", minmagnitude: f.minMagnitude, eventtype: "earthquake" }, transform: `UTC months from ${f.from}, ${f.lagDays} days after they end; an answer of 0 is no answer`, aggregation: "the service's count for the month" };
@@ -1184,6 +1196,7 @@ export type RuleSpec = {
 
 /** Indexes that joined after the human indexes' day, with the day their version 1 applies from (the eighth batch). */
 const JOINED: Record<string, string> = {
+  CLUNKER: "2026-12-30",
   UNCLESAM: "2026-12-30",
   LOBBY: "2026-12-29",
   GALLON: "2026-12-29", LITRE: "2026-12-29", BENZINA: "2026-12-29",

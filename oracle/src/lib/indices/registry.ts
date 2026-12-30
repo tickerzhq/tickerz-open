@@ -99,6 +99,8 @@ export type SourceKind =
   | ({ kind: "count_months" } & import("./countMonths").CountMonths)
   /** The same, a day at a time, in the publisher's own time zone (countDays.ts, Dec 29 2026). */
   | ({ kind: "count_days" } & import("./countDays").CountDays)
+  /** $CLUNKER: complaints filed with NHTSA, by the day received, from its own file of them all (complaints.ts, Dec 30 2026). */
+  | { kind: "nhtsa_complaints"; from: string }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
@@ -5595,6 +5597,42 @@ export const INDICES: IndexDef[] = [
       manipulation: "Not practical from outside the government. An agency could move a batch to another day.",
       fallback: "A day stays open until USAspending holds an action signed seven days or more after it. A day USAspending never answers for is void.",
       precision: "Whole actions of award types A to D, by date signed, less the Department of Defense.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "CLUNKER",
+    slug: "clunker",
+    lead: true,
+    name: "Vehicle safety complaints to NHTSA",
+    counts: "Safety complaints people filed with the National Highway Traffic Safety Administration in a day, by the day it received them. Most are about vehicles; the rest are about tires, child seats and other equipment. Each complaint counts once, however many parts of a car it names. A complaint is what the person says went wrong, not a finding by NHTSA. Counted from January 2025.",
+    why: "NHTSA reads these complaints when it decides which vehicles to investigate.",
+    unit: ["complaint", "complaints"],
+    format: "count",
+    source: {
+      name: "National Highway Traffic Safety Administration, Office of Defects Investigation, consumer complaints file",
+      url: "https://www.nhtsa.gov/nhtsa-datasets-and-apis",
+      terms: "US government work. NHTSA: information presented on this web site is considered public information and may be distributed or copied.",
+      termsUrl: "https://www.nhtsa.gov/about-nhtsa/terms-use",
+    },
+    fetch: { kind: "nhtsa_complaints", from: "2025-01-01" },
+    record: { id: "ODINO" },
+    cadence: "Daily. A day appears about nine days later.",
+    step: 1,
+    baseline: "weekday",
+    close: false,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 800,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "An organized campaign could move a day. Shown, not settled on.",
+      manipulation: "Easy: anyone can file a complaint online.",
+      fallback: "A day stays open until NHTSA's file holds a complaint received seven days or more after it. A day with no complaints is void.",
+      precision: "Whole complaints, by the day NHTSA received them.",
       version: RULEBOOK_VERSION,
     },
   },
