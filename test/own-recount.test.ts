@@ -168,7 +168,7 @@ async function main() {
   });
 
   await check("every request to a source says who is asking, and none names Tickerz, for every index that can be counted", async () => {
-    const mine = RECOUNTED.filter((t) => FAMILY[indexByTicker(t)!.fetch.kind] !== "senses"), day = { month: "2026-11-01", week: "2026-12-19", day: "2026-12-28", hour: "2026-12-28T05" };
+    const mine = RECOUNTED.filter((t) => FAMILY[indexByTicker(t)!.fetch.kind] !== "senses"), day = { month: "2026-11-01", week: "2026-12-19", day: "2026-12-18", hour: "2026-12-28T05" };
     const reports = mine.map((t) => made(t, day[ruleForPeriod(indexByTicker(t)!, "2026-12-19").cadence])), quiet = new Set(mine);
     strays.length = 0;
     // Some readers wait between tries. The waits are the reader's own and show nothing here.
