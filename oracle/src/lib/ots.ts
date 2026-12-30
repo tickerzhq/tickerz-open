@@ -5,9 +5,11 @@
  * did, and info() prints the same text; src/lib/__tests__/ots.test.ts checks both on the proofs in public/resolution.
  *
  *   stamp     a 16-byte nonce is appended to the digest and the result hashed; that hash is POSTed to /digest on the
- *             four public aggregators at once, and every answer is kept (one is enough; none is an error)
+ *             four public aggregators at once, and every answer that is a promise and nothing else is kept (one is enough;
+ *             none is an error)
  *   upgrade   each pending attestation whose calendar is on the whitelist asks GET /timestamp/<commitment> for the path
- *             to a Bitcoin block; a calendar that has none yet answers 404 and the proof stays as it was
+ *             to a Bitcoin block. The path is kept only when the block really holds it. A calendar that has none yet answers
+ *             404 and the proof stays as it was
  *   blockTime the confirming block's header from a public Esplora explorer, checked against the proof's merkle root
  *
  * Format reference: python-opentimestamps (opentimestamps/core/timestamp.py, op.py, notary.py, serialize.py).
@@ -24,6 +26,8 @@ const MAX_URI = 1000;
 const MAX_DEPTH = 256;
 const MAX_HEIGHT = 2 ** 32 - 1;
 const MAX_RESPONSE = 10_000;
+/** The most promises and blocks one answer may hold. Real ones hold one. Each costs requests, to a calendar or the explorer. */
+const MAX_CLAIMS = 4;
 const URI_CHARS = /^[A-Za-z0-9\-._/:]*$/;
 const TAG_PENDING = Buffer.from("83dfe30d2ef90c8e", "hex");
 const TAG_BITCOIN = Buffer.from("0588960d73d71901", "hex");
@@ -311,10 +315,13 @@ function isComplete(ts: Timestamp): boolean {
   return judgedAttestations(ts).some(({ att }) => att.kind !== "pending");
 }
 
-/** The nodes that hold attestations, without looking below them. */
-function attestedNodes(ts: Timestamp): Timestamp[] {
-  if (ts.attestations.length) return [ts];
-  return ts.ops.flatMap(({ stamp }) => attestedNodes(stamp));
+/**
+ * The nodes that wait for a block, and how deep in the proof each one is. It looks below a node that waits too: one
+ * calendar can put its promise on the node that all the others build on.
+ */
+function waitingNodes(ts: Timestamp, depth = 0): { node: Timestamp; depth: number }[] {
+  const here = ts.attestations.some((a) => a.kind === "pending") && !isComplete(ts);
+  return [...(here ? [{ node: ts, depth }] : []), ...ts.ops.flatMap(({ stamp }) => waitingNodes(stamp, depth + 1))];
 }
 
 /**
@@ -433,21 +440,30 @@ async function calendarCall(url: URL, init: RequestInit, opts: OtsOptions): Prom
   return body;
 }
 
-/** POST a commitment to an aggregator; the answer is a proof that starts from it. */
-async function submit(calendar: string, msg: Uint8Array, opts: OtsOptions): Promise<Timestamp> {
+/** An answer as it will stand in our proof, `depth` steps in. */
+function readAnswer(body: Uint8Array, msg: Uint8Array, depth: number): Timestamp {
+  const ts = readTimestamp(new Reader(body), msg, depth);
+  if ([...nodes(ts)].reduce((n, x) => n + x.attestations.length, 0) > MAX_CLAIMS) throw new Error("ots_answer_claims_too_much");
+  return ts;
+}
+
+/** POST a commitment to an aggregator; the answer is a proof that starts from it, `depth` steps into ours, and only promises. */
+async function submit(calendar: string, msg: Uint8Array, depth: number, opts: OtsOptions): Promise<Timestamp> {
   const body = await calendarCall(new URL("/digest", calendar), {
     method: "POST",
     body: Buffer.from(msg),
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     redirect: "manual",
   }, opts);
-  return readTimestamp(new Reader(body), msg);
+  const ts = readAnswer(body, msg, depth);
+  // No block can hold what was sent a moment ago. A proof that names one would never be asked about again.
+  if ([...nodes(ts)].some((n) => n.attestations.some((a) => a.kind !== "pending"))) throw new Error("ots_answer_is_no_promise");
+  return ts;
 }
 
 /** GET what a calendar now holds for a commitment. 404 while it waits for a Bitcoin block. */
-async function fetchTimestamp(calendar: string, commitment: Uint8Array, opts: OtsOptions): Promise<Timestamp> {
-  const body = await calendarCall(new URL(`/timestamp/${hex(commitment)}`, calendar), { method: "GET", redirect: "error" }, opts);
-  return readTimestamp(new Reader(body), commitment);
+function fetchTimestamp(calendar: string, commitment: Uint8Array, opts: OtsOptions): Promise<Uint8Array> {
+  return calendarCall(new URL(`/timestamp/${hex(commitment)}`, calendar), { method: "GET", redirect: "error" }, opts);
 }
 
 /** Graft another proof of the same message onto this node: its attestations and its branches, after ours, each once. */
@@ -486,7 +502,7 @@ export async function stamp(digest: Uint8Array, opts: OtsOptions = {}): Promise<
   const tip: Timestamp = { msg: applyOp({ kind: "sha256" }, nonced.msg), attestations: [], ops: [] };
   root.ops.push({ op: nonce, stamp: nonced });
   nonced.ops.push({ op: { kind: "sha256" }, stamp: tip });
-  const answers = await Promise.allSettled((opts.calendars ?? AGGREGATORS).map((c) => submit(c, tip.msg, opts)));
+  const answers = await Promise.allSettled((opts.calendars ?? AGGREGATORS).map((c) => submit(c, tip.msg, 2, opts)));
   for (const a of answers) if (a.status === "fulfilled") merge(tip, a.value);
   if (!hasAttestation(tip)) throw new Error("ots_no_calendar_answered");
   return serializeOts({ hashOp: "sha256", timestamp: root });
@@ -494,23 +510,43 @@ export async function stamp(digest: Uint8Array, opts: OtsOptions = {}): Promise<
 
 /**
  * Ask each pending attestation's calendar for the rest of the path, where the node under it is not already final and
- * the calendar is on the whitelist. Calendars that fail or have nothing yet leave the proof as it was.
+ * the calendar is on the whitelist. Calendars that fail or have nothing yet leave the proof as it was. So does an answer that
+ * cannot be read, or names a block which does not hold it or which the explorer cannot show now: `refused` says so, and the
+ * calendar is asked again next time. `times` has the time of each block that was checked, in Unix seconds.
  */
-export async function upgrade(file: OtsFile, opts: OtsOptions = {}): Promise<{ file: OtsFile; changed: boolean }> {
-  const asks: Promise<{ node: Timestamp; remote: Timestamp }>[] = [];
-  for (const node of attestedNodes(file.timestamp)) {
+export async function upgrade(file: OtsFile, opts: OtsOptions = {}): Promise<{ file: OtsFile; changed: boolean; refused: { calendar: string; why: string }[]; times: Map<number, number> }> {
+  const blocks: Blocks = new Map(), times = new Map<number, number>(), refused: { calendar: string; why: string }[] = [];
+  const asks: Promise<{ node: Timestamp; remote: Timestamp } | null>[] = [];
+  const refuse = (calendar: string, e: unknown) => {
+    const why = e instanceof Error ? e.message : "error";
+    refused.push({ calendar, why });
+    console.error("ots_path_refused", calendar, why);
+    return null;
+  };
+  for (const { node, depth } of waitingNodes(file.timestamp)) {
     for (const att of node.attestations) {
-      if (att.kind !== "pending" || isComplete(node) || !isWhitelistedCalendar(att.uri)) continue;
-      asks.push(fetchTimestamp(att.uri, node.msg, opts).then((remote) => ({ node, remote })));
+      if (att.kind !== "pending" || !isWhitelistedCalendar(att.uri)) continue;
+      asks.push(fetchTimestamp(att.uri, node.msg, opts).then(async (body) => {
+        try {
+          const remote = readAnswer(body, node.msg, depth);
+          if (bitcoinHeight(remote) === null) return null;
+          // Every one, not only those a node is judged by: a false block beside a promise would be stored unseen.
+          const named = [...nodes(remote)].flatMap(({ msg, attestations }) => attestations.map((a) => ({ msg, att: a })));
+          for (const { height, time } of await checkedBlocks(named, opts, blocks)) times.set(height, time);
+          return { node, remote };
+        } catch (e) {
+          return refuse(att.uri, e);
+        }
+      }, (e: unknown) => (e instanceof Error && e.message === "ots_calendar_too_large" ? refuse(att.uri, e) : null)));
     }
   }
   let changed = false;
   for (const a of await Promise.allSettled(asks)) {
-    if (a.status !== "fulfilled" || !hasAttestation(a.value.remote)) continue;
+    if (a.status !== "fulfilled" || !a.value) continue;
     merge(a.value.node, a.value.remote);
     changed = true;
   }
-  return { file, changed };
+  return { file, changed, refused, times };
 }
 
 async function explorerGet(url: string, accept: string, opts: OtsOptions): Promise<Response> {
@@ -540,21 +576,47 @@ function checkRoot(msg: Uint8Array, root: Buffer) {
 }
 
 /**
- * Check every Bitcoin path, then return the named block's time in Unix seconds or null if absent.
- * Without a height, receipt verification retains the earliest verified time across paths.
+ * The first block named in a proof that really holds it, with its time in Unix seconds. `times` has the ones `upgrade` just
+ * read. Any other was in the proof before, so it is read here. Null while no block holds it, or none can be read.
  */
-export async function bitcoinBlockTime(file: OtsFile, opts: OtsOptions = {}, expectedHeight?: number): Promise<number | null> {
-  const blocks = new Map<number, ReturnType<typeof readBitcoinBlock>>();
-  const checks = judgedAttestations(file.timestamp).flatMap(({ msg, att }) => {
+export async function confirmedBlock(file: OtsFile, times: ReadonlyMap<number, number>, opts: OtsOptions = {}): Promise<{ height: number; time: number } | null> {
+  const named = [...nodes(file.timestamp)].flatMap(({ msg, attestations }) => attestations.flatMap((att) => (att.kind === "bitcoin" ? [{ msg, att }] : [])));
+  const blocks: Blocks = new Map();
+  // As many as four calendars could have given.
+  for (const one of named.slice(0, 4 * MAX_CLAIMS)) {
+    const height = one.att.height, time = times.get(height);
+    if (time !== undefined) return { height, time };
+    try {
+      const [block] = await checkedBlocks([one], opts, blocks);
+      if (block) return block;
+    } catch (e) {
+      console.error("ots_block_not_confirmed", height, e instanceof Error ? e.message : "error");
+    }
+  }
+  return null;
+}
+
+type Blocks = Map<number, ReturnType<typeof readBitcoinBlock>>;
+
+/** The height and time of each block named here. Throws when one does not hold its message. */
+async function checkedBlocks(named: { msg: Uint8Array; att: Attestation }[], opts: OtsOptions, blocks: Blocks = new Map()): Promise<{ height: number; time: number }[]> {
+  return Promise.all(named.flatMap(({ msg, att }) => {
     if (att.kind !== "bitcoin") return [];
     const block = blocks.get(att.height) ?? readBitcoinBlock(att.height, opts);
     blocks.set(att.height, block);
     return [block.then(({ root, time }) => {
       checkRoot(msg, root);
-      return time;
+      return { height: att.height, time };
     })];
-  });
-  const times = await Promise.all(checks);
-  if (expectedHeight !== undefined) return (await blocks.get(expectedHeight))?.time ?? null;
-  return times.length ? Math.min(...times) : null;
+  }));
+}
+
+/**
+ * Check every Bitcoin path, then return the named block's time in Unix seconds or null if absent.
+ * Without a height, receipt verification retains the earliest verified time across paths.
+ */
+export async function bitcoinBlockTime(file: OtsFile, opts: OtsOptions = {}, expectedHeight?: number): Promise<number | null> {
+  const found = await checkedBlocks(judgedAttestations(file.timestamp), opts);
+  if (expectedHeight !== undefined) return found.find((b) => b.height === expectedHeight)?.time ?? null;
+  return found.length ? Math.min(...found.map((b) => b.time)) : null;
 }

@@ -149,6 +149,7 @@ await ok("a run stamps what it writes, finishes the proof when a block holds it,
   Object.assign(state, { mined: true, wrong: true });
   assert.equal(await go(31, [listed(a)]), 1);
   assert.equal(bitcoinHeight(parseOts(proof()).timestamp), null);
+  assert.ok(said.some((l) => l.includes(`${first}: https://alice.btc.calendar.opentimestamps.org gave a path that was not kept (ots_merkle_root_mismatch)`)), said.join("\n"));
   state.wrong = false;
   // The site is down and one recount file is not the recount's: the other recount is logged all the same.
   put(dir, "cosigns", rec(c.hash)); put(dir, "finals", rec("cd".repeat(32), THIEF));
