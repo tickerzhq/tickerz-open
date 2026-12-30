@@ -2,7 +2,7 @@
 
 Contracts that take a number Tickerz signed, check its signatures and hand it to other contracts through calls they already make, `latestRoundData()` or `getPriceNoOlderThan()`. One of them settles prediction markets.
 
-**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. On Dec 29 2026 the whole path ran as a simulation against the live state of Base, Ethereum, Arbitrum One and OP Mainnet: deploy, carry the signed $JOBS number for November 2026, read back -6,000 jobs. Nothing was sent.
+**Not deployed on any chain yet, and not audited.** `addresses.json` holds the addresses they will have, and an empty list of chains. The tests run the whole path in an EVM on your machine. `simulate.ts` runs it against a real chain's latest state and sends nothing. It needs a final report the recount has signed, and the recount signs the first ones on Dec 30 2026.
 
 These are Tickerz's own contracts. They are not Chainlink or Pyth feeds, and neither company runs, lists or endorses them.
 
@@ -95,8 +95,6 @@ npx tsx simulate.ts https://mainnet.base.org   # the whole path on a real chain,
 ```
 
 The first two print transactions for your own wallet. Nothing here holds a key.
-
-Gas on the simulated chains: 7,280,926 to deploy the four shared contracts, 1,828,312 to carry a final number with its recount, 652,578 to deploy one feed. The fee a rollup adds for data is not in these.
 
 The addresses come from the code and the two public keys through the [deterministic deployer](https://github.com/Arachnid/deterministic-deployment-proxy), so they are the same on every chain that has that deployer and runs Cancun code, and anyone can put the contracts there. zkSync works out addresses another way.
 
