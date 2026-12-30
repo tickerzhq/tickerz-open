@@ -6,6 +6,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The market skill reads the answer itself
+
+- `list-a-market-on-tickerz` now reads the market's answer with the MCP tool `market_answer`. It no longer works the answer out from signed reports, which do not show a hold.
+
 ### An old file of reports no longer settles a question
 
 - `npm run -s settle -- reports` writes when each report was read, as `read_at`, and `npm run settle` answers as of five minutes before that. Before, a file read an hour after a number was final gave yes or no once a day had passed, though it could not hold a correction signed since. A file with no `read_at` answers as before.
