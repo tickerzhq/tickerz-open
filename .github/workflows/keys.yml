@@ -1,0 +1,58 @@
+name: keys
+
+# The key list (KEYS.md): its rules, what a market pays when a key is closed, and the rehearsal that loses and steals
+# every key. Test keys that anyone can make, no network and no secret. Public repo, so the minutes are free.
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "scripts/key*.ts"
+      - "scripts/signature-log.ts"
+      - "test/keyset*"
+      - "test/fixtures/keyset-cases.json"
+      - "evm/*.ts"
+      - "evm/settle-cases.json"
+      - "evm/test/signing.ts"
+      - "oracle/src/lib/**"
+      - "SECURITY.md"
+      - "package-lock.json"
+      - ".github/workflows/keys.yml"
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/key*.ts"
+      - "scripts/signature-log.ts"
+      - "test/keyset*"
+      - "test/fixtures/keyset-cases.json"
+      - "evm/*.ts"
+      - "evm/settle-cases.json"
+      - "evm/test/signing.ts"
+      - "oracle/src/lib/**"
+      - "SECURITY.md"
+      - "package-lock.json"
+      - ".github/workflows/keys.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci --ignore-scripts
+      - run: npx tsc --noEmit
+      - name: Check the rules of the key list
+        env:
+          ROUNDS: 60
+        run: npx tsx test/keyset.test.ts
+      - name: Lose and steal every key
+        run: npm run keys -- drill

@@ -14,21 +14,26 @@
  *   previous <sha256 of the file before it, or none>
  *   publisher <report hash> <address> <signature>        over "tickerz-report-v1:" and the hash
  *   recount <report hash> <address> <signature>          over "tickerz-cosign-v1:" and the hash
+ *   keyset <list hash> <address> <signature>             over "tickerz-keyset-v1:" and the hash (KEYS.md). None yet
  *
  * Each file names the one before it, so none can be changed, dropped or put in between without changing the newest
  * file's hash. The newest file itself is held by its Bitcoin stamp and by whoever kept its hash.
  */
 import { createHash } from "node:crypto";
 import { COSIGN_PREFIX, REPORT_PREFIX, verifySigned, type Signed } from "../oracle/src/lib/oracle/report";
+import { base58Decode } from "../oracle/src/lib/solanaTx";
 
 export const HEAD = "tickerz-signature-log-v1";
 const NAME = /^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}Z\.txt$/;
-export type Kind = "publisher" | "recount";
+/** What a recovery key signs: this, then the 32 bytes of a key list's hash. As long as the two labels on reports. */
+export const KEYSET_PREFIX = "tickerz-keyset-v1:";
+export type Kind = "publisher" | "recount" | "keyset";
 export type Line = { kind: Kind; hash: string } & Signed;
 export type LogFile = { name: string; text: string };
-export type Signers = Record<Kind, readonly string[]>;
+/** Whose signatures a log may hold. No `keyset` means no key list. */
+export type Signers = { publisher: readonly string[]; recount: readonly string[]; keyset?: readonly string[] };
 
-const PREFIX: Record<Kind, string> = { publisher: REPORT_PREFIX, recount: COSIGN_PREFIX };
+const PREFIX: Record<Kind, string> = { publisher: REPORT_PREFIX, recount: COSIGN_PREFIX, keyset: KEYSET_PREFIX };
 export const sha256 = (text: string) => createHash("sha256").update(text, "utf8").digest("hex");
 const write = (l: Line) => `${l.kind} ${l.hash} ${l.by} ${l.signature}`;
 const key = (l: Pick<Line, "kind" | "hash" | "by">) => `${l.kind} ${l.hash} ${l.by}`;
@@ -36,8 +41,12 @@ const key = (l: Pick<Line, "kind" | "hash" | "by">) => `${l.kind} ${l.hash} ${l.
 /** Why a line cannot be in the log, or null. */
 export function refused(l: Line, signers: Signers): string | null {
   if (!/^[0-9a-f]{64}$/.test(l.hash)) return "bad_hash";
-  if (!signers[l.kind].includes(l.by)) return "unknown_signer";
-  return verifySigned(l.hash, { by: l.by, signature: l.signature }, PREFIX[l.kind]) ? null : "bad_signature";
+  if (!signers[l.kind]?.includes(l.by)) return "unknown_signer";
+  // The length first: decoding takes longer with every letter, and anyone can send a long one.
+  if (l.signature.length > 88 || !verifySigned(l.hash, { by: l.by, signature: l.signature }, PREFIX[l.kind])) return "bad_signature";
+  // A signature whose first half is the point of order 1 passes here and not in the contracts. In the log it would keep the good one out.
+  const [first, ...rest] = base58Decode(l.signature).subarray(0, 32);
+  return first === 1 && rest.every((b) => b === 0) ? "bad_signature" : null;
 }
 
 /** One file read back. Throws when it is not written exactly as `next` writes it. */
@@ -49,7 +58,7 @@ export function parse(f: LogFile): { at: string; previous: string | null; lines:
   const when = /^at (\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z)$/.exec(at!)?.[1], before = /^previous (none|[0-9a-f]{64})$/.exec(previous!)?.[1];
   if (!when || !before || `${when.replaceAll(":", "-")}.txt` !== f.name) throw bad("bad_shape");
   const lines = rest.map((t): Line => {
-    const m = /^(publisher|recount) ([0-9a-f]{64}) ([1-9A-HJ-NP-Za-km-z]{32,44}) ([1-9A-HJ-NP-Za-km-z]{64,88})$/.exec(t);
+    const m = /^(publisher|recount|keyset) ([0-9a-f]{64}) ([1-9A-HJ-NP-Za-km-z]{32,44}) ([1-9A-HJ-NP-Za-km-z]{64,88})$/.exec(t);
     if (!m) throw bad("bad_line");
     return { kind: m[1] as Kind, hash: m[2]!, by: m[3]!, signature: m[4]! };
   });

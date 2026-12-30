@@ -9,7 +9,8 @@
  * 3. lean/Seal.lean and src/seal.ts: firstPrintFromSeals, the first print a venue settles on, and the verdict of
  *    checkSeal. For the verdict, SHA-256, JSON.parse, canonicalSealJson and otsDigestHex are run here and their
  *    results passed to the model, which checks only how checkSeal combines them.
- * 4. lean/Settle.lean and evm/settle.ts: what a question on a signed number pays, and which report decides it.
+ * 4. lean/Settle.lean and evm/settle.ts: what a question on a signed number pays, and which report decides it. Then
+ *    lean/Keys.lean and src/keysetSettle.ts: the same when the signing keys change.
  * 5. lean/Final.lean and signFinals, cosignFinal and turn in oracle/: which final reports the recount signs, one a period.
  *
  * Recount cases:
@@ -38,8 +39,12 @@ import { ruleHash, signedRule } from "../oracle/src/lib/oracle/rules";
 import { base58Decode } from "../oracle/src/lib/solanaTx";
 import { turn } from "../oracle/src/lib/oracle/turn";
 import { planPrints } from "./mirror";
-import { onchain, read, settle, type Seen } from "../evm/settle";
+import { onchain, read, settle, type KeysFor, type Question, type Seen } from "../evm/settle";
 import { KEYS, made } from "../evm/test/settle-made";
+import { loggedKeysets, readLogs } from "../src/keyset";
+import { open, settleUnder, stretch, stretches } from "../src/keysetSettle";
+import { history, pays } from "../test/keyset-make";
+import { timeOf } from "./key-drill";
 import { address, rng as lcg, secret, to58 } from "../evm/test/signing";
 import { canonicalSealJson, checkSeal, firstPrintFromSeals, otsDigestHex, type SealedFile, type SealProof, type SealRecord, type SealRow } from "../src/seal";
 
@@ -357,12 +362,12 @@ const numbered = new Map<string, number>();
 const n = (text: string) => numbered.get(text) ?? (numbered.set(text, numbered.size + 1), numbered.size);
 
 /** The reports out by `now`, in order, as the model takes them: only those whose shape and signatures are good. Whether a recount counts is for the model to say. */
-function events(seen: readonly Seen[], now: number): string {
+function events(seen: readonly Seen[], now: number, keys: KeysFor = KEYS): string {
   const line = (f: ReturnType<typeof read>["f"], hash: string) =>
     [n(hash), n(f.ticker), n(f.rule), f.periodStart, f.value, f.decimals, f.publishedAt, f.status[0], f.settleable ? 1 : 0, f.replaces ? n(f.replaces) : "_"].join(",");
   return [...seen].sort((a, b) => a.at - b.at).filter((s) => s.at <= now).flatMap((s) => {
     try {
-      const { f, recounted } = read(s, KEYS);
+      const { f, recounted } = read(s, typeof keys === "function" ? keys(s) : keys);
       return [[line(f, s.report.hash), recounted ? 1 : 0, s.at].join("/")];
     } catch { return []; }
   }).join("|");
@@ -371,11 +376,12 @@ function events(seen: readonly Seen[], now: number): string {
 /** Every reason a report made at random can be refused. If one is never reached, the test says nothing about that rule. */
 const REFUSED = ["already_here", "not_newer", "not_the_one_it_corrects", "wrong_time", "only_a_final_report_is_recounted", "not_signed_by_tickerz", "not_signed_by_the_recount"];
 
+const asked = (q: Question) => { const o = onchain(q); return [n(q.ticker), n(q.rule), o.periodStart, o.periodEnd, o.above, o.decimals, o.deadline].join(","); };
+
 function settleCases(cases: number): number {
   const r = lcg(7), all = Array.from({ length: cases }, () => { const { q, seen, moments } = made(r); return { q, seen, now: moments[Math.floor(r() * moments.length)]! }; });
   const lines = all.map(({ q, seen, now }) => {
-    const o = onchain(q);
-    return `${[n(q.ticker), n(q.rule), o.periodStart, o.periodEnd, o.above, o.decimals, o.deadline].join(",")}\t${now}\t${events(seen, now)}`;
+    return `${asked(q)}\t${now}\t${events(seen, now)}`;
   });
   const run = spawnSync(SETTLE_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
   assert.equal(run.status, 0, `the Lean settlement model did not run (build it with: cd lean && lake build): ${run.error ?? run.stderr}`);
@@ -390,6 +396,33 @@ function settleCases(cases: number): number {
   assert.ok(Object.values(tally).every((x) => x > 0), "the cases must cover yes, no, void and open");
   assert.deepEqual(REFUSED.filter((x) => !reached.has(x)), [], "the cases must reach every reason a report is refused");
   console.log(`ok ${tally.yes} yes, ${tally.no} no, ${tally.void} void and ${tally.open} open agree between evm/settle.ts and lean/Settle.lean`);
+  return lines.length;
+}
+
+/** When the keys change: every worked case in test/fixtures/keyset-cases.json, and histories made at random. */
+function keysCases(cases: number): number {
+  const r = lcg(11), all = [...pays, ...Array.from({ length: cases }, () => { const { question, now, w } = history(r); return { question, now, evidence: w.evidence(now), reports: w.seen }; })];
+  const lines: string[] = [], says: string[] = [], tally: Record<string, number> = { yes: 0, no: 0, void: 0, open: 0 };
+  let changed = 0, stopped = 0;
+  for (const { question, now, evidence, reports } of all) {
+    // The log up to now. What comes later is not there yet.
+    const logs = evidence.logs.filter((l) => timeOf(l) <= now), e = { ...evidence, logs, places: evidence.places.map((p) => (p.log === readLogs(evidence.logs).head ? { ...p, log: readLogs(logs).head! } : p)) };
+    let paid: ReturnType<typeof settleUnder>;
+    try { paid = settleUnder(question, reports, e, now); } catch { stopped++; continue; }
+    const log = readLogs(logs), parts = stretches(loggedKeysets(e.lists, e.pin, log), now);
+    const under = parts.flatMap(({ from, ring }, i) => { const s = ring && stretch(ring, log, from, parts[i + 1]?.from ?? now, open(reports).reports); return ring && s ? [`${ring.version > 1 ? parts.find((p) => p.ring && p.ring.version >= ring.version)!.from : 0};${s.at};${events(s.seen, s.at, s.keys)}`] : []; });
+    lines.push(["keys", asked(question), ...under].join("\t"));
+    says.push(paid.answer === "yes" || paid.answer === "no" ? `${paid.answer} ${n(paid.report!)}` : paid.answer);
+    tally[paid.answer]!++;
+    if (under.length > 1) changed++;
+  }
+  const run = spawnSync(SETTLE_MODEL, [], { input: lines.join("\n") + "\n", encoding: "utf8" });
+  assert.equal(run.status, 0, `the Lean settlement model did not run: ${run.error ?? run.stderr}`);
+  const lean = run.stdout.split("\n");
+  for (const [i, ts] of says.entries()) assert.equal(ts, lean[i], `key list case ${i + 1}: TypeScript ${ts}, Lean ${lean[i]}\n${lines[i]}`);
+  assert.ok(Object.values(tally).every((x) => x >= cases / 100), `the cases must cover yes, no, void and open: ${JSON.stringify(tally)}`);
+  assert.ok(changed >= cases / 4 && stopped <= all.length / 2, `too few cases change the keys (${changed}) or too many stop (${stopped})`);
+  console.log(`ok ${tally.yes} yes, ${tally.no} no, ${tally.void} void and ${tally.open} open agree between src/keysetSettle.ts and lean/Keys.lean, ${changed} of them under more than one list (${stopped} give no answer)`);
   return lines.length;
 }
 
@@ -466,5 +499,5 @@ async function finalCases(cases: number): Promise<number> {
 }
 
 const cases = Number(process.argv[2] ?? 300);
-const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + (await finalCases(cases));
+const total = (await recountCases(cases)) + mirrorCases(cases) + sealCases(cases) + settleCases(cases) + keysCases(Math.ceil(cases / 2)) + (await finalCases(cases));
 console.log(`${total} passed`);

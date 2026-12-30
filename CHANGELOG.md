@@ -6,6 +6,13 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### What still counts when a key is lost or stolen
+
+- `src/keyset.ts` checks a list of the current and closed signing keys, signed by two of three recovery keys. It says which signatures of a closed key still count, from when the signature log held them. No real list exists yet, and no recovery key has been made ([KEYS.md](KEYS.md)).
+- `src/keysetSettle.ts` says what a question pays when keys change. The time written in each file of the signature log is its only clock, and Bitcoin has to confirm it. A number waits three days for a correction, and three days again when a new list comes. A later list never changes an answer that is fixed. `settle` in `evm/settle.ts` can take the keys for each report and another wait. `lean/Keys.lean` proves that nothing that comes later changes a fixed answer.
+- The signature log can hold the signatures on a key list, and refuses a signature the contracts would refuse. No list is in it yet. Before a file is pushed, `scripts/log-guard.mjs` reads the whole log again. It refuses a file that is more than an hour old, has a time still to come, or holds a line a reader would not take.
+- `npm run keys -- drill` loses and steals every key with test keys, and shows where a thief succeeds. `npm run keys -- check <folder> --pin <hash>` checks a folder of lists.
+
 ### When each signature was made
 
 - `signatures/` holds the Ed25519 signatures of the publisher and the recount, written after each recount and stamped in Bitcoin. A report made with a stolen key and an old date shows, because its first line there is late.

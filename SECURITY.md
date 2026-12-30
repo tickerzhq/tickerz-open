@@ -42,6 +42,8 @@ From Dec 30 2026 the recount also signs the final report's own hash, once a numb
 
 Canonical JSON means keys sorted at every depth, no whitespace and integers only (values are scaled integers in strings): the integer-only subset of RFC 8785. The same file names the Solana names that point at each key (`oracle.tickerzhq.sns` for the publisher, `recount.tickerzhq.sns` for the recount key), so the file and the names confirm each other.
 
+[KEYS.md](KEYS.md) says how these keys would be replaced after a loss or theft, and what that does not protect. No real key list exists yet.
+
 To check a report end to end with no key:
 
 ```

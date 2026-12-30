@@ -12,6 +12,8 @@ import { canonical, signs, textOf, tickerBytes, type Envelope } from "./carry";
 
 /** The keys that sign: Tickerz's own, and the public recount's (../SECURITY.md). */
 export type Keys = { publisher: string; recount: string };
+/** One pair of keys for every report, or the pair for each one. A function that throws refuses that report, and says why. */
+export type KeysFor = Keys | ((s: Seen) => Keys);
 
 export type Question = {
   /** The number, and the hash of the rule it is counted under. */
@@ -82,7 +84,7 @@ function outside(text: string): Record<string, any> {
 }
 
 /** The fields of a signed report, or a refusal: a text that is not one report in its one form is never read. */
-function fields(e: Envelope): Fields {
+export function fields(e: Envelope): Fields {
   const text = textOf(e);
   if (createHash("sha256").update(text).digest("hex") !== e.hash) refuse("hash_mismatch");
   const r = outside(text);
@@ -133,14 +135,14 @@ function check(s: Seen, keys: Keys): { f: Fields; recounted: boolean } {
 }
 
 /** Every number kept, in the order it came out, by the number and period it is filed under (TickerzNumbers.carry). */
-function file(seen: readonly Seen[], keys: Keys, now: number): { kept: Map<string, Kept[]>; refused: Settled["refused"] } {
+function file(seen: readonly Seen[], keys: KeysFor, now: number): { kept: Map<string, Kept[]>; refused: Settled["refused"] } {
   const kept = new Map<string, Kept[]>(), ruleOf = new Map<string, string>(), refused: Settled["refused"] = [];
   // An entry that is no report, or has no time, is refused on its own and never decides the order of the others.
   const timed = seen.filter((s) => (Number.isFinite(s?.at) && (s.report?.report || typeof s.report?.text === "string") ? true : (refused.push({ report: hashOf(s), why: "not_a_report" }), false)));
   for (const s of timed.sort((a, b) => a.at - b.at)) {
     if (s.at > now) continue;
     try {
-      const { f, recounted } = check(s, keys), hash = s.report.hash;
+      const { f, recounted } = check(s, typeof keys === "function" ? keys(s) : keys), hash = s.report.hash;
       // A correction is filed with the number it corrects, which can be under an earlier rule.
       const under = f.status === "corrected" ? ruleOf.get(f.replaces!) : undefined, rule = under ?? f.rule;
       const at = place(f.ticker, rule, f.periodStart), held = kept.get(at) ?? [], old = held.find((k) => k.hash === hash), last = held.at(-1);
@@ -195,13 +197,13 @@ export function questionId(q: Question): Hex {
   return keccak256(encodeAbiParameters(["bytes32", "uint40", "uint40", "int64", "uint8", "uint40"].map((type) => ({ type })), [o.id, o.periodStart, o.periodEnd, o.above, o.decimals, o.deadline]));
 }
 
-/** What the question pays at `now` (UTC seconds), from the reports seen by then (TickerzResolver.answer). */
-export function settle(question: Question, seen: readonly Seen[], now: number, keys: Keys): Settled {
+/** What the question pays at `now` (UTC seconds), from the reports seen by then (TickerzResolver.answer, where a number always waits a day from its recount). */
+export function settle(question: Question, seen: readonly Seen[], now: number, keys: KeysFor, waits = (recountedAt: number): number => recountedAt + WAIT): Settled {
   const q = onchain(question), { kept, refused } = file(seen, keys, now);
   const all = kept.get(place(question.ticker, question.rule, q.periodStart)) ?? [], i = all.findIndex((k) => k.recountedAt !== null), n = all[i], next = all[i + 1];
   let bad: Why = "no_recounted_number";
   if (n) {
-    const fixed = n.recountedAt! + WAIT;
+    const fixed = waits(n.recountedAt!);
     if (n.recountedAt! >= q.deadline) bad = "came_late";
     else if (!n.f.settleable) bad = "not_settleable";
     else if (n.f.decimals !== q.decimals) bad = "other_decimals";

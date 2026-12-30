@@ -164,22 +164,36 @@ await ok("a run stamps what it writes, finishes the proof when a block holds it,
   said.length = 0;
   assert.equal(await logged(dir, undefined, say, { ots, signers }), false);
   assert.deepEqual([said.length, /does not check out \(the proof is of another file\)/.test(said[0]!)], [3, true]);
-  await assert.rejects(go(33, [listed(a)]), /the proof is of another file/);
+  // The next run makes that proof again, and one that is junk, and still writes what is new.
+  writeFileSync(path.join(logs, at.at(-1)!), "junk");
+  put(dir, "cosigns", rec(jobs.final.hash)); said.length = 0;
+  assert.equal(await go(33, [listed(a)]), 3, "two bad proofs, and the recount file that is not the recount's");
+  assert.equal(said.filter((s) => /stamped again, its proof was no good/.test(s)).length, 2);
+  assert.equal(read(logs).length, 3);
+  for (const f of read(logs)) assert.equal(Buffer.from(parseOts(readFileSync(path.join(logs, `${f.name}.ots`))).timestamp.msg).toString("hex"), sha256(f.text));
 }));
 
 await ok("the commit step takes one new file that follows, or a finished proof, and nothing else", () => {
   const yml = readFileSync(path.join(root, ".github/workflows/signature-log.yml"), "utf8");
   const script = /- name: Commit the log\n {8}run: \|\n((?:(?: {10}.*)?\n)+?) {6}- name/.exec(yml)![1]!.replace(/^ {10}/gm, "").replace("sleep 5", "sleep 0");
+  // The guard as it is, but for the test's clock and keys.
+  const real = readFileSync(path.join(root, "scripts/log-guard.mjs"), "utf8"), guard = real.replace("Date.now() / 1000", "Number(process.env.NOW)").replace(/^const SIGNERS = (.*);$/m, `const SIGNERS = ${JSON.stringify(signers)};`);
+  assert.notEqual(guard, real);
+  assert.deepEqual(new Function(`return ${/^const SIGNERS = (.*);$/m.exec(real)![1]}`)(), SIGNERS, "the guard and the log's job know the same keys");
   assert.equal(yml.match(/^          ref: main$/gm)?.length, 2);
   const dir = mkdtempSync(path.join(tmpdir(), "logrepo-")), files: LogFile[] = [];
   for (const [i, e] of [a, b, c].entries()) files.push(next(files, [pub(e)], signers, day(28 + i))!);
   const [one, two, three] = files as [LogFile, LogFile, LogFile], late = next([one], [pub(c)], signers, day(30))!;
-  const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", OUR_IGNORE: path.join(root, ".gitignore") } }).toString().trim();
+  // The runner's clock: an hour after the file it commits was written.
+  const hour = (d: number) => day(d).getTime() / 1000 + 3600;
+  let now = hour(28);
+  const sh = (cwd: string, s: string) => execFileSync("bash", ["-e", "-c", s], { cwd, stdio: "pipe", env: { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", OUR_IGNORE: path.join(root, ".gitignore"), GUARD: guard, NOW: String(now) } }).toString().trim();
   const clone = (name: string) => { sh(dir, `git clone -q main.git ${name}`); mkdirSync(path.join(dir, name, "signatures"), { recursive: true }); return path.join(dir, name); };
-  const add = (at: string, ...fs: LogFile[]) => fs.forEach((f) => { writeFileSync(path.join(at, "signatures", f.name), f.text); writeFileSync(path.join(at, "signatures", `${f.name}.ots`), `proof ${createHash("sha256").update(f.text).digest("hex")}`); });
+  const proofFor = (text: string) => Buffer.concat([Buffer.from("004f70656e54696d657374616d7073000050726f6f6600bf89e2e884e892940108", "hex"), createHash("sha256").update(text).digest(), Buffer.from("rest")]);
+  const add = (at: string, ...fs: LogFile[]) => fs.forEach((f) => { writeFileSync(path.join(at, "signatures", f.name), f.text); writeFileSync(path.join(at, "signatures", `${f.name}.ots`), proofFor(f.text)); });
   const onMain = () => sh(dir, "git --git-dir main.git ls-tree -r --name-only main").split("\n").filter((n) => n.endsWith(".txt")).length;
   try {
-    sh(dir, "git init -q --bare -b main main.git && git clone -q main.git seed && cd seed && git config user.name t && git config user.email t@example.test && git checkout -qb main && echo hi > README && cp $OUR_IGNORE .gitignore && git add README .gitignore && git commit -qm seed && git push -q origin main");
+    sh(dir, "git init -q --bare -b main main.git && git clone -q main.git seed && cd seed && git config user.name t && git config user.email t@example.test && git checkout -qb main && echo hi > README && cp $OUR_IGNORE .gitignore && mkdir scripts && printf %s \"$GUARD\" > scripts/log-guard.mjs && git add README .gitignore scripts/log-guard.mjs && git commit -qm seed && git push -q origin main");
     // What this repo's own .gitignore leaves out would never land, and a file without its proof does not.
     const bare = clone("bare"); add(bare, one); rmSync(path.join(bare, "signatures", `${one.name}.ots`));
     assert.throws(() => sh(bare, script), /has no proof/);
@@ -188,14 +202,49 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
     // Two runs from the same commit: the second one's file follows the same file, and does not land.
     const x = clone("x"), y = clone("y");
     add(x, two); add(y, late);
-    sh(x, script);
-    assert.throws(() => sh(y, script));
+    now = hour(29); sh(x, script);
+    now = hour(30); assert.throws(() => sh(y, script), /Command failed/);
     assert.equal(onMain(), 2);
     // Another job pushed in between: the file still follows, and lands.
     const z = clone("z"), other = clone("other");
     sh(other, "git config user.name t && git config user.email t@example.test && echo more >> README && git commit -qam other && git push -q");
-    add(z, three); writeFileSync(path.join(z, "signatures", `${one.name}.ots`), "finished"); sh(z, script);
+    // A second later it is too old: it would come with a time that readers have passed already.
+    const slow = clone("slow"); add(slow, three); now++;
+    assert.throws(() => sh(slow, script), /Command failed/);
+    assert.equal(onMain(), 2);
+    now = hour(30);
+    add(z, three); writeFileSync(path.join(z, "signatures", `${one.name}.ots`), Buffer.concat([proofFor(one.text), Buffer.from("finished")])); sh(z, script);
     assert.equal(onMain(), 3);
+    // One file no reader could read would stop them all, so none of these lands: each is well placed and has its proof.
+    const four = next(files, [pub(signed({ value: "77" }))], signers, day(31))!, line = four.text.split("\n")[3]!, other77 = pub(signed({ value: "78" }));
+    const as = (text: string, name = four.name): LogFile => ({ name, text });
+    const swap = (x: string) => four.text.replace(line, x), one77 = line.split(" ");
+    now = hour(31);
+    const unread: [string, LogFile, RegExp, number?][] = [
+      ["a time that has not come", four, /its time has not come/, hour(31) - 3600 - 301],
+      ["a name that is not its time", as(four.text, four.name.replace("T17", "T18")), /its name is not the time/],
+      ["a time that is no time", as(four.text.replace(/^at .*$/m, "at tomorrow")), /not a file of the log/],
+      ["a line that is none", as(swap(`${line}\nhello`)), /no signature by a known key/],
+      ["a signature of something else", as(swap([...one77.slice(0, 3), other77.signature].join(" "))), /not a good signature/],
+      ["a key nobody knows", as(swap(`publisher ${one77[1]} ${THIEF.address} ${one77[3]}`)), /no signature by a known key/],
+      ["a line the log holds", as(swap(three.text.split("\n")[3]!)), /in the log already/],
+      ["no line at all", as(four.text.split("\n").slice(0, 3).join("\n") + "\n"), /not a file of the log/],
+    ];
+    for (const [i, [what, f, says, at]] of unread.entries()) {
+      const c = clone(`unread${i}`); add(c, f); now = at ?? hour(31);
+      assert.throws(() => sh(c, script), (e: { stdout: Buffer }) => says.test(String(e.stdout)), what);
+      // The reader refuses it too, but for the clock, which a reader looks at when it settles.
+      if (i) assert.throws(() => check([...files, f], signers), what);
+    }
+    assert.equal(onMain(), 3);
+    // A proof that is junk or of another file, beside a good file or in place of an old proof, and a link instead of a file.
+    now = hour(31);
+    for (const [i, [change, says]] of ([[`echo junk > signatures/${four.name}.ots`, /its proof is of something else/], [`cp signatures/${one.name}.ots signatures/${four.name}.ots`, /its proof is of something else/], [`echo junk > signatures/${one.name}.ots`, /its proof is of something else/], [`mv signatures/${four.name} ../four && ln -s ../../four signatures/${four.name}`, /is no plain file/]] as const).entries()) {
+      const c = clone(`proof${i}`); add(c, four); sh(c, change);
+      assert.throws(() => sh(c, script), (e: { stdout: Buffer }) => says.test(String(e.stdout)), change);
+    }
+    now = hour(31) - 3600 - 299; { const c = clone("ahead"); add(c, four); sh(c, script); }
+    assert.equal(onMain(), 4);
     // Nothing new is no failure. Any other change is.
     sh(clone("same"), script);
     for (const [i, change] of [`echo >> signatures/${one.name}`, `rm signatures/${three.name}`, "echo hi > signatures/evil.html", "mkdir signatures/x && echo hi > signatures/x/2026-12-30T17-10-00Z.txt", "echo hi >> README", `rm signatures/${one.name}.ots`].entries()) {
@@ -203,7 +252,7 @@ await ok("the commit step takes one new file that follows, or a finished proof, 
       sh(at, change);
       assert.throws(() => sh(at, script), /Command failed/, change);
     }
-    assert.equal(onMain(), 3);
+    assert.equal(onMain(), 4);
   } finally { rmSync(dir, { recursive: true }); }
 });
 

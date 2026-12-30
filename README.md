@@ -206,7 +206,7 @@ The $MINTS day count and the co-sign rule are also proved in Lean. The proof sho
 
 ### When was it signed?
 
-A signature carries no time, and whoever holds a key can write any time in a report. So each time the daily recount has run, `.github/workflows/signature-log.yml` writes each new signature to a file in `signatures/` and stamps the file in Bitcoin. A signature in the file existed before that block.
+A signature carries no time, and whoever holds a key can write any time in a report. So each time the daily recount has run, `.github/workflows/signature-log.yml` writes each new signature to a file in `signatures/` and stamps the file in Bitcoin. A signature in the file existed before that block. The time in the file is when the job wrote it. A file more than an hour old is not published.
 
 ```
 npm run logged                    # checks every signature in the log, and that a Bitcoin block holds each file
@@ -218,6 +218,8 @@ Each file names the hash of the one before it, so changing or dropping a line ch
 Each run reads the whole list of signed reports. It warns when a new one says it was signed more than two days ago, and when a period has two final reports. It holds no key.
 
 The log starts on Dec 30 2026. Its first file holds the signatures made before, and proves only that they existed by that day. The post-quantum signature on newer reports is not in the log. `npm run logged` asks a public Bitcoin explorer for the block, so look the block up yourself if you do not want to trust one.
+
+What happens to old numbers and open markets when a key is lost or stolen: [KEYS.md](KEYS.md). No real key list exists yet.
 
 ## The indexes
 
@@ -477,6 +479,7 @@ src/
   gigsRange.ts      The 95% range printed beside $GIGS (retired): parsing, and a reader for the public API.
   receipt.ts        Checks a receipt offline: its signatures, fields, seal or close, timestamp and TLS proof.
   receiptOnline.ts  Reads a receipt from tickerz.com, its rule and source response, and counts a number again.
+  keyset.ts, keysetSettle.ts  The key list: which signatures stand after a key is closed, and what a question pays then.
   seal.ts           The daily seal: its canonical JSON, the numbers as first published, the .ots header, and checkSeal.
   rulebook.ts       The published rulebook lines for the three indexes, as data.
   publicApi.ts      Reads what Tickerz printed from https://tickerz.com/api/v1 (no key).
@@ -487,6 +490,8 @@ scripts/
   recompute-gigs-wage.ts  npm run gigs: recompute $GIGS and $WAGE for a day from the chain.
   mirror.ts         The twice-daily mirror of the prints and daily proofs. node scripts/mirror.ts
   source-snapshots.ts  Count public city rows, verify saved totals or compare them to a new read.
+  log-guard.mjs     The last check of the signature log before a file is pushed.
+  keys.ts           npm run keys: check a folder of key lists, or rehearse losing each key (key-drill.ts).
   test-all.ts       npm test: runs every file in test/.
 test/               Plain-assert tests, no network. Most are copied from Tickerz's own suite.
   *.property.test.ts   Property tests (fast-check) for the recount and the seal check.

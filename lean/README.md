@@ -1,11 +1,12 @@
 # The recount, the mirror, the seal and settlement, proved in Lean
 
-Five files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
+Six files state rules this repo relies on in Lean 4 and prove them. They use only Lean's core library, no Mathlib.
 
 - `Recount.lean`: the $MINTS day count and the co-sign rule.
 - `Mirror.lean`: the mirror's rule that the record only grows.
 - `Seal.lean`: the first print a venue settles on, and what a passing seal check means.
 - `Settle.lean`: what a yes or no question on a signed number pays, and that a paid answer never changes.
+- `Keys.lean`: the same when a signing key is lost or stolen.
 - `Final.lean`: which final reports the recount signs, one a period.
 
 ## The $MINTS recount
@@ -93,15 +94,17 @@ Removing the sort by day, or letting a later seal overwrite a first print, makes
 | Theorem | Says |
 |---|---|
 | `paid_never_changes` | Once a question pays yes, no or void, reports that come from that moment on never change what it pays, nor the report behind a yes or a no. |
-| `always_answered` | A day after its deadline, a question is never open. |
-| `paid_means` | A yes or a no comes from one final report about the question's own number, rule and period. It came with the recount's signature on it before the deadline and has stood for a day. It may settle a market, has the question's decimals and was signed once the period was over. Yes is a value above the line. No is a value at the line or below it. |
+| `always_answered` | Once its deadline has passed, and the wait of any number that came before it, a question is never open. |
+| `paid_means` | A yes or a no comes from one final report about the question's own number, rule and period. It came with the recount's signature on it before the deadline and has had its wait. It may settle a market, has the question's decimals and was signed once the period was over. Yes is a value above the line. No is a value at the line or below it. |
 | `only_the_number_the_recount_signed_pays` | When the recount signed one final report about the question's number, rule and period, no other report decides the question, whatever else was signed with the publisher's key. |
-| `only_a_correction_of_it_stops_it` | A final report the recount signed that came before the deadline and fits the question pays a yes above the line and a no at or below it once the day is over. That holds whatever came before and after it, false reports under the publisher's key included. Two things are assumed: the recount signed no other report about that number, rule and period before, and no correction of this one comes until the day is over. |
-| `corrected_in_time_never_pays` | When the final report is the last one kept for the question, and a correction of it comes before its recount or less than a day after it, that report never decides the question, whatever comes later. It assumes no two reports share a hash. |
+| `only_a_correction_of_it_stops_it` | A final report the recount signed that came before the deadline and fits the question pays a yes above the line and a no at or below it once its wait is over. That holds whatever came before and after it, false reports under the publisher's key included. Two things are assumed: the recount signed no other report about that number, rule and period before, and no correction of this one comes until then. |
+| `corrected_in_time_never_pays` | When the final report is the last one kept for the question, and a correction of it comes before its recount or before its wait is over, that report never decides the question, whatever comes later. It assumes no two reports share a hash. |
 | `a_recounted_number_corrected_in_time_is_void` | When that report had its recount, the question then pays neither a yes nor a no. |
 | `one_recounted` | A number, rule and period takes one recounted final report. Only corrections come after it, and none has a recount. |
 | `check_when` | A report that is kept was signed by the time it came, and once its period had begun. |
 | `Cases.*` | What twenty three ordinary questions pay, checked by Lean itself: a correction in time, a recount that comes later, a report sent again, a second final report under the publisher's key. |
+
+The wait is a day on the contracts. The theorems hold for any wait, and `corrected_in_time_never_pays` and the one after it ask that it is never zero, so `Keys.lean` can use them with its own.
 
 What the proofs leave out:
 
@@ -111,6 +114,21 @@ What the proofs leave out:
 - When a report came. The model reads reports in the order they came, as a chain does. `npm run settle` goes by the time each one was signed, so a report missing from its file can change its answer.
 
 `scripts/lean-differential.ts` puts questions and signed reports made at random through `settle.ts` and through the model, and compares the answers and how many reports each refuses. `evm/test/settle.test.ts` puts questions made the same way through `settle.ts` and through the compiled contracts. So the contracts are tied to the proved rule by two tests, with `settle.ts` in the middle. They are not proved themselves. `solana/test/settle.test.ts` holds the Solana program to `settle.ts` in the same way.
+
+## Settlement when the keys change
+
+`Keys.lean` models `settleUnder` in `src/keysetSettle.ts`: the [key lists](../KEYS.md) one after the other, each with the reports that count under it. `Settle.lean` decides inside each one, with a wait of three days from the recount or from the moment the list came, whichever is later.
+
+| Theorem | Says |
+|---|---|
+| `a_later_list_changes_nothing` | Once a question pays under one list, no list that comes later changes it. |
+| `later_reports_change_nothing` | Nor does any report that comes later under the same list, nor the lists after that. |
+| `paid_means` | A yes or a no comes from one list and one final report that counts under it. The recount signed it before the deadline. It had three days, and three days since the list came, before that list ended. |
+| `always_answered` | A list that is in force for three days, up to three days past the deadline or longer, leaves no question open. |
+| `always_waits` | The wait is never zero, so the theorems on corrections in `Settle.lean` hold here too. |
+| `Cases.*` | What seven ordinary questions pay: a new list that starts the wait again, a number that a list takes away, one that was paid before that. |
+
+The proofs start after the keys. Which signatures of a closed key count, the order of the log's files, a correction logged before its number, Bitcoin and whether the log is fresh are in `src/keyset.ts` and tested there. `scripts/lean-differential.ts` puts every case of `test/fixtures/keyset-cases.json`, and lists, logs and reports made at random, through `settleUnder` and through the model.
 
 ## The recount's signature on a final report
 
@@ -148,7 +166,7 @@ A checked proof says a theorem follows from its definitions. It does not say the
 If Lean still accepts the file, the theorems hold for the wrong program too. That is certain. If a proof breaks, it is weaker evidence, because the proof may only be brittle.
 
 ```
-node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Final.lean
+node scripts/proof-mutants.mjs lean/Seal.lean lean/Mirror.lean lean/Recount.lean lean/Settle.lean lean/Keys.lean lean/Final.lean
 ```
 
 On Dec 24 2026, 14 of 60 wrong programs got through. In `Seal.lean`, changing `k' = k` to `k' ≠ k` returned another ticker's value, and all four theorems still held. A mirror that refused every file and a recount that never answered also passed, because a program that never speaks is never wrong. The theorems added that day leave one, which changes no count (`mutants.json`).

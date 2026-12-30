@@ -16,6 +16,7 @@
     "replay": "tsx oracle/scripts/replay.ts",
     "settle": "tsx evm/settle-cli.ts",
     "logged": "tsx scripts/signature-log.ts",
+    "keys": "tsx scripts/keys.ts",
     "mints": "tsx scripts/count-mints.ts",
     "gigs": "tsx scripts/recompute-gigs-wage.ts"
   },

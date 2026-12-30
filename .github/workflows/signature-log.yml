@@ -39,7 +39,7 @@ jobs:
           name: signature-log
           path: signatures
           retention-days: 3
-  # The only job that can write. It runs nothing installed.
+  # The only job that can write. It runs one script of this repo and nothing installed.
   commit:
     needs: write
     runs-on: ubuntu-latest
@@ -73,11 +73,14 @@ jobs:
           }
           git add signatures
           git diff --cached --quiet && exit 0
+          new=$(git diff --cached --name-only --diff-filter=A -- 'signatures/*.txt')
           git commit -m "signature log: $(date -u +%F)"
           # Other jobs push to main too. A file that no longer follows is not pushed: the next run writes its lines again.
           for i in 1 2 3; do
             if git pull --rebase origin main; then
               follows || exit 1
+              # Reads the whole log again: one file that a reader cannot read would stop every reader.
+              node scripts/log-guard.mjs $new || exit 1
               if git push; then exit 0; fi
             else
               git rebase --abort
