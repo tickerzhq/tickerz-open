@@ -2909,3 +2909,5 @@ day,ticker,model,recent_pinball_scaled,runner_up,runner_up_score,version
 2026-12-30,UNEMP,naive,0.2487,drift8,0.2663,forecast-v1
 2026-12-30,CPI,ensemble,0.3443,median7,0.3446,forecast-v1
 2026-12-30,CORECPI,ensemble,0.2915,mean7,0.2769,forecast-v1
+2026-12-30,UNCLESAM,ensemble,0.2752,seasonal_naive7,0.2575,forecast-v1
+2026-12-30,MEASLES,ensemble,1.2587,mean7,1.2086,forecast-v1
