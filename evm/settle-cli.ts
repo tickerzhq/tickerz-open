@@ -8,7 +8,9 @@
  *
  * npm run -s settle -- reports JOBS 2026-11-01 > reports.json
  *
- * Asks tickerz.com for the signed reports of one period and prints them. A month is named by its first day, a week by its last.
+ * Asks tickerz.com for the signed reports of one period and prints them, each with the time it was asked for (`read_at`). A
+ * month is named by its first day, a week by its last. The answer is as of five minutes before that time, not today: the
+ * file cannot hold a correction signed after it was made, and a report carries the time its run began.
  */
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
@@ -18,18 +20,23 @@ import { recountKey, settleAll, TICKERZ } from "./recounts";
 import { questionId, reportWith, seconds, seenWhenSigned, settle, type Question } from "./settle";
 
 const LIVE = { publisher: "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE", recount: TICKERZ };
-type Entry = { report: Envelope };
+type Entry = { report: Envelope; read_at?: string };
+/** The longest Tickerz's run takes, in seconds: a report is on tickerz.com at most this long after the time it carries. */
+const RUN = 300;
+const utc = (t: number): string => new Date(t * 1000).toISOString().replace(".000Z", "Z");
+const utcOr = (t: number | null) => t && utc(t);
 
 /** The signed reports that can decide a period: the newest, and each one it corrects. */
 async function reports(ticker: string, day: string): Promise<Entry[]> {
   if (!/^[A-Z0-9.]{2,20}$/.test(ticker) || !/^\d{4}-\d\d-\d\d$/.test(day)) throw new Error("name a ticker and its period, a month by its first day and a week by its last: reports JOBS 2026-11-01");
   const get = async (query: string): Promise<Entry | null> => {
-    const url = `https://tickerz.com/api/indices/${ticker.toLowerCase()}/evm?${query}`;
+    const asked = Math.floor(Date.now() / 1000), url = `https://tickerz.com/api/indices/${ticker.toLowerCase()}/evm?${query}`;
     const res = await fetch(url, { headers: { "User-Agent": "tickerz-open-settle" } });
     if (res.status === 404) return null;
     if (!res.ok) throw new Error(`${url} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
     const { report } = (await res.json()) as Entry;
-    return { report };
+    // An answer from a cache was read before it was asked for: Age says by how long.
+    return { report, read_at: utc(asked - Math.max(0, Math.ceil(Number(res.headers.get("age")) || 0))) };
   };
   const out: Entry[] = [];
   for (let at = await get(`period=${day}`); at; ) {
@@ -46,19 +53,20 @@ async function reports(ticker: string, day: string): Promise<Entry[]> {
 function answer(question: string, file: string, when: string | undefined, keys: readonly string[], dir: string) {
   const q = JSON.parse(readFileSync(question, "utf8")) as Question, entries = JSON.parse(readFileSync(file, "utf8")) as Entry[];
   if (!Array.isArray(entries)) throw new Error("the reports file is a list of { report }");
-  const today = Math.floor(Date.now() / 1000), now = when === undefined ? today : seconds(when);
+  const today = Math.floor(Date.now() / 1000), known = Math.min(today, ...entries.flatMap((e) => (e.read_at === undefined ? [] : [seconds(e.read_at) - RUN])));
+  const now = when === undefined ? known : seconds(when);
   if (now > today) throw new Error(`${when} has not come: reports can still arrive before it`);
+  if (now > known) throw new Error(`these reports are known only up to ${utc(known)}: ask for them again`);
   // A wrong folder would read as a key that never signed, and that voids a question.
   for (const key of keys) if (key !== TICKERZ && !existsSync(path.join(dir, key))) throw new Error(`${dir} has no folder for ${key}. Name the folder npm run own-recount wrote with --recounts`);
-  const utc = (t: number | null) => t && new Date(t * 1000).toISOString().replace(".000Z", "Z");
   const all = keys.length ? settleAll(q, entries, now, LIVE.publisher, keys, dir) : null;
   const { answer, why, report, fixed_at, ...rest } = all ?? settle(q, seenWhenSigned(entries, LIVE), now, LIVE);
   const number = report && reportWith(entries, report);
   return {
     question_id: questionId(q), at: utc(now), answer, why,
     number: number ? { value: number.value, decimals: number.decimals, unit: number.unit, period: number.period, report } : null,
-    fixed_at: utc(fixed_at),
-    ...(all ? { recounts: all.each.map(({ recount, answer, why, report, fixed_at, refused }) => ({ recount, answer, why, report, fixed_at: utc(fixed_at), refused })) } : rest),
+    fixed_at: utcOr(fixed_at),
+    ...(all ? { recounts: all.each.map(({ recount, answer, why, report, fixed_at, refused }) => ({ recount, answer, why, report, fixed_at: utcOr(fixed_at), refused })) } : rest),
   };
 }
 
