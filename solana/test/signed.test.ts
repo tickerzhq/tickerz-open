@@ -283,7 +283,7 @@ test("a question no report can answer still closes, void, and the client does no
     c.setTime(q.deadline);
     await ok(c, [asked], ticker);
     assert.deepEqual(payouts(c, q), [1, 1], ticker);
-    assert.throws(() => checkQuestion(q, first), /cannot_settle/);
+    assert.throws(() => checkQuestion(q, first, NOW, first.signature.by), /cannot_settle/);
   }
   assert.throws(() => periodAddress({ ...keyOf(first.report), ticker: "A".repeat(33) }), /seed_too_long/);
 });
@@ -305,9 +305,13 @@ test("a period fills up with false numbers, and the recounted one and its correc
   let last = first;
   for (let i = 0; i < 1000; i++) units.push((await carry(c, last = envelope({ value: String(i), published_at: iso(NOW - 3 * DAY + i) }))).units);
   assert.equal(period(c.data(at)!).length, 1000);
-  await no(c, bring(envelope({ value: "1000", published_at: iso(NOW - 3 * DAY + 1000) }), c.payer.address), /Full/);
+  // The next one takes the place of the last, and the period grows no more.
+  const paid = c.rent(at);
+  await no(c, bring(envelope({ value: "0", published_at: iso(NOW - 3 * DAY + 998) }), c.payer.address), /NotNewer/);
+  await carry(c, last = envelope({ value: "1000", published_at: iso(NOW - 3 * DAY + 1000) }));
+  assert.deepEqual(period(c.data(at)!).slice(-2).map((n) => n.value), [998n, 1000n]);
+  assert.deepEqual([period(c.data(at)!).length, c.rent(at)], [1000, paid]);
   const f = envelope({ value: "999", status: "final", finalizes: last.hash, published_at: iso(NOW - DAY) });
-  await no(c, bring(f, c.payer.address), /Full/);
   await carry(c, recounted(f));
   c.setTime(NOW + DAY - 1);
   const fixed = await carry(c, envelope({ value: "1", status: "corrected", corrects: f.hash, published_at: iso(NOW) }));

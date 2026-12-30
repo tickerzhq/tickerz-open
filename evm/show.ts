@@ -30,7 +30,8 @@ else if (what === "carry" && ticker) {
     ...(r.corrects ? { carry_first: r.corrects } : {}),
     carry: { to: numbers, data: encodeFunctionData({ abi: contract("TickerzNumbers").abi as Abi, functionName: "carry", args: [s] }) },
     pyth_style_update: updateData(s),
-    feed: feed(numbers, r.ticker, rule, recounted),
+    // The feed of recounted numbers only. It can be deployed once a number of this ticker and rule is there with the recount's signature.
+    feed: feed(numbers, r.ticker, rule),
   }, null, 2));
 } else {
   console.error("npm run deploy, or npm run carry -- TICKER [PERIOD or REPORT_HASH]");

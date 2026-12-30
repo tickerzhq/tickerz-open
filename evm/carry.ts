@@ -10,6 +10,7 @@ export type Signed = { report: Hex; tail: bigint; signature: [Hex, Hex]; recount
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export function base58(text: string, length: number): Uint8Array {
+  if (typeof text !== "string" || !text) throw new Error("not_base58");
   let n = 0n;
   for (const c of text) {
     const d = ALPHABET.indexOf(c);
@@ -35,13 +36,15 @@ function text(e: Envelope): { bytes: Buffer; tail: bigint } {
   return { bytes, tail: BigInt(bytes.lastIndexOf('],"status":"')) };
 }
 /**
- * Is this the key's Ed25519 signature of that report hash? The same test the contract makes: R is compared byte for byte.
- * A looser check, one that clears the cofactor first, takes signatures the contract refuses.
+ * Is this the key's Ed25519 signature of that report hash? The same test the contract makes: R is compared byte for byte
+ * and is never the point of order 1. A looser check, one that clears the cofactor first, takes signatures the contract refuses.
  */
 export function signs(key: string, prefix: "tickerz-report-v1:" | "tickerz-cosign-v1:", hash: string, s: Signature | null | undefined): boolean {
   try {
     const point = createPublicKey({ key: { kty: "OKP", crv: "Ed25519", x: Buffer.from(base58(key, 32)).toString("base64url") }, format: "jwk" });
-    return verify(null, Buffer.concat([Buffer.from(prefix), Buffer.from(hash, "hex")]), point, base58(s!.signature, 64));
+    const bytes = base58(s!.signature, 64);
+    if (bytes[0] === 1 && bytes.subarray(1, 32).every((b) => b === 0)) return false;
+    return verify(null, Buffer.concat([Buffer.from(prefix), Buffer.from(hash, "hex")]), point, bytes);
   } catch {
     return false;
   }
@@ -50,12 +53,18 @@ const halves = (s: Signature): [Hex, Hex] => {
   const b = base58(s.signature, 64);
   return [hex(b.subarray(0, 32)), hex(b.subarray(32))];
 };
+/** All zeros say "no recount" to the contract, so a recount written that way is an error and not a missing one. */
+const recount = (s: Signature): [Hex, Hex] => {
+  const h = halves(s);
+  if (h.every((x) => BigInt(x) === 0n)) throw new Error("not_a_signature");
+  return h;
+};
 const NONE: [Hex, Hex] = [`0x${"00".repeat(32)}`, `0x${"00".repeat(32)}`];
 
 /** What TickerzNumbers.carry takes: the report, and the recount's signature on it when it has one. */
 export function signed(e: Envelope): Signed {
   const r = text(e);
-  return { report: hex(r.bytes), tail: r.tail, signature: halves(e.signature), recount: e.final_cosignature ? halves(e.final_cosignature) : NONE };
+  return { report: hex(r.bytes), tail: r.tail, signature: halves(e.signature), recount: e.final_cosignature ? recount(e.final_cosignature) : NONE };
 }
 
 export const SIGNED_ABI = [{ type: "tuple", components: [

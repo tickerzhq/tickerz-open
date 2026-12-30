@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { questionId, type Question, type Settled } from "../settle";
 import { type Envelope } from "../carry";
-import { address, bare, finalOf, jobs, PUBLISHER, recounted, report, RULE, seal } from "./help";
+import { address, bare, finalOf, jobs, neutral, PUBLISHER, recounted, report, RULE, seal } from "./help";
 
 const T = (s: string) => Date.parse(s) / 1000;
 const MONTH = "2026-11-01T00:00:00Z", END = "2026-12-01T00:00:00Z", DEADLINE = "2026-12-20T00:00:00Z";
@@ -16,7 +16,13 @@ const hourly = seal(report({ cadence: "hour", published_at: "2026-12-04T15:10:12
 /** Another final report of the same number, dated a second later. The publisher's key alone can sign one. */
 const twin = bare(finalOf(p, { published_at: "2026-12-05T15:10:13.000Z" }));
 const swapped = { ...f, report: { ...f.report, value: "9" } } as Envelope;
+/** Signed all right, but not written the one way a report is written. No reader takes one, whatever else it gets right. */
+const odd = {
+  a_value_written_minus_zero: corrected(f, { value: "-0" }), a_quote_in_its_unit: corrected(f, { unit: 'a "quoted" unit' }), a_line_break_in_its_unit: corrected(f, { unit: "things\n" }), a_day_that_does_not_exist: corrected(f, { published_at: "2026-11-31T12:00:00.000Z" }),
+  thousandths_that_are_not_digits: corrected(f, { published_at: "2026-12-06T12:00:00.abcZ" }), a_signature_solana_refuses: ((c) => ({ ...c, signature: neutral(1, "tickerz-report-v1:", c.hash) }))(corrected(f)),
+};
 export const reports: Record<string, Envelope> = {
+  ...Object.fromEntries(Object.entries(odd).map(([k, v]) => [`corrected_with_${k}`, v])), final_with_an_empty_recount: { ...f, final_cosignature: { by: address(2), signature: "" } }, final_with_a_recount_of_zeros: { ...f, final_cosignature: { by: address(2), signature: "1".repeat(64) } },
   provisional: p, final: f, final_without_its_recount: bare(f), second_provisional: moved, second_final: finalOf(moved, { published_at: "2026-12-05T18:00:00.000Z" }), corrected: corrected(f), corrected_under_a_new_rule: corrected(f, { rule: { hash: next, version: 2 } }),
   corrected_before_the_recount: corrected(f, { published_at: "2026-12-05T18:00:00.000Z" }), false_final: bare(finalOf(p, { finalizes: "cd".repeat(32), value: "1" })), twin_final: twin, twin_final_with_the_provisional_recount: recounted(twin, p.hash), provisional_corrected: corrected(p, { published_at: "2026-12-04T18:00:00.000Z" }),
   before_its_period: seal(report({ published_at: "2026-10-31T00:00:00.000Z" })),
@@ -84,11 +90,13 @@ export const cases: Case[] = [
   one("refused: a recount signed by another key", [["final_with_a_false_recount"]], DEADLINE, "void", "no_recounted_number", null, DEADLINE),
   one("refused: a value changed after signing", [["changed_after_signing"]], DEADLINE, "void", "no_recounted_number", null, DEADLINE),
   one("refused: a correction that names a report nobody has seen", [["corrected"], [...FINAL, "2026-12-07T00:00:00Z"]], "2026-12-08T00:00:00Z", "yes", "above", "final", "2026-12-08T00:00:00Z"),
+  ...Object.keys(odd).map((k) => one(`refused: a correction with ${k.replaceAll("_", " ")}`, [FINAL, [`corrected_with_${k}`, "2026-12-06T12:00:00Z"]], FIXED, "yes", "above", "final", FIXED)),
+  ...["an_empty_recount", "a_recount_of_zeros"].map((k) => one(`refused: a final number with ${k.replaceAll("_", " ")}, and the correction that came before the real one`, [[`final_with_${k}`], ["corrected_before_the_recount"], [...FINAL, "2026-12-05T20:00:00Z"]], "2026-12-06T20:00:00Z", "yes", "above", "final", "2026-12-06T20:00:00Z")),
 ];
 
 export const KEYS = { test: { publisher: address(1), recount: address(2) }, jobs: { publisher: PUBLISHER, recount: address(2) } };
 export const file = {
-  about: "What a yes or no question on a signed number pays. Each case gives a question, signed reports with the time each came (UTC seconds), and what it pays at `now`. A report that comes after `now` is not used. A final report carries the recount's signature on itself as `final_cosignature`. `cosignatures` are over the provisional report and decide nothing here. evm/settle.ts gives every field of `pays`. evm/src/TickerzResolver.sol gives the answer, and the report behind a yes or a no. In a case whose name starts with `refused`, one report must not be used, and `pays` still says the answer. Cases are signed with test keys. In the ones marked jobs the report is a real one, under Tickerz's own key. ../SECURITY.md says what each key signs.",
+  about: "What a yes or no question on a signed number pays. Each case gives a question, signed reports with the time each came (UTC seconds), and what it pays at `now`. A report that comes after `now` is not used. A final report carries the recount's signature on itself as `final_cosignature`. `cosignatures` are over the provisional report and decide nothing here. evm/settle.ts gives every field of `pays`. evm/src/TickerzResolver.sol gives the answer, and the report behind a yes or a no. In a case whose name starts with `refused`, one report must not be used, and `pays` still says the answer. A report counts only when it is written in one form: JSON with its keys sorted and no spaces, no backslash or control character outside `sources`, a value never written -0, and a time as 2026-12-05T15:10:12.246Z on a day that exists. Cases are signed with test keys. In the ones marked jobs the report is a real one, under Tickerz's own key. ../SECURITY.md says what each key signs.",
   keys: KEYS,
   reports,
   cases: cases.map((c) => ({ ...c, question_id: questionId(c.question) })),

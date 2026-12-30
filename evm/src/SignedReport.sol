@@ -84,7 +84,7 @@ library SignedReport {
         i = lit(j, i, ',"value":"');
         bool minus = at(j, i) == "-";
         (n, i) = digits(j, minus ? i + 1 : i);
-        if (n > uint256(uint64(type(int64).max)) + (minus ? 1 : 0)) revert NotAReport(i);
+        if (n > uint256(uint64(type(int64).max)) + (minus ? 1 : 0) || (minus && n == 0)) revert NotAReport(i);
         // Cast through uint64 so the smallest int64, which has no positive twin, negates without a revert.
         unchecked {
             f.value = minus ? int64(uint64(0) - uint64(n)) : int64(uint64(n));
@@ -103,11 +103,14 @@ library SignedReport {
         return j[i];
     }
 
-    /// The text of a JSON string whose opening quote was at i - 1, and the position after its closing quote.
+    /// The text of a JSON string whose opening quote was at i - 1, and the position after its closing quote. Tickerz
+    /// signs none with a backslash or a control character outside `sources`, and one that has any is no report.
     function text(bytes calldata j, uint256 i) private pure returns (bytes calldata s, uint256 end) {
         end = i;
-        // An escape carries the next byte with it, so an escaped quote does not end the string.
-        for (bytes1 c = at(j, end); c != '"'; c = at(j, end)) end += c == "\\" ? 2 : 1;
+        for (bytes1 c = at(j, end); c != '"'; c = at(j, end)) {
+            if (c == "\\" || uint8(c) < 32) revert NotAReport(end);
+            end += 1;
+        }
         s = j[i:end];
         end += 1;
     }
@@ -162,7 +165,7 @@ library SignedReport {
         revert NotAReport(i);
     }
 
-    /// "2026-12-05T15:10:13.852Z" as UTC seconds. The milliseconds are dropped.
+    /// "2026-12-05T15:10:13.852Z" as UTC seconds. The milliseconds are dropped. A day that does not exist reverts.
     function time(bytes calldata s, uint256 i) private pure returns (uint40) {
         if (s.length != 24 || s[4] != "-" || s[7] != "-" || s[10] != "T" || s[13] != ":" || s[16] != ":" || s[19] != "." || s[23] != "Z") revert NotAReport(i);
         uint256 y = pair(s, 0, i) * 100 + pair(s, 2, i);
@@ -171,7 +174,9 @@ library SignedReport {
         uint256 h = pair(s, 11, i);
         uint256 mi = pair(s, 14, i);
         uint256 se = pair(s, 17, i);
-        if (y < 1970 || m == 0 || m > 12 || d == 0 || d > 31 || h > 23 || mi > 59 || se > 59) revert NotAReport(i);
+        pair(s, 20, i);
+        pair(s, 21, i);
+        if (y < 1970 || m == 0 || m > 12 || d == 0 || d > monthDays(y, m) || h > 23 || mi > 59 || se > 59) revert NotAReport(i);
         // Days from the civil calendar (Howard Hinnant, chrono-compatible low-level date algorithms).
         if (m <= 2) y -= 1;
         uint256 era = y / 400;
@@ -179,6 +184,11 @@ library SignedReport {
         uint256 doy = (153 * (m > 2 ? m - 3 : m + 9) + 2) / 5 + d - 1;
         uint256 doe = yoe * 365 + yoe / 4 - yoe / 100 + doy;
         return uint40((era * 146097 + doe - 719468) * 86400 + h * 3600 + mi * 60 + se);
+    }
+
+    function monthDays(uint256 y, uint256 m) private pure returns (uint256) {
+        if (m == 2) return y % 4 == 0 && (y % 100 != 0 || y % 400 == 0) ? 29 : 28;
+        return m == 4 || m == 6 || m == 9 || m == 11 ? 30 : 31;
     }
 
     function pair(bytes calldata s, uint256 k, uint256 i) private pure returns (uint256) {

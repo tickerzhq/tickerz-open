@@ -11,12 +11,14 @@ Two programs.
 2. Anyone sends the signed report to `tickerz_numbers`. The program writes the signed text again from its fields, checks the signatures against two keys fixed in its code and keeps the number. One without the recount's signature is kept too, and marked so.
 3. Any program reads it.
 
-There is no owner, admin or fee. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. Nothing is written over: a final number sits after the provisional one, and a correction after both. The program is meant to be deployed without an upgrade key. A key that leaks cannot be replaced in it: a new program would be deployed with a new key.
+There is no owner, admin or fee. Tickerz cannot stop a number from being carried, and nobody can write one that was not signed. A final number sits after the provisional one, and a correction after both. Nothing is written over, but for provisional numbers past the 1,000th. The program is meant to be deployed without an upgrade key. A key that leaks cannot be replaced in it: a new program would be deployed with a new key.
 
-Without the recount's key, a thief who holds the publisher's cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a real one out:
+Without the recount's key, a thief who holds the publisher's cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a recounted number out:
 
-- A period takes one recounted number, and takes it whatever was carried before it. Until then it holds at most 1,000 numbers, so nobody can fill the account.
+- A period takes one recounted number, and takes it whatever was carried before it. Until then a period with 1,000 numbers grows no more by provisional ones: a later one takes the place of the last. So nobody can fill the account, and a full period settles every question as an empty one does.
 - A report dated later than now, or before its own period began, is refused.
+
+They can keep out a number the recount has not signed, and Tickerz's own correction of a number: a false one that arrives first takes its place. No market pays on either.
 
 They can still sign a false correction, because the recount does not sign corrections. Within the day it makes a waiting market void.
 
@@ -66,7 +68,7 @@ The period's account, after its 8 byte tag: ticker (20), rule hash (32), the per
 
 ### Settle a market
 
-A market is a question on the vault with two outcomes, yes then no, and this program as its oracle. The question names the ticker, its rule, the period, when the period ends, the threshold and a deadline. Yes means above the threshold; equal is no. `openMarket` in `carry.ts` makes it, and refuses one that no number could settle. Anyone can call `resolve`.
+A market is a question on the vault with two outcomes, yes then no, and this program as its oracle. The question names the ticker, its rule, the period, when the period ends, the threshold and a deadline. Yes means above the threshold; equal is no. `openMarket` in `carry.ts` makes it. It refuses one no number can still settle, one whose deadline is over, and one on a rule that no report you hand it was signed under. Anyone can call `resolve`.
 
 It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the program with the recount's signature before the deadline. It waits a day after that. A correction carried within the day stops it: the market never settles on the corrected number. When the day is over the answer is fixed. In every other case `resolve` fails until the deadline, and after it the market is void and pays both sides half.
 
@@ -74,7 +76,7 @@ Carry the final number together with its recount before the deadline. One that w
 
 What it cannot do:
 
-- The vault lets anyone open any question, one that can only be void included. Before you buy a side, run `checkQuestion` from `carry.ts` on the question with a report Tickerz signed.
+- The vault lets anyone open any question, one that can only be void included. Before you buy a side, run `checkQuestion` from `carry.ts` on the question with a report Tickerz signed. It checks the signature, the rule, the dates and that the deadline is ahead.
 - It knows only what has been carried. It cannot see a correction nobody brings, a number Tickerz has put on hold, or one it has withdrawn without signing a correction. `GET https://tickerz.com/api/indices/{ticker}/build?period=YYYY-MM-DD&rule=HASH&above=N` answers those, in `decision.state`.
 - MetaDAO can upgrade the vault, and the vault holds the money.
 
@@ -92,7 +94,7 @@ The tests run the compiled program in a Solana VM on your machine, with no netwo
 
 - real signed reports from tickerz.com, provisional and final
 - every field of a real report changed, one at a time
-- 250 generated reports, a period filled with 1,000 false numbers, second final reports and corrections, signed by keys that replace the pinned ones in the compiled file. The program has no test switch
+- 250 generated reports, a period filled with 1,000 false numbers, on which questions made at random still settle as they do in `evm/settle.ts`, second final reports and corrections, signed by keys that replace the pinned ones in the compiled file. The program has no test switch
 - every question in [`evm/settle-cases.json`](../evm/settle-cases.json), and 400 made at random. The answers are the ones `evm/settle.ts` gives, which the EVM contracts and the [Lean model](../lean/README.md#settlement) are held to as well
 - whole markets on the vault's mainnet bytes: tokens in, the number settles it, the winning side is paid
 - `npm run vault` compares those bytes with mainnet

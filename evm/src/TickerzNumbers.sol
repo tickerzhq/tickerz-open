@@ -8,9 +8,10 @@ import {TickerzKeys} from "./TickerzKeys.sol";
 ///
 /// Tickerz signs each number with Ed25519. For the numbers a separate public recount covers, the recount counts again
 /// and, once the time to dispute the number is over, signs the final report itself: `recountedAt` says when that
-/// signature was checked here, 0 while it has not been. This contract has no owner, no admin, no fee and no upgrade. Whoever wants a number here sends the signed report. The contract checks the
-/// signatures against two pinned keys, reads the number out of the signed text and keeps it. Tickerz cannot stop a
-/// number from being carried, and nobody, Tickerz included, can write one that was not signed.
+/// signature was checked here, 0 while it has not been. This contract has no owner, no admin, no fee and no upgrade.
+/// Whoever wants a number here sends the signed report. The contract checks the signatures against two pinned keys,
+/// reads the number out of the signed text and keeps it. Tickerz cannot stop a number from being carried, and nobody,
+/// Tickerz included, can write one that was not signed.
 ///
 /// A number is filed under its ticker and the hash of the rule it was counted under, so a reader that names a rule is
 /// never handed a number counted another way. Nothing is written over: a final number sits after the provisional one,
@@ -143,7 +144,7 @@ contract TickerzNumbers {
         emit Carried(id, f.ticker, f.periodStart, rule, f.value, f.decimals, f.status, recounted, h);
     }
 
-    /// Every number held for a period, in the order it was signed.
+    /// Every number held for a period, in the order each reached this chain. That can differ from the order they were signed.
     function history(bytes32 id, uint40 periodStart) external view returns (Number[] memory) {
         return numbers[id][periodStart];
     }

@@ -98,12 +98,16 @@ test("a report in an odd shape is read, or refused, just as the contract does", 
   const plain = pair(), f = plain.report, zero = "00".repeat(32), under = pair({ rule: { hash: zero, version: 1 } });
   assert.ok(ed25519.verify(base58(loose(f.hash), 64), Buffer.concat([Buffer.from("tickerz-report-v1:"), Buffer.from(f.hash, "hex")]), ed25519.getPublicKey(secret(1)), { zip215: false }), "the looser check takes it, or this case tests nothing");
   const odd: [string, Seen[], Settled["answer"], Partial<Question>?][] = [
-    ["a value written -0 is 0", [pair({ value: "-0" })], "yes", { above: "-1" }],
+    ["a value written -0", [pair({ value: "-0" })], "void", { above: "-1" }],
     ["a ticker in a list", [pair({ ticker: ["TEST"] })], "void"],
     ["a rule hash in a list", [pair({ rule: { hash: [RULE], version: 1 } })], "void"],
-    ["thousandths that are not digits", [pair({}, { published_at: "2026-12-05T15:10:12.abcZ" })], "yes"],
+    ["thousandths that are not digits", [pair({}, { published_at: "2026-12-05T15:10:12.abcZ" })], "void"],
     ["hour 24", [pair({}, { published_at: "2026-12-05T24:00:00.000Z" })], "void"],
-    ["a day past the end of its month", [{ ...pair({ published_at: "2026-11-30T00:00:00.000Z" }, { published_at: "2026-11-31T00:00:00.000Z" }) }], "yes"],
+    ["a day past the end of its month", [{ ...pair({ published_at: "2026-11-30T00:00:00.000Z" }, { published_at: "2026-11-31T00:00:00.000Z" }) }], "void"],
+    ["the last day of a leap February", [pair({ period_start: 1709164800, published_at: "2024-02-29T00:00:00.000Z" }, { published_at: "2024-02-29T00:00:01.000Z" })], "yes", { period_start: "2024-02-29T00:00:00Z", period_end: "2024-02-29T00:00:01Z" }],
+    ["the same day in a year that has none", [pair({}, { published_at: "2027-02-29T00:00:01.000Z" })], "void"],
+    ["a unit with a letter outside ASCII", [pair({ unit: "é 日本" })], "yes"],
+    ["half a letter in its unit", [pair({ unit: "\ud800" })], "void"],
     ["a year before 1970", [pair({}, { published_at: "1969-12-31T00:00:00.000Z" })], "void"],
     ["decimals written -0 in the file", [{ ...plain, report: { ...f, report: { ...f.report, decimals: -0 } } }], "yes"],
     ["a signature with no name beside it", [{ ...plain, report: { ...f, signature: { signature: f.signature.signature } as Envelope["signature"] } }], "yes"],
@@ -130,6 +134,18 @@ test("an entry that is no report is refused alone, and the order in the file cha
   // A signed report with no time, between two that came the other way round.
   const mixed = settle(Q, [{ report: c, at: F + 60 }, { report: c, at: NaN }, a], DUE, KEYS);
   assert.deepEqual([mixed.answer, mixed.why, mixed.refused], ["void", "corrected_in_time", [{ report: c.hash, why: "not_a_report" }]]);
+});
+
+test("a correction dated before its number is placed right after it, as a chain would take it", () => {
+  const a = pair(), back = (of: Envelope, t: string, value = "1") => ({ report: seal(report({ status: "corrected", corrects: of.hash, value, published_at: t })) });
+  const early = back(a.report, "2026-12-05T15:10:11.000Z"), again = back(early.report, "2026-12-01T00:00:00.000Z", "2");
+  for (const files of [[early, a], [a, early], [again, early, a], [a, again, early]]) {
+    const { answer, why, refused } = settle(Q, seenWhenSigned(files), DUE, KEYS);
+    assert.deepEqual([answer, why, refused], ["void", "corrected_in_time", []]);
+  }
+  // Two that name each other, which no hash allows, end the search and not the program.
+  const loop = [{ report: { hash: "a", report: { corrects: "b", published_at: "2026-12-05T00:00:00.000Z" } } }, { report: { hash: "b", report: { corrects: "a", published_at: "2026-12-06T00:00:00.000Z" } } }] as unknown as Seen[];
+  assert.equal(settle(Q, seenWhenSigned([...loop, a]), DUE, KEYS).answer, "yes");
 });
 
 test("a question that is not written one way is refused, never guessed", () => {

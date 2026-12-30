@@ -16,11 +16,13 @@ There is no owner, admin, fee or upgrade. Tickerz cannot stop a number from bein
 
 ### If the publisher's key leaks
 
-Without the recount's key, a thief cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a real one out:
+Without the recount's key, a thief cannot make a number count as recounted, not even by signing a second final report for a number the recount did sign. They also cannot keep a recounted number out:
 
 - A period takes one recounted final number, and takes it whatever was carried before it.
 - Carrying a number, and answering a market on it, cost the same however many false numbers came first. A test carries 40 of them.
 - A report that says it was signed later than now, or before its own period began, is refused.
+
+They can keep out a number the recount has not signed, and Tickerz's own correction of a number: a false one that arrives first takes its place. No market pays on either.
 
 They can still sign a false correction, because the recount does not sign corrections. Within the day it makes a waiting market void. At any time it silences the feed for recounted numbers until the next period: a feed that stops is safer than one that gives a number its publisher calls wrong. A feed or price reader made for every number, not only recounted ones, would show what the thief signs.
 
@@ -41,7 +43,7 @@ A number is filed under its ticker and the hash of its counting rule. A contract
 require(monthStart == 1793491200, "another month");
 ```
 
-- `npm run carry -- JOBS` prints the address a feed will have. It exists once the number has been carried and the feed deployed.
+- `npm run carry -- JOBS` prints the address the feed of recounted numbers will have. It can be deployed once a number of that ticker and rule has been carried with the recount's signature. A feed of every number has another address: `feed(…, false)` in `deploy.ts`.
 - `startedAt` is the start of the period the number counts. `updatedAt` is when Tickerz signed it, and can go back when an older period is signed late.
 - A monthly count is weeks old by nature. Set the staleness limit by the number's own calendar, not by a price feed's.
 - Values can be negative and are scaled by `decimals()`.
@@ -71,7 +73,9 @@ npm run settle -- evm/settle-question.json reports.json       # the answer, with
 
 `settle.ts` answers the question `TickerzResolver` answers, from the signed reports alone. It checks both signatures and prints yes, no, void or open, the reason, the number it used and the moment from which the answer cannot change. While it waits for corrections, that is the moment the number decides if no correction comes.
 
-The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote: someone with the publisher's key could date a correction back, and here it would count as carried in time. On a chain it counts from the moment it arrives.
+The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
+
+A report is read only in the one form Tickerz writes: no backslash or control character outside `sources`, no value of -0, and a time with three digits of thousandths on a day that exists. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in that form. The contracts hash `sources` and do not read it. `settle.ts` reads a report from JSON, so it refuses one whose `sources` were signed in another form, which a contract would keep.
 
 To ask your own question, copy `settle-question.json`. `rule` is the hash of the counting rule, `rule.hash` in the signed report. `above` is a plain number with at most `decimals` places, and `decimals` has to be the number's own or the question is void. Times are UTC, written as `2026-12-31T00:00:00Z`.
 
@@ -101,6 +105,8 @@ The addresses come from the code and the two public keys through the [determinis
 - real signed reports from tickerz.com, provisional and final
 - all 198 Wycheproof Ed25519 vectors with a 64 byte signature
 - 250 generated reports of every shape, read field by field against their JSON, and 700 with one byte changed
+- reports in any other form than the one Tickerz writes: escapes, -0, days that do not exist
+- the whole path of `simulate.ts`, from the deployer to the number read back
 - the order numbers arrive in, one key without the other, and the recount's signature on a provisional report, which counts for nothing here
 - a second final report under the publisher's key, before and after the real one and its correction
 - false numbers under the publisher's key alone, which keep no recounted number out and make nothing dearer

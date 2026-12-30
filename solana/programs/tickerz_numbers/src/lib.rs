@@ -5,7 +5,8 @@
 //! signature is over the final report itself, so nobody can move it to another one. This program has no
 //! owner, no admin and no fee. Whoever wants a number here sends the signed report and pays the rent of keeping it. The
 //! program checks the signature against a pinned key and keeps the number. Nobody, Tickerz included, can write one that
-//! was not signed, and nothing is written over: a final number sits after the provisional one, and a correction after both.
+//! was not signed. A final number sits after the provisional one, and a correction after both. Nothing is written over, but
+//! for provisional numbers past the 1,000th (`BEFORE_RECOUNT`).
 //!
 //! A number is filed under its ticker, the hash of the rule it was counted under and its period, so a reader that names a
 //! rule is never handed a number counted another way. The one exception is a correction made because the rule was wrong:
@@ -52,8 +53,10 @@ pub const PERIOD_SEED: &[u8] = b"period";
 pub const NEWEST_SEED: &[u8] = b"newest";
 pub const RESOLVER_SEED: &[u8] = b"resolver";
 
-/// How many numbers a period takes while none is recounted. An account holds 10 MB, and nobody can fill it ahead of the
-/// recounted one.
+/// An account holds 10 MB, and nobody may fill it ahead of the recounted number. From this many numbers on, while none is
+/// recounted, a period grows no more by provisional ones: a later one takes the place of the last, which it replaces
+/// anyway. A final number and its first correction are still added. A correction of a correction is not, and changes no
+/// market. So a full period settles every question as an empty one does.
 pub const BEFORE_RECOUNT: usize = 1_000;
 
 /// How long a number has been here with its recount before a market can settle on it.
@@ -109,8 +112,11 @@ pub mod tickerz_numbers {
         }
         if !recounted {
             may_follow(last.as_ref(), &report)?;
-            require!(period.recounted != 0 || count < BEFORE_RECOUNT, NumbersError::Full);
         }
+        let full = period.recounted == 0 && !recounted && count >= BEFORE_RECOUNT;
+        require!(!full || report.status != CORRECTED || last.as_ref().is_some_and(|n| n.status != CORRECTED), NumbersError::Full);
+        // `may_follow` has seen that the last one is provisional too, and signed earlier.
+        let place = if full && report.status == PROVISIONAL { count - 1 } else { count };
         let number = Number {
             value: report.value,
             published_at: report.published_at(),
@@ -126,14 +132,14 @@ pub mod tickerz_numbers {
             settleable: report.settleable,
         };
 
-        let len = Period::space(count + 1);
+        let len = Period::space(place + 1).max(info.data_len());
         let short = Rent::get()?.minimum_balance(len).saturating_sub(info.lamports());
         if short > 0 {
             transfer(CpiContext::new(ctx.accounts.system_program.key(), Transfer { from: ctx.accounts.payer.to_account_info(), to: info.clone() }), short)?;
         }
         info.resize(len)?;
-        number.write(&mut info.try_borrow_mut_data()?, count)?;
-        period.count += 1;
+        number.write(&mut info.try_borrow_mut_data()?, place)?;
+        period.count = place as u32 + 1;
         if recounted {
             period.recounted = period.count;
         }
@@ -458,7 +464,7 @@ pub enum NumbersError {
     OnlyAFinalReportIsRecounted,
     #[msg("The report says it was signed later than now, or before its period began.")]
     WrongTime,
-    #[msg("This period holds as many numbers as it takes before a recounted one.")]
+    #[msg("This period takes no more corrections of a correction before a recounted number.")]
     Full,
     #[msg("A later number is already held for this period.")]
     NotNewer,

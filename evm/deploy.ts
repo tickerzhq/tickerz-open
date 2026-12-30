@@ -18,11 +18,11 @@ function plan(name: string, args: unknown[]): Deployment {
   return { name, address: getCreate2Address({ from: DEPLOYER, salt: SALT, bytecode: initcode }), transaction: { to: DEPLOYER, data: concatHex([SALT, initcode]) } };
 }
 
-/** The shared contracts, in the order they are deployed. */
-export function deployments(): Deployment[] {
-  const p = keyPoint(PUBLISHER), r = keyPoint(RECOUNT);
+/** The shared contracts, in the order they are deployed. A test names keys of its own. */
+export function deployments(publisher = PUBLISHER, recount = RECOUNT): Deployment[] {
+  const p = keyPoint(publisher), r = keyPoint(recount);
   const keys = plan("TickerzKeys", [p.key, p.x, r.key, r.x]);
-  const numbers = plan("TickerzNumbers", [keys.address, PUBLISHER]);
+  const numbers = plan("TickerzNumbers", [keys.address, publisher]);
   return [keys, numbers, { ...plan("TickerzPull", [numbers.address, true]) }, plan("TickerzResolver", [numbers.address])];
 }
 

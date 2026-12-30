@@ -1,7 +1,7 @@
 /** A yes or no market on MetaDAO's conditional vault, from the first token in to the last one paid out, settled by a signed number. */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { RESOLVER, VAULT, base58Decode, carry, checkQuestion, derive, marketAddress, openMarket, periodAddress, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
+import { RESOLVER, VAULT, base58Decode, canonical, carry, checkQuestion, derive, marketAddress, openMarket, periodAddress, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
 import { load, place, randomAddress, start, type Chain } from "./chain.ts";
 import { realButRecount, recounted } from "./keys.ts";
 
@@ -30,7 +30,7 @@ async function ready(c: Chain) {
   const x = await c.send(carry(signed, c.payer.address));
   assert.ok(x.ok, x.why);
 }
-async function open(c: Chain, q: Question) { const x = await c.send([openMarket(q, c.payer.address, jobs.final)]); assert.ok(x.ok, x.why); }
+async function open(c: Chain, q: Question) { const x = await c.send([openMarket(q, c.payer.address, jobs.final, NOW)]); assert.ok(x.ok, x.why); }
 
 test("money in, the number settles it, and the right side is paid", async () => {
   // The number is -6,000: above -10,000, not above 0, and not above itself.
@@ -140,16 +140,23 @@ test("one question's answer cannot settle another market, and no other program g
 
 test("a market that could only be void is not opened", () => {
   const like = jobs.provisional, end = question.periodEnd;
-  checkQuestion(question, like);
-  checkQuestion({ ...question, periodStart: time("2027-01-01T00:00:00Z"), periodEnd: time("2027-02-01T00:00:00Z"), deadline: time("2027-03-01T00:00:00Z") }, like);
+  checkQuestion(question, like, NOW);
+  checkQuestion({ ...question, periodStart: time("2027-01-01T00:00:00Z"), periodEnd: time("2027-02-01T00:00:00Z"), deadline: time("2027-03-01T00:00:00Z") }, like, NOW);
   const bad: [string, Partial<Question>, RegExp][] = [
     ["another ticker", { ticker: "jobs" }, /the number is JOBS/], ["a look-alike letter", { ticker: "J\u041eBS" }, /the number is JOBS/], ["another rule", { ruleHash: "ab".repeat(32) }, /the rule is/],
     ["a rule written with 0x", { ruleHash: `0x${question.ruleHash}` }, /the rule is/], ["other decimals", { decimals: 1 }, /has 0 decimals/], ["a day in the month", { periodStart: question.periodStart + DAY }, /no month/],
     ["milliseconds", { periodStart: question.periodStart * 1000 }, /no month|ends at/], ["the period's end too late", { periodEnd: end + 1 }, /ends at/], ["and before it began", { periodEnd: question.periodStart }, /ends at/],
     ["no time for a final number", { deadline: end + DAY }, /no final number/], ["a deadline in milliseconds", { deadline: question.deadline * 1000 }, /400 days/],
   ];
-  for (const [note, part, why] of bad) assert.throws(() => openMarket({ ...question, ...part }, SYSTEM, like), why, note);
+  for (const [note, part, why] of bad) assert.throws(() => openMarket({ ...question, ...part }, SYSTEM, like, NOW), why, note);
+  // A deadline that is over: the seller would settle it void the moment someone buys.
+  checkQuestion(question, like, question.deadline - 1);
+  for (const now of [question.deadline, question.deadline + DAY]) assert.throws(() => checkQuestion(question, like, now), /deadline, \d+, is over/);
+  assert.throws(() => checkQuestion({ ...question, deadline: time("2026-12-03T00:00:00Z") }, like), /is over/, "the clock is the machine's own when none is given");
+  // A report nobody signed, with a rule someone made up. Its hash is its own.
+  const invented = { ...like.report, rule: { hash: "ab".repeat(32), version: 1 } }, hash = Buffer.from(sha256(utf8(canonical(invented)))).toString("hex");
+  for (const signature of [like.signature, jobs.final.signature, { by: like.signature.by, signature: "" }]) assert.throws(() => checkQuestion({ ...question, ruleHash: invented.rule.hash }, { ...like, report: invented, hash, signature }, NOW), /not_signed_by_tickerz/);
   // Nothing is cut to size: these used to make another question without a word.
   for (const part of [{ above: 2n ** 63n }, { decimals: 256 }, { ruleHash: question.ruleHash.slice(1) }]) assert.throws(() => resolve({ ...question, ...part }), /does_not_fit|not_a_hash/);
-  assert.throws(() => checkQuestion(question, { ...like, report: { ...like.report, settleable: false } }), /hash_mismatch/);
+  assert.throws(() => checkQuestion(question, { ...like, report: { ...like.report, settleable: false } }, NOW), /hash_mismatch/);
 });

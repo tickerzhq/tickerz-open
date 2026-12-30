@@ -59,11 +59,12 @@ const refuse = (why: string): never => { throw new Error(why); };
 const whole = (v: unknown, max: number): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 && v <= max ? v + 0 : refuse("not_a_report"));
 const matches = (v: unknown, shape: RegExp): string => (typeof v === "string" && shape.test(v) ? v : refuse("not_a_report"));
 const hash64 = (v: unknown): string => matches(v, /^(?!0+$)[0-9a-f]{64}$/);
-/** A report's time in UTC seconds, read as SignedReport.time reads it: a day past the end of its month runs into the next one, and the thousandths are not looked at. */
+/** Text that stands in JSON as it is: no quote, backslash or control character. */
+const plain = (v: unknown): boolean => typeof v === "string" && JSON.stringify(v) === `"${v}"`;
+/** A report's time in UTC seconds. It is written one way, and names a day that exists. */
 function time(v: unknown): number {
-  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d):(\d\d)\.(.{1,3})Z$/s.exec(typeof v === "string" ? v : ""), [y, mo, d, h, mi, se] = (m ?? []).slice(1, 7).map(Number) as [number, number, number, number, number, number];
-  if (!m || Buffer.byteLength(m[7]!) !== 3 || /["\\\x00-\x1f]/.test(m[7]!) || y < 1970 || mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59 || se > 59) return refuse("not_a_report");
-  return Date.UTC(y, mo - 1, d, h, mi, se) / 1000;
+  const ms = typeof v === "string" && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(v) ? Date.parse(v) : NaN;
+  return ms >= 0 && new Date(ms).toISOString() === v ? Math.floor(ms / 1000) : refuse("not_a_report");
 }
 const NAMES = "agreement cadence corrects decimals finalizes kind period period_start published_at publisher rule schema settleable sources status ticker unit value";
 
@@ -73,9 +74,9 @@ function fields(e: Envelope): Fields {
   if (createHash("sha256").update(canonical(r)).digest("hex") !== e.hash) refuse("hash_mismatch");
   if (Object.keys(r).sort().join(" ") !== NAMES || r.kind !== "index" || r.schema !== "tickerz-report/1" || !Array.isArray(r.sources)) refuse("not_a_report");
   if (!r.rule || Object.keys(r.rule).sort().join(" ") !== "hash version") refuse("not_a_report");
-  if (![r.agreement, r.period, r.unit, r.publisher].every((x) => typeof x === "string") || typeof r.settleable !== "boolean") refuse("not_a_report");
+  if (![r.agreement, r.period, r.unit, r.publisher].every(plain) || typeof r.settleable !== "boolean") refuse("not_a_report");
   if (!["hour", "day", "week", "month"].includes(r.cadence) || !["provisional", "final", "corrected"].includes(r.status)) refuse("not_a_report");
-  const value = BigInt(matches(r.value, /^-?(0|[1-9]\d{0,18})$/));
+  const value = BigInt(matches(r.value, /^(0|-?[1-9]\d{0,18})$/));
   if (value >= INT64 || value < -INT64) refuse("not_a_report");
   const corrects = r.corrects === null ? null : hash64(r.corrects), finalizes = r.finalizes === null ? null : hash64(r.finalizes);
   if ((r.status === "corrected") !== (corrects !== null) || (r.status === "final") !== (finalizes !== null)) refuse("not_a_report");
@@ -193,8 +194,16 @@ export function settle(question: Question, seen: readonly Seen[], now: number, k
 }
 
 /**
- * Reports with no time of their own, in the order they were signed, each at the second it says it was signed. That time is
- * Tickerz's own word, and nothing here checks it.
+ * Reports with no time of their own, each at the second it says it was signed. That time is Tickerz's own word, and nothing
+ * here checks it. A correction cannot come before the report it corrects, so one dated earlier is placed right after it.
  */
-export const seenWhenSigned = (reports: readonly Pick<Seen, "report">[]): Seen[] =>
-  reports.map((s) => ({ ...s, ms: Date.parse(String(s?.report?.report?.published_at)) })).sort((a, b) => (a.ms || 0) - (b.ms || 0)).map(({ ms, ...s }) => ({ ...s, at: Math.floor(ms / 1000) }));
+export function seenWhenSigned(reports: readonly Pick<Seen, "report">[]): Seen[] {
+  const of = new Map(reports.map((s) => [hashOf(s as Seen), s]));
+  const when = (s: Pick<Seen, "report"> | undefined, depth = 0): { ms: number; depth: number } => {
+    const r = s?.report?.report, own = Date.parse(String(r?.published_at)), before = depth < reports.length && r?.corrects ? of.get(String(r.corrects)) : undefined;
+    if (!before) return { ms: own, depth: 0 };
+    const b = when(before, depth + 1);
+    return { ms: Number.isNaN(own) || Number.isNaN(b.ms) ? own : Math.max(own, b.ms), depth: b.depth + 1 };
+  };
+  return reports.map((s) => ({ s, ...when(s) })).sort((a, b) => (a.ms || 0) - (b.ms || 0) || a.depth - b.depth).map(({ s, ms }) => ({ ...s, at: Math.floor(ms / 1000) }));
+}

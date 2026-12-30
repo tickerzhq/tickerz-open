@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { type Hex } from "viem";
 import { base58, hex } from "../carry";
-import { L, report, seal, testing } from "./help";
+import { L, neutral, report, seal, testing } from "./help";
 
 test("a changed signature, hash or key is refused, and so is S plus the group order", async () => {
   const { keys } = await testing();
@@ -17,4 +17,6 @@ test("a changed signature, hash or key is refused, and so is S plus the group or
   const s = BigInt(hex(Uint8Array.from(sig.subarray(32)).reverse())) + L;
   const wide = Buffer.from(s.toString(16).padStart(64, "0"), "hex").reverse();
   assert.equal(await keys.call("publisherSigned", [hash, hex(sig.subarray(0, 32)), hex(wide)]), false);
+  // R as the point of order 1 satisfies the equation, so the check itself has to refuse it.
+  for (const [name, key, label] of [["publisherSigned", 1, "tickerz-report-v1:"], ["recountSigned", 2, "tickerz-cosign-v1:"]] as const) assert.equal(await keys.call(name, at(base58(neutral(key, label, e.hash).signature, 64))), false, name);
 });

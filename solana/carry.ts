@@ -33,6 +33,7 @@ const SYSTEM = "11111111111111111111111111111111";
 
 const ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 export function base58Decode(text: string, length: number): Uint8Array {
+  if (!text) throw new Error("not_base58");
   let n = 0n;
   for (const c of text) {
     const d = ALPHABET.indexOf(c);
@@ -164,6 +165,14 @@ export const questionId = (q: Question): Uint8Array => sha256(utf8("tickerz-ques
 /** The market's own address on the vault. */
 export const marketAddress = (q: Question): string => derive([utf8("question"), questionId(q), base58Decode(RESOLVER, 32), int(2, 1)], VAULT);
 
+const signedBy = (key: string, e: Envelope): boolean => {
+  try {
+    return ed25519.verify(base58Decode(e.signature.signature, 64), join(utf8("tickerz-report-v1:"), hash32(e.hash)), base58Decode(key, 32), { zip215: false });
+  } catch {
+    return false;
+  }
+};
+
 const HOUR = 3_600, DAY = 86_400;
 /** When a period of this cadence that starts at `start` is over. UTC seconds. */
 const endOf = (cadence: string, start: number): number => {
@@ -171,12 +180,14 @@ const endOf = (cadence: string, start: number): number => {
   return cadence === "month" ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) / 1000 : start + { hour: HOUR, day: DAY, week: 7 * DAY }[cadence]!;
 };
 /**
- * Can this question be answered? Throws the reason when it cannot: such a market would only ever be void and pay both
- * sides half. Anyone can open any question on the vault, so check one before you buy a side of it.
- * @param like any number Tickerz signed for the same ticker and rule
+ * Can a number still come that answers this question? Throws the reason when none can: such a market pays both sides half,
+ * unless its number is here already. Anyone can open any question on the vault, so check one before you buy a side of it.
+ * @param like any number Tickerz signed for the same ticker and rule. Its signature is checked
+ * @param now UTC seconds
  */
-export function checkQuestion(q: Question, like: Envelope): void {
+export function checkQuestion(q: Question, like: Envelope, now = Math.floor(Date.now() / 1000), publisher = PUBLISHER): void {
   check(like);
+  if (!signedBy(publisher, like)) throw new Error("not_signed_by_tickerz");
   const r = like.report, wrong = (why: string) => { throw new Error(`question_cannot_settle: ${why}`); };
   if (!r.settleable) wrong(`the rule of ${r.ticker} does not let a market settle on it`);
   if (q.ticker !== r.ticker) wrong(`the number is ${r.ticker}, not ${q.ticker}`);
@@ -190,12 +201,13 @@ export function checkQuestion(q: Question, like: Envelope): void {
   // A final number is signed after the time for disputes, so none can be here sooner.
   const soonest = end + (r.cadence === "hour" ? 2 * HOUR : DAY);
   if (q.deadline <= soonest) wrong(`no final number can be signed before ${soonest}, and the deadline is ${q.deadline}`);
+  if (q.deadline <= now) wrong(`its deadline, ${q.deadline}, is over`);
   if (q.deadline > end + 400 * DAY) wrong(`the deadline ${q.deadline} is more than 400 days after the period`);
 }
 
-/** Open the question on MetaDAO's conditional vault: outcome 0 is yes, 1 is no. Anyone can. @param like as in `checkQuestion` */
-export function openMarket(q: Question, payer: string, like: Envelope): Ix {
-  checkQuestion(q, like);
+/** Open the question on MetaDAO's conditional vault: outcome 0 is yes, 1 is no. Anyone can. The rest is as in `checkQuestion`. */
+export function openMarket(q: Question, payer: string, like: Envelope, now?: number, publisher?: string): Ix {
+  checkQuestion(q, like, now, publisher);
   return {
     program: VAULT,
     accounts: [at(marketAddress(q), true), at(payer, true, true), at(SYSTEM), at(VAULT_EVENTS), at(VAULT)],
