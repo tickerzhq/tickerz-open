@@ -106,6 +106,8 @@ export type SourceKind =
   | ({ kind: "count_days" } & import("./countDays").CountDays)
   /** $CLUNKER: complaints filed with NHTSA, by the day received, from its own file of them all (complaints.ts, Dec 30 2026). */
   | { kind: "nhtsa_complaints"; from: string }
+  /** $WALKIE: new GMRS two-way radio licenses, from the FCC's own file of them all (radioLicenses.ts, Dec 30 2026). */
+  | { kind: "fcc_radio_licenses"; from: string }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
@@ -5676,6 +5678,42 @@ export const INDICES: IndexDef[] = [
       manipulation: "Not practical. It means changing what state health departments report to the CDC.",
       fallback: "A week stays open until the CDC's table for it and the one before are both out with every row filled. A week the CDC never posts is void, and so is the next one of the same year, which is counted from it.",
       precision: "Whole cases: the national running total for the year less the week before's. The first week of a year is its running total.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "WALKIE",
+    slug: "walkie",
+    lead: true,
+    name: "New GMRS radio licenses in the US",
+    counts: "Licenses the Federal Communications Commission issued in a month in the General Mobile Radio Service (GMRS). GMRS radios are two-way radios with more power than ordinary walkie-talkies. One license needs no exam and covers the holder's immediate family for ten years. Renewals do not count; a new license after a lapse does. Counted from January 2010. Government shutdowns leave low months: October 2013, January 2019, and October and November 2025.",
+    why: "October 2024, the month after Hurricane Helene, had more than twice as many new licenses as September.",
+    unit: ["license", "licenses"],
+    format: "count",
+    source: {
+      name: "Federal Communications Commission, Universal Licensing System, GMRS license file",
+      url: "https://www.fcc.gov/uls/transactions/daily-weekly",
+      terms: "US government work, not subject to copyright.",
+      termsUrl: "https://www.fcc.gov/developers/api-terms-of-service",
+      attribution: "Source: Federal Communications Commission, Universal Licensing System. Tickerz is not endorsed or certified by the FCC.",
+    },
+    fetch: { kind: "fcc_radio_licenses", from: "2010-01-01" },
+    record: { id: "unique system identifier" },
+    cadence: "Monthly. The commission makes the file each Sunday; a month prints one to two weeks after it ends.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 6600,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "An organized drive could move a month. Shown, not settled on.",
+      manipulation: "Moderate: each license takes an application and a fee.",
+      fallback: "A month stays open until the commission's file holds a row dated seven days or more after it ended. A month with none issued is void.",
+      precision: "Whole licenses, by the day the commission issued each.",
       version: RULEBOOK_VERSION,
     },
   },

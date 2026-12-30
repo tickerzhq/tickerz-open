@@ -929,12 +929,18 @@ const RIGHTS: Record<string, Rights> = {
     clause: "A CDC product, a work of the US government (17 U.S.C. 105). The dataset's own licence field is empty; other CDC datasets read \"Public Domain U.S. Government\". The page carries the credit, the line that the CDC does not endorse it and the line that the data is free at the source, as the CDC asks.",
     checked: "2026-12-30",
   },
+  WALKIE: {
+    status: "clean",
+    url: "https://www.fcc.gov/developers/api-terms-of-service",
+    clause: "A work of the US government, not subject to copyright (17 U.S.C. 105). The commission's API terms: \"You may use any FCC API to develop a service or service to search, display, analyze, retrieve, view and otherwise 'get' information from FCC data.\" No separate terms for its bulk files were found (read December 30 2026). Tickerz publishes a month's count and no call sign or name.",
+    checked: "2026-12-30",
+  },
 };
 
 /** Decimals of the scaled integer a print carries: whole counts 0, dollars to the cent 2, $WAGE to six (USDC), percents 1. */
 const DECIMALS: Record<string, number> = {
   QFEAR: 0, AIFIRED: 0, RESTATED: 0, CHAPTER11: 0, DELIST: 0, GOINGCONCERN: 0,
-  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0, UNCLESAM: 0, CLUNKER: 0, MEASLES: 0 };
+  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0, UNCLESAM: 0, CLUNKER: 0, MEASLES: 0, WALKIE: 0 };
 
 /** How the source is read into the number, in code-checkable words, by source kind. */
 function method(def: IndexDef, version = Infinity): { query: Record<string, unknown>; transform: string; aggregation: string } {
@@ -1036,6 +1042,12 @@ function method(def: IndexDef, version = Infinity): { query: Record<string, unkn
         query: { ask: f.ask, ...(f.body ? { method: "POST", body: f.body } : {}), ...(f.less ? { less: f.less } : {}), total: f.total },
         transform: `days from ${f.from}, in ${f.zone} time; {first} and {last} are both the day counted; a day prints once the source holds a record from ${f.settleDays ? `${f.settleDays} days or more after it` : "after it"}, and not while it counts records on days still to come, nor when the day and the days after it add up to more than the same days asked for at once; refused: a total of ${f.most} or more${f.less ? `; the records left out are asked for the same way and taken off; refused: as many of them as the whole day holds${f.lessDue ? `, or none on a day more than ${f.lessDue[1]} days ago; a day ${f.lessDue[0]} to ${f.lessDue[1]} days ago waits, since that is when they come in` : ""}` : ""}; a 0 is a count`,
         aggregation: f.less ? "the source's own total for the day, less its own total of the records left out" : "the source's own total for the day",
+      };
+    case "fcc_radio_licenses":
+      return {
+        query: { file: "https://data.fcc.gov/download/pub/uls/complete/l_gmrs.zip", part: "HS.dat", columns: "unique system identifier, log date, code" },
+        transform: `months from ${f.from} by the log date of the license's LIISS row, the earliest if it has two; a month prints once the file holds a row dated 7 days or more after the month ended; a month with none has no number; refused: a file whose history is not as many rows as the FCC's own note says, or that has a row that does not read or a day still to come`,
+        aggregation: "count of distinct unique system identifiers with code LIISS per month",
       };
     case "nhtsa_complaints":
       return {
@@ -1204,6 +1216,7 @@ export type RuleSpec = {
 
 /** Indexes that joined after the human indexes' day, with the day their version 1 applies from (the eighth batch). */
 const JOINED: Record<string, string> = {
+  WALKIE: "2026-12-30",
   MEASLES: "2026-12-30",
   CLUNKER: "2026-12-30",
   UNCLESAM: "2026-12-30",
