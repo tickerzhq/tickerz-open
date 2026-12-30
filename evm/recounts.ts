@@ -32,12 +32,16 @@ export type OnFile = { signature: Signature; at: number };
 export function onFile(dir: string, key: string, kind: "cosigns" | "finals", hash: string): OnFile | null {
   if (!/^[0-9a-f]{64}$/.test(hash)) return null;
   const file = path.join(dir, key, kind, `${hash}.json`);
-  if (!existsSync(file)) return null;
+  return existsSync(file) ? dated(readFileSync(file, "utf8"), key, hash, file) : null;
+}
+
+/** The signature a file holds, once it is this key's on this report. `where` names the file in the refusal. */
+export function dated(text: string, key: string, hash: string, where: string): OnFile {
   try {
-    const f = JSON.parse(readFileSync(file, "utf8")) as { signature: string; at: string }, ms = Date.parse(f.at), signature = { by: key, signature: f.signature };
+    const f = JSON.parse(text) as { signature: string; at: string }, ms = Date.parse(f.at), signature = { by: key, signature: f.signature };
     if (ms >= 0 && new Date(ms).toISOString() === f.at && signs(key, COSIGN, hash, signature)) return { signature, at: Math.floor(ms / 1000) };
   } catch { /* said below */ }
-  throw new Error(`${file}: not that key's signature on this report`);
+  throw new Error(`${where}: not that key's signature on this report`);
 }
 
 const own = (e: Envelope, key: string) => signs(key, COSIGN, e.hash, e.final_cosignature);
@@ -55,12 +59,12 @@ export function withRecount(e: Envelope, key: string, dir: string): Envelope {
  * date, as a contract counts it from when it arrives. If not, one made after the deadline would still decide a question. So
  * a signature that came inside the report, with no file to give its time, counts for Tickerz's own recount alone.
  */
-export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: string, key: string, dir: string): Seen[] {
+export function seenBy(entries: readonly Pick<Seen, "report">[], publisher: string, key: string, dir: string, filed = (hash: string) => onFile(dir, key, "finals", hash)): Seen[] {
   const files = new Map<string, OnFile>();
   const reports = entries.map((s) => {
     // Not a report: settle refuses it and says why.
     if (!s?.report || typeof s.report.hash !== "string") return s;
-    const file = onFile(dir, key, "finals", s.report.hash);
+    const file = filed(s.report.hash);
     if (file) files.set(s.report.hash, file);
     return { ...s, report: !file && key === TICKERZ && own(s.report, key) ? s.report : bare(s.report) };
   });

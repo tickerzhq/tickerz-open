@@ -1,6 +1,10 @@
-/** The signed reports of one period, asked of tickerz.com, and the moment up to which they are known. */
+/** The signed reports of one period, asked of tickerz.com, the moment up to which they are known, and when the recount signed. */
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { type Envelope } from "./carry";
-import { seconds } from "./settle";
+import { PUBLISHER, RECOUNT } from "./deploy";
+import { dated, seenBy, type OnFile } from "./recounts";
+import { seconds, type Seen } from "./settle";
 
 export type Entry = { report: Envelope; read_at?: string };
 /** The longest Tickerz's run takes, in seconds: a report is on tickerz.com at most this long after the time it carries. */
@@ -41,3 +45,23 @@ export async function reports(ticker: string, day: string): Promise<{ entries: E
 /** The last moment these reports can speak for. One signed after it may be missing from them. */
 export const knownUntil = (entries: readonly Entry[], today: number): number =>
   Math.min(today, ...entries.flatMap((e) => (e.read_at === undefined ? [] : [seconds(e.read_at) - RUN])));
+
+/**
+ * The reports as a chain could first have had them: each final number once without its recount, and again when Tickerz's
+ * recount signed it. The time is the one in the recount's public file (../finals), here or, for an older copy of this
+ * repo, on GitHub. A signature with no file is an error: guessing its time could pay a question it came too late for.
+ */
+export async function seenOnChain(entries: readonly Pick<Entry, "report">[]): Promise<Seen[]> {
+  const files = new Map<string, OnFile>();
+  for (const { report } of entries) {
+    if (!report.final_cosignature || !/^[0-9a-f]{64}$/.test(report.hash)) continue;
+    const here = fileURLToPath(new URL(`../finals/${report.hash}.json`, import.meta.url)), there = `https://raw.githubusercontent.com/tickerzhq/tickerz-open/main/finals/${report.hash}.json`;
+    if (existsSync(here)) files.set(report.hash, dated(readFileSync(here, "utf8"), RECOUNT, report.hash, here));
+    else {
+      const res = await fetch(there);
+      if (!res.ok) throw new Error(`when the recount signed is not known: ${there} answered ${res.status}`);
+      files.set(report.hash, dated(await res.text(), RECOUNT, report.hash, there));
+    }
+  }
+  return seenBy(entries, PUBLISHER, RECOUNT, "", (hash) => files.get(hash) ?? null);
+}

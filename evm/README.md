@@ -97,13 +97,17 @@ npm run payout -- question.json --on polymarket --lines 600,800,1000 --ladder
 npm run payout -- question.json --rehearse=950                      # before the number is out, with one of your own
 ```
 
-`payout.ts` asks tickerz.com for the signed reports of the question's period, works out the answer as `npm run settle` does, and plays the market against a real chain's latest state, without sending anything. It throws if the contract accepts a payout a second before the answer is fixed, or pays any side something else than the answer. `--on` takes base, ethereum, polygon or polymarket.
+`payout.ts` asks tickerz.com for the signed reports of the question's period, works out the answer with `settle.ts`, and plays the market against a real chain's latest state, without sending anything. It throws if the contract accepts a payout a second before the answer is fixed, or pays any side something else than the answer. `--on` takes base, ethereum, polygon or polymarket.
+
+It counts a recount from the moment it was signed, which the recount's public file gives ([../finals](../finals)). A chain cannot have it sooner. `npm run settle` counts it from the date on the final report. So the two can differ: the recount signed the October unemployment rate on Dec 30 2026, 53 days after the date on the report, and a market could pay on it from Dec 31 at 16:52:58 UTC, not from Nov 8. A market pays later still if nobody carries the reports that day.
 
 A chain can only be moved forward, so a question from the past is moved with its reports and its deadline, with the same time between them. `question_id` is the id of the question as you wrote it. The one played has a later deadline, so its id is another.
 
 The command knows only the signed reports. It does not see a [hold](https://tickerz.com/methodology), so read `decision` at `https://tickerz.com/api/indices/{ticker}/build` before you pay anyone.
 
-Until the number is final and recounted the command says what it waits for and stops. Once the recount has signed, it plays the market as if no correction comes, and says so while a day has not passed. `--rehearse` makes a report with your number and signs it with [test keys anyone can read](test/signing.ts), so the contracts it plays against have other addresses than the real ones. It shows how the question would pay on that number and nothing about the number itself.
+Until the number is final and recounted, or the deadline has passed, the command says what it waits for and stops. Once the recount has signed it plays the market. While the answer can still change, `played_as` says what the play takes for granted: that no correction comes, or that a question no number can settle any more is void at its deadline. On Polymarket a void question with ranges is not played, since no result there pays each range a share.
+
+`--rehearse` makes a report with your number and signs it with [test keys anyone can read](test/signing.ts), so the contracts it plays against have other addresses than the real ones. It takes the final number and its recount to have come three days after the period ends, and prints that date as `as_if`. Many real ones take longer: check that your deadline leaves room. It says nothing about the number itself.
 
 `formd-question.json` asks about the first week of $FORMD that can settle a market, the one ending January 2, 2027: more than 900 new Form D notices? Change the threshold and the deadline to your own.
 

@@ -15,12 +15,12 @@
  * The addresses: docs.polymarket.com/resources/contracts. The settings are those of most markets they open:
  * one reporter, no disputer or arbitrator that answers, a window of 300 seconds, and their finalizer.
  */
-import { fileURLToPath } from "node:url";
 import { decodeErrorResult, decodeFunctionResult, encodeAbiParameters, encodeFunctionData, keccak256, parseAbi, toHex, type Abi, type Hex } from "viem";
 import { signed } from "./carry";
 import { contract } from "./build.mjs";
 import { deployments, reporter } from "./deploy";
 import { october } from "./market";
+import { ran } from "./ran";
 import { replay, terms as onTerms, type Ask } from "./replay";
 import { reportWith, scaled } from "./settle";
 import { rpcCall } from "./simulate";
@@ -63,7 +63,7 @@ export async function polymarket(ask: Ask, lines: string[], mode: Mode, rpc = "h
   if (Number(await call("eth_chainId", [])) !== 137) throw new Error("Polymarket Protocol V2 is on Polygon");
   const now = Number((await call("eth_getBlockByNumber", ["latest", false])).timestamp), r = replay(ask, now), { id, periodStart, periodEnd, decimals, deadline } = onTerms(r);
   const isVoid = r.settled.answer === "void", number = isVoid ? null : reportWith(ask.seen, r.settled.report!)!, value = BigInt(number?.value ?? 0);
-  if (isVoid && mode !== "yesno") throw new Error(`the question is void (${r.settled.why}), and Polymarket has no result that pays every range a share`);
+  if (isVoid && mode !== "yesno") return { not_played: `void (${r.settled.why}), and a market with ranges has no result on Polymarket that pays each of them a share` };
   const shared = deployments(ask.keys.publisher, ask.keys.recount), at = (n: string) => shared.find((d) => d.name === n)!.address, ours = reporter(at("TickerzResolver"), AGGREGATOR), abi = contract("TickerzReporter").abi as Abi;
   const market = { id, periodStart, periodEnd, decimals, deadline, lines: lines.map((l) => scaled(l, decimals)) };
   const terms = (abi.find((x) => x.type === "function" && x.name === "report") as { inputs: readonly any[] }).inputs[1];
@@ -92,13 +92,17 @@ export async function polymarket(ask: Ask, lines: string[], mode: Mode, rpc = "h
   for (const x of stakes) if (x.on === "the ranges") theirs("stake on the ranges", ROUTER, "horizontalSplit", [event, STAKE]);
   else theirs(`stake on ${x.on}`, ROUTER, "split", [condition(x.sides[0]!.index, 31), STAKE]);
   balance("staked");
-  r.events.forEach((e, i) => {
-    if (e.do === "carry") add(`carry ${i}`, FROM, at("TickerzNumbers"), contract("TickerzNumbers").abi as Abi, "carry", [signed(e.report)], e.at, e.refusable);
-    else add(e.do === "resolve" ? "report" : e.do, FROM, ours.address, abi, "report", [condition(won, 32), market], e.at, e.do === "too early");
-  });
+  // Their window and their payout come right after the report. What arrives later is carried after both.
+  const last = r.events.findIndex((e) => e.do === "resolve"), paidAt = fixed + WINDOW + 60;
+  const live = (e: (typeof r.events)[number], i: number, when: number) => {
+    if (e.do === "carry") add(`carry ${i}`, FROM, at("TickerzNumbers"), contract("TickerzNumbers").abi as Abi, "carry", [signed(e.report)], when, e.refusable);
+    else add(e.do === "resolve" ? "report" : e.do, FROM, ours.address, abi, "report", [condition(won, 32), market], when, e.do === "too early");
+  };
+  r.events.slice(0, last + 1).forEach((e, i) => live(e, i, e.at));
   theirs("in the window", AGGREGATOR, "finalize", [condition(won, 32), result], FINALIZER);
   steps.at(-1)!.may = true;
-  theirs("finalize", AGGREGATOR, "finalize", [condition(won, 32), result], FINALIZER, Math.max(...r.events.map((e) => e.at)) + WINDOW + 60);
+  theirs("finalize", AGGREGATOR, "finalize", [condition(won, 32), result], FINALIZER, paidAt);
+  r.events.slice(last + 1).forEach((e, i) => live(e, last + 1 + i, Math.max(e.at, paidAt + 1 + i)));
   sides.forEach((s, i) => { theirs(`redeem ${i}`, ROUTER, "redeem", [condition(s.index, 31), s.outcome, STAKE]); balance(`paid ${i}`); });
 
   const blockStateCalls = steps.map((s, i) => ({
@@ -111,7 +115,8 @@ export async function polymarket(ask: Ask, lines: string[], mode: Mode, rpc = "h
   const errors = [...THEIRS, ...abi, ...(contract("TickerzResolver").abi as Abi)].filter((x) => x.type === "error") as Abi;
   const why = (name: string) => { const r = got.get(name)!; return r.status === "0x1" ? "accepted" : decodeErrorResult({ abi: errors, data: r.error?.data ?? r.returnData }).errorName; };
   for (const s of steps) if (!s.may && got.get(s.name)!.status !== "0x1") throw new Error(`${s.name}: ${JSON.stringify(got.get(s.name)!.error)}`);
-  if (why("too early") !== "NotReady" || why("in the window") !== "DisputeWindowActive") throw new Error(`paid too soon: ${why("too early")}, ${why("in the window")}`);
+  const early = got.has("too early");
+  if ((early && why("too early") !== "NotReady") || why("in the window") !== "DisputeWindowActive") throw new Error(`paid too soon: ${why("too early")}, ${why("in the window")}`);
   const held = (name: string) => decodeFunctionResult({ abi: THEIRS, functionName: "balanceOf", data: got.get(name)!.returnData }) as bigint;
   const paid = sides.map((_, i) => held(`paid ${i}`) - held(i ? `paid ${i - 1}` : "staked"));
   if (held("staked") !== 0n || paid.some((p, i) => p !== (isVoid ? STAKE / 2n : sides[i]!.wins ? STAKE : 0n))) throw new Error(`the market paid wrong: ${held("staked")} left after staking, then ${paid}`);
@@ -120,12 +125,12 @@ export async function polymarket(ask: Ask, lines: string[], mode: Mode, rpc = "h
   return {
     chain: "Polygon, Polymarket Protocol V2", question: `${ask.question.ticker}, ${ask.question.period_start.slice(0, 10)} to ${ask.question.period_end.slice(0, 10)}`,
     number: number ? Number(value) / 10 ** decimals : null, answer: isVoid ? "void" : undefined, why: isVoid ? r.settled.why : undefined,
-    a_second_too_soon: "refused", in_their_window: "refused", pays, report_gas: Number(got.get("report")!.gasUsed),
+    a_second_too_soon: early ? "refused" : "not tried", in_their_window: "refused", pays, report_gas: Number(got.get("report")!.gasUsed),
   };
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (ran(import.meta.url)) {
   const [first, ...rest] = process.argv.slice(2), named = first !== undefined && first in KINDS, mode = named ? (first as Mode) : "ranges", given = named ? rest : first ? [first, ...rest] : [];
   const lines = given.length ? given : mode === "yesno" ? ["4.0"] : ["3.8", "3.9", "4.0", "4.1"];
-  console.log(JSON.stringify(await polymarket(october(lines[0]!), lines, mode), null, 1));
+  console.log(JSON.stringify(await polymarket(await october(lines[0]!), lines, mode), null, 1));
 }

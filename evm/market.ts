@@ -8,13 +8,14 @@
  * second, and redeems both sides. It throws unless each side is paid what settle.ts says.
  * One eth_simulateV1 call against the chain's latest state: the account, its coin and the later clock are made up there.
  */
-import { fileURLToPath } from "node:url";
 import { decodeErrorResult, decodeFunctionResult, encodeFunctionData, encodePacked, keccak256, parseAbi, type Abi, type Hex } from "viem";
 import { signed } from "./carry";
 import { contract } from "./build.mjs";
 import { deployments, PUBLISHER, RECOUNT } from "./deploy";
+import { ran } from "./ran";
+import { seenOnChain } from "./reports";
 import { replay, terms, type Ask } from "./replay";
-import { reportWith, questionId, seenWhenSigned, type Question } from "./settle";
+import { reportWith, questionId, type Question } from "./settle";
 import { rpcCall, unemployment } from "./simulate";
 
 /**
@@ -43,9 +44,11 @@ const abi = (n: string) => contract(n).abi as Abi;
 type Step = { name: string; to: Hex; data: Hex; value?: bigint; time?: number; may?: boolean };
 type Result = { status: Hex; returnData: Hex; gasUsed: Hex; error?: { data?: Hex; message?: string } };
 
-export async function market(rpc: string, ask: Ask) {
+/** `named`: the chain asked for, when one was. A node of another chain is refused. */
+export async function market(rpc: string, ask: Ask, named?: string) {
   const call = rpcCall(rpc), chain = Number(await call("eth_chainId", [])), on = MARKETS[chain];
   if (!on) throw new Error(`no Conditional Tokens contract is listed for chain ${chain}`);
+  if (named !== undefined && on.name.toLowerCase() !== named) throw new Error(`${rpc} is a node of ${on.name}, not of ${named}`);
   const now = Number((await call("eth_getBlockByNumber", ["latest", false])).timestamp), r = replay(ask, now), q = terms(r), question = questionId(r.question), { answer } = r.settled;
   const shared = deployments(ask.keys.publisher, ask.keys.recount), at = (n: string) => shared.find((d) => d.name === n)!.address, resolver = at("TickerzResolver");
   const condition = keccak256(encodePacked(["address", "bytes32", "uint256"], [resolver, question, 2n]));
@@ -76,26 +79,25 @@ export async function market(rpc: string, ask: Ask) {
   const blocks = (await call("eth_simulateV1", [{ blockStateCalls }, "latest"])) as { calls: [Result] }[];
   const got = new Map(steps.map((s, i) => [s.name, blocks[i]!.calls[0]]));
   for (const s of steps) if (!s.may && got.get(s.name)!.status !== "0x1") throw new Error(`${s.name}: ${JSON.stringify(got.get(s.name)!.error)}`);
-  const early = got.get("too early")!;
-  const why = early.status === "0x1" ? "paid" : decodeErrorResult({ abi: abi("TickerzResolver"), data: early.error?.data ?? early.returnData }).errorName;
+  const early = got.get("too early"), why = !early ? "not tried" : early.status === "0x1" ? "paid" : decodeErrorResult({ abi: abi("TickerzResolver"), data: early.error?.data ?? early.returnData }).errorName;
   const held = (name: string) => decodeFunctionResult({ abi: COIN, functionName: "balanceOf", data: got.get(name)!.returnData }) as bigint;
   const staked = held("before") + ONE - held("staked"), no = held("no paid") - held("staked"), yes = held("yes paid") - held("no paid"), due = PAYS[answer as keyof typeof PAYS];
-  if (why !== "NotReady" || staked !== ONE || yes !== due[0] || no !== due[1]) throw new Error(`the market paid wrong: the answer is ${answer}, a second too soon it was ${why}, staked ${staked}, yes ${yes}, no ${no}`);
+  if ((early && why !== "NotReady") || staked !== ONE || yes !== due[0] || no !== due[1]) throw new Error(`the market paid wrong: the answer is ${answer}, a second too soon it was ${why}, staked ${staked}, yes ${yes}, no ${no}`);
   const number = r.settled.report && reportWith(ask.seen, r.settled.report);
   return {
     chain: on.name, question: `${r.question.ticker} above ${r.question.above}, ${ask.question.period_start.slice(0, 10)} to ${ask.question.period_end.slice(0, 10)}`,
-    number: number ? Number(number.value) / 10 ** number.decimals : null, answer, why: r.settled.why, a_second_too_soon: "refused",
+    number: number ? Number(number.value) / 10 ** number.decimals : null, answer, why: r.settled.why, a_second_too_soon: early ? "refused" : why,
     yes_pays: Number(yes) / Number(ONE), no_pays: Number(no) / Number(ONE), resolve_gas: Number(got.get("resolve")!.gasUsed),
   };
 }
 
 /** The real question the examples ask: the US unemployment rate for October 2026, 4.1, against a line. */
-export function october(above: string): Ask {
+export async function october(above: string): Promise<Ask> {
   const report = unemployment(), { ticker, rule, decimals } = report.report as { ticker: string; rule: { hash: string }; decimals: number }, keys = { publisher: PUBLISHER, recount: RECOUNT };
-  const question: Question = { ticker, rule: rule.hash, period_start: "2026-10-01T00:00:00Z", period_end: "2026-11-01T00:00:00Z", above, decimals, deadline: "2026-12-01T00:00:00Z" };
-  return { question, seen: seenWhenSigned([{ report }], keys), keys };
+  const question: Question = { ticker, rule: rule.hash, period_start: "2026-10-01T00:00:00Z", period_end: "2026-11-01T00:00:00Z", above, decimals, deadline: "2027-02-01T00:00:00Z" };
+  return { question, seen: await seenOnChain([{ report }]), keys };
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+if (ran(import.meta.url)) {
   const [rpc = "https://mainnet.base.org", above = "4.0"] = process.argv.slice(2);
-  console.log(JSON.stringify(await market(rpc, october(above))));
+  console.log(JSON.stringify(await market(rpc, await october(above))));
 }

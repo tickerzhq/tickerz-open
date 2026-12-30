@@ -11,6 +11,7 @@ import { utc } from "./reports";
 export type Ask = { question: Question; seen: readonly Seen[]; keys: Keys };
 /** One thing that happens at one second. `refusable`: settle.ts does not take every copy of this report, so the contract may turn it away. */
 export type Event = { at: number } & ({ do: "carry"; report: Envelope; refusable: boolean } | { do: "too early" | "resolve" });
+/** `too early` is left out when a report comes on that very second: a chain gives a second one block here. */
 export type Replay = { question: Question; settled: Settled; events: Event[]; /** Seconds everything was moved by. */ moved: number };
 
 /** How long a chain has, in seconds, for everything that comes before the first report: deploying, opening the market, staking. */
@@ -30,7 +31,8 @@ export function replay({ question, seen, keys }: Ask, now: number): Replay {
   if (settled.answer === "open" || settled.fixed_at === null) throw new Error(`still open long after its deadline: ${settled.why}`);
   const refused = new Set(settled.refused.map((r) => r.report)), fixed = settled.fixed_at;
   const carries = later.map((s): Event => ({ at: s.at, do: "carry", report: s.report, refusable: refused.has(s.report.hash) }));
-  const events = apart<Event>([...carries.filter((c) => c.at < fixed), { at: fixed - 1, do: "too early" }, ...carries.filter((c) => c.at === fixed), { at: fixed, do: "resolve" }, ...carries.filter((c) => c.at > fixed)]);
+  const free = !carries.some((c) => c.at === fixed - 1);
+  const events = apart<Event>([...carries.filter((c) => c.at < fixed), ...(free ? [{ at: fixed - 1, do: "too early" } as const] : []), ...carries.filter((c) => c.at === fixed), { at: fixed, do: "resolve" }, ...carries.filter((c) => c.at > fixed)]);
   return { question: q, settled, events, moved };
 }
 

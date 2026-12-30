@@ -4,7 +4,10 @@
  * From a question to its payout in one command. It asks tickerz.com for the signed reports of the question's period, works
  * out the answer (settle.ts), then plays the whole market on a real chain in simulation: deploy, stake, carry the
  * reports, resolve, redeem. It throws if the contract pays anything else than that answer. Nothing is sent, and it needs
- * no key. While the number is not out it says so and stops. It knows only the signed reports, not a hold on a number.
+ * no key. While the number is not out it says so and stops.
+ *
+ * It answers as a chain would: a recount counts from the moment it was signed, and not from the date on the report, as
+ * npm run settle counts it. It knows only the signed reports, not a hold on a number.
  *
  *   --on base | ethereum | polygon | polymarket   where to play it. Base if left out.
  *   --lines 3.8,3.9,4.0,4.1                       on Polymarket: ranges, in place of the question's own `above`
@@ -13,14 +16,14 @@
  *   --rpc URL                                     a node that has eth_simulateV1
  */
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { PUBLISHER, RECOUNT } from "./deploy";
 import { market } from "./market";
 import { polymarket } from "./polymarket";
+import { ran } from "./ran";
 import { type Ask } from "./replay";
-import { knownUntil, reports, RUN, utc } from "./reports";
-import { onchain, questionId, scaled, seconds, seenWhenSigned, settle, WAIT, type Question } from "./settle";
+import { knownUntil, reports, RUN, seenOnChain, utc } from "./reports";
+import { onchain, questionId, scaled, seconds, seenWhenSigned, settle, type Question } from "./settle";
 import { address, finalOf, report, seal } from "./test/signing";
 
 const DAY = 86_400;
@@ -38,40 +41,56 @@ export function periodName(q: Pick<Question, "period_start" | "period_end">): { 
   throw new Error("the period is a day, a week or a month, from 00:00 UTC on its first day to 00:00 UTC on the day after its last");
 }
 
-/** The question with a made-up number, signed two days after its period ended by test keys anyone can read. No live contract takes them. */
+/** How long after a period ends a rehearsal has its number signed, and made final by the recount. */
+const SIGNED = 2 * DAY, FINAL = 3 * DAY;
+/** The question with a made-up number, signed by test keys anyone can read. No live contract takes them. */
 export function rehearsal(question: Question, value: string): Ask {
   const { period, cadence } = periodName(question), end = seconds(question.period_end), stamp = (t: number) => new Date(t * 1000).toISOString();
-  const first = seal(report({ ticker: question.ticker, rule: { hash: question.rule, version: 1 }, cadence, period, period_start: seconds(question.period_start), decimals: question.decimals, value: String(scaled(value, question.decimals)), published_at: stamp(end + 2 * DAY) }));
+  const first = seal(report({ ticker: question.ticker, rule: { hash: question.rule, version: 1 }, cadence, period, period_start: seconds(question.period_start), decimals: question.decimals, value: String(scaled(value, question.decimals)), published_at: stamp(end + SIGNED) }));
   const keys = { publisher: address(1), recount: address(2) };
-  return { question, keys, seen: seenWhenSigned([{ report: first }, { report: finalOf(first, { published_at: stamp(end + 3 * DAY) }) }], keys) };
+  return { question, keys, seen: seenWhenSigned([{ report: first }, { report: finalOf(first, { published_at: stamp(end + FINAL) }) }], keys) };
+}
+
+type Said = { status: string; rule: { hash: string }; settleable: boolean };
+/** What an open question waits for, when no recounted number is in. A correction is filed under the number it corrects. */
+function waitsFor(entries: Ask["seen"], rule: string): string {
+  const all = entries.map((e) => e.report.report as unknown as Said), under = all.filter((r) => r.status !== "corrected" && r.rule.hash === rule), final = under.find((r) => r.status === "final"), it = final ?? under[0];
+  if (!all.length) return "Tickerz has signed no number for it yet";
+  if (!it) return `its number is signed under another rule, ${all[0]!.rule.hash}, and this question will not take it`;
+  const now = !final ? "its number is not final yet" : `Tickerz has signed the final number${all.some((r) => r.status === "corrected") ? " and a correction of it" : ""}, and its recount has not signed it yet`;
+  return it.settleable ? now : `${now}. The report says the number cannot settle a market, so the question will be void`;
+}
+
+/** Where a question stands at `now`, and whether there is a market to play: a number that settles it, or nothing left but void. */
+export function stands({ question, seen, keys }: Ask, now: number) {
+  const settled = settle(question, seen, now, keys), newest = Math.max(...seen.map((s) => s.at)), about = `${question.ticker} ${periodName(question).period}`;
+  const said = { question_id: questionId(question), at: utc(now), answer: settled.answer, why: settled.why, fixed_at: settled.fixed_at && utc(settled.fixed_at), ready: false };
+  // Another report of the same run can still be on its way, so what was signed this minute decides nothing yet.
+  if (newest > now) return { ...said, waiting: `${about}: something was signed at ${utc(newest)}. Ask again after ${utc(newest + RUN)}` };
+  if (settled.answer !== "open") return { ...said, ready: true };
+  if (settled.report === null) return { ...said, waiting: `${about}: ${waitsFor(seen, question.rule)}`, try: "add --rehearse=NUMBER to play it now with a number of your own" };
+  // The first recounted number is in. Either it stands once its day is over, or the question can only be void.
+  return { ...said, ready: true, played_as: settled.why === "waiting_for_corrections" ? "if no correction comes" : `void at its deadline, ${question.deadline}` };
 }
 
 export type Options = { on?: string; lines?: string; ladder?: boolean; rehearse?: string; rpc?: string };
 export async function payout(question: Question, { on = "base", lines, ladder = false, rehearse, rpc }: Options) {
   onchain(question); // Throws on a question no contract could be asked, before anything is fetched.
-  const { period } = periodName(question);
+  const { period } = periodName(question), end = seconds(question.period_end);
+  if (seconds(question.deadline) <= end) throw new Error("the deadline has to be after the period ends: a number is signed only then, so this question could only be void");
   if (!Object.hasOwn(NODES, on)) throw new Error(`--on takes ${Object.keys(NODES).join(", ")}`);
   if ((lines !== undefined || ladder) && on !== "polymarket") throw new Error("--lines and --ladder are for --on polymarket");
   if (ladder && lines === undefined) throw new Error("--ladder needs --lines");
   const play = (ask: Ask) => {
     const node = rpc ?? NODES[on as Place];
-    if (on !== "polymarket") return market(node, ask);
+    if (on !== "polymarket") return market(node, ask, on);
     return polymarket(ask, lines === undefined ? [question.above] : lines.split(","), lines === undefined ? "yesno" : ladder ? "ladder" : "ranges", node);
   };
-  if (rehearse !== undefined) return { rehearsal: `${rehearse} is made up and signed with test keys. It says nothing about ${question.ticker}.`, played: await play(rehearsal(question, rehearse)) };
+  if (rehearse !== undefined) return { rehearsal: `${rehearse} is made up and signed with test keys. It says nothing about ${question.ticker}.`, as_if: `the final number and its recount came on ${utc(end + FINAL)}`, played: await play(rehearsal(question, rehearse)) };
 
-  const keys = { publisher: PUBLISHER, recount: RECOUNT }, { entries, asked } = await reports(question.ticker, period), today = Math.floor(Date.now() / 1000);
-  const seen = seenWhenSigned(entries, keys), now = Math.min(asked - RUN, knownUntil(entries, today)), settled = settle(question, seen, now, keys);
-  const said = { question_id: questionId(question), at: utc(now), answer: settled.answer, why: settled.why, fixed_at: settled.fixed_at && utc(settled.fixed_at) };
-  // A number still in its day is played as if no correction comes. Without a number there is nothing to play until the deadline.
-  if (settled.answer === "open" && settled.report === null) {
-    const newest = entries.at(-1)?.report.report as { status: string; value: string; rule: { hash: string } } | undefined;
-    const waiting = !newest ? "Tickerz has signed no number for it yet"
-      : newest.rule.hash !== question.rule ? `its number is signed under another rule, ${newest.rule.hash}, so this question will not take it`
-      : newest.status === "final" ? "Tickerz has signed the final number, and its recount has not yet" : "its number is not final yet";
-    return { ...said, waiting: `${question.ticker} ${period}: ${waiting}`, try: "add --rehearse=NUMBER to play it now with a number of your own" };
-  }
-  return { ...said, ...(settled.answer === "open" ? { played_as: "if no correction comes" } : {}), played: await play({ question, seen, keys }) };
+  const { entries, asked } = await reports(question.ticker, period), ask = { question, seen: await seenOnChain(entries), keys: { publisher: PUBLISHER, recount: RECOUNT } };
+  const { ready, ...said } = stands(ask, Math.min(asked - RUN, knownUntil(entries, Math.floor(Date.now() / 1000))));
+  return ready ? { ...said, played: await play(ask) } : said;
 }
 
 async function main() {
@@ -79,4 +98,4 @@ async function main() {
   if (positionals.length !== 1) throw new Error("npm run payout -- question.json [--on base|ethereum|polygon|polymarket] [--lines 3.8,3.9,4.0,4.1 [--ladder]] [--rehearse=NUMBER] [--rpc URL]");
   console.log(JSON.stringify(await payout(JSON.parse(readFileSync(positionals[0]!, "utf8")) as Question, values), null, 1));
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main().catch((e: Error) => { console.error(e.message); process.exitCode = 1; });
+if (ran(import.meta.url)) await main().catch((e: Error) => { console.error(e.message); process.exitCode = 1; });

@@ -150,7 +150,7 @@ npm run payout -- evm/settle-question.json
 npm run payout -- evm/formd-question.json --rehearse=950
 ```
 
-One command asks for the signed reports, works out the answer, and plays the whole market on Base in simulation: the contracts go up, one coin is staked, the number is carried, the question resolves and both sides are redeemed. It fails if the contract pays anything but that answer. The second question is about a week that is not over: more than 900 new Form D notices filed with the SEC in the week ending January 2, 2027. `--rehearse` plays it with a number of your own, signed with test keys. [evm/README.md](evm/README.md#from-the-question-to-the-payout) has the other chains and Polymarket.
+One command asks for the signed reports, works out the answer, and plays the whole market on Base in simulation: the contracts go up, one coin is staked, the signed reports are carried, the question resolves and both sides are redeemed. It fails if the contract pays anything but that answer. The second question asks about more than 900 new Form D notices filed with the SEC in the week ending January 2, 2027. `--rehearse` plays a question before its number is out, with a number of your own signed with test keys. [evm/README.md](evm/README.md#from-the-question-to-the-payout) has the other chains and Polymarket.
 
 These commands move no money. The contract that follows the same rule is not deployed on any chain. Settling a market on a Tickerz number takes the [settlement license](https://tickerz.com/terms/settlement-license).
 

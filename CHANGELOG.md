@@ -8,10 +8,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ### From a question to its payout in one command
 
-- `npm run payout -- question.json` asks for the signed reports, works out the answer, and plays the whole market on Base, Ethereum, Polygon or Polymarket's Protocol V2 in simulation. It fails if the contract pays anything but that answer, or pays a second too soon. `--rehearse=950` plays a question whose number is not out yet, with one of your own under test keys.
+- `npm run payout -- question.json` asks for the signed reports, works out the answer, and plays the whole market on Base, Ethereum, Polygon or Polymarket's Protocol V2 in simulation. It fails if the contract pays anything but that answer, or pays a second too soon. A recount counts from the moment it was signed. `--rehearse=950` plays a question whose number is not out yet, with one of your own under test keys.
 - `evm/formd-question.json` asks about the week ending January 2, 2027, the first $FORMD number that can settle a market.
 - `evm/settle-question.json`, the example, now asks about the US unemployment rate for October 2026. The old one asked about November's jobs. The README said its answer was no, but the recount has not signed that final number yet, so the command answered open, and from December 31 it would have answered void.
-- `evm/market.ts` and `evm/polymarket.ts` take any question. They now try a second before the answer is fixed, where they tried right after the number came.
+- `evm/market.ts` and `evm/polymarket.ts` are now used by `payout.ts` for any question. They try a second before the answer is fixed, where they tried right after the number came.
 
 ### The signature log follows every recount
 

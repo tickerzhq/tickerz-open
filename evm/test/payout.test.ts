@@ -2,11 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { signed } from "../carry";
-import { payout, periodName, rehearsal } from "../payout";
+import { payout, periodName, rehearsal, stands } from "../payout";
 import { replay, SETUP, terms, type Ask } from "../replay";
-import { reports } from "../reports";
+import { reports, seenOnChain } from "../reports";
 import { questionId, seconds, seenWhenSigned, settle, type Keys, type Question } from "../settle";
-import { contracts, PUBLISHER, read, RECOUNT, rng } from "./help";
+import { bare, contracts, finalOf, PUBLISHER, read, RECOUNT, report, rng, seal, type Fields } from "./help";
 import { file } from "./settle-make";
 import { KEYS, made } from "./settle-made";
 
@@ -104,6 +104,7 @@ test("only the site's own word for no report yet is taken as waiting", async (t)
   const other = (await payout(asked, {})) as { answer: string; waiting: string };
   assert.equal(other.answer, "open");
   assert.match(other.waiting, /signed under another rule, 4b17d1f2/);
+  await assert.rejects(payout({ ...q, deadline: "2027-01-03T00:00:00Z" }, {}), /could only be void/);
 });
 
 test("an option that would play something else than was asked is refused before anything is fetched", async (t) => {
@@ -114,4 +115,60 @@ test("an option that would play something else than was asked is refused before 
   await assert.rejects(payout(q, { lines: "1,2" }), /are for --on polymarket/);
   await assert.rejects(payout(q, { on: "polymarket", ladder: true }), /needs --lines/);
   await assert.rejects(payout({ ...q, above: "1,000" }, {}), /plain number/);
+});
+
+/** Reports on one $TEST month, signed by the test keys, and a question they answer. */
+const monthly = (o: Partial<Question> = {}): Question => ({ ticker: "TEST", rule: "ab".repeat(32), period_start: "2026-11-01T00:00:00Z", period_end: "2026-12-01T00:00:00Z", above: "4", decimals: 0, deadline: "2026-12-31T00:00:00Z", ...o });
+const T = (t: string) => seconds(`${t}Z`), first = seal(report()), final = finalOf(first), out = T("2026-12-05T15:10:12"), HOUR = 3_600;
+const corrected = (at: string, o: Fields = {}) => seal(report({ status: "corrected", corrects: final.hash, published_at: `${at}.000Z`, value: "1", ...o }));
+const state = (now: number, seen: Ask["seen"], o: Partial<Question> = {}) => { const { question_id: _, at: __, ...s } = stands({ question: monthly(o), seen, keys: KEYS }, now); return s; };
+
+test("a recount counts from when it was signed: an answer waits its day from then, and one signed late does not pay", async () => {
+  const real = read("unemp-2026-10-01.json") as { hash: string }, seen = await seenOnChain([{ report: real as never }]), q = question("settle-question.json"), keys = { publisher: PUBLISHER, recount: RECOUNT };
+  // Dated November 7. The recount signed it on December 30 at 16:52:58, as its file in finals/ says.
+  const signedAt = T("2026-12-30T16:52:58");
+  assert.deepEqual(seen.map((s) => [s.at === signedAt, !!s.report.final_cosignature]), [[false, false], [true, true]]);
+  const at = (now: number, deadline = q.deadline) => { const s = stands({ question: { ...q, deadline }, seen, keys }, now); return [s.answer, s.why, s.fixed_at]; };
+  assert.deepEqual(at(signedAt + HOUR), ["open", "waiting_for_corrections", "2026-12-31T16:52:58Z"]);
+  assert.deepEqual(at(signedAt + 24 * HOUR), ["yes", "above", "2026-12-31T16:52:58Z"]);
+  assert.deepEqual(at(signedAt + HOUR, "2026-12-01T00:00:00Z"), ["void", "came_late", "2026-12-01T00:00:00Z"]);
+});
+
+test("a recount's signature with no dated file is an error, never a guess", async (t) => {
+  t.mock.method(globalThis, "fetch", async () => new Response("no", { status: 404 }));
+  await assert.rejects(seenOnChain([{ report: final }]), /when the recount signed is not known/);
+  t.mock.method(globalThis, "fetch", async () => new Response(JSON.stringify({ signature: "1".repeat(64), at: "2026-12-05T15:10:12.000Z" })));
+  await assert.rejects(seenOnChain([{ report: final }]), /not that key's signature/);
+});
+
+test("what an open question is waiting for is said as it is", () => {
+  const says = (now: number, seen: Ask["seen"], o: Partial<Question> = {}) => state(now, seen, o) as { ready: boolean; waiting?: string; played_as?: string };
+  const plain = { report: bare(final), at: out }, later = out + 48 * HOUR;
+  assert.match(says(later, [{ report: first, at: out - 24 * HOUR }]).waiting!, /not final yet$/);
+  assert.match(says(later, [plain]).waiting!, /signed the final number, and its recount has not signed it yet$/);
+  // A correction is filed under the number it corrects, whatever rule it is counted under. The question can still take that number.
+  for (const c of [corrected("2026-12-06T10:00:00"), corrected("2026-12-06T10:00:00", { rule: { hash: "ee".repeat(32), version: 2 } })]) assert.match(says(later, [plain, { report: c, at: T("2026-12-06T10:00:00") }]).waiting!, /and a correction of it, and its recount/);
+  const never = seal(report({ settleable: false }));
+  assert.match(says(later, [{ report: bare(finalOf(never)), at: out }]).waiting!, /will be void$/);
+  assert.match(says(later, [plain], { rule: "cd".repeat(32) }).waiting!, /signed under another rule, abab/);
+  // Signed inside the last run: nothing is decided on it yet, and the recount is not said to be missing.
+  assert.match(says(out + 60, [{ report: final, at: out + 120 }]).waiting!, /^TEST 2026-11-01: something was signed at 2026-12-05T15:12:12Z\. Ask again after 2026-12-05T15:17:12Z$/);
+});
+
+test("a market is played as what it can still become, and a correction that is in is not left out", () => {
+  const number = { report: final, at: out }, fix = { report: corrected("2026-12-05T20:00:00"), at: T("2026-12-05T20:00:00") }, soon = out + 6 * HOUR, late = T("2027-01-02T00:00:00");
+  assert.deepEqual(state(soon, [number]), { answer: "open", why: "waiting_for_corrections", fixed_at: "2026-12-06T15:10:12Z", ready: true, played_as: "if no correction comes" });
+  assert.deepEqual(state(soon, [number, fix]), { answer: "open", why: "corrected_in_time", fixed_at: null, ready: true, played_as: "void at its deadline, 2026-12-31T00:00:00Z" });
+  assert.equal(state(late, [number, fix]).answer, "void");
+  assert.deepEqual(state(late, []), { answer: "void", why: "no_recounted_number", fixed_at: "2026-12-31T00:00:00Z", ready: true });
+});
+
+test("a report on the very second before the answer is fixed leaves no second to try too soon, and the market still pays", async () => {
+  const seen = [{ report: finalOf(seal(report({ settleable: false }))), at: T("2026-12-30T23:59:59") }], r = await lived({ question: monthly(), seen, keys: KEYS }, out);
+  assert.deepEqual([r.settled.answer, r.settled.why, r.events.map((e) => e.do)], ["void", "not_settleable", ["carry", "resolve"]]);
+});
+
+test("a rehearsal's number is final three days after its period ends", () => {
+  const q = question("formd-question.json"), s = settle(q, rehearsal(q, "950").seen, T("2027-02-01T00:00:00"), KEYS);
+  assert.deepEqual([s.answer, s.fixed_at], ["yes", T("2027-01-07T00:00:00")]);
 });
