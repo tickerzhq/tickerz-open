@@ -1,1 +1,20 @@
-{"attribution": {"commit": "", "pr": ""}}
+{
+  "attribution": {
+    "commit": "",
+    "pr": ""
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "matcher": "startup|clear|compact",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/tickerz-brief.py\" --hook",
+            "timeout": 30
+          }
+        ]
+      }
+    ]
+  }
+}
