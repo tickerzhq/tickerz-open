@@ -183,7 +183,7 @@ export async function lookAtEach(list: readonly Waiting[], look: (t: string, per
   for (const { t, period, url } of list) {
     try { await look(t, period, url); } catch (e) {
       missed.push(`${t} ${period}`);
-      log(`${t} ${period}: not looked at (${e instanceof Error ? e.message.slice(0, 80) : "failed"})`);
+      log(`${t} ${period}: not read or refused (${e instanceof Error ? e.message.slice(0, 80) : "failed"})`);
     }
   }
   return missed;
@@ -235,14 +235,15 @@ async function main() {
       writeFileSync(path.join(out, "disputes", `${env.hash}.json`), JSON.stringify({ report_hash: env.hash, ticker: t, period: env.report.period, signed: res.signed, recounted: res.recounted, how: res.how, error: res.error ?? null, at: new Date().toISOString(), ...(res.rows ? { rows: res.rows } : {}) }, null, 2) + "\n");
       console.log(`${t} ${env.report.period}: DISPUTE signed ${res.signed}, recounted ${res.recounted}${rowsLine(res.rows)}`);
     } else {
-      console.log(`${t} ${env.report.period}: rejected (${res.reason})`);
+      // Not a report this copy can stand behind: badly signed, or under a rule it does not have. The run names it and ends red.
+      throw new Error(`rejected, ${res.reason}`);
     }
   };
   const list = await waiting(started);
   console.log(`${list.length} reports to look at`);
   const missed = await lookAtEach(list, look);
   // Everything counted is written by now. The run still ends red, so a day the site could not be read is never a quiet one.
-  if (missed.length) throw new Error(`${missed.length} of ${list.length} numbers could not be looked at: ${missed.slice(0, 5).join(", ")}`);
+  if (missed.length) throw new Error(`${missed.length} of ${list.length} numbers could not be read or were refused: ${missed.slice(0, 5).join(", ")}`);
 }
 
 // Run as a script only: cosignPick.test.ts imports the selection above.
