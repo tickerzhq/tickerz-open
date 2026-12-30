@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { RESOLVER, VAULT, base58Decode, canonical, checkQuestion, derive, marketAddress, openMarket, periodAddress, resolve, sha256, type Envelope, type Ix, type Question } from "../carry.ts";
 import { load, place, randomAddress, start, type Chain } from "./chain.ts";
-import { carry, realButRecount, recounted } from "./keys.ts";
+import { carry, envelope, realButRecount, recounted } from "./keys.ts";
 
 const jobs = load<{ provisional: Envelope; final: Envelope }>("jobs-2026-11-01");
 const r = jobs.final.report;
@@ -159,4 +159,9 @@ test("a market that could only be void is not opened", () => {
   // Nothing is cut to size: these used to make another question without a word.
   for (const part of [{ above: 2n ** 63n }, { decimals: 256 }, { ruleHash: question.ruleHash.slice(1) }]) assert.throws(() => resolve({ ...question, ...part }), /does_not_fit|not_a_hash/);
   assert.throws(() => checkQuestion(question, { ...like, report: { ...like.report, settleable: false } }, NOW), /hash_mismatch/);
+  // A report of a later period may be under a newer rule. A correction of this very number says the market is decided or void.
+  assert.throws(() => checkQuestion({ ...question, periodStart: time("2026-10-01T00:00:00Z"), periodEnd: question.periodStart }, like, NOW), /later period/);
+  const fixed = envelope({ ...jobs.final.report, status: "corrected", corrects: jobs.final.hash, finalizes: null, published_at: "2026-12-20T00:00:00.000Z" });
+  assert.throws(() => openMarket(question, SYSTEM, fixed, NOW, fixed.signature.by), /was corrected already/);
+  checkQuestion({ ...question, periodStart: time("2026-12-01T00:00:00Z"), periodEnd: time("2027-01-01T00:00:00Z"), deadline: time("2027-02-01T00:00:00Z") }, fixed, NOW, fixed.signature.by);
 });

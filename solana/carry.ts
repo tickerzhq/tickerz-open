@@ -110,7 +110,7 @@ export function fields(r: Report): Uint8Array {
   );
 }
 
-const COSIGN = "tickerz-cosign-v1:";
+export const COSIGN = "tickerz-cosign-v1:";
 const named = (name: string) => sha256(utf8(`global:${name}`)).slice(0, 8);
 /** An instruction to the Ed25519 program: check one signature on a report's hash. Each key signs its own label first. */
 export function signatureIx(s: Signature, hash: string, label = "tickerz-report-v1:", by = s.by): Ix {
@@ -166,9 +166,10 @@ export const questionId = (q: Question): Uint8Array => sha256(utf8("tickerz-ques
 /** The market's own address on the vault. */
 export const marketAddress = (q: Question): string => derive([utf8("question"), questionId(q), base58Decode(RESOLVER, 32), int(2, 1)], VAULT);
 
-const signedBy = (key: string, e: Envelope): boolean => {
+/** Is this the key's signature on that report's hash? */
+export const signedBy = (key: string, hash: string, s: Signature | undefined, label = "tickerz-report-v1:"): boolean => {
   try {
-    return ed25519.verify(base58Decode(e.signature.signature, 64), join(utf8("tickerz-report-v1:"), hash32(e.hash)), base58Decode(key, 32), { zip215: false });
+    return ed25519.verify(base58Decode(s!.signature, 64), join(utf8(label), hash32(hash)), base58Decode(key, 32), { zip215: false });
   } catch {
     return false;
   }
@@ -181,20 +182,26 @@ const endOf = (cadence: string, start: number): number => {
   return cadence === "month" ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()) / 1000 : start + { hour: HOUR, day: DAY, week: 7 * DAY }[cadence]!;
 };
 /**
- * Can a number still come that answers this question? Throws the reason when none can: such a market pays both sides half,
- * unless its number is here already. Anyone can open any question on the vault, so check one before you buy a side of it.
- * @param like any number Tickerz signed for the same ticker and rule. Its signature is checked
+ * Does this question fit a number Tickerz signs? Throws the reason when it does not: such a market pays both sides half.
+ * Anyone can open any question on the vault, so check one before you buy a side of it.
+ *
+ * It reads nothing on the chain. A number may be here already, and corrected already: the market still pays on the number
+ * as first made final, or is void. Read the period's account first. Nor does it know a rule Tickerz changed after `like`.
+ * @param like a number Tickerz signed for the same ticker and rule, for this period or one before it. Its signature is checked
  * @param now UTC seconds
  */
 export function checkQuestion(q: Question, like: Envelope, now = Math.floor(Date.now() / 1000), publisher = PUBLISHER): void {
   check(like);
-  if (!signedBy(publisher, like)) throw new Error("not_signed_by_tickerz");
+  if (!signedBy(publisher, like.hash, like.signature)) throw new Error("not_signed_by_tickerz");
   if (like.report.kind !== "index") throw new Error(`not_an_index: ${like.report.kind}`);
   const r = like.report, wrong = (why: string) => { throw new Error(`question_cannot_settle: ${why}`); };
   if (!r.settleable) wrong(`the rule of ${r.ticker} does not let a market settle on it`);
   if (q.ticker !== r.ticker) wrong(`the number is ${r.ticker}, not ${q.ticker}`);
   if (q.ruleHash !== r.rule.hash) wrong(`the rule is ${r.rule.hash}, not ${q.ruleHash}`);
   if (q.decimals !== r.decimals) wrong(`the number has ${r.decimals} decimals, not ${q.decimals}`);
+  // A rule can be newer than the period asked about, and a period whose number was corrected is decided or void already.
+  if (q.periodStart < r.period_start) wrong(`the report is for a later period, ${r.period}: hand in one for this period or before it`);
+  if (r.corrects && q.periodStart === r.period_start) wrong(`the number for ${r.period} was corrected already`);
   const [a, b] = [new Date(q.periodStart * 1000), new Date(r.period_start * 1000)];
   const grid = r.cadence === "month" ? a.getUTCDate() === b.getUTCDate() && (q.periodStart - r.period_start) % DAY === 0 : (q.periodStart - r.period_start) % { hour: HOUR, day: DAY, week: 7 * DAY }[r.cadence]! === 0;
   if (!grid) wrong(`no ${r.cadence} of this number starts at ${q.periodStart}`);

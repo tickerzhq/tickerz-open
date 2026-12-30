@@ -3,7 +3,7 @@ pragma solidity 0.8.30;
 
 /// Reads the fields of a Tickerz signed report (tickerz-report/1) from its canonical JSON: keys sorted at every depth,
 /// no whitespace, integers only. Every byte outside `sources` is matched against that one form, so a document that
-/// is not a report reverts. The whole text is ASCII with no control character, and at most MAX bytes, so what is a
+/// is not a report reverts. The whole text is bytes 0x20 to 0x7f only, and at most MAX bytes, so what is a
 /// report here is one on Solana too. It proves nothing on its own: call it on bytes whose signature has been checked.
 library SignedReport {
     struct Fields {

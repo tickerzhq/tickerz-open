@@ -7,7 +7,7 @@
 //! One text has one set of fields. No string sent may hold a quote or a backslash, so everything before `sources` reads
 //! one way from the front, and everything after it reads one way from the last byte back. What is left between is
 //! `sources`, which the program passes through without reading. So a signature on the text is a signature on the fields.
-//! The whole text is ASCII with no control character, and at most `MAX` bytes: the same reports the EVM contracts take.
+//! The whole text is bytes 0x20 to 0x7f only, and at most `MAX` bytes: the same reports the EVM contracts take.
 //!
 //! The schema also has room for a ticker someone launched (`kind: "launch"`). Tickerz has signed none. The program
 //! writes `"index"`, so one could never be filed here beside an index of the same name.

@@ -6,7 +6,7 @@
 import { encodeFunctionData, type Abi } from "viem";
 import { filedUnder, signed, signs, updateData, type Envelope } from "./carry";
 import { contract } from "./build.mjs";
-import { deployments, feed, RECOUNT } from "./deploy";
+import { deployments, feed, PUBLISHER, RECOUNT } from "./deploy";
 
 const [what, ticker, which] = process.argv.slice(2);
 const shared = deployments();
@@ -17,10 +17,13 @@ else if (what === "carry" && ticker) {
     const url = `https://tickerz.com/api/indices/${encodeURIComponent(ticker.toLowerCase())}/evm${query}`;
     const res = await fetch(url, { headers: { "User-Agent": "tickerz-open-evm" } });
     if (!res.ok) throw new Error(`${url} answered ${res.status}: ${(await res.text()).slice(0, 300)}`);
-    return (await res.json()) as { report: Envelope };
+    // Never a signed text beside other fields: what is printed is what is signed.
+    const { text: _, ...report } = ((await res.json()) as { report: Envelope }).report;
+    return { report };
   };
   const { report } = await get(!which ? "" : /^[0-9a-f]{64}$/.test(which) ? `?hash=${which}` : `?period=${encodeURIComponent(which)}`);
-  // Built here from the signed text. A changed byte fails its hash now, or its signature in the contract.
+  // Built here from the signed text. A changed byte fails its hash or its signature here, and again in the contract.
+  if (!signs(PUBLISHER, "tickerz-report-v1:", report.hash, report.signature)) throw new Error("not_signed_by_tickerz");
   const s = signed(report), recounted = signs(RECOUNT, "tickerz-cosign-v1:", report.hash, report.final_cosignature);
   const r = report.report as { ticker: string; period: string; value: string; decimals: number; status: string; corrects: string | null };
   const rule = await filedUnder(report, async (hash) => (await get(`?hash=${hash}`)).report);

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { base58, canonical, hex, signed, type Envelope } from "../carry";
-import { onchain, questionId, read as readIt, scaled, seconds, seenWhenSigned, settle, type Keys, type Question, type Seen, type Settled } from "../settle";
+import { onchain, questionId, read as readIt, reportWith, scaled, seconds, seenWhenSigned, settle, type Keys, type Question, type Seen, type Settled } from "../settle";
 import { createHash } from "node:crypto";
 import { ed25519, ED25519_TORSION_SUBGROUP } from "@noble/curves/ed25519.js";
 import { address, contracts, finalOf, recounted, report, RULE, rng, seal, secret, to58, type Fields } from "./help";
@@ -180,6 +180,15 @@ test("any text the publisher's key could sign is read here exactly when the cont
     if (here === "read") taken++; else refused++;
   }
   assert.ok(taken > 200 && refused > 200, `${taken} taken, ${refused} refused`);
+});
+
+test("the number an answer used is read from its signed text, whatever stands beside it", () => {
+  const { report: e } = pair(), text = canonical(e.report), nest = (n: number) => { let v: unknown = 0; while (n--) v = [v]; return v; };
+  const deep = { report: { ...e, report: { ...e.report, sources: nest(20_000) } } } as unknown as Seen, changed = { report: { ...e, report: { ...e.report, value: "9" } } } as unknown as Seen;
+  for (const own of [{ report: e }, { report: { ...e, text } }, { report: { ...e, text, report: { ...e.report, value: "9" } } }]) {
+    assert.equal(reportWith([null, {}, deep, changed, own] as unknown as Seen[], e.hash)?.value, e.report.value);
+  }
+  assert.equal(reportWith([deep, changed], e.hash), null);
 });
 
 test("a correction dated before its number is placed right after it, as a chain would take it", () => {

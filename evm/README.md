@@ -24,7 +24,7 @@ Without the recount's key, a thief cannot make a number count as recounted, not 
 
 They can keep out a number the recount has not signed, and Tickerz's own correction of a number: a false one that arrives first takes its place. No market pays on either.
 
-They can still sign a false correction, because the recount does not sign corrections. Within the day it makes a waiting market void. At any time it silences the feed for recounted numbers until the next period: a feed that stops is safer than one that gives a number its publisher calls wrong. A feed or price reader made for every number, not only recounted ones, would show what the thief signs.
+They can still sign a false correction, because the recount does not sign corrections. A market waiting for that number is then void. They can do it from the moment the final number is signed until a day after its recount is carried, so carry the two together as soon as both exist. At any time it silences the feed for recounted numbers until the next period: a feed that stops is safer than one that gives a number its publisher calls wrong. A feed or price reader made for every number, not only recounted ones, would show what the thief signs.
 
 | Contract | What it is |
 |---|---|
@@ -75,7 +75,7 @@ npm run settle -- evm/settle-question.json reports.json       # the answer, with
 
 The command uses the time each report says it was signed, while the contract uses the time each one reached the chain. The cases in `settle-cases.json` give that time as `at`. So when a number or a correction is carried late, the two can differ. A recount's signature carries no time, so it is counted from the time on the final report, even when it was signed later. A date is also only what the signer wrote. The command places a correction dated before its number right after it, so there it always counts as carried in time. On a chain it counts from the moment it arrives.
 
-A report is read only in the one form Tickerz writes: ASCII with no control character, 3,072 bytes at most, no quote or backslash outside `sources`, no value of -0, no rule hash of zeros, and a time with three digits of thousandths on a day that exists. The Solana program holds a report to the same form. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in it, and the longest is 867 bytes.
+A report is read only in the one form Tickerz writes: bytes 0x20 to 0x7f only, 3,072 bytes at most, no quote or backslash outside `sources`, no value of -0, no rule hash of zeros, and a time with three digits of thousandths on a day that exists. The Solana program holds a report to the same form. Every report Tickerz had signed by Dec 29 2026, 1,032 of them, is in it, and the longest is 867 bytes.
 
 No program reads what is inside `sources`; it is hashed with the rest. To ask `settle.ts` about a report read from a chain, give its bytes as `text` beside `hash` and `signature`. A test changes 1,500 reports by a few bytes each, and `settle.ts` reads one exactly when the contract does.
 

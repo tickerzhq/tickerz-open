@@ -363,6 +363,49 @@
     "signature": "1111111111111111111111111111111111111111111111111111111111111111"
    }
   },
+  "corrected_with_the_last_byte_a_report_may_hold": {
+   "report": {
+    "agreement": "official",
+    "cadence": "month",
+    "corrects": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "decimals": 0,
+    "finalizes": null,
+    "kind": "index",
+    "period": "2026-11-01",
+    "period_start": 1793491200,
+    "published_at": "2026-12-06T12:00:00.000Z",
+    "publisher": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "rule": {
+     "hash": "abababababababababababababababababababababababababababababababab",
+     "version": 1
+    },
+    "schema": "tickerz-report/1",
+    "settleable": true,
+    "sources": [
+     {
+      "fetched_at": "2026-12-04T15:10:12.246Z",
+      "provider": "x",
+      "snapshot_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "value": "5"
+     }
+    ],
+    "status": "corrected",
+    "ticker": "TEST",
+    "unit": "things",
+    "value": "1"
+   },
+   "hash": "0856ea1f2a6a9ed4fe3e8ab3114f3c158319c7d26a5ae93d98db38322199d740",
+   "signature": {
+    "by": "3wtqzf9fUTaoETvzJLPVemzyoBwt6USqbB4RDuvKQusj",
+    "signature": "5vPDqnTfKkm5kD3rkubgpzivFGqq2m66ezCEJMdhEpvGZeTjFQdsZr7oQz6phEdjG13yU53AHU4VnF4uDMFdioEu"
+   },
+   "cosignatures": [
+    {
+     "by": "BksNi41p8fwamjRjzbU42WWrUFViTf39wQ4fDyWBpEvT",
+     "signature": "5ySufE9tpWGMAH1ZyV7BJdx9LnhWn1LN8QAgnp8xHVSByzf2Wrs7H9RrXmCqbHXHZXBfgMpVz16d5SZwpYUnNAM1"
+    }
+   ]
+  },
   "provisional": {
    "report": {
     "agreement": "official",
@@ -2600,6 +2643,36 @@
     },
     {
      "report": "corrected_under_a_new_rule",
+     "at": 1796558400
+    }
+   ],
+   "now": 1797724800,
+   "pays": {
+    "answer": "void",
+    "why": "corrected_in_time",
+    "report": "f968488ce73532eba4d0f0c0b291251ff148f307eaa2c96658b6515727111865",
+    "fixed_at": 1797724800
+   },
+   "question_id": "0x506cb327baf2551f7546bb796cea724c4a029d88eab999d67edd0c95bb8822d4"
+  },
+  {
+   "name": "void: a correction with the byte 0x7f in its unit is a report too",
+   "question": {
+    "ticker": "TEST",
+    "rule": "abababababababababababababababababababababababababababababababab",
+    "period_start": "2026-11-01T00:00:00Z",
+    "period_end": "2026-12-01T00:00:00Z",
+    "above": "4",
+    "decimals": 0,
+    "deadline": "2026-12-20T00:00:00Z"
+   },
+   "seen": [
+    {
+     "report": "final",
+     "at": 1796483412
+    },
+    {
+     "report": "corrected_with_the_last_byte_a_report_may_hold",
      "at": 1796558400
     }
    ],

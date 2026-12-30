@@ -23,7 +23,7 @@ const odd = {
 };
 export const reports: Record<string, Envelope> = {
   ...Object.fromEntries(Object.entries(odd).map(([k, v]) => [`corrected_with_${k}`, v])), final_with_an_empty_recount: { ...f, final_cosignature: { by: address(2), signature: "" } }, final_with_a_recount_of_zeros: { ...f, final_cosignature: { by: address(2), signature: "1".repeat(64) } },
-  provisional: p, final: f, final_without_its_recount: bare(f), second_provisional: moved, second_final: finalOf(moved, { published_at: "2026-12-05T18:00:00.000Z" }), corrected: corrected(f), corrected_under_a_new_rule: corrected(f, { rule: { hash: next, version: 2 } }),
+  corrected_with_the_last_byte_a_report_may_hold: corrected(f, { unit: "things\x7f" }), provisional: p, final: f, final_without_its_recount: bare(f), second_provisional: moved, second_final: finalOf(moved, { published_at: "2026-12-05T18:00:00.000Z" }), corrected: corrected(f), corrected_under_a_new_rule: corrected(f, { rule: { hash: next, version: 2 } }),
   corrected_before_the_recount: corrected(f, { published_at: "2026-12-05T18:00:00.000Z" }), false_final: bare(finalOf(p, { finalizes: "cd".repeat(32), value: "1" })), twin_final: twin, twin_final_with_the_provisional_recount: recounted(twin, p.hash), provisional_corrected: corrected(p, { published_at: "2026-12-04T18:00:00.000Z" }),
   before_its_period: seal(report({ published_at: "2026-10-31T00:00:00.000Z" })),
   corrected_a_day_later: corrected(f, { published_at: "2026-12-06T15:10:12.000Z" }), tenths, tenths_final: finalOf(tenths), low, low_final: finalOf(low), display_only: shown, display_only_final: finalOf(shown),
@@ -70,6 +70,7 @@ export const cases: Case[] = [
   one("void: a number corrected after the deadline, but within its day", [[...FINAL, "2026-12-19T23:59:59Z"], ["corrected", "2026-12-20T10:00:00Z"]], "2026-12-21T00:00:00Z", "void", "corrected_in_time", "final", "2026-12-20T10:00:00Z"),
   one("void: a correction that comes before the recount counts too", [["final_without_its_recount"], ["corrected_before_the_recount"], [...FINAL, "2026-12-05T20:00:00Z"]], DEADLINE, "void", "corrected_in_time", "final", DEADLINE),
   one("void: a correction under a new rule counts too", [FINAL, ["corrected_under_a_new_rule"]], DEADLINE, "void", "corrected_in_time", "final", DEADLINE),
+  one("void: a correction with the byte 0x7f in its unit is a report too", [FINAL, ["corrected_with_the_last_byte_a_report_may_hold"]], DEADLINE, "void", "corrected_in_time", "final", DEADLINE),
   one("void: only a provisional number came", [["provisional"]], DEADLINE, "void", "no_recounted_number", null, DEADLINE),
   one("void: the number came at the deadline, not before it", [[...FINAL, DEADLINE]], "2026-12-30T00:00:00Z", "void", "came_late", "final", DEADLINE),
   one("void: the number is for display only", [["display_only_final"]], DEADLINE, "void", "not_settleable", "display_only_final", DEADLINE),

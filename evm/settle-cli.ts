@@ -9,10 +9,9 @@
  *
  * Asks tickerz.com for the signed reports of one period, named by its first day, and prints them.
  */
-import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { canonical, type Envelope } from "./carry";
-import { questionId, seconds, seenWhenSigned, settle, type Question } from "./settle";
+import { type Envelope } from "./carry";
+import { questionId, reportWith, seconds, seenWhenSigned, settle, type Question } from "./settle";
 
 const LIVE = { publisher: "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE", recount: "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3" };
 type Entry = { report: Envelope };
@@ -47,8 +46,7 @@ function answer(question: string, file: string, when: string | null) {
   if (now > today) throw new Error(`${when} has not come: reports can still arrive before it`);
   const utc = (t: number | null) => t && new Date(t * 1000).toISOString().replace(".000Z", "Z");
   const { answer, why, report, fixed_at, refused } = settle(q, seenWhenSigned(entries, LIVE), now, LIVE);
-  // The number from the report that was used. A copy that was changed carries the same hash and does not match it.
-  const number = entries.map((p) => p?.report?.report).find((r) => r && createHash("sha256").update(canonical(r)).digest("hex") === report);
+  const number = report && reportWith(entries, report);
   return {
     question_id: questionId(q), at: utc(now), answer, why,
     number: number ? { value: number.value, decimals: number.decimals, unit: number.unit, period: number.period, report } : null,

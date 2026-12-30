@@ -20,7 +20,7 @@ Without the recount's key, a thief who holds the publisher's cannot make a numbe
 
 They can keep out a number the recount has not signed, and Tickerz's own correction of a number: a false one that arrives first takes its place. No market pays on either.
 
-They can still sign a false correction, because the recount does not sign corrections. Within the day it makes a waiting market void.
+They can still sign a false correction, because the recount does not sign corrections. A market waiting for that number is then void. They can do it from the moment the final number is signed until a day after its recount is carried, so carry the two together as soon as both exist.
 
 | Instruction | What it does |
 |---|---|
@@ -68,7 +68,7 @@ The period's account, after its 8 byte tag: ticker (20), rule hash (32), the per
 
 ### Settle a market
 
-A market is a question on the vault with two outcomes, yes then no, and this program as its oracle. The question names the ticker, its rule, the period, when the period ends, the threshold and a deadline. Yes means above the threshold; equal is no. `openMarket` in `carry.ts` makes it. It refuses one no number can still settle, one whose deadline is over, and one on a rule that no report you hand it was signed under. Anyone can call `resolve`.
+A market is a question on the vault with two outcomes, yes then no, and this program as its oracle. The question names the ticker, its rule, the period, when the period ends, the threshold and a deadline. Yes means above the threshold; equal is no. `openMarket` in `carry.ts` makes it. It refuses one whose ticker, rule, decimals, dates or deadline do not fit the signed report you hand it. Anyone can call `resolve`.
 
 It pays yes or no only on a number that is final, marked settleable by its rule and signed by the recount, that reached the program with the recount's signature before the deadline. It waits a day after that. A correction carried within the day stops it: the market never settles on the corrected number. When the day is over the answer is fixed. In every other case `resolve` fails until the deadline, and after it the market is void and pays both sides half.
 
@@ -76,7 +76,8 @@ Carry the final number together with its recount before the deadline. One that w
 
 What it cannot do:
 
-- The vault lets anyone open any question, one that can only be void included. Before you buy a side, run `checkQuestion` from `carry.ts` on the question with a report Tickerz signed. It checks the signature, the rule, the dates and that the deadline is ahead.
+- The vault lets anyone open any question, one that can only be void included. Before you buy a side, run `checkQuestion` from `carry.ts` on the question with a report Tickerz signed. It checks the signature, the rule, the dates and that the deadline is ahead. It cannot see what is already kept here, or a rule Tickerz changed after that report.
+- A market made after a number was corrected still pays on the number as first made final, or is void if the correction came within the day. Read the period's account before you buy a side.
 - It knows only what has been carried. It cannot see a correction nobody brings, a number Tickerz has put on hold, or one it has withdrawn without signing a correction. `GET https://tickerz.com/api/indices/{ticker}/build?period=YYYY-MM-DD&rule=HASH&above=N` answers those, in `decision.state`.
 - MetaDAO can upgrade the vault, and the vault holds the money.
 

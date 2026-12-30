@@ -101,6 +101,19 @@ function fields(e: Envelope): Fields {
   };
 }
 
+/** The report with this hash, from its signed text. A changed copy, or an entry that is no report, is passed over. */
+export function reportWith(seen: readonly Pick<Seen, "report">[], hash: string): Record<string, any> | null {
+  for (const s of seen) {
+    try {
+      const text = textOf(s.report);
+      if (createHash("sha256").update(text).digest("hex") === hash) return JSON.parse(text);
+    } catch {
+      continue; // settle refuses it and says why
+    }
+  }
+  return null;
+}
+
 /** What a report says, and whether the recount signed it too, once the signatures on it are good. */
 export function read({ report: e }: Seen, keys: Keys): { f: Fields; recounted: boolean } {
   const f = fields(e), s = e.final_cosignature;
