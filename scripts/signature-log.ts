@@ -108,7 +108,9 @@ export async function write(out: string, base: string, say: (s: string) => void,
     // A proof that cannot be read, or is of another file, is made again. The files after this one prove it too.
     try { proof = proofOf(dir, f); } catch (e) { failed++; say(warning(`${f.name}: stamped again, its proof was no good (${why(e)})`)); writeFileSync(at, await stamp(Buffer.from(sha256(f.text), "hex"), ots)); continue; }
     if (bitcoinHeight(proof.timestamp) !== null) continue;
-    const { file, changed } = await upgrade(proof, ots);
+    const { file, changed, refused: bad } = await upgrade(proof, ots);
+    // A calendar whose block does not hold the path is left out and asked again tomorrow. The other calendars still count.
+    for (const r of bad) { failed++; say(warning(`${f.name}: ${r.calendar} gave a path that was not kept (${r.why})`)); }
     const height = bitcoinHeight(file.timestamp);
     if (!changed || height === null) continue;
     // Kept only when the block holds it, read back as it is saved. Until then the promise stays, and every calendar is asked again tomorrow.

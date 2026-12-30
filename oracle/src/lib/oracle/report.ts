@@ -89,6 +89,11 @@ export const reportHash = (r: Report) => sha256Bytes(reportBytes(r)).toString("h
 
 /** recountIsOf in words. Every page and file that says how to check a recount says this too (recountTie.test.ts). */
 export const RECOUNT_STEP = "On a final report, check that the recount signed this number: set status to provisional, finalizes to null and published_at to the envelope's provisional_at. The sha256 of that canonical JSON must equal finalizes.";
+/** The recount's signature on the final report, in words. Said wherever RECOUNT_STEP is. */
+export const FINAL_STEP = "From Dec 30 2026 the recount also signs the final report's own hash, once a number it co-signed is final: one final report for each index and period. That signature is final_cosignature in the envelope, over tickerz-cosign-v1: and the 32 bytes of the report's hash.";
+/** Where each signature is logged. Said wherever RECOUNT_STEP is, and on /trust. */
+export const SIGNATURE_LOG = "https://github.com/tickerzhq/tickerz-open/tree/main/signatures";
+export const LOG_STEP = `The date in a report is the signer's own word. The signature log at ${SIGNATURE_LOG} shows by when each Ed25519 signature existed: look for the report's hash there. A file is added after each recount and stamped in Bitcoin. The first is from Dec 30 2026 and holds the signatures made before it.`;
 
 /**
  * Whether a co-signature on this envelope is over this number. The recount signs the provisional report, and a final

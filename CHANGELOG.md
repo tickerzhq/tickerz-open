@@ -13,6 +13,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 - The signature log can hold the signatures on a key list, and refuses a signature the contracts would refuse. No list is in it yet. Before a file is pushed, `scripts/log-guard.mjs` reads the whole log again. It refuses a file that is more than an hour old, has a time still to come, or holds a line a reader would not take.
 - `npm run keys -- drill` loses and steals every key with test keys, and shows where a thief succeeds. `npm run keys -- check <folder> --pin <hash>` checks a folder of lists.
 
+### A Bitcoin path is kept only when the block holds it
+
+- `oracle/src/lib/ots.ts` reads each block a calendar names before the path goes into a proof. A calendar that names a block which does not hold it, or whose answer cannot be read, is left out, and the honest ones beside it still count. Before, one false answer spoiled the whole proof. The signature log says which calendar it was.
+
 ### When each signature was made
 
 - `signatures/` holds the Ed25519 signatures of the publisher and the recount, written after each recount and stamped in Bitcoin. A report made with a stolen key and an old date shows, because its first line there is late.
