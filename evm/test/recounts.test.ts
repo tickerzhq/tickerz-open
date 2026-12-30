@@ -1,11 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { signed, type Envelope } from "../carry";
+import { fileURLToPath, pathToFileURL } from "node:url";
+import { signed, textOf, type Envelope } from "../carry";
 import { deployments, PUBLISHER } from "../deploy";
 import { COSIGN, onFile, recountKey, seenBy, settleAll, TICKERZ, withRecount } from "../recounts";
 import { recountIn, utc } from "../reports";
@@ -233,8 +233,20 @@ test("npm run settle counts Tickerz's recount from when it was signed, and never
   const state = (now: string) => { const a = settle(QUESTION, seen, seconds(now), TICKERZ_KEYS); return [a.answer, a.why, a.fixed_at && utc(a.fixed_at)]; };
   assert.deepEqual([state("2026-12-31T16:52:57Z"), state(fixed)], [["open", "waiting_for_corrections", fixed], ["yes", "above", fixed]]);
   assert.deepEqual(says(ask({ report: real }, "2026-12-30T12:00:00Z")), ["open", "waiting_for_the_number", null], "before the recount signed");
-  // The time in the file is used, and has to be one: a file made on another machine has no finals/ to ask.
-  assert.deepEqual(says(ask({ report: real, recounted_at: "2026-11-08T16:52:58.000Z" }, "2026-12-01T00:00:00Z")), ["yes", "above", "2026-11-09T16:52:58Z"]);
+  // A changed time is refused where finals/ has the real one. A copy of the program with no finals/ has only the file to go by.
+  for (const at of ["2000-01-01T00:00:00.000Z", "2026-11-08T16:52:58.000Z"]) assert.match(ask({ report: real, recounted_at: at }, "2026-12-01T00:00:00Z").all, /gives two times for the recount/);
+  const alone = path.join(DIR, "alone/evm");
+  mkdirSync(alone, { recursive: true });
+  for (const f of ["carry", "keys", "recounts", "reports", "settle"]) copyFileSync(path.join(EVM, `${f}.ts`), path.join(alone, `${f}.ts`));
+  copyFileSync(path.join(EVM, "package.json"), path.join(alone, "package.json"));
+  symlinkSync(path.join(EVM, "node_modules"), path.join(alone, "node_modules"));
+  const there = (await import(pathToFileURL(path.join(alone, "reports.ts")).href)) as typeof import("../reports");
+  assert.equal(utc(there.recountIn([{ report: real, recounted_at: "2026-12-30T16:52:58.000Z" }])(real.hash)!.at), "2026-12-30T16:52:58Z");
+  assert.throws(() => there.recountIn([{ report: real }])(real.hash), /does not say when the recount signed/);
+  // A report that came as its signed text alone is the same report.
+  const asText = { report: { ...real, text: textOf(real), report: {} }, recounted_at: "2026-12-30T16:52:58.000Z" };
+  assert.deepEqual(says(ask(asText, "2026-12-30T12:00:00Z")), ["open", "waiting_for_the_number", null]);
+  assert.equal(settle(QUESTION, seenBy([asText], PUBLISHER, TICKERZ, "", recountIn([asText])), seconds("2027-06-01T00:00:00Z"), TICKERZ_KEYS).answer, "yes");
   for (const recounted_at of ["0", "2026-12-30", "soon"]) assert.match(ask({ report: real, recounted_at }, "2026-12-30T12:00:00Z").all, /recounted_at in the reports file: not that key's signature/);
   assert.throws(() => recountIn([{ report: { ...real, hash: "0".repeat(64) } }])("0".repeat(64)), /does not say when the recount signed 0+: ask for them again/);
   assert.deepEqual(says(ask({ report: bare(real) }, "2026-12-30T12:00:00Z")), ["open", "waiting_for_the_number", null], "no signature in the file, none looked for");
