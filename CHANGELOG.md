@@ -10,6 +10,8 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - Once a number the recount co-signed is final, the daily job signs that final report's own hash and writes `finals/<report hash>.json`, one a period. The signature on the provisional report cannot say which final report is the real one: someone with the publisher's key could sign a second one. No period on record has two ([#273](https://github.com/tickerzhq/tickerz-open/issues/273)).
 - It signs only a number it counted itself in an earlier run, with no dispute on file, after the dispute time, with the period's own start and the rule this repo holds.
+- A run asks for the newest 50 owed reports and one group of the older ones, another each day, so reports that never become final keep no other waiting.
+- `lean/Final.lean` proves when it signs, that a period gets one signature whatever else the publisher's key signs, and that each owed report gets its turn.
 - `test/finals.test.ts` checks every file: the recount's signature, the count behind it, and one file a period.
 
 ### A recount's signature counts only for the number it signed

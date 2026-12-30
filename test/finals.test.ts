@@ -46,6 +46,8 @@ check("the workflow hands on and commits every folder the job writes, one with n
   const yml = readFileSync(path.join(root, ".github", "workflows", "cosign.yml"), "utf8"), dirs = [...RECOUNT_DIRS, FINALS_DIR];
   assert.deepEqual(/path: \|\n((?: {12}\w+\n)+)/.exec(yml)?.[1]?.trim().split(/\s+/), dirs);
   assert.ok(yml.includes(`mkdir -p ${dirs.join(" ")}\n          git add ${dirs.join(" ")}\n`));
+  // Both jobs start from main as it is, so a run started again sees every signature already given.
+  assert.equal(yml.match(/^          ref: main$/gm)?.length, yml.match(/uses: actions\/checkout@/g)?.length);
 });
 
 console.log(`${passed} passed`);

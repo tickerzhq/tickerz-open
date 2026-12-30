@@ -24,6 +24,7 @@ import { cosignFinal, recountAndCosign, type CountFile, type FinalFile } from ".
 import { CHAIN_LOOKBACK_DAYS, chainInReach, RECOUNTED } from "../src/lib/oracle/coverage";
 import { indexByTicker } from "../src/lib/indices/registry";
 import type { ReportEnvelope } from "../src/lib/oracle/report";
+import { turn } from "../src/lib/oracle/turn";
 
 const arg = (n: string, d?: string) => { const i = process.argv.indexOf(`--${n}`); return i > 0 ? process.argv[i + 1] : d; };
 const out = arg("out", ".")!;
@@ -108,12 +109,13 @@ const FINALS_BUDGET_MS = 2 * 60_000;
 /** A number counted this long ago that never became final (replaced, withdrawn) is no longer asked for. */
 const FINAL_WITHIN_MS = 120 * 864e5;
 
-/** The numbers this recount co-signed whose period has no signed final report yet, the newest count first. */
+/** The numbers this recount co-signed whose period has no signed final report yet: the newest counts, and the day's turn of the older ones. */
 export function owedFinals(out: string, now: number): CountFile[] {
   const read = <T>(dir: string): T[] => (existsSync(path.join(out, dir)) ? readdirSync(path.join(out, dir)).filter((f) => f.endsWith(".json")).map((f) => JSON.parse(readFileSync(path.join(out, dir, f), "utf8")) as T) : []);
   const done = new Set(read<FinalFile>(FINALS_DIR).map((f) => `${f.ticker}|${f.period}`));
-  return read<CountFile>("cosigns").filter((c) => !done.has(`${c.ticker}|${c.period}`) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
-    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, FINALS_PER_RUN);
+  const owed = read<CountFile>("cosigns").filter((c) => !done.has(`${c.ticker}|${c.period}`) && now - Date.parse(c.at) < FINAL_WITHIN_MS)
+    .sort((a, b) => Date.parse(b.at) - Date.parse(a.at) || (a.report_hash < b.report_hash ? -1 : 1));
+  return turn(owed, Math.floor(now / 864e5), FINALS_PER_RUN / 2);
 }
 
 /** Signs each final report it owes (cosignFinal). `get` reads the period's newest report, null when there is none. */

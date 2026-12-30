@@ -8,7 +8,7 @@
  * The co-signer's public address goes in ORACLE_COSIGNERS on the Tickerz side and in /.well-known/tickerz-signer.json.
  */
 import { isMisread } from "../indices/misreads";
-import { indexByTicker } from "../indices/registry";
+import { indexByTicker, withdrawnOf } from "../indices/registry";
 import { scaled } from "./canonical";
 import { blsValue, BLS_FLAT_FILE, readBlsFlatFile, readBlsSeries, readDolClaims, readPeriod, recountSolanaDay } from "./recount";
 import { RECOUNT } from "./coverage";
@@ -102,6 +102,11 @@ export type CountFile = Signed & { report_hash: string; ticker: string; period: 
 /** What it writes when it signs the final report too (finals/<report hash>.json). */
 export type FinalFile = Signed & { report_hash: string; finalizes: string; ticker: string; period: string; value: string; at: string };
 
+/** A period that cannot be read has no start, so nothing starts it. */
+function startsItsPeriod(r: ReportEnvelope["report"]): boolean {
+  try { return r.period_start === periodStartOf(r.period, r.cadence); } catch { return false; }
+}
+
 /**
  * The recount's signature on a final report itself. A co-signature on the provisional report says the count agreed on
  * that day. It cannot say which final report is the real one: whoever holds the publisher's key can sign another final
@@ -122,10 +127,11 @@ export function cosignFinal(env: ReportEnvelope, counted: CountFile | null, secr
   if (!counted || counted.report_hash !== r.finalizes || counted.by !== signed.by || !verifySigned(r.finalizes, counted, COSIGN_PREFIX)) return no("not_counted_here");
   if (opts.disputed) return no("disputed");
   if (isMisread(r.ticker, r.period, Number(r.value) / 10 ** r.decimals)) return no("misread");
+  if (withdrawnOf(r.ticker).some((w) => w.period === r.period)) return no("withdrawn");
   const at = Date.parse(r.published_at), first = Date.parse(env.provisional_at);
   if (!(at <= opts.now)) return no("signed_later_than_now");
   if (!(at - first >= DISPUTE_WINDOW_MS[r.cadence])) return no("dispute_time_not_over");
-  if (r.period_start !== periodStartOf(r.period, r.cadence)) return no("not_the_start_of_the_period");
+  if (!startsItsPeriod(r)) return no("not_the_start_of_the_period");
   const def = indexByTicker(r.ticker), rule = def ? signedRule(def, r.period, r.rule.version) : null;
   if (!rule || ruleHash(rule) !== r.rule.hash) return no("not_the_rule_published_here");
   if (rule.cadence !== r.cadence || rule.unit !== r.unit || rule.decimals !== r.decimals || rule.settleable !== r.settleable) return no("not_what_the_rule_says");
