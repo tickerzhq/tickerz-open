@@ -109,8 +109,16 @@ export function opmAsk(files: readonly OpmFile[], have: ReadonlySet<string>, now
   const since = dayOf(now - OPM_REREAD_DAYS * 864e5);
   const renewed = newestFirst.filter((f) => have.has(f.month) && f.published >= since);
   const room = Math.max(0, OPM_FILES_PER_RUN - missing.length);
-  const at = renewed.length > room ? (Math.floor(now / 864e5) * OPM_FILES_PER_RUN) % renewed.length : 0;
+  const at = renewed.length > room ? (Math.floor(now / 864e5) * room) % renewed.length : 0;
   return [...missing, ...renewed.slice(at), ...renewed.slice(0, at)].slice(0, OPM_FILES_PER_RUN);
+}
+
+/** Months from the start to the newest on file that are not on file. OPM has posted every one since January 2005. */
+export function quitsMissing(f: { from: string }, have: ReadonlySet<string>): string[] {
+  const newest = [...have].reduce((a, b) => (a > b ? a : b), "");
+  const out: string[] = [];
+  for (let m = f.from; m < newest; m = nextMonth(m)) if (!have.has(m)) out.push(m);
+  return out;
 }
 
 /** Quits outside the Pentagon in one month's file. */
