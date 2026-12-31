@@ -1,15 +1,26 @@
 """The cases in cli/fixtures/commands.json: a command, what each address answers, and the exact output and exit code. The
 Node command runs the same file (cli/node/test/commands.mjs), so the two give one output. No network."""
 
+import datetime
 import json
 import pathlib
 import sys
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT / "cli" / "python" / "src"))
 
 from tickerz import cli  # noqa: E402
+
+
+class Today(datetime.datetime):
+    """The day the cases are read on. A seal missing from GitHub is a failure once it is a few days old, so the answers
+    hold for one day. commands.mjs has the same."""
+
+    @classmethod
+    def now(cls, tz=None):
+        return cls(2026, 12, 30, 12, tzinfo=datetime.timezone.utc).astimezone(tz)
 
 
 def receipt(name, sets=()):
@@ -58,7 +69,8 @@ def play(case):
             a = a[min(n, len(a)) - 1]
         return a.get("status", 200), {}, body(a).encode("utf-8")
 
-    code = cli.run(case["argv"], send, out.append, err.append, False, stdin=lambda: body(case["stdin"]), sleep=lambda s: None)
+    with mock.patch("datetime.datetime", Today):
+        code = cli.run(case["argv"], send, out.append, err.append, False, stdin=lambda: body(case["stdin"]), sleep=lambda s: None)
     return {"code": code, "out": "\n".join(out), "err": "\n".join(err)}
 
 

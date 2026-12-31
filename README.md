@@ -79,7 +79,7 @@ npx skills add tickerzhq/tickerz-open     # any agent the skills CLI supports
 | [`tickerz-index`](skills/tickerz-index/SKILL.md) | Find the index that answers a question and read its number, period and rule |
 | [`verify-a-tickerz-number`](skills/verify-a-tickerz-number/SKILL.md) | Check a signed report, the recount, the day's Bitcoin proof and the EAS attestation on Base |
 | [`list-a-market-on-tickerz`](skills/list-a-market-on-tickerz/SKILL.md) | Read the rule and settlement rights, the listing kit, the number as first published and the Solana feed |
-| [`unusual-trading-terminal`](skills/unusual-trading-terminal/SKILL.md) | Read the Virgil score (how unusual trading is), base rates and receipts (not advice) |
+| [`unusual-trading-terminal`](skills/unusual-trading-terminal/SKILL.md) | Read the Virgil score (how far a coin or US stock is from its own normal), base rates and receipts (not advice) |
 | [`forecast-the-next-print`](skills/forecast-the-next-print/SKILL.md) | Read the engine's range (display only) and call the next number in the Arena (points only) |
 | [`request-a-new-number`](skills/request-a-new-number/SKILL.md) | Ask Tickerz to count something new, answered within 48 hours |
 
@@ -237,7 +237,7 @@ What happens to old numbers and open markets when a key is lost or stolen: [KEYS
 
 ## The indexes
 
-Tickerz publishes indexes of what people actually do. The human ones came first: porn sites among the web's most visited ($GOON), lonely adults ($LONELY), phone bets in New York ($TILT), debt collector complaints ($BROKE), the New York City shelter census ($SHELTER) and evictions ($EVICTED). Then the streets, the wild, the net and the planet, from potholes to Arctic sea ice, and the markets, from memecoin launches ($MINTS) and airport checkpoints ($TSA) to the US jobs and CPI numbers as first published, and power: executive orders signed each week ($EO). Each index counts one thing from a named public source, daily, weekly or monthly. The full list is at https://tickerz.com/x.
+Tickerz publishes indexes of people, cities, markets, the planet and the web. The human ones came first: porn sites among the web's most visited ($GOON), lonely adults ($LONELY), phone bets in New York ($TILT), debt collector complaints ($BROKE), the New York City shelter census ($SHELTER) and evictions ($EVICTED). Then the streets, the wild, the net and the planet, from potholes to Arctic sea ice, and the markets, from memecoin launches ($MINTS) and airport checkpoints ($TSA) to the US jobs and CPI numbers as first published, and power: executive orders signed each week ($EO). Each index counts one thing from a named public source, daily, weekly or monthly. The full list is at https://tickerz.com/x.
 
 Once a day every new reading is hashed and timestamped in Bitcoin with OpenTimestamps, so anyone can check later that a number was not changed after it was first published.
 
@@ -251,7 +251,7 @@ Three indexes are counted by code in this repo:
 
 Live page: https://tickerz.com/x/mints. $GIGS and $WAGE were retired on Nov 12 2026 and their pages go to the board; their code stays here so every day they printed (Sep 15 to Nov 11 2026) can still be recounted. The full rulebook for each is in [METHODOLOGY.md](METHODOLOGY.md).
 
-The counting code is extracted from Tickerz's production code with the counting rules unchanged. What was taken out: the database, the scheduler, the website, and environment settings. What is not here at all: how Tickerz scores a reading against its own history, how it decides when to write, the Terminal's Virgil score for crypto and stocks, and the Tickerz Engine, the private forecasting engine behind the ranges on tickerz.com (see Forecasts below).
+The counting code is extracted from Tickerz's production code with the counting rules unchanged. What was taken out: the database, the scheduler, the website, and environment settings. What is not here at all: how Tickerz scores a reading against its own history, how it decides when to write, the Terminal's Virgil score, and the Tickerz Engine, the private forecasting engine behind the ranges on tickerz.com (see Forecasts below).
 
 ## Check a receipt
 

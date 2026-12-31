@@ -5,13 +5,13 @@
     "email": "desk@tickerz.com"
   },
   "metadata": {
-    "description": "Public indexes, signed readings, research, and how unusual trading is, from Tickerz."
+    "description": "Public indexes of people, cities, markets, the planet and the web, signed readings, research and the Virgil score, from Tickerz."
   },
   "plugins": [
     {
       "name": "tickerz",
       "source": "./plugin",
-      "description": "Look up public indexes with their counting rules and sources. Read signed reports where available, and read research and the Virgil score, which says how unusual trading is. Includes the Tickerz MCP server and six skills. No Tickerz key required."
+      "description": "Look up public indexes with their counting rules and sources. Read signed reports where available, and read research and the Virgil score, which says how far a coin or US stock is from its own normal. Includes the Tickerz MCP server and six skills. No Tickerz key required."
     }
   ]
 }

@@ -19,7 +19,7 @@ QUESTION = " ".join(sys.argv[1:]) or "What did $LAYOFFS print for its newest com
 TICKERZ = {
     "type": "mcp",
     "server_label": "tickerz",
-    "server_description": "Tickerz: indexes of what people do, signed numbers, and the unusual trading Terminal. Not advice.",
+    "server_description": "Tickerz: indexes of people, cities, markets, the planet and the web, signed numbers, and the Virgil score, how far a coin or US stock is from its own normal. Not advice.",
     "server_url": "https://tickerz.com/mcp",
     # Every Tickerz tool reads public data except name_a_number, which sends Tickerz what you write.
     # Leave it out here, so nothing is sent without your say.

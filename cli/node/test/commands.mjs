@@ -26,6 +26,8 @@ function body(a) {
 }
 /** The two clients put a query's parts in their own order. */
 const sorted = (url) => { const [at, query] = url.split("?"); return query ? `${at}?${query.split("&").sort().join("&")}` : at; };
+/** The day the cases are read on. A seal missing from GitHub is a failure once it is a few days old, so the answers hold for one day. test_commands.py has the same. */
+const TODAY = Date.parse("2026-12-30T12:00:00Z");
 export async function play({ argv, routes: given, stdin }) {
   const out = [], err = [], reads = {}, routes = Object.fromEntries(Object.entries(given).map(([url, a]) => [sorted(url), a]));
   const fetcher = async (as) => {
@@ -34,6 +36,13 @@ export async function play({ argv, routes: given, stdin }) {
     const a = all[Math.min(n, all.length) - 1], status = a.status ?? 200, text = body(a);
     return { ok: status === 200, status, headers: { get: () => null }, text: async () => text, arrayBuffer: async () => new TextEncoder().encode(text).buffer };
   };
-  const code = await run(argv, { fetcher, out: (s) => out.push(s), err: (s) => err.push(s), color: false, stdin: () => body(stdin), sleep: async () => {} });
+  const clock = Date.now;
+  Date.now = () => TODAY;
+  let code;
+  try {
+    code = await run(argv, { fetcher, out: (s) => out.push(s), err: (s) => err.push(s), color: false, stdin: () => body(stdin), sleep: async () => {} });
+  } finally {
+    Date.now = clock;
+  }
   return { code, out: out.join("\n"), err: err.join("\n") };
 }

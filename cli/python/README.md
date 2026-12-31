@@ -16,7 +16,7 @@ tz = Tickerz()
 mints = tz.get_index("MINTS")              # one index: every period, as first published and revised
 answer = tz.get_number(q="how many memecoins launched yesterday")
 check = tz.check_number(claim="64k", ticker="JOBS")   # match, match_rounded, no_match, unverified
-board = tz.get_board()                     # the Terminal: the Virgil score, how unusual trading is, on every asset
+board = tz.get_board()                     # the Terminal: the Virgil score of each coin and US stock, how far it is from its own normal
 rule = tz.get_index_rule("JOBS")           # the counting rule, its version and hash
 report = tz.get_index_report("JOBS")       # the signed report of the newest print
 csv = tz.get_index_history_csv("CPI")      # one row per complete period
@@ -106,7 +106,7 @@ python -m tickerz cpi
 
 `at` gives the number as it stood on a past day, and what it was changed to since. `wait` reads an index every five minutes and returns when its next number is out; `--every` and `--timeout` are in seconds, and `--period 2027-01` waits for that one. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
-The forecast is display only. The Virgil score says how unusual trading is, not whether an asset is good.
+The forecast is display only. The Virgil score says how far an asset is from its own normal, not whether it is good.
 
 The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli). Once a day a job compares the spec with tickerz.com/openapi.json and, when they differ, updates and releases both clients. A change that would break a program stops it and opens an issue labelled `sdk-drift`. The same client for TypeScript is in [cli/node](https://github.com/tickerzhq/tickerz-open/tree/main/cli/node).
 
