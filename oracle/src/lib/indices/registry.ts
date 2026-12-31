@@ -1503,7 +1503,7 @@ export const INDICES: IndexDef[] = [
       kind: "socrata_months",
       from: "2017-01-01",
       lagDays: 14,
-      sources: [{ domain: "data.cityofnewyork.us", dataset: "6z8x-wfk4", record: { id: ["court_index_number", "docket_number", "executed_date"], repeats: "The city's file lists some evictions twice: 138 extra rows in 25 of the months since 2017, none in October or November 2026 (read Dec 29 2026). The rule counts every row." }, dateField: "executed_date", where: "residential_commercial_ind in('Residential','R')", emptyIsZero: true }], // the city codes residential rows R as well as Residential since Sep 2026. The file has no record id: the case, the docket and the day name a row
+      sources: [{ domain: "data.cityofnewyork.us", dataset: "6z8x-wfk4", record: { id: ["court_index_number", "docket_number", "executed_date"], repeats: "The city's file lists some evictions twice: 138 extra rows in 25 of the months since 2017, none in October or November 2026 (read Dec 29 2026). One home can also have several dockets on one day: the 1,161 rows of November 2026 that name an apartment cover 997 homes (read Dec 31 2026). The rule counts every row." }, dateField: "executed_date", where: "residential_commercial_ind in('Residential','R')", emptyIsZero: true }], // the city codes residential rows R as well as Residential since Sep 2026. The file has no record id: the case, the docket and the day name a row
     },
     cadence: "Monthly. The city updates its list every week or two; a month prints fourteen days after it ends, and the two newest months are read again every day, so a late report shows as a revision.",
     step: "month",

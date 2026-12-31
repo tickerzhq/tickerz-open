@@ -35,5 +35,8 @@
     "tsx": "4.23.16",
     "typescript": "7.1.2"
   },
-  "license": "MIT"
+  "license": "MIT",
+  "overrides": {
+    "ws": "^8.23.4"
+  }
 }

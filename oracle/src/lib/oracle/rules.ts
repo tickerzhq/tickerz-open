@@ -37,7 +37,7 @@ import { INDICES, RETIRED_INDICES, indexByTicker, type IndexDef } from "../indic
 import { SENSES_PAGE, sensesUrl } from "../indices/senses";
 import { canonicalHash, canonicalJson } from "./canonical";
 import type { Cadence } from "./solanaFeed";
-import { FEED_NOT_OPENED, SETTLEABLE_FROM, SETTLEMENT_CHANGES, appliesAfter, changeFrom, settleablePending, isRecounted, offSettlement } from "./coverage";
+import { SETTLEABLE_FROM, SETTLEMENT_CHANGES, appliesAfter, changeFrom, settleablePending, isRecounted, offSettlement } from "./coverage";
 import { must } from "../must";
 
 export type Rights = {
@@ -1544,9 +1544,6 @@ export function signedRule(def: IndexDef, period: string, version: number): Rule
   const fix = RULE_CORRECTIONS[def.ticker];
   return fix && version === 1 ? { ...spec, version, ...fix.v1 } : null;
 }
-
-/** Whether a signed report is also written to the index's Solana account (FEED_NOT_OPENED). */
-export const writesFeed = (ticker: string, settleable: boolean): boolean => settleable && !FEED_NOT_OPENED.includes(ticker);
 
 export const ruleHash = (spec: RuleSpec) => canonicalHash(spec);
 export const ruleJson = (spec: RuleSpec) => canonicalJson(spec);
