@@ -1,0 +1,8 @@
+node_modules/
+contracts/evm/out/
+contracts/evm/cache/
+binary.wasm.br.b64
+.cre_build_tmp.js
+main.js
+main.wasm
+*.env

@@ -1,0 +1,18 @@
+{
+  "schedule": "0 */30 * * * *",
+  "api": "https://tickerz.com/api",
+  "market": {
+    "id": "0",
+    "ticker": "UNEMP",
+    "period": "2026-10-01",
+    "ruleHash": "4b17d1f22013f9b44f044929eed136f4e108854a087e6b34620edbdf915ad556",
+    "above": "4.0",
+    "decimals": 1
+  },
+  "keys": {
+    "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+    "recount": [
+      "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"
+    ]
+  }
+}

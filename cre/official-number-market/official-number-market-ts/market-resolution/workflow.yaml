@@ -1,0 +1,7 @@
+staging-settings:
+  user-workflow:
+    workflow-name: "official-number-staging"
+  workflow-artifacts:
+    workflow-path: "./main.ts"
+    config-path: "./config.staging.json"
+    secrets-path: ""
