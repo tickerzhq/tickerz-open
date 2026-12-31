@@ -1,0 +1,11 @@
+{
+  "report_hash": "dd9d7570b50ee4c413faadd47c3bd06cbece39056593fc7fe449364543dd7b16",
+  "finalizes": "fe9000e74f8c6fd10372e0ee647676fb39cf890144cc8ea24ff3373d65bae19b",
+  "ticker": "PPM",
+  "period": "2026-11-01",
+  "value": "42918",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "59R3idrAKLqHbTUSuyZ7KpUKGtpgBNzr5ncE1Txf5LZb9ioshCJ6boYMycBydeV22d8shd7pTBPR7fyKr8Q4DbRd",
+  "at": "2026-12-31T22:07:46.262Z"
+}

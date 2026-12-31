@@ -1,0 +1,11 @@
+{
+  "report_hash": "83feaee65ef3c076b87aaeb390558cdbc2d5157d4d4b2805bd14c251e0391eb4",
+  "finalizes": "dd30517c56937d00a1338f4818636d09dbf60e8fba7fbf23c7315435e7825c76",
+  "ticker": "ARGCPI",
+  "period": "2026-11-01",
+  "value": "129806780",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5KBfnErF6sPBq7UHTo1Qcy1ZUdZZzMjDMAcojDjTh2ru1PsepD8KJCdoVtUsxnDV59fcmKSnJrtvXUSc65ewkGrU",
+  "at": "2026-12-31T22:07:46.900Z"
+}
