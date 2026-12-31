@@ -5687,9 +5687,9 @@ export const INDICES: IndexDef[] = [
     ticker: "WALKIE",
     slug: "walkie",
     lead: true,
-    name: "New GMRS radio licenses in the US",
+    name: "New licenses for high-power walkie-talkies in the US",
     counts: "Licenses the Federal Communications Commission issued in a month in the General Mobile Radio Service (GMRS). GMRS radios are two-way radios with more power than ordinary walkie-talkies. One license needs no exam and covers the holder's immediate family for ten years. Renewals do not count; a new license after a lapse does. Counted from January 2010. Government shutdowns leave low months: October 2013, January 2019, and October and November 2025.",
-    why: "October 2024, the month after Hurricane Helene, had more than twice as many new licenses as September.",
+    why: "The FCC issued about 20 times as many of these licenses in 2024 as in 2011.",
     unit: ["license", "licenses"],
     format: "count",
     source: {

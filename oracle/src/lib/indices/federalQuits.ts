@@ -35,7 +35,7 @@ export const OPM_FILES = "https://data.opm.gov/api/v1/files/separations";
 /** Files one run reads. The history is about 200 of them, so it takes about a day of hourly runs. */
 export const OPM_FILES_PER_RUN = 9;
 /** Files asked for at once. */
-const AT_ONCE = 3;
+export const AT_ONCE = 3;
 /**
  * A month on file is read again while OPM's current version of it is this new. On Oct 1 and 2 2026 OPM replaced every
  * month since January 2010 at once: at OPM_FILES_PER_RUN a day those take 23 days.
@@ -101,7 +101,8 @@ export function parseOpmList(text: string, today: string): OpmFile[] {
 
 /**
  * The files a run reads, in order: months not on file, newest first, then months on file whose current version is new.
- * Those take turns by day when they are more than a run can read.
+ * Those are split into shares a run can read, one a day. Each time a share comes round it starts a batch later, so runs
+ * so slow that they stop after one batch (START_BY_MS) still reach every month.
  */
 export function opmAsk(files: readonly OpmFile[], have: ReadonlySet<string>, now: number): OpmFile[] {
   const newestFirst = [...files].reverse();
@@ -109,8 +110,12 @@ export function opmAsk(files: readonly OpmFile[], have: ReadonlySet<string>, now
   const since = dayOf(now - OPM_REREAD_DAYS * 864e5);
   const renewed = newestFirst.filter((f) => have.has(f.month) && f.published >= since);
   const room = Math.max(0, OPM_FILES_PER_RUN - missing.length);
-  const at = renewed.length > room ? (Math.floor(now / 864e5) * room) % renewed.length : 0;
-  return [...missing, ...renewed.slice(at), ...renewed.slice(0, at)].slice(0, OPM_FILES_PER_RUN);
+  if (!room || !renewed.length) return missing.slice(0, OPM_FILES_PER_RUN);
+  const shares = Math.ceil(renewed.length / room);
+  const day = Math.floor(now / 864e5);
+  const share = renewed.slice((day % shares) * room, ((day % shares) + 1) * room);
+  const first = (Math.floor(day / shares) * AT_ONCE) % share.length;
+  return [...missing, ...share.slice(first), ...share.slice(0, first)];
 }
 
 /** Months from the start to the newest on file that are not on file. OPM has posted every one since January 2005. */
