@@ -60,7 +60,7 @@ Edit `market` in `market-resolution/config.staging.json`.
 |---|---|
 | `id` | The market's number in the contract. The first one is `"0"` |
 | `ticker` | Tickerz's code for the statistic. `UNEMP` is US unemployment, `JOBS` is US jobs added |
-| `period` | The period's date as Tickerz writes it. A month is its first day, such as `2026-10-01`. Any other date never resolves |
+| `period` | The period's date as Tickerz writes it. A month is its first day, such as `2026-10-01`. Any other date never resolves, nor does one before `settlement.first_period` in the number's rule |
 | `ruleHash` | The counting rule: `rule.hash` at the address below |
 | `above` | Yes when the number is above this. Equal is no |
 | `decimals` | How many decimals the number has: `decimals` at the address below |
@@ -111,16 +111,18 @@ The mock forwarder is for simulation only. It checks nobody, so anyone can resol
 
 ## Deploy it
 
-These steps use Chainlink's [private registry](https://docs.chain.link/cre/guides/operations/deploying-to-private-registry-ts), which needs no wallet and no gas for the workflow itself.
+These steps use Chainlink's [private registry](https://docs.chain.link/cre/guides/operations/deploying-to-private-registry-ts), which needs no wallet and no gas for the workflow itself. It is in beta: it needs CLI 1.15.0 or later, and Chainlink turns it on for your organization.
 
-1. Ask for deploy access with `cre account access`.
-2. Deploy the contract again with the chain's real forwarder from the directory above, and call `createMarket` on it.
-3. Copy the config to `config.production.json`, with the new contract and market.
-4. In `workflow.yaml`, copy `staging-settings` to `production-settings`. Change the name and the config path, and add `deployment-registry: "private"` under `user-workflow`. In `project.yaml`, add `production-settings` with your chain and its RPC address.
-5. Run `cre workflow deploy market-resolution --target production-settings`. It prints your organization's owner address.
-6. Call `setExpectedAuthor` on the contract with that address. Until you do, any workflow on Chainlink can resolve your markets, so do this before anyone trades. After it, any workflow of your organization can.
+1. Ask for deploy access with `cre account access`. Then run `cre registry list`: it must show a registry of type `off-chain`. If it does not, ask Chainlink to turn it on.
+2. Copy your organization address from the CRE website. It is the owner of every workflow your organization puts in the private registry.
+3. Deploy the contract again with the chain's real forwarder from the directory above.
+4. Call `setExpectedAuthor` on it with your organization address, before you create a market. Without it, any workflow on Chainlink can resolve your markets. With it, any workflow of your organization can.
+5. Call `createMarket`.
+6. Back in `official-number-market-ts`, copy the config to `config.production.json`, with the new contract and market.
+7. In `workflow.yaml`, copy `staging-settings` to `production-settings`. Change the name and the config path, and add `deployment-registry: "private"` under `user-workflow`. In `project.yaml`, add `production-settings` with your chain and its RPC address.
+8. Run `cre workflow deploy market-resolution --target production-settings`. The owner address it prints must be the one you set in step 4.
 
-Each market needs its own config and its own workflow name. A second deploy under the same name replaces the first, and that market would stay open. Chainlink [limits how many workflows](https://docs.chain.link/cre/service-quotas) you can run. Leave `setExpectedWorkflowId` and `setExpectedWorkflowName` unset when the contract holds more than one market: each accepts one workflow, and the other markets would be stuck.
+Each market needs its own config and its own workflow name. A second deploy under the same name replaces the first, and that market would stay open. The private registry takes [3 workflows per organization](https://docs.chain.link/cre/service-quotas) unless Chainlink raises it, so 3 open markets. Leave `setExpectedWorkflowId` and `setExpectedWorkflowName` unset when the contract holds more than one market: each accepts one workflow, and the other markets would be stuck.
 
 ## Before you use it for real
 
