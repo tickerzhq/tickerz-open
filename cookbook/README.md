@@ -15,6 +15,7 @@ Small recipes that use only the public, keyless Tickerz API (`https://tickerz.co
 | [typescript-sdk](typescript-sdk) | Check claimed numbers against the record with the typed TypeScript client; exits 3 on a mismatch | Node |
 | [agent-buys-receipts](agent-buys-receipts) | An agent reads a price, pays in USDC under a limit from an Alchemy Agent Wallet, and checks every receipt it bought | Node; to pay, the Alchemy CLI and USDC on Base |
 | [python-stdlib](python-stdlib) | Read indexes from Python with the `tickerz` package, standard library only | Python 3.10 or later |
+| [numbers-as-they-land](numbers-as-they-land) | Print each new number the moment Tickerz sends it: a webhook receiver that checks every signature, written in Blood | Blood 0.0.28, a public https address |
 | [transfer-forecast](transfer-forecast) | Test a Labs forecast rule against recent counts on your own data or a public example | Node |
 | [vintage-attribution](vintage-attribution) | Separate input and training label revisions on a synthetic example offline | Python 3.10 or later |
 

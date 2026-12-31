@@ -10,6 +10,10 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 - $QUIT counts quits by civilian federal employees outside the Pentagon, a month, from the separations files of the US Office of Personnel Management. The recount reads the month's current file and counts it again. OPM packs its files with ZSTD, so this one recount needs Node 22.15 or later. `test/quit-recount.test.ts` holds the reader to it.
 
+### Each new number, printed the moment it is sent
+
+- [`cookbook/numbers-as-they-land`](cookbook/numbers-as-they-land) is a webhook receiver in Blood for the numbers Tickerz now sends when they are recorded and signed. It checks every signature and answers only once the line is written, so a number it could not take is sent again.
+
 ### The tickerz command checks a number by itself
 
 - `tickerz verify` (0.7.0, in [`cli/`](cli)) checks a receipt in Node or Python with no dependency. `test/cliReceipt.test.ts` holds both to `npm run receipt`'s answer on over a thousand damaged receipts and Bitcoin proofs, and to `@noble/post-quantum`'s on ML-DSA-65 signatures.

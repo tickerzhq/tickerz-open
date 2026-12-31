@@ -1,0 +1,47 @@
+namespace numbers_as_they_land
+
+/// The example in the Standard Webhooks spec (github.com/standard-webhooks/standard-webhooks).
+priv const SECRET: str = "whsec_MfKQ9r8GKYqrTwjUPD8ILPZIo2LaLaSw"
+priv const ID: str = "msg_p5jXN8AQM9LWM0D4loKWxJek"
+priv const AT: str = "1614265330"
+priv const BODY: str = r#"{"test": 2432232314}"#
+priv const SIGNATURE: str = "v1,g0hM9SsE+OTPJTGt/tmIKtSyZlE3uFJELVlNIOLJ1OE="
+
+test "the spec's own signature passes, and nothing changed about it does" {
+    provide { crypto.awslc.Sys, crypto.awslc.Live } {
+        let .Some(key) = key_of(SECRET) else { assert false; return }
+        let body = std.bytes.of_str(BODY)
+        assert signed(key, ID, AT, body, SIGNATURE)?
+        assert signed(key, ID, AT, body, "v1,AAAA v2,x $SIGNATURE")?
+        assert !signed(key, ID, "1614265331", body, SIGNATURE)?
+        assert !signed(key, "msg_other", AT, body, SIGNATURE)?
+        assert !signed(key, ID, AT, b"{}", SIGNATURE)?
+        assert !signed(key, ID, AT, body, "")?
+        assert !signed(key, ID, AT, body, "v1,")?
+    }
+}
+
+test "only a whsec_ secret with a full key is taken" {
+    assert key_of("") is .None
+    assert key_of("abc") is .None
+    assert key_of("whsec_") is .None
+    assert key_of("whsec_AAAA") is .None
+    assert key_of("whsec_not base64") is .None
+}
+
+test "a timestamp is good for five minutes either way" {
+    assert fresh("1000", 1000)
+    assert fresh("1000", 1300)
+    assert fresh("1300", 1000)
+    assert !fresh("1000", 1301)
+    assert !fresh("1301", 1000)
+    assert !fresh("soon", 1000)
+}
+
+test "only a plain token is echoed" {
+    assert challenge(b"challenge=ab12CD") == .Some("ab12CD")
+    assert challenge(b"x=1&challenge=ab12") == .Some("ab12")
+    assert challenge(b"challenge=%3Cscript%3E") is .None
+    assert challenge(b"challenge=") is .None
+    assert challenge(b"") is .None
+}

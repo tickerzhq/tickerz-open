@@ -32,14 +32,15 @@ function check(name: string, fn: () => void) {
 
 const recipes = readdirSync(cookbook).filter((f) => statSync(path.join(cookbook, f)).isDirectory()).sort();
 const filesOf = (r: string) => readdirSync(path.join(cookbook, r)).filter((f) => statSync(path.join(cookbook, r, f)).isFile()).sort();
-const CODE = /\.(ts|py|sh)$/;
+const CODE = /\.(ts|py|sh|blood)$/;
 
-check("thirteen recipes, each a folder with a README and code", () => {
+check("fourteen recipes, each a folder with a README and code", () => {
   assert.deepEqual(recipes, [
     "agent-buys-receipts",
     "check-a-signed-report",
     "claude-mcp-connector",
     "mastra-agent",
+    "numbers-as-they-land",
     "openai-responses-mcp",
     "python-stdlib",
     "readme-badge",
