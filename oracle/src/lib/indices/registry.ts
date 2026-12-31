@@ -2329,8 +2329,8 @@ export const INDICES: IndexDef[] = [
     slug: "formd",
     lead: true,
     name: "New Form D notices filed with the SEC",
-    counts: "New Form D notices filed with the Securities and Exchange Commission in the week, Sunday to Saturday, by the date EDGAR records each filing. A company or fund selling securities privately under Regulation D files a Form D within 15 days of the first sale, so each notice marks a new private raise. Amendments (D/A) do not count. Counted from January 2012.",
-    why: "Startups and funds that raise money privately under Regulation D have to tell the SEC, so the notices show private money starting to move. A notice that names several issuers counts once for each.",
+    counts: "New Form D notices filed with the Securities and Exchange Commission in the week, Sunday to Saturday, by the date EDGAR records each filing. Each notice counts once for each issuer it names. A company or fund selling securities privately under Regulation D files a Form D within 15 days of the first sale. The number is not a count of separate filings or raises. Amendments (D/A) do not count. Counted from January 2012.",
+    why: "Startups and funds that raise money privately under Regulation D have to tell the SEC, so the notices show private money starting to move.",
     unit: ["notice", "notices"],
     format: "count",
     source: {
@@ -2353,7 +2353,7 @@ export const INDICES: IndexDef[] = [
     settlement: {
       grade: "reference",
       why: "The SEC's own index of every filing, read as it stands. A venue can count the same rows itself; Tickerz keeps each week's original number.",
-      manipulation: "Costly. Each notice is a federal filing made under the issuer's name; moving a week by 100 takes 100 filings, each a public record the SEC can act on.",
+      manipulation: "Costly. Each notice is a federal filing made under the names of its issuers, and a public record the SEC can act on. One notice adds as many to the week as the issuers it names, so moving a week by 100 can take fewer than 100 filings.",
       fallback: "A week stays open until EDGAR's index holds a filing dated after its Saturday. A filing EDGAR adds later raises its week, and the record keeps the revision beside the original number. An index file that cannot be read leaves the week open; a week EDGAR's index never covers is void.",
       precision: "Whole notices, each row of form type D once, by Date Filed as EDGAR records it, Sunday to Saturday.",
       version: RULEBOOK_VERSION,

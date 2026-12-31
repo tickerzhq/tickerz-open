@@ -1,7 +1,7 @@
 /**
  * The startups family (Dec 7 2026): where new money and new companies are starting, from two federal records.
  * $FORMD: new Form D notices filed with the SEC, the notice a company or fund files within 15 days of first selling
- * securities in a private offering. $NEWBIZ: applications for a new business (an Employer Identification Number) the
+ * securities in a private offering, once for each issuer a notice names. $NEWBIZ: applications for a new business (an Employer Identification Number) the
  * Census Bureau counts from IRS filings each week.
  *
  * Same shape as federal.ts: pure parsers (exported for the tests) and readers that take injected getters and return
@@ -60,7 +60,8 @@ export const quarterRange = ([y, q]: [number, number]): [string, string] => {
 /**
  * One quarter's form index: a header, a line of dashes, then one fixed-width row per filing ("D                Acme
  * Inc.   1234567     2026-11-06  edgar/data/..."). Counts rows whose form type is exactly `D` (a new notice; `D/A`,
- * an amendment, is not counted) by the Date Filed column. Fails closed on a file with no dashed line, no D rows at all,
+ * an amendment, is not counted) by the Date Filed column. A notice that names several issuers has a row for each, and
+ * every row counts (noticesPerDay counts it once). Fails closed on a file with no dashed line, no D rows at all,
  * a D row whose date is not a day or falls outside the quarter, or a header that does not name the columns. A quarter
  * only a day or two old can hold no D row yet: `allowEmpty` (the current quarter only) lets it through with no days.
  */
@@ -86,6 +87,25 @@ export function parseFormIndex(text: string, quarter: [number, number], opts: { 
   }
   if (!days.size && !opts.allowEmpty) return fail("edgar_no_form_d");
   return { days, newest };
+}
+
+/**
+ * Different accession numbers on the rows of form type D, per Date Filed: the notices, each once. Not what $FORMD
+ * counts. It measures how far the rows run above the notices (scripts/research/formd-notices.mts).
+ */
+export function noticesPerDay(text: string): Map<string, number> {
+  const seen = new Set<string>();
+  const days = new Map<string, number>();
+  for (const line of text.split(/\r?\n/)) {
+    if (line.slice(0, 17).trim() !== "D") continue;
+    const m = /\s(\d{4}-\d{2}-\d{2})\s+edgar\/data\/\d+\/(\d{10}-\d{2}-\d{6})\.txt\s*$/.exec(line);
+    if (!m) return fail("edgar_bad_row");
+    const day = must(m[1]), accession = must(m[2]);
+    if (seen.has(accession)) continue;
+    seen.add(accession);
+    days.set(day, (days.get(day) ?? 0) + 1);
+  }
+  return days;
 }
 
 /**

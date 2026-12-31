@@ -1409,6 +1409,25 @@ export function ruleSpec(def: IndexDef, day = utcToday()): RuleSpec {
   return { ...spec, ...words, version: 1, source: { ...spec.source, name: source_name }, ...method(def, 1) };
 }
 
+/**
+ * A sentence in a rule that described the count wrongly, where the query, the aggregation and the number were right. The
+ * registry holds the corrected words, and every page, answer and market rule shows those. The rule keeps `signed`, the
+ * words it was published under, so its version and its hash stay the ones a contract or a report names. A change to
+ * the rule itself, these words included, is a new version with notice (RULE_CHANGES).
+ */
+export const WORDS_CORRECTED: Readonly<Record<string, { on: string; signed: string }>> = {
+  FORMD: {
+    on: "2026-12-31",
+    signed: "New Form D notices filed with the Securities and Exchange Commission in the week, Sunday to Saturday, by the date EDGAR records each filing. A company or fund selling securities privately under Regulation D files a Form D within 15 days of the first sale, so each notice marks a new private raise. Amendments (D/A) do not count. Counted from January 2012.",
+  },
+};
+
+/** What to serve beside a rule whose words were corrected, outside its hash; nothing for any other rule. */
+export function correctedWords(def: IndexDef): { words_corrected?: { on: string; counts: string; note: string } } {
+  const c = WORDS_CORRECTED[def.ticker];
+  return c ? { words_corrected: { on: c.on, counts: def.counts, note: "Read these words in place of counts in current. The rule's query and aggregation, its version, its hash and every number stay the same." } } : {};
+}
+
 /** The newest version of the rule, applied or announced, from the registry as it stands. */
 function specOf(def: IndexDef): RuleSpec {
   const rights = RIGHTS[def.ticker];
@@ -1422,7 +1441,7 @@ function specOf(def: IndexDef): RuleSpec {
     ticker: def.ticker,
     version: must(versions?.at(-1), `a rule version for ${def.ticker}`).version,
     rulebook: def.settlement.version,
-    counts: def.counts,
+    counts: WORDS_CORRECTED[def.ticker]?.signed ?? def.counts,
     source: { name: def.source.name, url: def.source.url, terms: def.source.terms },
     query: m.query,
     transform: m.transform,
