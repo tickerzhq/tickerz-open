@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.8.0 (2026-12-31)
+
+- From the API on 2026-12-31. New: `checkPastDayRun`, `getApprovalExpiry`, `getFundMarks`, `getFundMarksProof`, `getFundMarksRecord`, `getVirgilTerminal`. Changed: `confirmWebhook`, `diffRecord`, `findIndex`, `getBoardAt`, `getClose`, `getGym`, `getHistory`, `getIndexRule`, `getIndexSettlementFeed`, `getIndexUse`, `getProPass`, `getReceiptsFull`, `listCrawlerSeries`, `subscribeWebhook`. Changed types: `CloseResponse`, `WebhookDelivery`, `WebhookSubscribeRequest`, `WebhookSubscribeResponse`.
+
 ## 0.7.1 (2026-12-31)
 
 - The help and the READMEs say what the Virgil score is: how far a coin or US stock is from its own normal. Wording only: no command, method or answer changed.

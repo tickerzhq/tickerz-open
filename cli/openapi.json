@@ -873,7 +873,7 @@
         ],
         "summary": "Find an index",
         "operationId": "findIndex",
-        "description": "The indexes that answer a question in plain words, best first, each with its page and API address. A date in the question is left out of the match, and so are the threshold and the outcome of a market's question. Same as the MCP tool find_index. Read only. Tickerz keeps no record of who asked. When the Jev ranking is on, the question text goes to TypeSafe without its dates to rank the indexes, and the answer is kept for a day under that text.",
+        "description": "The indexes that answer a question in plain words, best first, each with its page and API address. A date in the question is left out of the match, and so are the threshold and the outcome of a market's question. Same as the MCP tool find_index. Read only. Tickerz keeps no record of who asked. The question text goes to TypeSafe without its dates to rank the indexes, and the answer is kept for a day under that text.",
         "parameters": [
           {
             "name": "q",
@@ -918,6 +918,7 @@
                     },
                     "indices": {
                       "type": "array",
+                      "description": "Empty when ranked_by is jev and no index was found to fit",
                       "items": {
                         "type": "object",
                         "properties": {
@@ -947,6 +948,43 @@
                           }
                         }
                       }
+                    },
+                    "nearest": {
+                      "type": "array",
+                      "description": "The closest in meaning, not checked. Sent when jev finds no fit, or words answered without a full match",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "ticker": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "counts": {
+                            "type": "string"
+                          },
+                          "family": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "score": {
+                            "type": "number"
+                          },
+                          "url": {
+                            "type": "string"
+                          },
+                          "api": {
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    "nearest_note": {
+                      "type": "string",
+                      "description": "How to read nearest"
                     }
                   }
                 },
@@ -1186,6 +1224,82 @@
                               }
                             }
                           },
+                          "row_facts": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "required": [
+                              "says",
+                              "row_label",
+                              "day",
+                              "rows",
+                              "id_field",
+                              "id_label",
+                              "id_values",
+                              "unique_label",
+                              "rows_dated_ahead",
+                              "ahead_after",
+                              "read"
+                            ],
+                            "description": "What the publisher's file showed about its rows on the day read, since one row is not always one event. row_label is the publisher's own name for a row. id_field is the identifier filled on every row of day that repeats the least, with id_values different values in rows rows; unique_label is one that never repeats. rows_dated_ahead counts rows dated after ahead_after, the day after read. says holds the same facts as sentences. Null until read.",
+                            "properties": {
+                              "says": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "row_label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "day": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "rows": {
+                                "type": "integer"
+                              },
+                              "id_field": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "id_label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "id_values": {
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ]
+                              },
+                              "unique_label": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "rows_dated_ahead": {
+                                "type": "integer"
+                              },
+                              "ahead_after": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "read": {
+                                "type": "string",
+                                "format": "date"
+                              }
+                            }
+                          },
                           "forecast": {
                             "type": [
                               "object",
@@ -1204,7 +1318,7 @@
                               "record",
                               "recent"
                             ],
-                            "description": "Virgil's estimate of the day's count, never the count itself: period, p50, an 8 in 10 range (p10 to p90), a 95% range (p025 to p975, or null), counted_by (the day the count is read for scoring), made_at and record (how many of its forecasts were scored and how many landed inside p10 to p90); null when there is none. recent holds up to seven scored forecasts, newest first.",
+                            "description": "Virgil's estimate of the day's count, never the count itself: period, p50, an 8 in 10 range (p10 to p90), a 95% range (p025 to p975, or null), counted_by (the day the count is read for scoring), made_at and record (scored forecasts; inside, those within p10 to p90; error, their mean pinball loss at p10, p50 and p90 per unit of the series' usual weekly change, not a count of rows, lower is better; rule_inside and rule_error, the same for a simple rule on the same days: the median count of the last three same weekdays that had settled); null when there is none. recent holds up to seven scored forecasts, newest first.",
                             "properties": {
                               "period": {
                                 "type": "string",
@@ -1246,7 +1360,10 @@
                                 "type": "object",
                                 "required": [
                                   "scored",
-                                  "inside"
+                                  "inside",
+                                  "rule_inside",
+                                  "error",
+                                  "rule_error"
                                 ],
                                 "properties": {
                                   "scored": {
@@ -1254,6 +1371,24 @@
                                   },
                                   "inside": {
                                     "type": "integer"
+                                  },
+                                  "rule_inside": {
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ]
+                                  },
+                                  "error": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "rule_error": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
                                   }
                                 }
                               },
@@ -1384,7 +1519,10 @@
                             "model": "Virgil",
                             "record": {
                               "scored": 1,
-                              "inside": 1
+                              "inside": 1,
+                              "rule_inside": 1,
+                              "error": 0.21,
+                              "rule_error": 0.34
                             },
                             "recent": [
                               {
@@ -2341,7 +2479,8 @@
         ],
         "summary": "One index and its conditions for use",
         "operationId": "getIndexUse",
-        "description": "Omit all query parameters for the guide. Supply all three to check a strict greater-than condition against a verified final report. Equality resolves no. Hold unless decision.state is resolved. Refer corrections for review.",
+        "x-mcp-tool": "market_answer",
+        "description": "Omit all query parameters for the guide. Supply all three to check a strict greater-than condition against a verified final report. Equality resolves no. Hold unless decision.state is resolved. If decision.state is review_correction, review the correction.",
         "parameters": [
           {
             "name": "ticker",
@@ -2453,7 +2592,13 @@
                       "type": "object",
                       "properties": {
                         "state": {
-                          "type": "string"
+                          "type": "string",
+                          "description": "resolved when the answer is there. awaiting_recount until the recount signs the final report, waiting_for_corrections from then until fixed_at, and review_correction when Tickerz corrected its own error before fixed_at"
+                        },
+                        "fixed_at": {
+                          "type": "string",
+                          "format": "date-time",
+                          "description": "When the answer comes: 24 hours and 5 minutes after the recount first signed the final report. For a number made final before January 1 2027, 24 hours and 5 minutes after it was made final. The 5 minutes let a correction signed at the end of the 24 hours arrive. Present when the state is waiting_for_corrections or resolved"
                         },
                         "result": {
                           "type": [
@@ -2465,6 +2610,10 @@
                             "no",
                             null
                           ]
+                        },
+                        "corrected_by": {
+                          "type": "string",
+                          "description": "Present when the number was corrected a day or more after the recount signed its final report: the hash of the first correction. The answer is still the first number's."
                         },
                         "evidence": {
                           "type": "object",
@@ -2578,7 +2727,7 @@
         ],
         "summary": "The rule an index is counted under",
         "operationId": "getIndexRule",
-        "description": "The machine-readable rule: source, query, transform, aggregation, cadence, unit, decimals, precision, revision policy, grade and settlement rights (the terms page and the quoted clause). hash is sha256 of canonical, the exact bytes; every signed report and the Solana feed name the same hash. versions lists each rule version and the date it applies from.",
+        "description": "The machine-readable rule: source, query, transform, aggregation, cadence, unit, decimals, precision, revision policy, grade and settlement rights (the terms page and the quoted clause). hash is sha256 of canonical, the exact bytes; every signed report and the Solana feed name the same hash. versions lists each rule version and the date it applies from. words_corrected, outside the hash, holds the right words where counts in the rule describes the count wrongly.",
         "parameters": [
           {
             "name": "ticker",
@@ -5141,7 +5290,7 @@
         ],
         "summary": "The Tickerz Close",
         "operationId": "getClose",
-        "description": "Each index's newest complete period, frozen once the day's proof is written, with the proof's digest and the EAS attestation. The newest Close when day is omitted.",
+        "description": "Each index's newest complete period, frozen once the day's proof is written, with the proof's digest and, through December 31 2026, the EAS attestation. The newest Close when day is omitted.",
         "parameters": [
           {
             "name": "day",
@@ -5756,7 +5905,7 @@
         },
         "responses": {
           "200": {
-            "description": "Received. A new email gets its signing secret once. An email already on file is left as it is and gets the same ok answer without a secret, so the endpoint does not say who is subscribed.",
+            "description": "Received. A new email gets its signing secret once. An email already on file is left as it is and gets the same ok answer without a secret, so the endpoint does not say who is subscribed. When the body carries that subscription's secret, the events and tickers it names are changed, and all of them are returned with the resume address.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5770,7 +5919,16 @@
                       "confirmed": true,
                       "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
                       "secret": "whsec_...",
-                      "verify": "X-Tickerz-Signature: sha256=<hmac-sha256 of raw body with secret>"
+                      "resume": "https://tickerz.com/api/webhooks/confirm?token=...",
+                      "verify": "X-Tickerz-Signature: sha256=<hmac-sha256 of raw body with secret>. Or webhook-signature, by the Standard Webhooks spec: https://www.standardwebhooks.com",
+                      "events": [
+                        "number.recorded",
+                        "number.signed"
+                      ],
+                      "tickers": [
+                        "CPI",
+                        "JOBS"
+                      ]
                     }
                   }
                 }
@@ -5786,7 +5944,7 @@
             }
           },
           "400": {
-            "description": "invalid_json | invalid_email | invalid_url | challenge_failed",
+            "description": "invalid_json | invalid_email | invalid_url | bad_events | bad_ticker | challenge_failed",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -5857,7 +6015,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "description": "Sends each new number, or the Terminal's events, to your URL. The URL is asked for ?challenge= first and must echo the token. Numbers arrive in order, one request each, and one that fails is tried ten times over about three days. Then the subscription stops."
       }
     },
     "/webhooks/confirm": {
@@ -5922,7 +6081,8 @@
             }
           }
         },
-        "security": []
+        "security": [],
+        "description": "Asks your URL for the challenge again. Use it when the first one failed, and to turn a stopped subscription on again: it goes on from the number it stopped at."
       }
     },
     "/receipts/dataset": {
@@ -6567,7 +6727,7 @@
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time or answered with a server error; the payment may have gone through. Check for the transfer before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6785,7 +6945,7 @@
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time or answered with a server error; the payment may have gone through. Check for the transfer before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -6974,7 +7134,7 @@
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. The same 402 carries an MPP challenge in WWW-Authenticate; an MPP client pays it and retries with Authorization: Payment, and the answer carries Payment-Receipt. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time or answered with a server error; the payment may have gone through. Check for the transfer before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7528,7 +7688,7 @@
             }
           },
           "402": {
-            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time; the payment may have gone through. Check the transaction before paying again.",
+            "description": "Payment required: the request carried no valid payment. The PaymentRequired object (x402 version 2) is base64 in the PAYMENT-REQUIRED header and mirrored as the JSON body: amount in USDC atomic units, network as a CAIP-2 id, the pay-to address and the resource. Errors: `Payment required`: No payment, or a refused one: a refusal puts its reason in error, for example No matching payment requirements. A refusal before the payment is sent charges nothing. An MPP transaction refused after it was sent may still land: check it before paying again. `Settlement indeterminate`: The facilitator did not confirm in time or answered with a server error; the payment may have gone through. Check for the transfer before paying again.",
             "content": {
               "application/json": {
                 "schema": {
@@ -7600,7 +7760,7 @@
           "Machine tier"
         ],
         "summary": "Tickerz Pro key, paid in USDC",
-        "description": "Buys Tickerz Pro over x402 or MPP: term=month is 299 USD for a 30 day key, term=year is 2990 USD for a 365 day key. The key gives 10 times the rate limit without a key (send it as Authorization: Bearer or X-API-Key), full history and commercial use. It is in the paid answer once; keep it. One payment issues one key: the same payment sent again answers 409 payment_already_used. Paid only: with no payment configured it answers 503. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
+        "description": "Buys Tickerz Pro over x402 or MPP: term=month is 299 USD for a 30 day key, term=year is 2990 USD for a 365 day key. The key gives 10 times the rate limit without a key (send it as Authorization: Bearer or X-API-Key), full history and commercial use. It is in the paid answer once; keep it. One payment issues one key: the same payment sent again answers 409 payment_already_used, and a payment that was not confirmed answers 409 payment_unconfirmed. On either, do not pay again yet: the answer says how long to wait and gives a reference for desk@tickerz.com. Paid only: with no payment configured it answers 503. Prices and payment terms for every paid route: https://tickerz.com/.well-known/x402.",
         "operationId": "getProPass",
         "x-payment-info": {
           "price": {
@@ -7707,11 +7867,11 @@
                     "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
                     "value": {
                       "plan": "pro",
-                      "key": "tkz_live_...",
-                      "term": "30 days",
+                      "key": "tkz_pro_...",
+                      "term": "month",
                       "expires_at": "2026-12-14T21:00:00Z",
                       "rate_limit": {},
-                      "use": "Send it as the x-api-key header."
+                      "use": "Send it as Authorization: Bearer <key> or X-API-Key: <key>. Shown once: keep it."
                     }
                   }
                 }
@@ -7749,7 +7909,7 @@
             }
           },
           "409": {
-            "description": "This payment already issued a key (payment_already_used).",
+            "description": "The same payment was sent before (payment_already_used), or this one was not confirmed and may have gone through (payment_unconfirmed). Do not pay again yet: detail says how long to wait, and reference is what to send desk@tickerz.com if you were charged and have no key.",
             "content": {
               "application/problem+json": {
                 "schema": {
@@ -7757,6 +7917,9 @@
                 }
               }
             }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
           },
           "500": {
             "$ref": "#/components/responses/ServerError"
@@ -11269,6 +11432,263 @@
         }
       }
     },
+    "/past-day/check": {
+      "post": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Whether the numbers an agent used were on record on the day its run was held to",
+        "operationId": "checkPastDayRun",
+        "security": [],
+        "description": "For a backtest held to a past day, such as one on the MCP server https://tickerz.com/mcp/at/{day}. Each number is looked up in the daily proofs. on_record: a proof made by that day holds it. period_not_over: the period had not ended when that day's proof was made, so the agent looked ahead, its forecast came true, or the source publishes before the period ends. later: only a later proof holds it; a source can publish a number hours before the proof that first holds it, so days_later says how many days. loaded_later: first held by a later proof as loaded history, so it may have been public before. no_match: no proof holds that number for the period. unknown: the ticker and period are not among the numbers the check reads, the period is not in the index's own form, or the value is not one number. No verdict says the agent looked. The answer names later proofs, so keep it from the agent. Nothing sent is stored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "day",
+                  "numbers"
+                ],
+                "properties": {
+                  "day": {
+                    "type": "string",
+                    "format": "date",
+                    "description": "The day the run was held to, in UTC"
+                  },
+                  "numbers": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "ticker",
+                        "period",
+                        "value"
+                      ],
+                      "properties": {
+                        "ticker": {
+                          "type": "string",
+                          "maxLength": 32
+                        },
+                        "period": {
+                          "type": "string",
+                          "description": "YYYY-MM for a monthly index, else YYYY-MM-DD, the last day of a week"
+                        },
+                        "value": {
+                          "type": [
+                            "number",
+                            "string"
+                          ],
+                          "description": "The number as the agent used it, e.g. 144000, 144k or 4.1%"
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "day": "2026-11-20",
+                "numbers": [
+                  {
+                    "ticker": "JOBS",
+                    "period": "2026-10",
+                    "value": 144000
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "A verdict for each number",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "examples": {
+                  "answer": {
+                    "summary": "The answer to the example request",
+                    "value": {
+                      "day": "2026-11-20",
+                      "record_through": "2026-11-20T12:40:34.296+00:00",
+                      "checked": 1,
+                      "counts": {
+                        "on_record": 0,
+                        "later": 1,
+                        "period_not_over": 0,
+                        "loaded_later": 0,
+                        "no_match": 0,
+                        "unknown": 0
+                      },
+                      "results": [
+                        {
+                          "ticker": "JOBS",
+                          "period": "2026-10",
+                          "value": 144000,
+                          "verdict": "later",
+                          "why": "First on record in the proof of 2026-12-05.",
+                          "proof_day": "2026-12-05",
+                          "days_later": 15
+                        }
+                      ]
+                    }
+                  }
+                },
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "day",
+                    "record_through",
+                    "checked",
+                    "counts",
+                    "results"
+                  ],
+                  "properties": {
+                    "day": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "record_through": {
+                      "type": "string",
+                      "format": "date-time",
+                      "description": "When that day's proof was made"
+                    },
+                    "checked": {
+                      "type": "integer"
+                    },
+                    "counts": {
+                      "type": "object",
+                      "properties": {
+                        "on_record": {
+                          "type": "integer"
+                        },
+                        "later": {
+                          "type": "integer"
+                        },
+                        "period_not_over": {
+                          "type": "integer"
+                        },
+                        "loaded_later": {
+                          "type": "integer"
+                        },
+                        "no_match": {
+                          "type": "integer"
+                        },
+                        "unknown": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "ticker",
+                          "period",
+                          "value",
+                          "verdict",
+                          "why"
+                        ],
+                        "properties": {
+                          "ticker": {
+                            "type": "string"
+                          },
+                          "period": {
+                            "type": "string"
+                          },
+                          "value": {
+                            "type": [
+                              "number",
+                              "string"
+                            ]
+                          },
+                          "verdict": {
+                            "type": "string",
+                            "enum": [
+                              "on_record",
+                              "later",
+                              "period_not_over",
+                              "loaded_later",
+                              "no_match",
+                              "unknown"
+                            ]
+                          },
+                          "why": {
+                            "type": "string"
+                          },
+                          "proof_day": {
+                            "type": "string",
+                            "format": "date",
+                            "description": "The day of the first proof that holds the number"
+                          },
+                          "days_later": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: no day, no numbers, more than 200, or one that is not {ticker, period, value}",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "no_record_that_day: the day has no daily proof or is not over in UTC",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "too_long: more than the day and the numbers",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "503": {
+            "description": "halted: the record could not be read just now",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/indices/{ticker}/settlement.json": {
       "get": {
         "tags": [
@@ -11276,7 +11696,7 @@
         ],
         "summary": "The settlement feed for one index",
         "operationId": "getIndexSettlementFeed",
-        "description": "What a market needs to settle on an index: the rule to paste into its own terms, the counting rule and its hash, the source and its rights, how late the source publishes, the revision policy, and up to 24 signed numbers made under the current rule, newest first. Every index whose rule allows settlement has one. settles is true once a number is final, recounted in public, not a correction, not disputed, not late, not held and not a number Tickerz misread or withdrew. A read made after a number is final never holds it. Any other index answers 404 and names the ones that have one. Using it to settle a market takes a license.",
+        "description": "What a market needs to settle on an index: the rule to paste into its own terms, the counting rule and its hash, the source and its rights, how late the source publishes, the revision policy, and up to 24 signed numbers made under the current rule, newest first. Every index whose rule allows settlement has one. settles is true from fixed_at, when the number is recounted in public, not corrected before then, not disputed, not late, not held and not a number Tickerz misread or withdrew. A read made after a number is final never holds it. Any other index answers 404 and names the ones that have one. Using it to settle a market takes a license.",
         "security": [],
         "parameters": [
           {
@@ -11361,7 +11781,7 @@
                         },
                         "publish_lag": {
                           "type": "object",
-                          "description": "From the source's release to a final number"
+                          "description": "From the source's release to a final number, and to the answer"
                         },
                         "revisions": {
                           "type": "object",
@@ -11406,6 +11826,7 @@
                             "blanks",
                             "period",
                             "answer",
+                            "question",
                             "both_keys"
                           ],
                           "properties": {
@@ -11425,7 +11846,46 @@
                             },
                             "answer": {
                               "type": "string",
-                              "description": "The address that answers yes or no once the period is final"
+                              "description": "The address that answers yes or no, 24 hours after the recount signs the final report"
+                            },
+                            "question": {
+                              "type": [
+                                "object",
+                                "null"
+                              ],
+                              "description": "The question file npm run settle reads in tickerz-open, to check the answer on your own machine. Null for an hourly number. Fill in above and deadline. The rule in `text` decides. The command cannot see a hold, or a number Tickerz withdrew or misread. It can also differ from the rule after a correction, near the deadline or without the recount's signature on the final report.",
+                              "required": [
+                                "ticker",
+                                "rule",
+                                "period_start",
+                                "period_end",
+                                "above",
+                                "decimals",
+                                "deadline"
+                              ],
+                              "properties": {
+                                "ticker": {
+                                  "type": "string"
+                                },
+                                "rule": {
+                                  "type": "string"
+                                },
+                                "period_start": {
+                                  "type": "string"
+                                },
+                                "period_end": {
+                                  "type": "string"
+                                },
+                                "above": {
+                                  "type": "string"
+                                },
+                                "decimals": {
+                                  "type": "integer"
+                                },
+                                "deadline": {
+                                  "type": "string"
+                                }
+                              }
                             },
                             "both_keys": {
                               "type": "string",
@@ -11481,14 +11941,28 @@
                             "type": "boolean"
                           },
                           "corrected": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "Tickerz corrected this period less than a day after the recount signed its final report. It does not settle"
+                          },
+                          "corrected_by": {
+                            "type": "string",
+                            "description": "The hash of a correction signed a day or more after the recount signed the final report. It changes no answer"
                           },
                           "held": {
                             "type": "boolean",
                             "description": "A read since the signing did not match, or gave no number, and stops it. A read made after the final report does not"
                           },
                           "settles": {
-                            "type": "boolean"
+                            "type": "boolean",
+                            "description": "Whether a market can settle on this number now. False until fixed_at"
+                          },
+                          "fixed_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time",
+                            "description": "When the answer comes: 24 hours and 5 minutes after the recount first signed the final report. For a number made final before January 1 2027, 24 hours and 5 minutes after it was made final. Null while it is not final or the recount has not signed it"
                           },
                           "published_at": {
                             "type": "string",
@@ -11573,7 +12047,7 @@
                     },
                     "wait": {
                       "type": "object",
-                      "description": "Days from the end of a period to its final number, over the numbers here that settle",
+                      "description": "Days from the end of a period to fixed_at, over the numbers here that settle",
                       "required": [
                         "settled",
                         "shortest_days",
@@ -11610,14 +12084,23 @@
                         "ticker": "JOBS",
                         "packet_hash": "9f2c4e1b7a3d5c8e0f6a2b4d1c3e5f7a9b0d2c4e6f8a1b3c5d7e9f0a2b4c6d8e",
                         "market_rule": {
-                          "text": "This market resolves to Yes if $JOBS for the month 2027-01 is above [STRIKE] jobs, and to No if it is equal or lower.\nWhat $JOBS counts: The monthly change in total nonfarm payroll employment in the United States, seasonally adjusted, in jobs. The Bureau of Labor Statistics publishes the level in thousands. This index stores the change from the previous month, in jobs.\nThe number is the value in Tickerz's final signed report for period 2027-01-01 under counting rule fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3. A report is final only if 24 hours or more have passed since Tickerz first signed it and the public recount has signed exactly the same number. The recount is public code that counts the source again.\nThe answer is decision.result, yes or no, at https://tickerz.com/api/indices/jobs/build?period=2027-01-01&rule=fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3&above=[STRIKE] once decision.state there reads resolved.\nRevisions the source makes after the report is final do not count. If Tickerz corrects its own error before the market pays out, the market reviews the correction.\nIf decision.state does not read resolved by [DEADLINE], [WHAT HAPPENS THEN].",
+                          "text": "This market resolves to Yes if $JOBS for the month 2027-01 is above [STRIKE] jobs, and to No if it is equal or lower.\nWhat $JOBS counts: The monthly change in total nonfarm payroll employment in the United States, seasonally adjusted, in jobs. The Bureau of Labor Statistics publishes the level in thousands. This index stores the change from the previous month, in jobs.\nThe number is the value in Tickerz's final signed report for period 2027-01-01 under counting rule fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3. A report is final only if 24 hours or more have passed since Tickerz first signed it and the public recount has signed exactly the same number. The recount is public code that counts the source again.\nThe answer is decision.result, yes or no, at https://tickerz.com/api/indices/jobs/build?period=2027-01-01&rule=fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3&above=[STRIKE] once decision.state there reads resolved. That is at least 24 hours after the recount signs the final report.\nRevisions the source makes after the report is final do not count. If Tickerz corrects its own error before those 24 hours are over, decision.state reads review_correction and the market reviews the correction. A correction signed later changes nothing.\nIf decision.state does not read resolved by [DEADLINE], [WHAT HAPPENS THEN].",
                           "blanks": {
-                            "[STRIKE]": "A whole number in digits, no commas. A minus sign is allowed. Write it the same way in both places.",
-                            "[DEADLINE]": "A date and a time in UTC. Leave more than the longest_days in wait.",
+                            "[STRIKE]": "A whole number in digits, no commas. A minus sign is allowed. Write it the same way everywhere.",
+                            "[DEADLINE]": "A date and a time in UTC. Leave more than the longest_days in wait. While that is empty, leave more than publish_lag says. In the question file, write it like 2027-03-01T00:00:00Z.",
                             "[WHAT HAPPENS THEN]": "What the market does with no answer, such as refund every trade. It can happen: a source can skip a period."
                           },
                           "period": "2027-01-01",
                           "answer": "https://tickerz.com/api/indices/jobs/build?period=2027-01-01&rule=fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3&above=[STRIKE]",
+                          "question": {
+                            "ticker": "JOBS",
+                            "rule": "fa58c024b1fe9b6d85f9784ebbed8c4574c203a4940306369de01a56e54038b3",
+                            "period_start": "2027-01-01T00:00:00Z",
+                            "period_end": "2027-02-01T00:00:00Z",
+                            "above": "[STRIKE]",
+                            "decimals": 0,
+                            "deadline": "[DEADLINE]"
+                          },
                           "both_keys": "Tickerz holds both signing keys, so the recount is not a second company. Its code is public and a market can run it."
                         }
                       },
@@ -11632,7 +12115,8 @@
                           "corrected": false,
                           "held": false,
                           "settles": true,
-                          "published_at": "2026-12-04T13:45:00Z",
+                          "fixed_at": "2026-12-06T15:15:00Z",
+                          "published_at": "2026-12-05T15:10:00Z",
                           "report": "/api/indices/jobs/report?period=2026-11-01",
                           "recount": "npm run recount -- JOBS 2026-11-01",
                           "solana_tx": null,
@@ -11653,12 +12137,12 @@
                         "updates_to_walk": null,
                         "seconds_to_walk": null
                       },
-                      "read_at": "2026-12-04T14:00:00Z",
+                      "read_at": "2026-12-07T14:00:00Z",
                       "verify": "Each envelope verifies on its own: hash is the sha256 of report as canonical JSON.",
                       "wait": {
                         "settled": 1,
-                        "shortest_days": 34.6,
-                        "longest_days": 34.6
+                        "shortest_days": 5.6,
+                        "longest_days": 5.6
                       }
                     }
                   }
@@ -11691,6 +12175,1510 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "/expiry": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "When the approval behind an official US number runs out",
+        "operationId": "getApprovalExpiry",
+        "x-mcp-tool": "approval_expiry",
+        "description": "Every federal form that asks the public needs approval from the Office of Management and Budget, three years at most. With number: the approval behind that index or control number, the day a renewal is due and whether one is filed. With none: every form behind a Tickerz index and every approved survey and form of five statistics agencies. While a renewal is waiting, the agency may keep collecting the number past that day. For reading, never for settlement.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "number",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "JOBS",
+            "description": "An index ticker or an OMB control number. Every form when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list, or one number",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "title": "ExpiryList",
+                      "type": "object",
+                      "required": [
+                        "read",
+                        "numbers",
+                        "surveys"
+                      ],
+                      "properties": {
+                        "read": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "The day of the government file"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "numbers": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "control_number",
+                              "approved_until",
+                              "state"
+                            ],
+                            "properties": {
+                              "form": {
+                                "type": "string"
+                              },
+                              "agency": {
+                                "type": "string"
+                              },
+                              "tickers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "control_number": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "approved_until": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "renewal_due_by": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "60 days before the approval runs out"
+                              },
+                              "renewal": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "filed": {
+                                        "type": "string",
+                                        "format": "date"
+                                      },
+                                      "url": {
+                                        "type": "string",
+                                        "format": "uri"
+                                      }
+                                    },
+                                    "required": [
+                                      "filed",
+                                      "url"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The renewal waiting for an answer, or null"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "discontinued",
+                                  "filed",
+                                  "not_due",
+                                  "late",
+                                  "expired"
+                                ]
+                              },
+                              "history_url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "discontinued": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The day it was discontinued, or null"
+                              }
+                            }
+                          }
+                        },
+                        "surveys": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "control_number",
+                              "approved_until",
+                              "state"
+                            ],
+                            "properties": {
+                              "form": {
+                                "type": "string"
+                              },
+                              "agency": {
+                                "type": "string"
+                              },
+                              "tickers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "control_number": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "approved_until": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "renewal_due_by": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "60 days before the approval runs out"
+                              },
+                              "renewal": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "filed": {
+                                        "type": "string",
+                                        "format": "date"
+                                      },
+                                      "url": {
+                                        "type": "string",
+                                        "format": "uri"
+                                      }
+                                    },
+                                    "required": [
+                                      "filed",
+                                      "url"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The renewal waiting for an answer, or null"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "discontinued",
+                                  "filed",
+                                  "not_due",
+                                  "late",
+                                  "expired"
+                                ]
+                              },
+                              "history_url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "discontinued": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The day it was discontinued, or null"
+                              }
+                            }
+                          }
+                        },
+                        "record": {
+                          "type": "object",
+                          "additionalProperties": true
+                        },
+                        "warning": {
+                          "type": "object",
+                          "additionalProperties": true
+                        }
+                      }
+                    },
+                    {
+                      "title": "ExpiryOne",
+                      "type": "object",
+                      "required": [
+                        "read",
+                        "forms"
+                      ],
+                      "properties": {
+                        "read": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "note": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "string"
+                        },
+                        "ticker": {
+                          "type": "string"
+                        },
+                        "forms": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "control_number",
+                              "approved_until",
+                              "state"
+                            ],
+                            "properties": {
+                              "form": {
+                                "type": "string"
+                              },
+                              "agency": {
+                                "type": "string"
+                              },
+                              "tickers": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                }
+                              },
+                              "control_number": {
+                                "type": "string"
+                              },
+                              "title": {
+                                "type": "string"
+                              },
+                              "approved_until": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "renewal_due_by": {
+                                "type": "string",
+                                "format": "date",
+                                "description": "60 days before the approval runs out"
+                              },
+                              "renewal": {
+                                "anyOf": [
+                                  {
+                                    "type": "object",
+                                    "properties": {
+                                      "filed": {
+                                        "type": "string",
+                                        "format": "date"
+                                      },
+                                      "url": {
+                                        "type": "string",
+                                        "format": "uri"
+                                      }
+                                    },
+                                    "required": [
+                                      "filed",
+                                      "url"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The renewal waiting for an answer, or null"
+                              },
+                              "state": {
+                                "type": "string",
+                                "enum": [
+                                  "discontinued",
+                                  "filed",
+                                  "not_due",
+                                  "late",
+                                  "expired"
+                                ]
+                              },
+                              "history_url": {
+                                "type": "string",
+                                "format": "uri"
+                              },
+                              "discontinued": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ],
+                                "description": "The day it was discontinued, or null"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "read": "2026-12-14",
+                      "note": "Not advice.",
+                      "source": "NYC Open Data",
+                      "numbers": [
+                        {
+                          "form": "string",
+                          "agency": "string",
+                          "tickers": [
+                            "MINTS"
+                          ],
+                          "control_number": "string",
+                          "title": "Daily series",
+                          "approved_until": "2026-12-14",
+                          "renewal_due_by": "2026-12-14",
+                          "renewal": {
+                            "filed": "2026-12-14",
+                            "url": "https://tickerz.com/x/mints"
+                          },
+                          "state": "discontinued",
+                          "history_url": "https://tickerz.com/x/mints",
+                          "discontinued": "2026-12-14"
+                        }
+                      ],
+                      "surveys": [
+                        {
+                          "form": "string",
+                          "agency": "string",
+                          "tickers": [
+                            "MINTS"
+                          ],
+                          "control_number": "string",
+                          "title": "Daily series",
+                          "approved_until": "2026-12-14",
+                          "renewal_due_by": "2026-12-14",
+                          "renewal": {
+                            "filed": "2026-12-14",
+                            "url": "https://tickerz.com/x/mints"
+                          },
+                          "state": "discontinued",
+                          "history_url": "https://tickerz.com/x/mints",
+                          "discontinued": "2026-12-14"
+                        }
+                      ],
+                      "record": {},
+                      "warning": {}
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no approval on file for that number",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/fund-marks": {
+      "get": {
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "What US funds reported for private company shares",
+        "operationId": "getFundMarks",
+        "x-mcp-tool": "fund_marks",
+        "description": "What registered US funds reported to the SEC on Form N-PORT for shares of private companies, and how far apart they were. With no company: every company with four or more fund families, the widest gap first, and $FUNDGAP, the median gap. With one: each fund family's dollars a share, its filings and each quarter. Not a valuation and not a live price. The figures are about 60 days old when they come out. For reading, never for settlement.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "company",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "example": "openai",
+            "description": "A company's address or name. Every company when left out."
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-09-30",
+            "description": "A quarter's end on file. The newest when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The list, or one company",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "oneOf": [
+                    {
+                      "title": "FundMarksList",
+                      "type": "object",
+                      "required": [
+                        "as_of",
+                        "fundgap",
+                        "companies"
+                      ],
+                      "properties": {
+                        "about": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "filed_through": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "The last filing day the first number uses"
+                        },
+                        "counted_on": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "rule_version": {
+                          "type": "integer"
+                        },
+                        "rule": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "grade": {
+                          "const": "display"
+                        },
+                        "lag": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "object"
+                        },
+                        "record": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "proof": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "fundgap": {
+                          "type": "object",
+                          "required": [
+                            "ticker",
+                            "value",
+                            "companies",
+                            "history"
+                          ],
+                          "properties": {
+                            "ticker": {
+                              "type": "string"
+                            },
+                            "what": {
+                              "type": "string"
+                            },
+                            "value": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "companies": {
+                              "type": "integer"
+                            },
+                            "history": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "as_of": {
+                                    "type": "string",
+                                    "format": "date"
+                                  },
+                                  "value": {
+                                    "type": [
+                                      "number",
+                                      "null"
+                                    ]
+                                  },
+                                  "companies": {
+                                    "type": "integer"
+                                  }
+                                }
+                              }
+                            }
+                          }
+                        },
+                        "companies": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "company",
+                              "name",
+                              "families",
+                              "median",
+                              "low",
+                              "high",
+                              "gap"
+                            ],
+                            "properties": {
+                              "company": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "families": {
+                                "type": "integer"
+                              },
+                              "median": {
+                                "type": "number"
+                              },
+                              "low": {
+                                "type": "number"
+                              },
+                              "high": {
+                                "type": "number"
+                              },
+                              "gap": {
+                                "type": "number",
+                                "description": "Highest over lowest, less one: 0.638 is 63.8%"
+                              },
+                              "listed_since": {
+                                "type": "boolean",
+                                "description": "True when the company listed on an exchange after this date"
+                              },
+                              "revised": {
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "description": "The figures as later or amended reports make them, when they differ from the first: the families that changed, and null figures when too few families are left"
+                              },
+                              "url": {
+                                "type": "string",
+                                "format": "uri"
+                              }
+                            }
+                          }
+                        },
+                        "added_later": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "A company the first record does not show, with the figures later reports give it. Not in the record or its proof",
+                            "properties": {
+                              "as_of": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "company": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "families": {
+                                "type": "integer"
+                              },
+                              "median": {
+                                "type": "number",
+                                "description": "Median dollars a share"
+                              },
+                              "low": {
+                                "type": "number",
+                                "description": "Lowest dollars a share"
+                              },
+                              "high": {
+                                "type": "number",
+                                "description": "Highest dollars a share"
+                              },
+                              "gap": {
+                                "type": "number",
+                                "description": "Highest over lowest, less one: 0.638 is 63.8%"
+                              }
+                            }
+                          }
+                        },
+                        "later_reports": {
+                          "type": "object",
+                          "properties": {
+                            "read_on": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reports": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "dates": {
+                          "type": "array",
+                          "items": {
+                            "type": "string",
+                            "format": "date"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "title": "FundMarksCompany",
+                      "type": "object",
+                      "required": [
+                        "as_of",
+                        "says",
+                        "company",
+                        "history"
+                      ],
+                      "properties": {
+                        "about": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "filed_through": {
+                          "type": "string",
+                          "format": "date",
+                          "description": "The last filing day the first number uses"
+                        },
+                        "counted_on": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "rule_version": {
+                          "type": "integer"
+                        },
+                        "rule": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "grade": {
+                          "const": "display"
+                        },
+                        "lag": {
+                          "type": "string"
+                        },
+                        "source": {
+                          "type": "object"
+                        },
+                        "record": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "proof": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "says": {
+                          "type": "string"
+                        },
+                        "company": {
+                          "type": "object",
+                          "properties": {
+                            "company": {
+                              "type": "string"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "median": {
+                              "type": "number"
+                            },
+                            "low": {
+                              "type": "number"
+                            },
+                            "high": {
+                              "type": "number"
+                            },
+                            "gap": {
+                              "type": "number"
+                            },
+                            "families": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "required": [
+                                  "family",
+                                  "per_share",
+                                  "funds",
+                                  "classes",
+                                  "filings"
+                                ],
+                                "properties": {
+                                  "family": {
+                                    "type": "string"
+                                  },
+                                  "per_share": {
+                                    "type": "number",
+                                    "description": "Reported value over shares, in US dollars, weighted by shares across the family's funds"
+                                  },
+                                  "funds": {
+                                    "type": "integer"
+                                  },
+                                  "classes": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string"
+                                    }
+                                  },
+                                  "filings": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "string",
+                                      "format": "uri"
+                                    },
+                                    "description": "Each filing's page on sec.gov, the largest holding first"
+                                  }
+                                }
+                              }
+                            },
+                            "apart": {
+                              "type": "array",
+                              "description": "Share classes a family valued apart, not in the figures",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "left_out": {
+                              "type": "array",
+                              "description": "Holdings too far from the rest to count",
+                              "items": {
+                                "type": "object"
+                              }
+                            },
+                            "vehicles": {
+                              "type": "integer",
+                              "description": "Holdings through another fund or vehicle, left out"
+                            }
+                          }
+                        },
+                        "listed_since": {
+                          "type": "boolean"
+                        },
+                        "notes": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "revised": {
+                          "type": [
+                            "object",
+                            "null"
+                          ]
+                        },
+                        "added_later": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "A company the first record does not show, with the figures later reports give it. Not in the record or its proof",
+                            "properties": {
+                              "as_of": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "company": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "families": {
+                                "type": "integer"
+                              },
+                              "median": {
+                                "type": "number",
+                                "description": "Median dollars a share"
+                              },
+                              "low": {
+                                "type": "number",
+                                "description": "Lowest dollars a share"
+                              },
+                              "high": {
+                                "type": "number",
+                                "description": "Highest dollars a share"
+                              },
+                              "gap": {
+                                "type": "number",
+                                "description": "Highest over lowest, less one: 0.638 is 63.8%"
+                              }
+                            }
+                          }
+                        },
+                        "history": {
+                          "type": "array",
+                          "items": {
+                            "type": "object"
+                          }
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    },
+                    {
+                      "type": "object",
+                      "required": [
+                        "as_of",
+                        "says",
+                        "in_first_record",
+                        "added_later"
+                      ],
+                      "properties": {
+                        "about": {
+                          "type": "string"
+                        },
+                        "as_of": {
+                          "type": "string",
+                          "format": "date"
+                        },
+                        "rule_version": {
+                          "type": "integer"
+                        },
+                        "rule": {
+                          "type": "string",
+                          "format": "uri"
+                        },
+                        "grade": {
+                          "const": "display"
+                        },
+                        "lag": {
+                          "type": "string"
+                        },
+                        "says": {
+                          "type": "string"
+                        },
+                        "in_first_record": {
+                          "type": "boolean",
+                          "const": false
+                        },
+                        "added_later": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "description": "A company the first record does not show, with the figures later reports give it. Not in the record or its proof",
+                            "properties": {
+                              "as_of": {
+                                "type": "string",
+                                "format": "date"
+                              },
+                              "company": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "families": {
+                                "type": "integer"
+                              },
+                              "median": {
+                                "type": "number",
+                                "description": "Median dollars a share"
+                              },
+                              "low": {
+                                "type": "number",
+                                "description": "Lowest dollars a share"
+                              },
+                              "high": {
+                                "type": "number",
+                                "description": "Highest dollars a share"
+                              },
+                              "gap": {
+                                "type": "number",
+                                "description": "Highest over lowest, less one: 0.638 is 63.8%"
+                              }
+                            }
+                          }
+                        },
+                        "later_reports": {
+                          "type": "object",
+                          "properties": {
+                            "read_on": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "reports": {
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        "url": {
+                          "type": "string",
+                          "format": "uri"
+                        }
+                      }
+                    }
+                  ]
+                },
+                "examples": {
+                  "list": {
+                    "summary": "Every company, cut to two",
+                    "value": {
+                      "about": "What US funds reported for shares of private companies, and how far apart they were. This is what funds reported. It is not a valuation.",
+                      "as_of": "2026-09-30",
+                      "filed_through": "2026-12-04",
+                      "counted_on": "2026-12-30",
+                      "rule_version": 1,
+                      "rule": "https://tickerz.com/fund-marks#how",
+                      "grade": "display",
+                      "lag": "Funds have 60 days after a quarter to file, so the newest figures are about 60 days old when they come out.",
+                      "source": {
+                        "form": "NPORT-P",
+                        "publisher": "US Securities and Exchange Commission",
+                        "url": "https://www.sec.gov/edgar/search/",
+                        "how": "report by report",
+                        "reports": 1544,
+                        "holdings": 890166,
+                        "level3": 67610
+                      },
+                      "fundgap": {
+                        "ticker": "$FUNDGAP",
+                        "what": "The median gap across the companies shown",
+                        "value": 0.391,
+                        "companies": 17,
+                        "history": [
+                          {
+                            "as_of": "2024-12-31",
+                            "value": 0.513,
+                            "companies": 10
+                          },
+                          {
+                            "as_of": "2025-03-31",
+                            "value": 0.685,
+                            "companies": 10
+                          }
+                        ]
+                      },
+                      "companies": [
+                        {
+                          "company": "epic-games",
+                          "name": "Epic Games",
+                          "families": 8,
+                          "median": 417.1508,
+                          "low": 221.86,
+                          "high": 608.94,
+                          "gap": 1.745,
+                          "listed_since": false,
+                          "revised": null,
+                          "url": "https://tickerz.com/fund-marks/epic-games"
+                        },
+                        {
+                          "company": "lookout",
+                          "name": "Lookout",
+                          "families": 4,
+                          "median": 2.21,
+                          "low": 1.66,
+                          "high": 3.87,
+                          "gap": 1.331,
+                          "listed_since": false,
+                          "revised": null,
+                          "url": "https://tickerz.com/fund-marks/lookout"
+                        }
+                      ],
+                      "later_reports": {
+                        "read_on": "2026-12-30",
+                        "reports": 0
+                      },
+                      "dates": [
+                        "2024-12-31",
+                        "2025-03-31",
+                        "2025-06-30",
+                        "2025-09-30",
+                        "2025-12-31",
+                        "2026-03-31",
+                        "2026-06-30",
+                        "2026-09-30"
+                      ],
+                      "record": "https://tickerz.com/api/fund-marks/record?date=2026-09-30",
+                      "proof": "https://tickerz.com/api/fund-marks/proof?date=2026-09-30"
+                    }
+                  },
+                  "company": {
+                    "summary": "One company, with its first two fund families",
+                    "value": {
+                      "about": "What US funds reported for shares of private companies, and how far apart they were. This is what funds reported. It is not a valuation.",
+                      "as_of": "2026-09-30",
+                      "filed_through": "2026-12-04",
+                      "counted_on": "2026-12-30",
+                      "rule_version": 1,
+                      "rule": "https://tickerz.com/fund-marks#how",
+                      "grade": "display",
+                      "lag": "Funds have 60 days after a quarter to file, so the newest figures are about 60 days old when they come out.",
+                      "source": {
+                        "form": "NPORT-P",
+                        "publisher": "US Securities and Exchange Commission",
+                        "url": "https://www.sec.gov/edgar/search/",
+                        "how": "report by report",
+                        "reports": 1544,
+                        "holdings": 890166,
+                        "level3": 67610
+                      },
+                      "says": "Nine fund families reported a median of $734.06 a share for September 30 2026. The lowest was $687.69 and the highest $1,126.24, a gap of 63.8%.",
+                      "company": {
+                        "company": "openai",
+                        "name": "OpenAI",
+                        "median": 734.06,
+                        "low": 687.6869,
+                        "high": 1126.24,
+                        "gap": 0.638,
+                        "families": [
+                          {
+                            "family": "BlackRock",
+                            "per_share": 687.6869,
+                            "funds": 7,
+                            "classes": [
+                              "Series C"
+                            ],
+                            "filings": [
+                              "https://www.sec.gov/Archives/edgar/data/1616678/000141036826124244/0001410368-26-124244-index.htm"
+                            ]
+                          },
+                          {
+                            "family": "Franklin Templeton",
+                            "per_share": 687.69,
+                            "funds": 1,
+                            "classes": [],
+                            "filings": [
+                              "https://www.sec.gov/Archives/edgar/data/38721/000207169126028392/0002071691-26-028392-index.htm"
+                            ]
+                          }
+                        ],
+                        "apart": [],
+                        "left_out": [],
+                        "vehicles": 2
+                      },
+                      "listed_since": false,
+                      "notes": [],
+                      "revised": null,
+                      "history": [
+                        {
+                          "as_of": "2026-09-30",
+                          "families": 9,
+                          "median": 734.06,
+                          "low": 687.6869,
+                          "high": 1126.24,
+                          "gap": 0.638
+                        },
+                        {
+                          "as_of": "2026-06-30",
+                          "families": 9,
+                          "median": 687.69,
+                          "low": 687.6869,
+                          "high": 736.5,
+                          "gap": 0.071
+                        }
+                      ],
+                      "url": "https://tickerz.com/fund-marks/openai",
+                      "record": "https://tickerz.com/api/fund-marks/record?date=2026-09-30",
+                      "proof": "https://tickerz.com/api/fund-marks/proof?date=2026-09-30"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: date is not a quarter's end on file",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: fewer than four fund families reported that company",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/fund-marks/record": {
+      "get": {
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "One quarter's Fund Marks record",
+        "operationId": "getFundMarksRecord",
+        "description": "The record as it was first counted, byte for byte as it was hashed, stamped and signed.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-09-30",
+            "description": "A quarter's end on file. The newest when left out."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The record",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "as_of",
+                    "companies"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "const": "tickerz-fund-marks/1"
+                    },
+                    "as_of": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "companies": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "schema": "tickerz-fund-marks/1",
+                  "as_of": "2026-09-30",
+                  "rule_version": 1,
+                  "counted_on": "2026-12-30",
+                  "filed_through": "2026-12-04",
+                  "source": {
+                    "form": "NPORT-P",
+                    "publisher": "US Securities and Exchange Commission",
+                    "url": "https://www.sec.gov/edgar/search/",
+                    "how": "report by report",
+                    "reports": 1544,
+                    "holdings": 890166,
+                    "level3": 67610
+                  },
+                  "fundgap": {
+                    "value": 0.391,
+                    "companies": 17
+                  },
+                  "companies": [
+                    {
+                      "company": "crusoe",
+                      "name": "Crusoe",
+                      "median": 205.969,
+                      "low": 205.9662,
+                      "high": 205.97,
+                      "gap": 0,
+                      "families": [
+                        {
+                          "family": "StepStone",
+                          "per_share": 205.9662,
+                          "funds": 1,
+                          "classes": [],
+                          "filings": [
+                            "1918642/0001193125-26-481098"
+                          ]
+                        },
+                        {
+                          "family": "T. Rowe Price",
+                          "per_share": 205.9662,
+                          "funds": 1,
+                          "classes": [
+                            "Series E",
+                            "Series F"
+                          ],
+                          "filings": [
+                            "819930/0001099263-26-011823"
+                          ]
+                        },
+                        {
+                          "family": "Fundrise",
+                          "per_share": 205.969,
+                          "funds": 1,
+                          "classes": [],
+                          "filings": [
+                            "1867090/0001867090-26-000135"
+                          ]
+                        },
+                        {
+                          "family": "Fidelity",
+                          "per_share": 205.97,
+                          "funds": 1,
+                          "classes": [
+                            "Series D",
+                            "Series E",
+                            "Series F"
+                          ],
+                          "filings": [
+                            "927384/0000035402-26-007690"
+                          ]
+                        },
+                        {
+                          "family": "Robinhood",
+                          "per_share": 205.97,
+                          "funds": 1,
+                          "classes": [
+                            "Series F"
+                          ],
+                          "filings": [
+                            "2085091/0001193125-26-475951"
+                          ]
+                        }
+                      ],
+                      "apart": [],
+                      "left_out": [],
+                      "vehicles": 2
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: date is not a quarter's end on file",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          }
+        }
+      }
+    },
+    "/fund-marks/proof": {
+      "get": {
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "The proof of a Fund Marks record",
+        "operationId": "getFundMarksProof",
+        "description": "The record's SHA-256, two RFC 3161 stamps, the OpenTimestamps proof, Tickerz's ML-DSA-65 signature and the steps to check them.",
+        "security": [],
+        "parameters": [
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "date"
+            },
+            "example": "2026-09-30",
+            "description": "A quarter's end on file. The newest when left out."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "tsr",
+                "ots"
+              ]
+            },
+            "description": "Download one stamp instead of the JSON"
+          },
+          {
+            "name": "tsa",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sigstore",
+                "freetsa"
+              ]
+            },
+            "description": "The time authority, with format=tsr"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The proof",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "as_of",
+                    "digest_sha256",
+                    "rfc3161",
+                    "verify"
+                  ],
+                  "properties": {
+                    "as_of": {
+                      "type": "string",
+                      "format": "date"
+                    },
+                    "record_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "digest_sha256": {
+                      "type": "string"
+                    },
+                    "stamped_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "signature_pq": {
+                      "type": [
+                        "object",
+                        "null"
+                      ]
+                    },
+                    "rfc3161": {
+                      "type": "array",
+                      "items": {
+                        "type": "object"
+                      }
+                    },
+                    "ots_url": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "bitcoin_height": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "verify": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "as_of": "2026-09-30",
+                  "record_url": "https://tickerz.com/api/fund-marks/record?date=2026-09-30",
+                  "digest_sha256": "f6fb400f90060e0d9db91b6360ec8c7ce4e6742cd377af12ffe9f1acf0ce376e",
+                  "stamped_at": "2026-12-30T23:03:00.000Z",
+                  "counted_on": "2026-12-30",
+                  "signature_pq": null,
+                  "rfc3161": [
+                    {
+                      "tsa": "Sigstore",
+                      "gen_time": "2026-12-30T23:03:00.000Z",
+                      "tsr_url": "https://tickerz.com/api/fund-marks/proof?date=2026-09-30&format=tsr&tsa=sigstore",
+                      "chain_url": "https://tickerz.com/rfc3161/sigstore.pem"
+                    },
+                    {
+                      "tsa": "FreeTSA",
+                      "gen_time": "2026-12-30T23:03:00.876Z",
+                      "tsr_url": "https://tickerz.com/api/fund-marks/proof?date=2026-09-30&format=tsr&tsa=freetsa",
+                      "chain_url": "https://tickerz.com/rfc3161/freetsa.pem"
+                    }
+                  ],
+                  "ots_url": "https://tickerz.com/api/fund-marks/proof?date=2026-09-30&format=ots",
+                  "bitcoin_height": null,
+                  "verify": [
+                    "Save the file from record_url as record.json, byte for byte, and run sha256sum record.json: it prints digest_sha256.",
+                    "signature_pq, when there is one, is Tickerz's ML-DSA-65 signature (FIPS 204, context tickerz-fund-marks-v1) over the same bytes. Its public key hashes to c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc8965deeae920a, printed on https://tickerz.com/trust.",
+                    "openssl ts -verify -digest <digest_sha256> -in token.tsr -CAfile chain.pem, with the token from tsr_url and the chain from chain_url. It prints Verification: OK.",
+                    "Once a Bitcoin block holds it (bitcoin_height), run ots upgrade proof.ots, then ots verify -f record.json proof.ots, with the proof from ots_url."
+                  ]
+                }
+              },
+              "application/timestamp-reply": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              },
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "not_found: no record or stamp for that date",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
           }
         }
       }
@@ -14568,6 +16556,161 @@
         }
       }
     },
+    "/virgil/terminal": {
+      "get": {
+        "tags": [
+          "Terminal"
+        ],
+        "summary": "The Terminal's days as Virgil reads them",
+        "operationId": "getVirgilTerminal",
+        "description": "Each coin's and stock's reading at 16:00 UTC on each of up to 120 days, counted again from stored readings. Each row is [day, 24 hour volume as a multiple of the asset's own 30 day normal, size of the 24 hour move in percent, the normal's standard deviation of the volume as a share of its mean, the normal's mean move, the normal's standard deviation of the move, score, odds]. The odds are [as_rare, of_days], or null when the asset had too few earlier days. A score here can differ from the one the Terminal showed that day: the normal is counted from hourly live readings only, so it differs most for a coin that was new, returned or began to be read another way in the 30 days before. No prices and no volumes in dollars.",
+        "security": [],
+        "responses": {
+          "200": {
+            "description": "The days",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "read_at",
+                    "hour_utc",
+                    "assets"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string",
+                      "const": "virgil-terminal/1"
+                    },
+                    "read_at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "hour_utc": {
+                      "type": "integer"
+                    },
+                    "assets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "class",
+                          "symbol",
+                          "rows"
+                        ],
+                        "properties": {
+                          "class": {
+                            "type": "string",
+                            "enum": [
+                              "crypto",
+                              "equity"
+                            ]
+                          },
+                          "symbol": {
+                            "type": "string"
+                          },
+                          "rows": {
+                            "type": "array",
+                            "items": {
+                              "type": "array",
+                              "prefixItems": [
+                                {
+                                  "type": "string",
+                                  "format": "date"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "integer"
+                                },
+                                {
+                                  "type": [
+                                    "array",
+                                    "null"
+                                  ],
+                                  "items": {
+                                    "type": "integer"
+                                  },
+                                  "minItems": 2,
+                                  "maxItems": 2
+                                }
+                              ],
+                              "minItems": 8,
+                              "maxItems": 8
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "schema": "virgil-terminal/1",
+                      "read_at": "2026-12-31T02:00:00Z",
+                      "hour_utc": 16,
+                      "assets": [
+                        {
+                          "class": "crypto",
+                          "symbol": "SOL",
+                          "rows": [
+                            [
+                              "2026-12-30",
+                              1.42,
+                              3.1,
+                              0.45,
+                              2.6,
+                              1.9,
+                              18,
+                              [
+                                21,
+                                85
+                              ]
+                            ]
+                          ]
+                        }
+                      ]
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "terminal_days_unavailable: the days could not be read, so none are sent",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/virgil/inputs": {
       "get": {
         "tags": [
@@ -16442,6 +18585,25 @@
                                 },
                                 "description": "Where the publisher says it"
                               },
+                              "updated_again": {
+                                "type": "array",
+                                "description": "Later releases that updated the measure again, so said_at may not be the whole reason",
+                                "items": {
+                                  "type": "object",
+                                  "required": [
+                                    "url",
+                                    "date"
+                                  ],
+                                  "properties": {
+                                    "url": {
+                                      "type": "string"
+                                    },
+                                    "date": {
+                                      "type": "string"
+                                    }
+                                  }
+                                }
+                              },
                               "noted": {
                                 "type": "object",
                                 "required": [
@@ -16557,6 +18719,25 @@
                             }
                           },
                           "description": "Where the publisher says it"
+                        },
+                        "updated_again": {
+                          "type": "array",
+                          "description": "Later releases that updated the measure again, so said_at may not be the whole reason",
+                          "items": {
+                            "type": "object",
+                            "required": [
+                              "url",
+                              "date"
+                            ],
+                            "properties": {
+                              "url": {
+                                "type": "string"
+                              },
+                              "date": {
+                                "type": "string"
+                              }
+                            }
+                          }
                         },
                         "noted": {
                           "type": "object",
@@ -16754,6 +18935,25 @@
                                     }
                                   },
                                   "description": "Where the publisher says it"
+                                },
+                                "updated_again": {
+                                  "type": "array",
+                                  "description": "Later releases that updated the measure again, so said_at may not be the whole reason",
+                                  "items": {
+                                    "type": "object",
+                                    "required": [
+                                      "url",
+                                      "date"
+                                    ],
+                                    "properties": {
+                                      "url": {
+                                        "type": "string"
+                                      },
+                                      "date": {
+                                        "type": "string"
+                                      }
+                                    }
+                                  }
                                 },
                                 "noted": {
                                   "type": "object",
@@ -20468,6 +22668,36 @@
             "type": "string",
             "format": "uri",
             "description": "HTTPS only"
+          },
+          "events": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "enum": [
+                "event_opened",
+                "receipt_resolved",
+                "number.recorded",
+                "number.signed"
+              ]
+            },
+            "description": "What is sent. Without it: event_opened and receipt_resolved"
+          },
+          "tickers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "minItems": 1,
+            "maxItems": 100,
+            "items": {
+              "type": "string"
+            },
+            "description": "The indexes whose numbers are sent. Without it: every index"
+          },
+          "secret": {
+            "type": "string",
+            "description": "The signing secret of a subscription already on file, to change its events and tickers"
           }
         }
       },
@@ -20488,8 +22718,29 @@
             "type": "string",
             "description": "HMAC-SHA256 key; shown once"
           },
+          "resume": {
+            "type": "string",
+            "format": "uri",
+            "description": "Turns a stopped subscription on again, from the number it stopped at. Holds your token, so keep it private; returned only to whoever has the secret"
+          },
           "verify": {
             "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tickers": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "Null: every index"
           }
         }
       },
@@ -20558,7 +22809,7 @@
             }
           }
         },
-        "description": "POSTed to the subscriber URL. Headers: X-Tickerz-Signature (sha256=<hex>), X-Tickerz-Delivery, X-Tickerz-Event."
+        "description": "POSTed to the subscriber URL. Headers: webhook-id, webhook-timestamp and webhook-signature (Standard Webhooks), X-Tickerz-Signature (sha256=<hex>), X-Tickerz-Delivery, X-Tickerz-Event."
       },
       "Question": {
         "type": "object",
@@ -22360,14 +24611,14 @@
               "null"
             ],
             "format": "uri",
-            "description": "The same Close attested on Base with EAS, as the explorer link; null until the attestation is on file. The same link as attestation.easscan"
+            "description": "The same Close attested on Base with EAS, as the explorer link, for a Close through December 31 2026. Null until it is on file, and for every later day. The same link as attestation.easscan"
           },
           "attestation": {
             "type": [
               "object",
               "null"
             ],
-            "description": "The same Close attested on Base with EAS, so a contract or a Base node can read it without this site. Read it with getAttestation(uid) on EAS at 0x4200000000000000000000000000000000000021; the field layout is at https://tickerz.com/docs#docs-eas. Null until it is on Base",
+            "description": "The same Close attested on Base with EAS, so a contract or a Base node can read it without this site. Read it with getAttestation(uid) on EAS at 0x4200000000000000000000000000000000000021; the field layout is at https://tickerz.com/docs#docs-eas. Null until it is on file, and for every Close after December 31 2026, the last day written to Base",
             "properties": {
               "chain": {
                 "type": "string",
@@ -23424,6 +25675,187 @@
             "type": "string"
           }
         }
+      },
+      "NumberDelivery": {
+        "type": "object",
+        "required": [
+          "id",
+          "type",
+          "timestamp",
+          "data"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "The same on every try, and the webhook-id header: rec_TICKER_PERIOD, or sig_ and the report's hash"
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "number.recorded",
+              "number.signed"
+            ]
+          },
+          "timestamp": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the number landed"
+          },
+          "data": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/RecordedNumber"
+              },
+              {
+                "type": "object",
+                "required": [
+                  "stored_at",
+                  "hash",
+                  "report",
+                  "signature"
+                ],
+                "description": "On number.signed: one item of GET /api/oracle/reports",
+                "properties": {
+                  "stored_at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "hash": {
+                    "type": "string"
+                  },
+                  "report": {
+                    "type": [
+                      "object",
+                      "null"
+                    ]
+                  },
+                  "signature": {
+                    "type": "object"
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "description": "A new number, POSTed to the subscriber URL with the same headers as WebhookDelivery."
+      },
+      "RecordedNumber": {
+        "type": "object",
+        "required": [
+          "ticker",
+          "name",
+          "period",
+          "step",
+          "value",
+          "unit",
+          "change_pct",
+          "change_vs",
+          "score",
+          "z",
+          "band",
+          "recorded_at",
+          "source",
+          "url"
+        ],
+        "description": "A finished period's number when Tickerz first recorded it. It can still be revised. The signed report is the record.",
+        "properties": {
+          "ticker": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "period": {
+            "type": "string",
+            "format": "date"
+          },
+          "step": {
+            "type": "string",
+            "enum": [
+              "day",
+              "week",
+              "month"
+            ]
+          },
+          "value": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "Null, with levels_note, when the source's terms keep its levels out of the API"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "levels": {
+            "type": "string",
+            "enum": [
+              "withheld"
+            ]
+          },
+          "levels_note": {
+            "type": "string"
+          },
+          "change_pct": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "change_vs": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date"
+          },
+          "score": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "description": "0 to 100 against the index's own normal"
+          },
+          "z": {
+            "type": [
+              "number",
+              "null"
+            ]
+          },
+          "band": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "recorded_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "name",
+              "url"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          }
+        }
       }
     },
     "headers": {
@@ -23512,6 +25944,30 @@
     }
   },
   "webhooks": {
+    "NumberEvent": {
+      "post": {
+        "summary": "A new number",
+        "operationId": "numberWebhookDelivery",
+        "tags": [
+          "Webhooks"
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NumberDelivery"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Any 2xx takes it. 410 stops the subscription. Anything else is tried again, ten tries in all"
+          }
+        }
+      }
+    },
     "ScoreEvent": {
       "post": {
         "summary": "Event or receipt push",
