@@ -28,7 +28,7 @@ const isDay = (s: string) => {
   const t = Date.parse(`${s}T00:00:00Z`);
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === s;
 };
-const LINE = /^-?(0|[1-9]\d{0,17})(\.\d{1,12})?$/;
+const LINE = /^-?(0|[1-9]\d{0,18})(\.\d{1,12})?$/;
 /** The line as the source reads it: no more decimals than the number has, and inside a signed 64 bit integer. */
 const isLine = (m: { above: string; decimals: number }) => {
   if (!LINE.test(m.above) || (m.above.split(".")[1] ?? "").length > m.decimals) return false;

@@ -112,9 +112,13 @@ describe("the line", () => {
     expect(() => scaled("4.05", 1)).toThrow(/more than 1 decimals/);
   });
   plain("the config refuses a line or ticker that is not plain", () => {
-    for (const bad of [{ above: "1e3" }, { above: "4&x=1" }, { above: "04" }, { above: "9223372036854775808" }, { above: "4.05" }, { above: "4.00" }, { above: "999999999999999999" }, { above: "10000000", decimals: 12 }, { period: "2026-13-45" }, { period: "2026-02-30" }, { ticker: "../x" }, { period: "2026-11" }]) {
+    for (const bad of [{ above: "1e3" }, { above: "4&x=1" }, { above: "04" }, { above: "9223372036854775808" }, { above: "4.05" }, { above: "4.00" }, { above: "922337203685477580.8" }, { above: "10000000", decimals: 12 }, { period: "2026-13-45" }, { period: "2026-02-30" }, { ticker: "../x" }, { period: "2026-11" }]) {
       expect(configSchema.safeParse({ ...config, market: { ...config.market, ...bad } }).success).toBe(false);
     }
+    for (const good of ["9223372036854775807", "-9223372036854775808", "0", "-6000"]) {
+      expect(configSchema.safeParse({ ...config, market: { ...config.market, above: good, decimals: 0 } }).success).toBe(true);
+    }
+    expect(configSchema.safeParse({ ...config, market: { ...config.market, above: "9223372036854775808", decimals: 0 } }).success).toBe(false);
   });
   plain("the address asked is built from the market's own terms", () => {
     expect(answerUrl("https://tickerz.com/api/", { ...config.market, ticker: "JOBS", above: "-0.5" })).toContain("/api/indices/jobs/build?period=2026-10-01&");

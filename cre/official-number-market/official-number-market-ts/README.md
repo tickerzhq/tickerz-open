@@ -60,7 +60,7 @@ Edit `market` in `market-resolution/config.staging.json`.
 |---|---|
 | `id` | The market's number in the contract. The first one is `"0"` |
 | `ticker` | Tickerz's code for the statistic. `UNEMP` is US unemployment, `JOBS` is US jobs added |
-| `period` | The first day of the period, such as `2026-10-01` |
+| `period` | The period's date as Tickerz writes it. A month is its first day, such as `2026-10-01`. Any other date never resolves |
 | `ruleHash` | The counting rule: `rule.hash` at the address below |
 | `above` | Yes when the number is above this. Equal is no |
 | `decimals` | How many decimals the number has: `decimals` at the address below |
@@ -111,17 +111,21 @@ The mock forwarder is for simulation only. It checks nobody, so anyone can resol
 
 ## Deploy it
 
-1. Deploy the contract again with the chain's real forwarder from the directory above.
-2. Call `setExpectedAuthor` with the address that owns your workflows. Until you do, any workflow on Chainlink can resolve your markets. After it, any workflow you own can.
-3. Copy the config to `config.production.json`, with the new contract and market. In `workflow.yaml`, copy `staging-settings` to `production-settings`, and change the name and the config path. In `project.yaml`, add `production-settings` with your chain and its RPC address.
-4. Ask for deploy access with `cre account access`, then run `cre workflow deploy market-resolution --target production-settings`.
+These steps use Chainlink's [private registry](https://docs.chain.link/cre/guides/operations/deploying-to-private-registry-ts), which needs no wallet and no gas for the workflow itself.
 
-Each market needs its own config and its own workflow name. A second deploy under the same name replaces the first, and that market would stay open. Leave `setExpectedWorkflowId` and `setExpectedWorkflowName` unset when the contract holds more than one market: each accepts one workflow, and the other markets would be stuck.
+1. Ask for deploy access with `cre account access`.
+2. Deploy the contract again with the chain's real forwarder from the directory above, and call `createMarket` on it.
+3. Copy the config to `config.production.json`, with the new contract and market.
+4. In `workflow.yaml`, copy `staging-settings` to `production-settings`. Change the name and the config path, and add `deployment-registry: "private"` under `user-workflow`. In `project.yaml`, add `production-settings` with your chain and its RPC address.
+5. Run `cre workflow deploy market-resolution --target production-settings`. It prints your organization's owner address.
+6. Call `setExpectedAuthor` on the contract with that address. Until you do, any workflow on Chainlink can resolve your markets, so do this before anyone trades. After it, any workflow of your organization can.
+
+Each market needs its own config and its own workflow name. A second deploy under the same name replaces the first, and that market would stay open. Chainlink [limits how many workflows](https://docs.chain.link/cre/service-quotas) you can run. Leave `setExpectedWorkflowId` and `setExpectedWorkflowName` unset when the contract holds more than one market: each accepts one workflow, and the other markets would be stuck.
 
 ## Before you use it for real
 
 - **Say what happens if the number never comes.** This contract leaves the market open. Yours needs a rule and a date for refunds.
-- **You trust Tickerz.** It holds both signing keys. Anyone can repeat the recount, but no outside company signs it. Its server is also trusted to report holds and corrections, and when the recount key signed. It cannot forge a number, but if it kept a correction quiet, the workflow would use the number as first signed.
+- **You trust Tickerz.** It holds both signing keys, so it could sign a wrong number. Anyone can repeat the recount and catch that, but no outside company signs it. You also trust its server to report holds and corrections, and when the recount key signed. If it kept a correction quiet, the workflow would use the number as first signed.
 - **The contract trusts Chainlink.** It takes the number the forwarder delivers and does not check the Tickerz signatures itself.
 - **The contract's owner can change the forwarder and who may resolve.** Use a multisig. If you give up ownership, no new market can be opened.
 - **The code is MIT. Settling real money on a Tickerz number needs a license:** https://tickerz.com/pricing.
