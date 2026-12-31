@@ -1,0 +1,99 @@
+namespace numbers_as_they_land
+
+// Prints each new Tickerz number as one line of JSON the moment Tickerz sends it. It answers the challenge Tickerz
+// makes when you subscribe, checks the signature on every delivery, and answers 200 only once the line is written, so a
+// number it could not take is sent again.
+
+/// How old or how early a delivery's timestamp may be, in seconds. The Standard Webhooks libraries use the same.
+priv const WINDOW: u64 = 300
+/// How many delivery ids are remembered. One that comes again is answered and not printed twice.
+priv const REMEMBERED: u64 = 1_000
+
+/// The key inside `whsec_...`, or None when the secret has another form.
+priv fn key_of(secret: str) -> Option<Vec<u8>> {
+    if !secret.starts_with("whsec_") { return .None }
+    let key = try { std.enc.base64_decode_vec(std.bytes.of_str(secret[6..secret.len()]), .Standard)? } catch { std.Malformed { .. } => return .None }
+    if key.len() < 24 { .None } else { .Some(key) }
+}
+
+/// Whether one of the signatures in the header is the HMAC-SHA256 of "id.timestamp.body" under the key.
+priv fn signed(key: [u8], id: str, timestamp: str, body: [u8], header: str) -> bool needs { crypto.Crypto } fails { crypto.Error } {
+    let said = std.bytes.of_str("$id.$timestamp.")
+    for b in body { said.push(b) }
+    let want = crypto.hmac.sha256(key, said)?
+    for one in header.split(" ") {
+        if !one.starts_with("v1,") { continue }
+        let got = try { std.enc.base64_decode_vec(std.bytes.of_str(one[3..one.len()]), .Standard)? } catch { std.Malformed { .. } => continue }
+        if std.crypto.ct_eq(got, want) { return true }
+    }
+    false
+}
+
+/// Whether the timestamp is within WINDOW of now.
+priv fn fresh(timestamp: str, now: u64) -> bool {
+    let at = std.text.parse_u64(timestamp) ?? return false
+    if at > now { at - now <= WINDOW } else { now - at <= WINDOW }
+}
+
+/// The token after `challenge=`, when it is only letters and digits: nothing else is ever echoed.
+priv fn challenge(query: [u8]) -> Option<str> {
+    let q = std.text.from_utf8_slice(query) ?? return .None
+    for part in q.split("&") {
+        if !part.starts_with("challenge=") { continue }
+        let token = part[10..part.len()].clone()
+        if token.len() == 0 || token.len() > 128 { return .None }
+        for i in 0..token.len() {
+            let b = token.byte(i)
+            if !((b >= '0' && b <= '9') || (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z')) { return .None }
+        }
+        return .Some(token)
+    }
+    .None
+}
+
+/// `key` is None until you have a secret: the program then answers the challenge and takes no number.
+layer Receiver(move key: Option<Vec<u8>>): http.App needs { crypto.Crypto, std.sys.Clock, std.sys.Stdio } {
+    let seen: std.sync.Shared<std.sync.Mutex<Vec<str>>> = std.sync.Shared.new_mutex<Vec<str>>([])
+
+    fn routes(mut b: http.RouterBuilder) fails { http.RouteConflict } {
+        b.add(.Get, "/", 0)?
+        b.add(.Post, "/", 1)?
+    }
+
+    fn handle(mut req: http.Request) -> http.Response {
+        if http.unmatched_response(req) is .Some(answer) { return answer }
+        if req.route_id == 0 {
+            return if challenge(req.query()) is .Some(token) { http.Response.text(200, move token) } else { http.Response.text(400, "no challenge\n") }
+        }
+        let .Some(k) = key else { return http.Response.text(503, "no secret yet\n") }
+        let .Some(id) = req.header("webhook-id") else { return http.Response.status(400) }
+        let .Some(timestamp) = req.header("webhook-timestamp") else { return http.Response.status(400) }
+        let .Some(signature) = req.header("webhook-signature") else { return http.Response.status(400) }
+        let now = std.sys.Clock.wall().ns / 1_000_000_000
+        let good = fresh(timestamp, now.to_u64()) && (signed(k, id, timestamp, req.body_bytes(), signature) ?? return http.Response.status(500))
+        if !good { return http.Response.status(401) }
+        let line = std.text.from_utf8_slice(req.body_bytes()) ?? return http.Response.status(400)
+        std.sync.Shared.with_mutex(seen, { mut ids =>
+            if ids.contains(id) { return http.Response.status(200) }
+            std.sys.Stdio.write_out("$line\n") ?? return http.Response.status(500)
+            if ids.len() >= REMEMBERED { ids.clear() }
+            ids.push(id.clone())
+            http.Response.status(200)
+        })
+    }
+}
+
+pub fn main() -> u8 fails { std.sys.IoError, http.RouteConflict } {
+    provide { std.sys.Host, crypto.awslc.Sys, crypto.awslc.Live } {
+        let secret = std.os.env("TICKERZ_WEBHOOK_SECRET") ?? ""
+        let key = key_of(secret)
+        if secret.len() > 0 && key is .None {
+            std.sys.Stdio.eprintln("TICKERZ_WEBHOOK_SECRET is not a whsec_ secret")
+            return 2
+        }
+        let port = std.num.parse_u16(std.os.env("PORT") ?? "8787") ?? 8787
+        std.sys.Stdio.eprintln(if key is .None { "http://localhost:$port answers the challenge. Subscribe, then start it again with TICKERZ_WEBHOOK_SECRET set." } else { "http://localhost:$port prints each new number" })
+        provide { Receiver(move key) } { http.serve(port)? }
+        0
+    }
+}

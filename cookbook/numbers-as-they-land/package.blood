@@ -1,0 +1,16 @@
+/// Prints each new Tickerz number the moment it is sent.
+Package {
+    name: "numbers_as_they_land"
+    entry: "numbers_as_they_land.main"
+    caps: [.Clock, .Env, .Fs, .Net, .Process, .Random, .Scheduler, .Stdio]
+    deps: [
+        Dep { name: "crypto", source: .Blood },
+        Dep { name: "crypto.awslc", source: .Blood, allow_ffi: true },
+        Dep { name: "http", source: .Blood, caps: [.Clock, .Fs, .Net, .Process, .Random, .Scheduler] },
+    ]
+    grants: [
+        Grant { via: ["http", "schedule"], source: .Blood, caps: [.Clock] },
+        Grant { via: ["http", "tls"], source: .Blood, caps: [.Fs] },
+        Grant { via: ["http", "tls.io"], source: .Blood, caps: [.Fs, .Net] },
+    ]
+}
