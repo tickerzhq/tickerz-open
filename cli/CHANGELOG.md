@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.7.1 (2026-12-31)
+
+- The help and the READMEs say what the Virgil score is: how far a coin or US stock is from its own normal. Wording only: no command, method or answer changed.
+
 ## 0.7.0 (2026-12-30)
 
 - `tickerz verify` checks a number, a forecast or a dataset's count on your machine: the Ed25519 and ML-DSA-65 signatures, the recount's signature, the daily seal and its Bitcoin block. It also checks a receipt from a file, with no request under `--offline`. In code: `check_receipt` and `confirm_receipt` in Python, `tickerz/receipt` in Node. No dependency was added.
