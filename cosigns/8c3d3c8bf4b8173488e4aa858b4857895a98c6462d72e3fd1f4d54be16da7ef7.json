@@ -1,0 +1,11 @@
+{
+  "report_hash": "8c3d3c8bf4b8173488e4aa858b4857895a98c6462d72e3fd1f4d54be16da7ef7",
+  "ticker": "QUIT",
+  "period": "2026-10-01",
+  "value": "5062",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "5sLqb26fqZpitVZMExEuKSxyFVMZe2yCYtm8RXa79YZE2oaofc4H5S8eLCtG313XjEWjZu7iTjTLSpwYbBFefFt3",
+  "how": "US Office of Personnel Management, Federal Workforce Data, separations files, read again (opm_quits)",
+  "at": "2026-12-31T16:54:00.288Z"
+}

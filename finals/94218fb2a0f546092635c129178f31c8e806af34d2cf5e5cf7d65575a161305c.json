@@ -1,0 +1,11 @@
+{
+  "report_hash": "94218fb2a0f546092635c129178f31c8e806af34d2cf5e5cf7d65575a161305c",
+  "finalizes": "9d1a9283a8f96ef92b636d3e885524184b903b7b8ff29a5a93acd855e90d26db",
+  "ticker": "CLEARED",
+  "period": "2026-10-01",
+  "value": "295",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "459qWZo1yszJZzHqTNEbu89GdsfFt2CRnmbSuYhYPksEidknzta6zXvnroaB4GinS3jKstCJG4J635GEM2fqfgjW",
+  "at": "2026-12-31T16:52:52.864Z"
+}

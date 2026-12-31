@@ -1,0 +1,11 @@
+{
+  "report_hash": "2e005b9117ead1d6ceea46b4e741295f938c024778e2266c11be2d2a5db41b06",
+  "finalizes": "8e60e676583feec93c572eb79d6e8dc98ba0b3227c68ec6364584bbc1ed3c5dc",
+  "ticker": "BOOM",
+  "period": "2026-11-01",
+  "value": "456",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3KpExjCW5YUBkVw8WScpFfcjE65tXxhhHpq7vftr4VVsChCfU8TtxFxZr3qCYxU4BDEHvLaCaB2xhFG6eeBiBtWd",
+  "at": "2026-12-31T16:53:05.003Z"
+}

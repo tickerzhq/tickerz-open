@@ -1,0 +1,11 @@
+{
+  "report_hash": "a0a5e75a13b31283de71d9b3b8c72b35fd149d48d32a0a8c04eb6a960e9e5d96",
+  "ticker": "MEASLES",
+  "period": "2026-12-26",
+  "value": "267",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3VWyX9WKEptPVTVBA2QoPsRqcriuXCvJFR4ZnMTd9pckR9yK2RPmheQSuCZtNc6o7hXY18hJtyyoswLbq5BxVYMH",
+  "how": "CDC, National Notifiable Diseases Surveillance System, weekly data, read again (cdc_nndss_weekly)",
+  "at": "2026-12-31T16:53:44.275Z"
+}
