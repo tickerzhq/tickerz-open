@@ -4,6 +4,8 @@ A Chainlink Runtime Environment (CRE) workflow that reads one Tickerz signed rep
 
 These nodes check the signature and believe the count. [`tickerz-recount`](tickerz-recount/README.md) is a second workflow in which every node counts the publisher's own file itself, and refuses, with both numbers, when the count and the signed report differ.
 
+[`official-number-market`](official-number-market/official-number-market-ts/README.md) is a starter template in Chainlink's own layout: it takes a signed number all the way to a market contract that resolves once.
+
 The example market: $JOBS (US nonfarm payrolls, first release) for the period 2026-11-01. It is one of 5 indexes the `rules` block of https://tickerz.com/.well-known/tickerz-signer.json marked `settleable` on Dec 14 2026. The others were $LAYOFFS, $UNEMP, $CPI and $CORECPI.
 
 ## Files

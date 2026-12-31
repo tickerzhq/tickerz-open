@@ -1,0 +1,26 @@
+kind: starter-template
+id: official-number-market-ts
+projectDir: .
+title: "Official Number Market"
+description: "Resolve a yes or no market on an official statistic, such as US jobs or unemployment, from the number as first published. Every node checks the signed copy."
+language: typescript
+category: workflow
+capabilities:
+  - cron
+  - http
+  - chain-read
+  - chain-write
+tags:
+  - prediction-market
+  - economic-data
+  - bring-your-own-data
+  - resolution
+  - signed-data
+workflows:
+  - dir: market-resolution
+postInit: |
+  The first run needs a CRE account and no contract:
+    cre login
+    cd market-resolution && bun install && cd ..
+    cre workflow simulate market-resolution --target staging-settings
+  README.md shows how to change the market and how to write the result onchain.

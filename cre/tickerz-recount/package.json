@@ -5,7 +5,7 @@
   "type": "module",
   "main": "main.ts",
   "scripts": {
-    "postinstall": "bun x cre-setup && cd ../tickerz-receipt && bun install --frozen-lockfile",
+    "postinstall": "bun x cre-setup && cd ../tickerz-receipt && bun install --frozen-lockfile && cd ../official-number-market/official-number-market-ts/market-resolution && bun install --frozen-lockfile",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
     "build": "cre-compile main.ts tickerz-recount.wasm",

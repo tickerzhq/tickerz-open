@@ -19,6 +19,7 @@ const read = (p: string) => readFileSync(path.join(root, p), "utf8");
 // Saved before envelopes carried provisional_at: the time the provisional report came out.
 const served = { ...(JSON.parse(read("test/fixtures/report-jobs-2026-11-01.json")) as Envelope), provisional_at: "2026-12-04T15:10:12.246Z" };
 const config = JSON.parse(read("cre/tickerz-receipt/config.staging.json"));
+const TEMPLATE = "cre/official-number-market/official-number-market-ts";
 const want: Expect = {
   ticker: config.ticker,
   period: config.period,
@@ -106,8 +107,14 @@ check("another ticker, period or rule fails", () => {
   assert.equal(checkReceipt(fresh(), { ...want, ticker: "$jobs" }).ticker, "JOBS");
 });
 
+check("the Chainlink template checks reports with the same code and the same pinned keys", () => {
+  assert.equal(read(`${TEMPLATE}/market-resolution/receipt.ts`), read("cre/tickerz-receipt/receipt.ts"));
+  const theirs = JSON.parse(read(`${TEMPLATE}/market-resolution/config.staging.json`));
+  assert.deepEqual(theirs.keys, { publisher: config.publisher, recount: config.cosigners });
+});
+
 check("cre/ READMEs follow the copy rules", () => {
-  for (const f of ["cre/README.md", "cre/OTHER-ORACLES.md"]) {
+  for (const f of ["cre/README.md", "cre/OTHER-ORACLES.md", "cre/official-number-market/README.md", `${TEMPLATE}/README.md`]) {
     const problems = copyProblems(read(f));
     assert.deepEqual(problems, [], `${f}: ${problems.join("; ")}`);
   }

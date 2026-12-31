@@ -10,12 +10,12 @@ import { read } from "./reports";
 
 export type Compiled = { abi: Abi; bytecode: Hex; warnings: string[] };
 
-/** Compile one contract. `folder` is where its imports are read from. */
-async function build(file: string, name: string, folder = ""): Promise<Compiled> {
+/** Compile one contract. `folder` is where its imports are read from, and `remap` moves an import's prefix, as Foundry does. */
+async function build(file: string, name: string, folder = "", remap: [string, string] = ["", ""]): Promise<Compiled> {
   const sources: Record<string, { content: string }> = {};
   const add = async (path: string): Promise<void> => {
     if (sources[path]) return;
-    const content = await read(folder + path);
+    const content = await read(folder + (remap[0] && path.startsWith(remap[0]) ? remap[1] + path.slice(remap[0].length) : path));
     sources[path] = { content };
     for (const [, to] of content.matchAll(/^import [^"]*"([^"]+)";/gm)) {
       await add(to.startsWith(".") ? new URL(to, `file:///${path}`).pathname.slice(1) : to);
@@ -37,6 +37,11 @@ async function build(file: string, name: string, folder = ""): Promise<Compiled>
 export const compile = () => build("contracts/RecountConsumer.sol", "RecountConsumer");
 /** Chainlink's own forwarder, from its public source. testing/forwarder/LICENSE says which commit. */
 export const compileForwarder = () => build("v1/KeystoneForwarder.sol", "KeystoneForwarder", "testing/forwarder/");
+
+/** The market in the Chainlink template next door, compiled with the remapping in its foundry.toml. */
+export const compileMarket = () =>
+  build("src/OfficialNumberMarket.sol", "OfficialNumberMarket", "../official-number-market/official-number-market-ts/contracts/evm/",
+    ["@openzeppelin/contracts/", "src/vendor/openzeppelin/"]);
 
 export type Call = { ok: boolean; error: string; args: readonly unknown[]; result: unknown; logs: number; gas: bigint };
 

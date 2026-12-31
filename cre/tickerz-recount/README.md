@@ -4,7 +4,7 @@ A Chainlink CRE workflow that does not take Tickerz's word for a number. Every n
 
 `cre/tickerz-receipt` next door checks the signature and believes the count. This one counts again.
 
-**Status, Dec 24 2026: tested, not deployed.** 133 tests pass, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. This workflow has not run on Chainlink nodes or in the CRE simulator. `cre/tickerz-receipt` passed in the simulator on Dec 24 2026. No contract has been deployed. The contract is not audited.
+**Status, Dec 31 2026: tested, not deployed.** 143 tests pass, 10 of them for the market template next door, on saved real files and on reports signed with test keys, and the workflow compiles to WASM. This workflow has not run on Chainlink nodes or in the CRE simulator. `cre/tickerz-receipt` passed in the simulator on Dec 24 2026. No contract has been deployed. The contract is not audited.
 
 ## Run it
 
