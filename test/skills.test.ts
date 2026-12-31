@@ -198,10 +198,15 @@ check("the plugin README and the repo README name every skill", () => {
   }
 });
 
-check("the Terminal's score is the Virgil score wherever a reader meets it", () => {
+check("the Terminal's score is the Virgil score, and the indexes are more than what people do, wherever a reader meets them", () => {
   const texts = ["README.md", "METHODOLOGY.md", ".claude-plugin/marketplace.json", "plugin/README.md", ...folders.map((f) => `skills/${f}/SKILL.md`),
     "cli/node/README.md", "cli/node/src/cli.ts", "cli/node/src/core.ts", "cli/node/src/client.ts", "cli/python/README.md", "cli/python/src/tickerz/cli.py", "cli/python/src/tickerz/client.py"];
-  for (const file of texts) assert.doesNotMatch(readFileSync(path.join(root, file), "utf8"), /unusual[- ]trading[- ]scores?\b/i, file);
+  texts.push("plugin/.claude-plugin/plugin.json", "cookbook/openai-responses-mcp/ask.py", "cookbook/openai-responses-mcp/README.md");
+  // The folder unusual-trading-terminal keeps its name: installed copies use it.
+  const old = /\bunusual[- ]trading\b(?!-terminal)|\bwhat people (?:actually )?do\b/i;
+  for (const bad of ["how unusual trading is", "the unusual trading score", "indexes of what people do", "what people actually do"]) assert.match(bad, old);
+  for (const fine of ["skills/unusual-trading-terminal", "what is unusual in crypto", "what people, cities and markets do"]) assert.doesNotMatch(fine, old);
+  for (const file of texts) assert.doesNotMatch(readFileSync(path.join(root, file), "utf8"), old, file);
 });
 
 console.log(`\n${passed} passed`);

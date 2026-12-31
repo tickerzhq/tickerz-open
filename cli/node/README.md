@@ -18,7 +18,7 @@ const tz = new Tickerz();
 const mints = await tz.getIndex("MINTS");               // one index: every period, as first published and revised
 const answer = await tz.getNumber({ q: "how many memecoins launched yesterday" });
 const check = await tz.checkNumber({ ticker: "JOBS", claim: "64k" });   // match, match_rounded, no_match, unverified
-const board = await tz.getBoard();                      // the Terminal: the Virgil score, how unusual trading is, on every asset
+const board = await tz.getBoard();                      // the Terminal: the Virgil score of each coin and US stock, how far it is from its own normal
 const rule = await tz.getIndexRule("JOBS");             // the counting rule, its version and hash
 const report = await tz.getIndexReport("JOBS");         // the signed report of the newest print
 const csv = await tz.getIndexHistoryCsv("CPI");         // one row per complete period
@@ -106,7 +106,7 @@ tickerz api getIndexRule ticker=jobs
 
 `at` gives the number as it stood on a past day, and what it was changed to since. `wait` reads an index every five minutes and returns when its next number is out; `--every` and `--timeout` are in seconds, and `--period 2027-01` waits for that one. Colour follows `NO_COLOR` and turns off when the output is not a terminal. Requests send `User-Agent: tickerz-cli/<version>`.
 
-The forecast is display only. The Virgil score says how unusual trading is, not whether an asset is good.
+The forecast is display only. The Virgil score says how far an asset is from its own normal, not whether it is good.
 
 The client is generated from the spec by `node codegen/gen.mjs` in the [cli folder](https://github.com/tickerzhq/tickerz-open/tree/main/cli); `npm test` fails while it is stale. Once a day a job compares the spec with tickerz.com/openapi.json and, when they differ, updates and releases both clients. A change that would break a program stops it and opens an issue labelled `sdk-drift`. The same client in Python is in [cli/python](https://github.com/tickerzhq/tickerz-open/tree/main/cli/python).
 

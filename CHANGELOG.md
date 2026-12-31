@@ -6,6 +6,11 @@ The scheduled jobs (the mirror, the forecast, the co-sign and the Floor levels) 
 
 ## [Unreleased]
 
+### The Terminal and the indexes in the site's words (Claude plugin 0.6.9)
+
+- The Virgil score says how far a market is from its own normal. Its words are Quiet, Normal, Notable, Very notable and Rare; the third and fourth were Unusual and Very unusual. The formula, the numbers and the API fields did not change.
+- The indexes are described as people, cities, markets, the planet and the web. `test/skills.test.ts` fails on the old descriptions. The skill folders keep their names, so installed copies still update.
+
 ### The recount covers $QUIT, federal workers who quit
 
 - $QUIT counts quits by civilian federal employees outside the Pentagon, a month, from the separations files of the US Office of Personnel Management. The recount reads the month's current file and counts it again. OPM packs its files with ZSTD, so this one recount needs Node 22.15 or later. `test/quit-recount.test.ts` holds the reader to it.

@@ -134,7 +134,7 @@ export function renderList(list: readonly ListEntry[], paint: Paint = PLAIN): st
 }
 
 export const HELP = [
-  `tickerz ${VERSION}: numbers about what people, cities, markets and the web do, from tickerz.com. No key.`,
+  `tickerz ${VERSION}: numbers about what people, cities, markets, the planet and the web do, from tickerz.com. No key.`,
   "",
   "  tickerz <ticker>                 the newest number, its change, a sparkline and the forecast",
   "  tickerz list                     every index and its newest number",
@@ -145,7 +145,7 @@ export const HELP = [
   "  tickerz verify <ticker> [day]    check the signatures, the daily seal and the Bitcoin block of a number (--forecast, --series ID)",
   "  tickerz verify <file.json>       check a receipt someone gave you (--offline for no requests, - for standard input)",
   "  tickerz wait <ticker>            return when the next number is out (--every 300, --timeout 86400, in seconds)",
-  "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
+  "  tickerz board                    the Terminal: coins and US stocks furthest from their own normal (--class crypto|equity)",
   "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
   "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
   "  tickerz report <ticker>          the signed report of its newest number, as JSON (--period)",

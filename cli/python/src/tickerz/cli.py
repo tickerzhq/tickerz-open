@@ -29,7 +29,7 @@ BARS = "▁▂▃▄▅▆▇█"
 MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
 
 HELP = [
-    f"tickerz {__version__}: numbers about what people, cities, markets and the web do, from tickerz.com. No key.",
+    f"tickerz {__version__}: numbers about what people, cities, markets, the planet and the web do, from tickerz.com. No key.",
     "",
     "  tickerz <ticker>                 the newest number, its change, a sparkline and the forecast",
     "  tickerz list                     every index and its newest number",
@@ -40,7 +40,7 @@ HELP = [
     "  tickerz verify <ticker> [day]    check the signatures, the daily seal and the Bitcoin block of a number (--forecast, --series ID)",
     "  tickerz verify <file.json>       check a receipt someone gave you (--offline for no requests, - for standard input)",
     "  tickerz wait <ticker>            return when the next number is out (--every 300, --timeout 86400, in seconds)",
-    "  tickerz board                    the Terminal: the most unusual trading right now (--class crypto|equity)",
+    "  tickerz board                    the Terminal: coins and US stocks furthest from their own normal (--class crypto|equity)",
     "  tickerz asset <symbol>           one asset's Virgil score, as JSON",
     "  tickerz rule <ticker>            the rule an index is counted under, as JSON",
     "  tickerz report <ticker>          the signed report of its newest number, as JSON (--period)",
@@ -255,7 +255,7 @@ def render_board(body: Dict[str, Any], cls: Optional[str], paint: Paint) -> List
         vms = f"{vm:.1f}x vol" if isinstance(vm, (int, float)) else ""
         out.append(f"{paint.brand(r['symbol'].ljust(sw))} {paint.bold(str(round(r['score'])).rjust(3))}  {mvs.rjust(7)}  {vms.rjust(9)}  {paint.dim(r.get('name', ''))}")
     when = f"As of {body['updated_at']}. " if body.get("updated_at") else ""
-    return [paint.dim("Virgil score, 0 to 100: how unusual trading is against each asset's own 30 days. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
+    return [paint.dim("Virgil score, 0 to 100: how far each asset is from its own 30 day normal. Not a price signal."), "", *out, "", paint.dim(f"{when}{SITE}/terminal")]
 
 
 MATCHES = {"first_print": "number first published", "revised": "revised number", "both": "number first published, never revised since", "recorded": "number on file"}

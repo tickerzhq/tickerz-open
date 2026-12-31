@@ -1,6 +1,6 @@
 ---
 name: tickerz-index
-description: Read Tickerz indexes and answer with the number, its unit, its period and how it was counted. Use when someone asks about what people actually do and the numbers behind it, such as loneliness, porn, sports and casino bets, drinking, overdoses, guns, shelters, evictions, food stamps, debt collectors, city complaints (potholes, fireworks, graffiti, tents, robotaxis), animals, the dark web and data breaches, sea ice, CO2, earthquakes and asteroids, or about US jobless claims, payrolls, unemployment and CPI as first published, airport checkpoint counts, executive orders and memecoin launches. Also to check a draft's numbers or find past and revised numbers. Also for how unusual crypto or US stock trading is right now (the Terminal), or a market settled on one of these numbers.
+description: Read Tickerz indexes and answer with the number, its unit, its period and how it was counted. Use when someone asks for a number about people, cities, markets, the planet or the web, such as loneliness, porn, sports and casino bets, drinking, overdoses, guns, shelters, evictions, food stamps, debt collectors, city complaints (potholes, fireworks, graffiti, tents, robotaxis), animals, the dark web and data breaches, sea ice, CO2, earthquakes and asteroids, or about US jobless claims, payrolls, unemployment and CPI as first published, airport checkpoint counts, executive orders and memecoin launches. Also to check a draft's numbers or find past and revised numbers. Also for what is surprising or unusual in crypto or US stocks right now (the Terminal), or a market settled on one of these numbers.
 ---
 
 # Tickerz indexes
@@ -40,7 +40,7 @@ Use MCP `get_report` with `ticker` and the exact `period` (a month starts on `YY
 - A market question ready to paste for an index's next print: `get_listing_kit` with `ticker`. Say when it returns `no_kit`.
 - Open Arena questions and standings: `get_forecast_questions`. Forecasts are entered at https://tickerz.com/arena. Points only, no money.
 - Use `name_a_number` only with permission to send the proposed request. The published response target is 48 hours. Check the actual outcome before reporting it.
-- What is unusual in crypto or US stocks right now: `board`, then `asset` for one name, `base_rate` and `receipts` for how past spikes turned out. The Terminal's 0 to 100 score is the Virgil score: how unusual today's trading is for that asset, not whether it is good.
+- What is unusual in crypto or US stocks right now: `board`, then `asset` for one name, `base_rate` and `receipts` for how past spikes turned out. The Terminal's 0 to 100 score is called the Virgil score: how far today is from that asset's own normal, not whether it is good.
 
 ## How to answer
 
