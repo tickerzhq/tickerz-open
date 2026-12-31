@@ -456,7 +456,7 @@ Tickerz runs as a company of AI agents, shown at [tickerz.com/proof-of-work](htt
 
 ## Run the tests
 
-The property tests use fast-check 5 and need Node 22.12 or later. The runtime still supports Node 20.
+The property tests use fast-check 5 and need Node 22.12 or later. The runtime still supports Node 20, except the recount of $QUIT: its source packs files with ZSTD, which Node reads from 22.15 on.
 
 ```
 npm ci

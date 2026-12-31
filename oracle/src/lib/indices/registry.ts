@@ -108,6 +108,8 @@ export type SourceKind =
   | { kind: "nhtsa_complaints"; from: string }
   /** $WALKIE: new GMRS two-way radio licenses, from the FCC's own file of them all (radioLicenses.ts, Dec 30 2026). */
   | { kind: "fcc_radio_licenses"; from: string }
+  /** $QUIT: federal workers who quit, outside the Pentagon, from OPM's monthly files of separations (federalQuits.ts, Dec 31 2026). */
+  | { kind: "opm_quits"; from: string }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
@@ -5714,6 +5716,44 @@ export const INDICES: IndexDef[] = [
       manipulation: "Moderate: each license takes an application and a fee.",
       fallback: "A month stays open until the commission's file holds a row dated seven days or more after it ended. A month with none issued is void.",
       precision: "Whole licenses, by the day the commission issued each.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "QUIT",
+    slug: "quit",
+    lead: true,
+    name: "Federal workers who quit, outside the Pentagon",
+    counts: "Quits by civilian federal workers outside the Pentagon, nearly all in the executive branch. Quits are resignations, and also people who abandon the job, leave to join the military or are separated for declining a new position or a move. Retirements and layoffs do not count. A month holds the quits processed in it, so some people left months earlier, and the government often lowers a month later. The Postal Service, the CIA, the NSA and some other agencies are not in the files. The Pentagon is left out because its files have had gaps since June 2026. Counted from January 2010, from the files of the US Office of Personnel Management (OPM).",
+    why: "In September 2025 more than four times as many federal workers quit as in any other month since 2010. The government marks nearly nine in ten of those quits as part of its Deferred Resignation Program.",
+    unit: ["quit", "quits"],
+    format: "count",
+    source: {
+      name: "US Office of Personnel Management, Federal Workforce Data, separations files",
+      url: "https://data.opm.gov/get-data/data-downloads",
+      terms: "US government work. OPM's data catalog labels its older release of these records, FedScope Separations Cubes, US public domain.",
+      termsUrl: "https://www.opm.gov/data.json",
+      attribution: "Source: US Office of Personnel Management, Federal Workforce Data. Tickerz is not endorsed or certified by OPM.",
+    },
+    fetch: { kind: "opm_quits", from: "2010-01-01" },
+    record: { why: "Each row of OPM's file is one separation, and its count column says 1. The file has no record id, so a row OPM listed twice would count twice." },
+    cadence: "Monthly. OPM posts a month's file about four to six weeks after the month ends.",
+    step: "month",
+    baseline: "monthly",
+    seasonal: true,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    fillTo: 200,
+    window: 6600,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "OPM replaces its files. It has lowered a month by a fifth after first posting it. Shown, not settled on.",
+      manipulation: "Low: each row is a personnel action an agency sent to OPM. A quit processed late is counted in a later month.",
+      fallback: "A month stays open until OPM posts its file. One it never posts, or whose file fails a check, is void.",
+      precision: "Whole quits, by the month of OPM's file.",
       version: RULEBOOK_VERSION,
     },
   },

@@ -95,6 +95,8 @@ export type EftsHit = {
   sics: string[];
   /** The matching document's type: "8-K", "EX-99.1", "10-Q". */
   fileType: string;
+  /** The day the filing reports on, when EDGAR gives one: the as-of date of a Form N-PORT. */
+  period?: string;
 };
 
 const ADSH = /^\d{10}-\d{2}-\d{6}$/;
@@ -127,7 +129,7 @@ export function parseEftsPage(body: unknown): { total: number; hits: EftsHit[] }
     if (!ciks.length || ciks.some((c) => !/^\d{10}$/.test(c))) return fail("edgar_bad_cik");
     const items = strings(s.items, "edgar_bad_items");
     if (items.some((i) => !/^\d{1,2}\.\d{2}$/.test(i))) return fail("edgar_bad_items");
-    return { id: x._id, adsh, form, fileDate, ciks, items, sics: strings(s.sics, "edgar_bad_sic"), fileType: asText(s.file_type) };
+    return { id: x._id, adsh, form, fileDate, ciks, items, sics: strings(s.sics, "edgar_bad_sic"), fileType: asText(s.file_type), ...(typeof s.period_ending === "string" && isDay(s.period_ending) ? { period: s.period_ending } : {}) };
   });
   return { total, hits };
 }

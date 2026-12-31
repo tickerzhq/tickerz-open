@@ -25,7 +25,7 @@ This repository is public. Nothing from a private repository, a private chat or 
 
 ## Commands
 
-Node 20 or later for the runtime. Use Node 22.12 or later for development and tests, as required by fast-check 5. Python 3.12 for `models/`.
+Node 20 or later for the runtime ($QUIT's recount needs 22.15, for ZSTD). Use Node 22.12 or later for development and tests, as required by fast-check 5. Python 3.12 for `models/`.
 
 ```
 npm ci
