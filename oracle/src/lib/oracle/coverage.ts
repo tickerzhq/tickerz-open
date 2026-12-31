@@ -205,13 +205,6 @@ export const settleablePending = (day = new Date().toISOString().slice(0, 10), c
 export const waitsForComments = (ticker: string, changes = SETTLEMENT_CHANGES): boolean => changes.some((c) => changeFrom(c) === null && c.tickers.includes(ticker));
 
 /**
- * Indexes of a settlement change whose Solana account is not opened yet: each account locks some of the publisher's SOL
- * as rent, and the founder has not approved that spend. Their signed reports, recounts and
- * finals do not need the account. Take a ticker out to open its account on its next print.
- */
-export const FEED_NOT_OPENED: readonly string[] = SETTLEMENT_CHANGES.flatMap((c) => c.tickers);
-
-/**
  * How many days back the public recount goes for a Solana count ($MINTS). Older days stay provisional: they are not
  * counted again, and recountDue.ts does not call them late. Nothing on chain is lost; this bounds the work.
  */

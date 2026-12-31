@@ -24,7 +24,8 @@
     "typescript": "7.1.2"
   },
   "overrides": {
-    "tmp": "0.2.7"
+    "tmp": "0.2.7",
+    "ws": "^8.23.4"
   },
   "license": "MIT"
 }
