@@ -5779,7 +5779,7 @@ export const INDICES: IndexDef[] = [
       url: "https://openrouter.ai/rankings",
       terms: "OpenRouter Data API, Creative Commons Attribution 4.0. Any use with credit, business use included.",
       termsUrl: "https://openrouter.ai/docs/cookbook/administration/data-api",
-      attribution: "Source: OpenRouter (openrouter.ai/rankings), as of the time each number was first read. Licensed under CC BY 4.0. Tickerz adds up each day's models.",
+      attribution: "Source: OpenRouter (openrouter.ai/rankings), as of [updated:models]. Licensed under CC BY 4.0. Tickerz adds up each day's models.",
     },
     fetch: { kind: "openrouter_tokens", from: "2025-01-01", lagDays: 1 },
     sourceKey: { env: "OPENROUTER_API_KEY" },
@@ -5848,6 +5848,7 @@ export const INDICES: IndexDef[] = [
     why: "What payers paid for one call, not what a machine earned.",
     unit: ["dollar", "dollars"],
     format: "usd",
+    decimals: 2,
     source: {
       name: "Base blockchain, USDC payments over x402, counted by Tickerz",
       url: "https://tickerz.com/machines",

@@ -62,6 +62,13 @@ export function parseOpenRouterDays(text: string): Map<string, number> {
   return out;
 }
 
+/** The day of `meta.as_of`, when the answer was made, as yyyymmdd: OpenRouter's citation line must carry it (format.ts sourceDated). */
+export function openRouterAsOf(text: string): number {
+  const at = (parsed(text, "openrouter").meta as { as_of?: unknown } | null | undefined)?.as_of;
+  const day = typeof at === "string" && /^\d{4}-\d{2}-\d{2}T/.test(at) ? at.slice(0, 10) : null;
+  return isDay(day) ? Number(day.replaceAll("-", "")) : fail("openrouter_no_as_of");
+}
+
 /**
  * From the first day not on file, or 30 days back when none is missing: the first run reads the whole history, a run
  * after a long stop fills the days it missed, and the Oracle, which misses one day, asks once.
@@ -75,18 +82,19 @@ export async function readOpenRouterDays(f: { from: string; lagDays: number }, c
   let first = reach > f.from ? reach : f.from;
   const again = addDays(today, -REREAD_DAYS);
   while (first < again && ctx.have.has(first)) first = addDays(first, 1);
-  const all = new Map<string, number>();
+  const all = new Map<string, { value: number; raw: number }>();
   for (let start = first; start <= last; start = addDays(start, SPAN_DAYS)) {
     const stop = addDays(start, SPAN_DAYS - 1);
     const end = stop < last ? stop : last;
     const res = await ctx.get(`${OPENROUTER_DAILY}?start_date=${start}&end_date=${end}`, { authorization: `Bearer ${key.trim()}` }, { timeoutMs: 20_000 });
     if (res.status !== 200) fail(`openrouter_http_${res.status}`);
-    for (const [day, n] of parseOpenRouterDays(res.text)) {
+    const raw = openRouterAsOf(res.text);
+    for (const [day, value] of parseOpenRouterDays(res.text)) {
       if (day < start || day > end) return fail("openrouter_day_not_asked_for");
-      all.set(day, n);
+      all.set(day, { value, raw });
     }
   }
-  const out = [...all].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([period, value]) => ({ period, value }));
+  const out = [...all].sort((a, b) => (a[0] < b[0] ? -1 : 1)).map(([period, o]) => ({ period, ...o }));
   const newest = out.at(-1)?.period;
   if (!newest || newest < addDays(last, -STALE_DAYS)) fail("openrouter_behind");
   return out;
