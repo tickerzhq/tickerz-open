@@ -9,6 +9,7 @@
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -85,6 +86,15 @@ for (const name of ["mints-2026-12-26", "forecast-mints-2026-12-28", "forecast-t
     cases.push({ receipt: r, close_key });
   }
 }
+/** The $MINTS receipt as if it were for `ticker`, in a seal that holds its row as `held`. The signatures fail; the seal's own checks do not read them. */
+function sealedAs(ticker: string, held: string): Case {
+  const { receipt } = JSON.parse(readFileSync(path.join(ROOT, "test/fixtures/receipt-mints-2026-12-26.json"), "utf8")) as { receipt: Json & { anchors: Json & { seal: Json } } };
+  const { seal } = receipt.anchors, canonical_json = String(seal.canonical_json).replaceAll('"ticker":"MINTS"', `"ticker":"${held}"`);
+  const named = JSON.parse(JSON.stringify(receipt).replaceAll('"ticker":"MINTS"', `"ticker":"${ticker}"`)) as typeof receipt;
+  return { receipt: { ...named, anchors: { ...named.anchors, seal: { ...seal, canonical_json, digest_sha256: createHash("sha256").update(canonical_json).digest("hex") } } } };
+}
+const reused = [...TICKER_TO_STORE].flatMap(([now, held]) => [{ now, held, want: "pass" }, { now, held: now, want: "fail" }]), firstReused = cases.length;
+cases.push(...reused.map((c) => sealedAs(c.now, c.held)));
 const key = ml_dsa65.keygen(new Uint8Array(32).fill(9));
 const signatures = Array.from({ length: 60 }, (_, i) => {
   const message = Uint8Array.from({ length: i }, () => rand(256)), context = Uint8Array.from({ length: i % 3 }, () => rand(256));
@@ -123,6 +133,16 @@ check(`${cases.length} receipts get the repo's answer from both packages and fro
     if (!want.ok) refused++;
   });
   assert.ok(refused > cases.length / 2 && refused < cases.length, `${refused} refused`);
+});
+check("a reused ticker's number is found under its sealed name, and the retired index's row never stands for it", () => {
+  assert.ok(reused.some((c) => c.held === "MODELS.OR"));
+  reused.forEach(({ now, held, want }, i) => {
+    const of = (checks: [string, string][]) => ["seal_digest", "seal_entry"].map((id) => checks.find((c) => c[0] === id)?.[1]);
+    const { receipt } = cases[firstReused + i]!, n = node.checkReceipt(receipt as never, { recountKeys: node.RECOUNT_KEYS });
+    const w = rust.ask({ receipt, offline: true }) as { checks: { id: string; status: string }[] };
+    const answers = { node: of(n.checks.map((c) => [c.id, c.status])), python: of(py.receipts[firstReused + i]![1].map((c) => [c[0], c[1]])), rust: of(w.checks.map((c) => [c.id, c.status])) };
+    assert.deepEqual(answers, { node: ["pass", want], python: ["pass", want], rust: ["pass", want] }, `$${now} sealed as ${held}`);
+  });
 });
 check(`${signatures.length} ML-DSA-65 signatures get the library's answer from both packages`, () => {
   const want = signatures.map((s) => ml_dsa65.verify(s.signature, s.message, s.key, { context: s.context }));

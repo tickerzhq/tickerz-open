@@ -32,6 +32,9 @@ export type SourceKind =
    */
   | { kind: "dsa_day"; from: string; historyBefore: string }
   | { kind: "hf_trending"; limit: number }
+  /** openrouter_tokens: tokens a UTC day across every public model on OpenRouter. x402_days: one column of the machine payment days Tickerz counts once a day (aiUse.ts). */
+  | { kind: "openrouter_tokens"; from: string; lagDays: number }
+  | { kind: "x402_days"; column: "payments" | "typical_price_e6"; from: string }
   /** $TRENCHES and $YESNO, retired Dec 27 2026 with their readers. The kinds stay because RETIRED_INDICES carries them and their hashed rules name them. */
   | { kind: "defillama_fees"; slugs: string[] }
   | { kind: "defillama_volume"; slugs: string[] }
@@ -1476,7 +1479,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The newest days are near real time and can be reprocessed, which moves a day already printed; the record keeps the revision. Shown, not settled on.",
+      why: "The newest days are near real time and can be reprocessed, which moves a day already printed; the record keeps the revision.",
       manipulation: "Not possible. It is the Arctic.",
       fallback: "A day prints when NSIDC posts it. A day with missing area stays open. A day NSIDC never posts is void.",
       precision: "Whole square kilometres: the published extent in millions of square kilometres, three decimals, times 1,000,000.",
@@ -3425,7 +3428,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The Observatory's recent days are rapid values it still refines. Shown, not settled on; a revision is kept beside the original number.",
+      why: "The Observatory's recent days are rapid values it still refines. A revision is kept beside the original number.",
       manipulation: "Not practical. It means changing how fast the Earth turns, or the measurements of observatories around the world.",
       fallback: "A month prints when the file carries a measured value for every day in it. Until then it stays open. A month that never fills is void.",
       precision: "Milliseconds to two decimals: the mean of the daily values, half away from zero.",
@@ -3500,7 +3503,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "NOAA calls its newest six months preliminary. Shown, not settled on; a revision is kept beside the original number.",
+      why: "NOAA calls its newest six months preliminary. A revision is kept beside the original number.",
       manipulation: "Not practical. It means changing the face of the sun, or NOAA's daily count of it.",
       fallback: "A month prints when NOAA's file carries it and five days have passed: NOAA divides by every day of the month, so an unfinished month reads low. Until then it stays open. A month NOAA never fills is void.",
       precision: "NOAA's monthly mean to two decimals, as published.",
@@ -3542,7 +3545,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "Shown, not settled on. The MTA says some records for elevators run by third parties are less reliable, and it replaced the whole file once, in August 2023.",
+      why: "The MTA says some records for elevators run by third parties are less reliable, and it replaced the whole file once, in August 2023.",
       manipulation: "The MTA keeps the record. An outsider would have to cause an entrapment for each one.",
       fallback: "A month prints when the MTA's file carries it. Until then it stays open. A month it never posts is void.",
       precision: "Whole entrapments, the sum of the entrapments column over rows of equipment type Elevator, one row per elevator per month.",
@@ -3796,7 +3799,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The operator replaces a month's file now and then. Shown, not settled on; a revision is kept beside the original number.",
+      why: "The operator replaces a month's file now and then. A revision is kept beside the original number.",
       manipulation: "Expensive. Moving a national grid's frequency takes large amounts of power, and NESO's control room works around the clock to hold it.",
       fallback: "A month prints when NESO's file for it has one reading for each of the month's seconds, in order, from the first to the last. Until then it stays open. A month that never gets there is void.",
       precision: "Whole seconds: the readings strictly below 49.8 or strictly above 50.2 hertz, in GMT months.",
@@ -4419,7 +4422,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The regulator's own total. Shown, not settled on.",
+      why: "The regulator's own total.",
       manipulation: "Expensive. Moving a month one percent takes millions of dollars in real losses.",
       fallback: "A month prints when the state's file carries it. Until then it stays open. A month it never publishes is void.",
       precision: "Metered win as published, rounded to the whole Australian dollar.",
@@ -4490,7 +4493,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The ministry's own daily count. Shown, not settled on.",
+      why: "The ministry's own daily count.",
       manipulation: "Expensive. Moving a month one percent takes about 500 extra donations.",
       fallback: "A month prints when the ministry's file has every day of it. Until then it stays open. A month it never completes is void.",
       precision: "Whole donations, all blood types, summed over the days of the month.",
@@ -4525,7 +4528,7 @@ export const INDICES: IndexDef[] = [
     linked: [],
     settlement: {
       grade: "display",
-      why: "The agency's own count from its toll readers. Shown, not settled on.",
+      why: "The agency's own count from its toll readers.",
       manipulation: "Expensive. Moving a month one percent takes well over a hundred thousand extra trips.",
       fallback: "If the agency posts nothing for the month, it stays open. A month it never posts is void.",
       precision: "Entries to the zone (crz_entries), every crossing and vehicle class, by toll date. Vehicles that stay on the excluded roadways are not in it.",
@@ -5758,6 +5761,122 @@ export const INDICES: IndexDef[] = [
     },
   },
   {
+    // The first $MODELS followed Hugging Face's trending score and was retired on October 6 2026; its rows stay under the
+    // bare ticker and are never read as this one.
+    ticker: "MODELS",
+    store: "MODELS.OR",
+    since: "2027-01-01",
+    slug: "models",
+    lead: true,
+    name: "Tokens AI models process on OpenRouter",
+    counts: "Tokens read and written in a UTC day by every public AI model on OpenRouter, a service that sends requests to hundreds of models. A token is a piece of a word. Each maker counts its own tokens, so two models' tokens are not quite the same size. Private models and traffic OpenRouter is asked not to keep are left out. It is one service, not all AI use. Counted from January 2025.",
+    why: "AI use on one large service, by its own count.",
+    unit: ["trillion tokens", "trillion tokens"],
+    format: "count",
+    decimals: 2,
+    source: {
+      name: "OpenRouter, daily token totals by model",
+      url: "https://openrouter.ai/rankings",
+      terms: "OpenRouter Data API, Creative Commons Attribution 4.0. Any use with credit, business use included.",
+      termsUrl: "https://openrouter.ai/docs/cookbook/administration/data-api",
+      attribution: "Source: OpenRouter (openrouter.ai/rankings), as of [updated:models]. Licensed under CC BY 4.0. Tickerz adds up each day's models.",
+    },
+    fetch: { kind: "openrouter_tokens", from: "2025-01-01", lagDays: 1 },
+    sourceKey: { env: "OPENROUTER_API_KEY" },
+    cadence: "Daily. A day appears two days later, once it has stopped filling in.",
+    step: 1,
+    baseline: "weekday",
+    close: false,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 6,
+    window: 1500,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "One service's own count, which it can restate. Shown, not settled on.",
+      manipulation: "Faking a large rise costs money on a paid model, where every token is bought. It costs less on a free one.",
+      fallback: "A day OpenRouter does not answer for stays open and is asked for again. A day it never answers for is void.",
+      precision: "Trillions of tokens to two decimals, as OpenRouter reports each model.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "AGENTPAY",
+    slug: "agentpay",
+    lead: true,
+    name: "Payments over x402 on Base",
+    counts: "Payments in digital dollars (USDC) made on the Base blockchain over x402 in a UTC day. Payments over x402 are made by a program, with no account or card. Whether the program is an AI agent, a script or a person's app is not on the blockchain. A transfer counts when a payment service on x402scan's list sent it and the payer signed it. Transfers to oneself and deposits into payment channels are left out. Counted from September 28, 2026.",
+    why: "x402 is one way for software to pay. Each payment is public.",
+    unit: ["x402 payment", "x402 payments"],
+    format: "count",
+    source: {
+      name: "Base blockchain, USDC payments over x402, counted by Tickerz",
+      url: "https://tickerz.com/machines",
+      terms: "Counted once a day by Tickerz from Coinbase's indexed copy of Base. The payments are public. Coinbase's terms do not say that counts made from its copy may be published.",
+      termsUrl: "https://docs.cdp.coinbase.com/data/sql-api/welcome",
+      attribution: "Payments are public on Base. Tickerz counts them once a day through Coinbase's SQL API.",
+    },
+    fetch: { kind: "x402_days", column: "payments", from: "2026-09-28" },
+    cadence: "Daily, the morning after each day ends.",
+    step: 1,
+    baseline: "daily",
+    close: false,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 6,
+    window: 1500,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "On some days a few wallets make most of the payments, and anyone can pay themselves through a second wallet. Shown, not settled on.",
+      manipulation: "Cheap. A payment can be a fraction of a cent, and it can go to a wallet the payer owns.",
+      fallback: "A day that cannot be read stays open and is asked for again. A day that never comes back is void.",
+      precision: "Whole payments, each transfer counted once.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "AGENTRATE",
+    price: true,
+    slug: "agentrate",
+    lead: true,
+    name: "Typical price of an x402 payment on Base",
+    counts: "The typical price of one payment over x402 on the Base blockchain in a UTC day, in dollars. The payments are the ones $AGENTPAY counts. Payments over x402 are made by a program, with no account or card. Whether the program is an AI agent, a script or a person's app is not on the blockchain. It is the middle price: first each paying wallet's own middle price, then the middle of those, so a busy wallet counts once. A day with fewer than 50 paying wallets has no number. Counted from September 28, 2026.",
+    why: "What payers paid for one call, not what a machine earned.",
+    unit: ["dollar", "dollars"],
+    format: "usd",
+    decimals: 2,
+    source: {
+      name: "Base blockchain, USDC payments over x402, counted by Tickerz",
+      url: "https://tickerz.com/machines",
+      terms: "Counted once a day by Tickerz from Coinbase's indexed copy of Base. The payments are public. Coinbase's terms do not say that counts made from its copy may be published.",
+      termsUrl: "https://docs.cdp.coinbase.com/data/sql-api/welcome",
+      attribution: "Payments are public on Base. Tickerz counts them once a day through Coinbase's SQL API.",
+    },
+    fetch: { kind: "x402_days", column: "typical_price_e6", from: "2026-09-28" },
+    cadence: "Daily, the morning after each day ends.",
+    step: 1,
+    baseline: "daily",
+    close: false,
+    trailingPartial: 0,
+    live: false,
+    everyHours: 6,
+    window: 1500,
+    predict: { on: false, why: "This index is for reading. Calls are closed." },
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "A crowd of small wallets can move the middle price, and prices sit on a few round numbers. Shown, not settled on.",
+      manipulation: "Cheap. Many new wallets paying one price would move it, at a fraction of a cent each.",
+      fallback: "A day that cannot be read stays open and is asked for again. A day with fewer than 50 paying wallets has no number and is void.",
+      precision: "US dollars to six decimals, the smallest amount USDC can move.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
     // The stablecoin FX batch (fx.ts): stablecoin FX fixes counted from the chain by Tickerz.
     ticker: "NAIRA",
     slug: "naira",
@@ -6222,7 +6341,18 @@ export const SLUG_ALIASES: Record<string, string> = {
  * $GOON and $TILT came back on November 11 2026 on real sources (Chrome's top sites, New York's betting handle),
  * so their slugs are live again; the Wikipedia rows stay under the old keys and are never read (IndexDef.store).
  */
-export const RETIRED_SLUGS: readonly string[] = ["cannabis-ma", "nycnoise", "steam", "ghai", "rats", "nycrats", "single", "crime", "chicrime", "models", "hftrend", "agi", "gigs", "wage", "yesno", "trenches", "predict"];
+export const RETIRED_SLUGS: readonly string[] = ["cannabis-ma", "nycnoise", "steam", "ghai", "rats", "nycrats", "single", "crime", "chicrime", "hftrend", "agi", "gigs", "wage", "yesno", "trenches", "predict"];
+
+/**
+ * Where a retired index's page leads when its subject is counted again under another rule (Jan 1 2027). Pages only: the
+ * API never answers for $GIGS or $WAGE with another index's numbers, and their own rules and signed records stay.
+ */
+const RETIRED_TO: Readonly<Record<string, string>> = { hftrend: "models", agi: "models", gigs: "agentpay", wage: "agentrate" };
+/** The page a retired slug moves to: the index that counts the same subject today, else the board. */
+export const retiredPage = (slug: string): string => {
+  const to = RETIRED_TO[slug.toLowerCase()];
+  return to ? `/x/${to}` : "/x";
+};
 
 /** The index for a URL segment: its slug, its ticker, or an old slug that continues as it (SLUG_ALIASES). */
 export function indexBySlug(slug: string): IndexDef | null {
@@ -6344,8 +6474,8 @@ export function apiLevel(def: Pick<IndexDef, "source">, v: number | null | undef
 }
 
 /** The grade word shown after the name on the board: "see only" for a count of harm to people, the grade otherwise. */
-export function gradeWord(def: Pick<IndexDef, "harm" | "settlement">): string {
-  return def.harm ? "see only" : def.settlement.grade;
+export function gradeWord(def: Pick<IndexDef, "harm" | "settlement">, grade: string = def.settlement.grade): string {
+  return def.harm ? "see only" : grade;
 }
 
 /** The level formatters live in format.ts, which has no imports, so client code can use them without the registry. */

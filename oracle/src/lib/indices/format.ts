@@ -84,7 +84,7 @@ export function formatGap(def: LevelFormat, d: number): string {
 /**
  * A source's credit for one period. A licence that asks for the year of the data writes it [year]; it is the period's own
  * year, or this year with no period. One that asks for the date of the source's last update writes [updated:slug]
- * ($DESAL, $LITRE): that date (sourceDay) where the number is shown, or where to find it on a file that lists many sources.
+ * ($DESAL, $LITRE, $MODELS): that date (sourceDay) where the number is shown, or where to find it on a file that lists many sources.
  */
 export function creditFor(attribution: string, period?: string | null, now: number = Date.now(), updated?: string | null): string {
   return datedCredit(attribution, updated).replace("[year]", period && /^\d{4}/.test(period) ? period.slice(0, 4) : String(new Date(now).getUTCFullYear()));
@@ -94,12 +94,13 @@ const CREDIT_DAY = new Intl.DateTimeFormat("en-US", { timeZone: "UTC", month: "l
 
 /** The credit with [updated:slug] filled in, and [year] left as the source's own notice writes it (sourceRights.ts). */
 export function datedCredit(attribution: string, updated?: string | null): string {
-  return attribution.replace(/\[updated:([a-z0-9]+)\]/, (_, slug: string) => (updated ? CREDIT_DAY.format(new Date(`${updated}T00:00:00Z`)).replace(",", "") : `see tickerz.com/x/${slug}`));
+  return attribution.replace(/(as of )?\[updated:([a-z0-9]+)\]/, (_, asOf: string | undefined, slug: string) =>
+    updated ? `${asOf ?? ""}${CREDIT_DAY.format(new Date(`${updated}T00:00:00Z`)).replace(",", "")}` : asOf ? `as of the day shown at tickerz.com/x/${slug}` : `see tickerz.com/x/${slug}`);
 }
 
-/** Whether an index keeps the day its source last updated (each month's rows, or $LITRE's whole file), in the stored reading's `raw` as yyyymmdd. */
+/** Whether an index keeps the day its source last updated (each month's rows, $LITRE's whole file, $MODELS's answer), in the stored reading's `raw` as yyyymmdd. */
 export function sourceDated(def: Pick<IndexDef, "fetch">): boolean {
-  return def.fetch.kind === "dgec_petrol_weekly" || def.fetch.kind === "socrata_months" && def.fetch.sources.some((s) => s.updated);
+  return def.fetch.kind === "dgec_petrol_weekly" || def.fetch.kind === "openrouter_tokens" || def.fetch.kind === "socrata_months" && def.fetch.sources.some((s) => s.updated);
 }
 
 /** That day as YYYY-MM-DD, or null when the index keeps none or the reading has none. */

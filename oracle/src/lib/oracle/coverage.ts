@@ -116,6 +116,7 @@ export const RECOUNT: Readonly<Record<string, RecountConfig>> = {
   MEASLES: {},
   WALKIE: {},
   QUIT: {},
+  MODELS: {},
 };
 
 /**
@@ -134,6 +135,8 @@ export const NOT_RECOUNTED: Readonly<Record<string, string>> = {
   FLYBY: "JPL names no licence for its APIs and is not a US government work; needs JPL's word",
   H100: "Four sellers' pricing pages grant no licence to reuse their prices, and DigitalOcean's policy bars scraping; needs their word",
   JAM: "TfL replaces each picture within minutes, so a look cannot be taken again, and its licence starts with a registration Tickerz has not made yet",
+  AGENTPAY: "Counted once a day by Tickerz from Coinbase's copy of the chain; its terms do not say such counts may be published, so it needs Coinbase's word",
+  AGENTRATE: "Counted once a day by Tickerz from Coinbase's copy of the chain; its terms do not say such counts may be published, so it needs Coinbase's word",
 };
 
 /**
@@ -151,10 +154,10 @@ export const OFF_SETTLEMENT: Readonly<Record<string, string>> = {
 /**
  * Recounted from the day they join, but not offered for settlement until a rule version that makes them settleable is
  * announced on /methodology NOTICE_DAYS ahead (SETTLEMENT_CHANGES). Until that announcement there is no date to give.
- * An index that joins with clean rights and a grade above display goes here, by the day it joined. The 11 of Dec 14 and
- * 24 2026 were announced on Dec 29 2026; $GALLON waits.
+ * An index that joins with clean rights and a grade above display goes here, by the day it joined. None waits: the 11 of
+ * Dec 14 and 24 2026 were announced on Dec 29 2026, and $GALLON on Jan 1 2027.
  */
-const JOINED_WAITING: Readonly<Record<string, readonly string[]>> = { "2026-12-29": ["GALLON"] };
+const JOINED_WAITING: Readonly<Record<string, readonly string[]>> = {};
 export const AWAITING_ANNOUNCEMENT: Readonly<Record<string, string>> = Object.fromEntries(
   Object.entries(JOINED_WAITING).flatMap(([day, tickers]) => tickers.map((t) => [t, `Joined ${day}. Offered for settlement only after a rule change announced 14 days ahead.`])),
 );
@@ -178,7 +181,22 @@ export type SettlementChange = { announced: string; tickers: readonly string[]; 
 export const SETTLEMENT_CHANGES: readonly SettlementChange[] = [
   { announced: "2026-12-08", comments: "none_published", tickers: ["LONELY", "LASTCALL", "SHELTER", "SAD", "ZERODAY", "COE", "LEAF", "EBT", "SPIN", "PARLAY", "KENO", "BIGQUAKE", "PPM", "KPSTORM", "TSA", "EO", "DEFENSE", "FORMD", "NEWBIZ", "LEMON", "RECALLED", "CLEARED", "GRID", "MWH", "QUEUE"] },
   { announced: "2026-12-29", comments: null, tickers: ["TARIFF", "REFUNDS", "EUROCASH", "IRISHHOMES", "IRISHCARS", "IRISHMILK", "ARGCPI", "UKJOBLESS", "GBONLINE", "NORHYDRO", "PAWN"] },
+  { announced: "2027-01-01", comments: null, tickers: ["GALLON", "LITRE", "BENZINA", "TOLL", "POKIES", "BLOOD", "STUCK", "WOBBLE", "ICE", "LONGDAY", "SUNSPOT"] },
 ];
+/**
+ * Indexes whose change also raises the grade, from display to reference: version 2 says reference, version 1 keeps
+ * display. Each is read or counted from the publisher's own public record, it would take real money, real people or
+ * nature itself to move one, and the newest finished one was signed and recounted in public on the day of the
+ * announcement (final for all but $ICE, which is daily). They were held back because the publisher can correct a number
+ * later. That never changed what a report says: it carries the number as first published, the way $JOBS and $CPI settle.
+ *
+ * What stays display can be moved cheaply (a complaint line, a web form, one company's filing), is estimated or counted
+ * by one camera, is too new to judge, or comes from a source that does not always answer.
+ */
+export const GRADE_RAISED: readonly string[] = ["LITRE", "BENZINA", "TOLL", "POKIES", "BLOOD", "STUCK", "WOBBLE", "ICE", "LONGDAY", "SUNSPOT"];
+/** The grade on `day` (today when left out): the registry's, and reference once a raise applies. Every surface that shows a grade reads this. */
+export const gradeOn = (def: Pick<IndexDef, "ticker" | "settlement">, day = new Date().toISOString().slice(0, 10), from = SETTLEABLE_FROM): IndexDef["settlement"]["grade"] =>
+  GRADE_RAISED.includes(def.ticker) && (from[def.ticker] ?? "9999") <= day ? "reference" : def.settlement.grade;
 /**
  * The day a settlement change applies from, or null while it waits for its summary of comments. Never before NOTICE_DAYS
  * have passed, and never before the day after the summary is out: a summary written late must not reach back to a period
@@ -229,6 +247,7 @@ const NOT_YET_IN_OPEN: readonly string[] = [];
  */
 export const PUBLIC_RECOUNT_REFUSED: Readonly<Record<string, string>> = {
   STRAPPED: "Read again before it is signed; the FBI's site refuses the public recount, so it is not made final",
+  MODELS: "Read again before it is signed; OpenRouter answers only an account key, so the public recount cannot ask it and it is not made final",
 };
 
 /**
@@ -267,7 +286,7 @@ export const FAMILY: Readonly<Partial<Record<IndexDef["fetch"]["kind"], Family>>
   count_months: "publisher", count_days: "agency", nhtsa_complaints: "agency", fcc_radio_licenses: "agency", opm_quits: "agency",
   senses_day: "senses",
   gift_months: "agency", lfb_animals: "portal", neso_frequency: "publisher",
-  qld_pokies: "agency", inah_zone: "agency", my_blood: "agency",
+  qld_pokies: "agency", inah_zone: "agency", my_blood: "agency", openrouter_tokens: "publisher",
 };
 
 /** How the generic recount checks an index, in words for the feed list. */
