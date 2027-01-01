@@ -108,5 +108,5 @@ LAYOFFS,2026-11-14,196119,196040,true,2026-11-26,Quiet,0.8,2026-11-20,976735,htt
 LAYOFFS,2026-11-21,213445,213445,false,,Quiet,1.6,2026-12-01,978338,https://tickerz.com/api/indices/proof?day=2026-12-01
 LAYOFFS,2026-11-28,181457,181457,false,,Quiet,-0.1,2026-12-04,978756,https://tickerz.com/api/indices/proof?day=2026-12-04
 LAYOFFS,2026-12-05,265613,265613,false,,Rare,4.9,2026-12-12,979816,https://tickerz.com/api/indices/proof?day=2026-12-12
-LAYOFFS,2026-12-12,206391,207570,true,2026-12-23,Normal,1.5,2026-12-19,980796,https://tickerz.com/api/indices/proof?day=2026-12-19
-LAYOFFS,2026-12-19,219234,219234,false,,Quiet,2.2,2026-12-29,982169,https://tickerz.com/api/indices/proof?day=2026-12-29
+LAYOFFS,2026-12-12,205167,207570,true,2027-01-01,Normal,1.4,2026-12-19,980796,https://tickerz.com/api/indices/proof?day=2026-12-19
+LAYOFFS,2026-12-19,217651,219234,true,2027-01-01,Quiet,2.1,2026-12-29,982169,https://tickerz.com/api/indices/proof?day=2026-12-29
