@@ -1,6 +1,6 @@
 {
  "version": "forecast-shadow-v1",
- "generated_at": "2027-01-01T14:23:33Z",
+ "generated_at": "2027-01-01T21:18:22Z",
  "shown_on_site": false,
  "note": "Shadow forecasts from two open foundation models, logged beside Forecast v1 for comparison. Not shown on the site; the site reads latest.json.",
  "models": {
@@ -9,14 +9,14 @@
    "revision": "29ec3766d36d6f73f0696f85560a422f50e8498c",
    "licence": "Apache-2.0",
    "status": "ok",
-   "seconds": 17.9
+   "seconds": 14.0
   },
   "timesfm25": {
    "repo": "google/timesfm-2.5-200m-pytorch",
    "revision": "1d952420fba87f3c6dee4f240de0f1a0fbc790e3",
    "licence": "Apache-2.0",
    "status": "ok",
-   "seconds": 7.1
+   "seconds": 5.5
   },
   "fm_average": {
    "status": "ok"
@@ -193,27 +193,27 @@
   },
   {
    "ticker": "SHELTER",
-   "period": "2026-12-31",
+   "period": "2027-01-01",
    "model": "chronos2",
-   "p10": 81165.109375,
-   "p50": 81330.453125,
-   "p90": 81510.6796875
+   "p10": 80656.3984375,
+   "p50": 80918.8515625,
+   "p90": 81222.6484375
   },
   {
    "ticker": "SHELTER",
-   "period": "2026-12-31",
+   "period": "2027-01-01",
    "model": "timesfm25",
-   "p10": 81261.21875,
-   "p50": 81491.25,
-   "p90": 81686.0625
+   "p10": 80668.34375,
+   "p50": 81144.53125,
+   "p90": 81534.0703125
   },
   {
    "ticker": "SHELTER",
-   "period": "2026-12-31",
+   "period": "2027-01-01",
    "model": "fm_average",
-   "p10": 81213.1640625,
-   "p50": 81410.8515625,
-   "p90": 81598.37109375
+   "p10": 80662.37109375,
+   "p50": 81031.69140625,
+   "p90": 81378.359375
   },
   {
    "ticker": "SAD",
@@ -3267,25 +3267,25 @@
    "ticker": "LOBBY",
    "period": "2027-01-01",
    "model": "chronos2",
-   "p10": 5.19140625,
-   "p50": 35.11338806152344,
-   "p90": 84.82252502441406
+   "p10": 6.818267822265625,
+   "p50": 68.29330444335938,
+   "p90": 162.8222198486328
   },
   {
    "ticker": "LOBBY",
    "period": "2027-01-01",
    "model": "timesfm25",
-   "p10": 11.992202758789062,
-   "p50": 38.15631103515625,
-   "p90": 117.03358459472656
+   "p10": 5.4034423828125,
+   "p50": 52.007720947265625,
+   "p90": 206.22235107421875
   },
   {
    "ticker": "LOBBY",
    "period": "2027-01-01",
    "model": "fm_average",
-   "p10": 8.591804504394531,
-   "p50": 36.634849548339844,
-   "p90": 100.92805480957031
+   "p10": 6.1108551025390625,
+   "p50": 60.1505126953125,
+   "p90": 184.52228546142578
   },
   {
    "ticker": "UNCLESAM",
@@ -3406,6 +3406,54 @@
    "p10": 3626.927001953125,
    "p50": 4209.5458984375,
    "p90": 5184.683349609375
+  },
+  {
+   "ticker": "AGENTPAY",
+   "period": "2027-01-01",
+   "model": "chronos2",
+   "p10": 128738.109375,
+   "p50": 162371.265625,
+   "p90": 251457.984375
+  },
+  {
+   "ticker": "AGENTPAY",
+   "period": "2027-01-01",
+   "model": "timesfm25",
+   "p10": 108086.0,
+   "p50": 145066.96875,
+   "p90": 207894.25
+  },
+  {
+   "ticker": "AGENTPAY",
+   "period": "2027-01-01",
+   "model": "fm_average",
+   "p10": 118412.0546875,
+   "p50": 153719.1171875,
+   "p90": 229676.1171875
+  },
+  {
+   "ticker": "AGENTRATE",
+   "period": "2027-01-01",
+   "model": "chronos2",
+   "p10": 0.006435574498027563,
+   "p50": 0.009111005812883377,
+   "p90": 0.01605299860239029
+  },
+  {
+   "ticker": "AGENTRATE",
+   "period": "2027-01-01",
+   "model": "timesfm25",
+   "p10": 0.005383910145610571,
+   "p50": 0.008932133205235004,
+   "p90": 0.014476049691438675
+  },
+  {
+   "ticker": "AGENTRATE",
+   "period": "2027-01-01",
+   "model": "fm_average",
+   "p10": 0.005909742321819067,
+   "p50": 0.00902156950905919,
+   "p90": 0.015264524146914482
   },
   {
    "ticker": "NAIRA",
@@ -3602,6 +3650,18 @@
  ],
  "live": {
   "chronos2": {
+   "AGENTPAY": {
+    "forecasts": 1,
+    "scored": 0,
+    "inside_80": 0,
+    "recent": []
+   },
+   "AGENTRATE": {
+    "forecasts": 1,
+    "scored": 0,
+    "inside_80": 0,
+    "recent": []
+   },
    "AIAGENTS": {
     "forecasts": 1,
     "scored": 0,
@@ -5779,18 +5839,10 @@
     ]
    },
    "SHELTER": {
-    "forecasts": 38,
-    "scored": 37,
+    "forecasts": 39,
+    "scored": 38,
     "inside_80": 27,
     "recent": [
-     {
-      "period": "2026-12-16",
-      "y": 82694.0,
-      "p10": 82618.6,
-      "p50": 82732.5,
-      "p90": 82868.1,
-      "inside": true
-     },
      {
       "period": "2026-12-17",
       "y": 82539.0,
@@ -5862,6 +5914,14 @@
       "p50": 81515.3,
       "p90": 81683.7,
       "inside": true
+     },
+     {
+      "period": "2026-12-31",
+      "y": 81014.0,
+      "p10": 81165.1,
+      "p50": 81330.9,
+      "p90": 81511.7,
+      "inside": false
      }
     ]
    },
@@ -6471,6 +6531,18 @@
    }
   },
   "timesfm25": {
+   "AGENTPAY": {
+    "forecasts": 1,
+    "scored": 0,
+    "inside_80": 0,
+    "recent": []
+   },
+   "AGENTRATE": {
+    "forecasts": 1,
+    "scored": 0,
+    "inside_80": 0,
+    "recent": []
+   },
    "AIAGENTS": {
     "forecasts": 1,
     "scored": 0,
@@ -8648,18 +8720,10 @@
     ]
    },
    "SHELTER": {
-    "forecasts": 38,
-    "scored": 37,
+    "forecasts": 39,
+    "scored": 38,
     "inside_80": 32,
     "recent": [
-     {
-      "period": "2026-12-16",
-      "y": 82694.0,
-      "p10": 82577.6,
-      "p50": 82780.1,
-      "p90": 82993.9,
-      "inside": true
-     },
      {
       "period": "2026-12-17",
       "y": 82539.0,
@@ -8731,6 +8795,14 @@
       "p50": 81627.3,
       "p90": 81863.8,
       "inside": true
+     },
+     {
+      "period": "2026-12-31",
+      "y": 81014.0,
+      "p10": 81269.5,
+      "p50": 81494.1,
+      "p90": 81684.1,
+      "inside": false
      }
     ]
    },
@@ -9340,6 +9412,18 @@
    }
   },
   "fm_average": {
+   "AGENTPAY": {
+    "forecasts": 1,
+    "scored": 0,
+    "inside_80": 0,
+    "recent": []
+   },
+   "AGENTRATE": {
+    "forecasts": 1,
+    "scored": 0,
+    "inside_80": 0,
+    "recent": []
+   },
    "AIAGENTS": {
     "forecasts": 1,
     "scored": 0,
@@ -11517,18 +11601,10 @@
     ]
    },
    "SHELTER": {
-    "forecasts": 38,
-    "scored": 37,
+    "forecasts": 39,
+    "scored": 38,
     "inside_80": 32,
     "recent": [
-     {
-      "period": "2026-12-16",
-      "y": 82694.0,
-      "p10": 82598.1,
-      "p50": 82756.3,
-      "p90": 82931.0,
-      "inside": true
-     },
      {
       "period": "2026-12-17",
       "y": 82539.0,
@@ -11600,6 +11676,14 @@
       "p50": 81571.3,
       "p90": 81773.8,
       "inside": true
+     },
+     {
+      "period": "2026-12-31",
+      "y": 81014.0,
+      "p10": 81217.3,
+      "p50": 81412.5,
+      "p90": 81597.9,
+      "inside": false
      }
     ]
    },
@@ -13351,21 +13435,21 @@
    }
   },
   "SHELTER": {
-   "periods": 37,
+   "periods": 38,
    "v1": {
-    "pinball": 34.353423,
+    "pinball": 38.072895,
     "inside_80": 29
    },
    "chronos2": {
-    "pinball": 30.265495,
+    "pinball": 32.488421,
     "inside_80": 27
    },
    "timesfm25": {
-    "pinball": 36.406396,
+    "pinball": 40.158947,
     "inside_80": 32
    },
    "fm_average": {
-    "pinball": 31.302973,
+    "pinball": 34.344211,
     "inside_80": 32
    }
   },

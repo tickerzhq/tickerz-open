@@ -3209,3 +3209,5 @@ day,ticker,model,recent_pinball_scaled,runner_up,runner_up_score,version
 2027-01-01,UNEMP,naive,0.2487,drift8,0.2663,forecast-v1
 2027-01-01,CPI,ensemble,0.3443,median7,0.3446,forecast-v1
 2027-01-01,CORECPI,ensemble,0.2915,mean7,0.2769,forecast-v1
+2027-01-01,AGENTPAY,ensemble,0.311,naive,0.3243,forecast-v1
+2027-01-01,AGENTRATE,ensemble,0.1044,mean7,0.0998,forecast-v1
