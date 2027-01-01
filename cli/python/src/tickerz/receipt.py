@@ -40,7 +40,7 @@ REPORT_PREFIX, COSIGN_PREFIX, FORECAST_PREFIX = b"tickerz-report-v1:", b"tickerz
 CLOSE_CONTEXT = "tickerz-factory-close-v1"
 FORECASTS_FILE, FORECASTS_SCHEMA = "virgil-forecasts.json", "tickerz-virgil-forecasts/1"
 STATUSES = ("provisional", "final", "corrected", "counted", "forecast")
-SEALED_UNDER = {"GOON": "GOON.CRUX", "TILT": "TILT.NY"}
+SEALED_UNDER = {"GOON": "GOON.CRUX", "TILT": "TILT.NY", "MODELS": "MODELS.OR"}
 """Indexes a seal holds under another name. The bare name in a seal is a retired index."""
 MAX_SAFE = 2**53 - 1
 MAX_DEPTH = 100

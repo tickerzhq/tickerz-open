@@ -30,7 +30,7 @@ const FORECASTS_FILE = "virgil-forecasts.json", FORECASTS_SCHEMA = "tickerz-virg
 const MAX_DEPTH = 100;
 const STATUSES = ["provisional", "final", "corrected", "counted", "forecast"];
 /** Indexes a seal holds under another name. The bare name in a seal is a retired index. */
-export const SEALED_UNDER: Readonly<Record<string, string>> = { GOON: "GOON.CRUX", TILT: "TILT.NY" };
+export const SEALED_UNDER: Readonly<Record<string, string>> = { GOON: "GOON.CRUX", TILT: "TILT.NY", MODELS: "MODELS.OR" };
 
 export type Check = { id: string; status: "pass" | "fail" | "skip"; detail: string };
 /**

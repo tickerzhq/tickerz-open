@@ -14,7 +14,7 @@ import { claimsSaturday, fullClaimsWeek } from "../indices/claims";
 import { SIGS_PAGE, csvFields, emptyTally, readSource, tallySigs, type Getter, type Poster, type SigInfo } from "../indices/fetchers";
 import type { BytesGetter } from "../indices/human";
 import type { RpcPost } from "../indices/fx";
-import type { IndexDef } from "../indices/registry";
+import { SOURCE_KEY_NOT_SET, type IndexDef } from "../indices/registry";
 import { providerTurn } from "../chainRpc";
 import { partsOf, type Parts } from "./parts";
 import { must } from "../must";
@@ -359,6 +359,8 @@ export async function readDolClaims(opts: { fetchImpl?: Fetcher; since?: string 
  * does not carry it (yet), which is no read, never a different number.
  */
 export async function readPeriod(def: IndexDef, period: string, opts: { now: number; fetchImpl?: Fetcher; timeoutMs?: number }): Promise<RawRead> {
+  // A source that wants a key ($MODELS) is not asked without one, and the answer names the key as what is missing.
+  if (def.sourceKey && !process.env[def.sourceKey.env]?.trim()) return { value: null, bytes: Buffer.alloc(0), rows: 0, error: SOURCE_KEY_NOT_SET };
   const f = opts.fetchImpl ?? fetch;
   const raw: Buffer[] = [];
   const ua = "tickerz-agent/oracle (desk@tickerz.com)";

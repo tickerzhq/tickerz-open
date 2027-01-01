@@ -11,6 +11,7 @@
 import { readCsoMonths, readEcbMonths, readFiscalMonths, readIndecCpi, readOnsMonths, readSsbMonths } from "./world";
 import { readLengthOfDay, readLichessGames, readMorning, readPawnPledges, readSwpcSunspots } from "./strange";
 import { readBears, readDanishTech, readPledges, readZurichPasses } from "./traces";
+import { readMachineDays, readOpenRouterDays } from "./aiUse";
 import { readGifts, readLfbAnimals, readNesoFrequency } from "./oddities";
 import { readBlood, readInahZone, readQldPokies } from "./ledgers";
 import { readDsa, type PlatformDay } from "./dsa";
@@ -313,6 +314,10 @@ export async function readSource(
       const url = `https://huggingface.co/api/models?sort=trendingScore&limit=${f.limit}`;
       return [{ period: today, value: parseHfTrending(json(await ctx.get(url), "hf"), f.limit) }];
     }
+    case "openrouter_tokens":
+      return readOpenRouterDays(f, human);
+    case "x402_days":
+      return readMachineDays(f, human);
     case "solana_sigs":
       // A running count needs its cursor: the cron reads it through advanceChain, never here.
       throw new SourceError("solana_sigs_reads_through_the_cursor");

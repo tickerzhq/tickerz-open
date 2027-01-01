@@ -18,7 +18,7 @@ pub const CLOSE_KEY: &str = "c215a5f13466db6c07e299bad094ddff023ec57f63da21133fc
 /// The public recount in tickerzhq/tickerz-open.
 pub const RECOUNT_KEYS: [&str; 1] = ["7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3"];
 /// Indexes a seal holds under another name. The bare name in a seal is a retired index.
-pub const SEALED_UNDER: [(&str, &str); 2] = [("GOON", "GOON.CRUX"), ("TILT", "TILT.NY")];
+pub const SEALED_UNDER: [(&str, &str); 3] = [("GOON", "GOON.CRUX"), ("TILT", "TILT.NY"), ("MODELS", "MODELS.OR")];
 
 pub const REPORT_PREFIX: &str = "tickerz-report-v1:";
 pub const COSIGN_PREFIX: &str = "tickerz-cosign-v1:";

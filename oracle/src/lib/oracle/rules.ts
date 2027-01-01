@@ -33,11 +33,12 @@ import { GIFT_API, LFB_DATASET, LFB_TAIL_DAYS, NESO_HIGH, NESO_LOW, NESO_PACKAGE
 import { INAH_ZONES_CSV, MY_BLOOD_CSV, QLD_POKIES_CSV } from "../indices/ledgers";
 import { EFTS, textQueries } from "../indices/edgar";
 import { TOCK_ROW_LIMIT, TOCK_ROW_RULES } from "../indices/tockRows";
+import { MACHINE_DAYS, OPENROUTER_DAILY } from "../indices/aiUse";
 import { INDICES, RETIRED_INDICES, indexByTicker, type IndexDef } from "../indices/registry";
 import { SENSES_PAGE, sensesUrl } from "../indices/senses";
 import { canonicalHash, canonicalJson } from "./canonical";
 import type { Cadence } from "./solanaFeed";
-import { SETTLEABLE_FROM, SETTLEMENT_CHANGES, appliesAfter, changeFrom, settleablePending, isRecounted, offSettlement } from "./coverage";
+import { GRADE_RAISED, SETTLEABLE_FROM, SETTLEMENT_CHANGES, appliesAfter, changeFrom, settleablePending, isRecounted, offSettlement } from "./coverage";
 import { must } from "../must";
 
 export type Rights = {
@@ -941,12 +942,30 @@ const RIGHTS: Record<string, Rights> = {
     clause: "OPM's data catalog gives its FedScope Separations Cubes, the older release of these records, \"license\": \"http://www.usa.gov/publicdomain/label/1.0/\" and \"accessLevel\": \"public\". Its Developer Center says: \"We also encourage you to contact us about your projects so that we may feature web applications built off of our APIs and open data.\" The new site, data.opm.gov, calls its API \"Open, programmatic access to Employment, Accessions, and Separations data. No authentication required\" and we found no terms of its own there (read December 31 2026). Tickerz publishes a month's count and nothing about a person.",
     checked: "2026-12-31",
   },
+  MODELS: {
+    status: "clean",
+    url: "https://openrouter.ai/docs/cookbook/administration/data-api",
+    clause: "\"Data returned by the Data API is licensed under Creative Commons Attribution 4.0 International (CC BY 4.0). You may copy, redistribute, and build on it, including commercially, with attribution to OpenRouter.\" The page also says the dataset \"is not intended to be re-served as a competing free API\" (OpenRouter Data API, read January 1 2027). Tickerz publishes one total a day and no model's figure.",
+    checked: "2027-01-01",
+  },
+  AGENTPAY: {
+    status: "consent_needed",
+    url: "https://docs.cdp.coinbase.com/data/sql-api/welcome",
+    clause: "The payments are public blockchain records. Tickerz reads them through Coinbase's SQL API, and Coinbase's terms do not say that counts made from its copy may be published (docs/Source Contracts Strange Numbers 2026-12-24.md). Tickerz publishes its own counts and no wallet.",
+    checked: "2026-12-24",
+  },
+  AGENTRATE: {
+    status: "consent_needed",
+    url: "https://docs.cdp.coinbase.com/data/sql-api/welcome",
+    clause: "The payments are public blockchain records. Tickerz reads them through Coinbase's SQL API, and Coinbase's terms do not say that counts made from its copy may be published (docs/Source Contracts Strange Numbers 2026-12-24.md). Tickerz publishes its own counts and no wallet.",
+    checked: "2026-12-24",
+  },
 };
 
 /** Decimals of the scaled integer a print carries: whole counts 0, dollars to the cent 2, $WAGE to six (USDC), percents 1. */
 const DECIMALS: Record<string, number> = {
   QFEAR: 0, AIFIRED: 0, RESTATED: 0, CHAPTER11: 0, DELIST: 0, GOINGCONCERN: 0,
-  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0, UNCLESAM: 0, CLUNKER: 0, MEASLES: 0, WALKIE: 0, QUIT: 0 };
+  PERM: 0, STRPA: 0, LAYOFFS: 0, YESNO: 2, TRENCHES: 2, MINTS: 0, GIGS: 0, WAGE: 6, JOBS: 0, UNEMP: 1, CPI: 1, CORECPI: 1, GOON: 0, AIGF: 0, LONELY: 0, TILT: 2, BROKE: 0, STRAPPED: 0, LASTCALL: 0, OD: 0, SHELTER: 0, SAD: 0, SURRENDER: 0, DARKWEB: 0, PWNED: 0, ZERODAY: 0, BOOM: 0, COE: 0, ROADKILL: 0, POTHOLE: 0, JUNKER: 0, LEAF: 0, ICE: 0, EVICTED: 0, TAXMAN: 0, TENTS: 0, EBT: 0, COYOTE: 0, UNDERWATER: 0, TAG: 0, SPIN: 0, PARLAY: 0, KENO: 0, BITE: 0, DUMP: 0, ROBOCAR: 0, STRAY: 0, ROCKS: 0, FLYBY: 0, BIGQUAKE: 0, PPM: 2, KPSTORM: 0, TSA: 0, EO: 0, DEFENSE: 2, FORMD: 0, NEWBIZ: 0, LEMON: 0, RECALLED: 0, CLEARED: 0, GRID: 0, GALLON: 3, LITRE: 4, BENZINA: 5, MWH: 2, QUEUE: 0, H100: 2, NAIRA: 2, REAIS: 4, TARIFF: 2, REFUNDS: 2, EUROCASH: 0, IRISHHOMES: 1, IRISHCARS: 0, IRISHMILK: 0, ARGCPI: 4, UKJOBLESS: 1, GBONLINE: 1, NORHYDRO: 0, LATER: 0, DOTAI: 0, NOHEAT: 0, SCAMMED: 0, SHARK: 0, PARTY: 0, PAWN: 0, CHESS: 0, LONGDAY: 2, MORNING: 0, SUNSPOT: 2, STUCK: 0, DKTECH: 1, PLEDGE: 0, BEARS: 0, STROLL: 0, GIFT: 2, RESCUE: 0, WOBBLE: 0, JINGLE: 0, BARF: 0, HONK: 0, BARKING: 0, DRAGRACE: 0, PLATES: 0, SCOOTER: 0, LOST: 0, SHAFT: 0, YAP: 0, TIMBER: 0, ROBOCALL: 0, POKIES: 0, PYRAMID: 0, BLOOD: 0, TOLL: 0, HYDRANT: 0, BIKELANE: 0, DRIVEWAY: 0, MOLD: 0, SPLINT: 0, BOLT: 0, THRUM: 0, JAM: 1, FLAWS: 0, AITRIALS: 0, GLP1: 0, DELVE: 0, AIAGENTS: 0, HUMANOID: 0, PASSUP: 0, SIGHTING: 0, DESAL: 2, JETNOISE: 0, STING: 0, LEFTBEHIND: 0, REENTRY: 0, DIBS: 0, SNOWED: 1, BARITONE: 1, ROVER: 0, WISH: 0, STRAIT: 1, BURNOFF: 0, MODBOT: 1, LOBBY: 0, UNCLESAM: 0, CLUNKER: 0, MEASLES: 0, WALKIE: 0, QUIT: 0, MODELS: 2, AGENTPAY: 0, AGENTRATE: 6 };
 
 /** How the source is read into the number, in code-checkable words, by source kind. */
 function method(def: IndexDef, version = Infinity): { query: Record<string, unknown>; transform: string; aggregation: string } {
@@ -1164,6 +1183,10 @@ function method(def: IndexDef, version = Infinity): { query: Record<string, unkn
       return { query: { api: `https://www.ons.gov.uk/${f.path}/data`, cdid: f.cdid, field: "months" }, transform: `months from ${f.from}; the published value to ${f.decimals} decimals, dated as the ONS dates it`, aggregation: "none: one series" };
     case "indec_cpi":
       return { query: { file: INDEC_CPI_URL, Codigo: f.code, Region: f.region, field: "Indice_IPC" }, transform: `months from ${f.from}; the published index to ${f.decimals} decimals; two rows for one month fail the read`, aggregation: "none: one series" };
+    case "openrouter_tokens":
+      return { query: { api: OPENROUTER_DAILY, key: "date, model_permaslug", field: "total_tokens" }, transform: `UTC days from ${f.from}, each read once ${f.lagDays} more day has passed after it ends; a model named twice in a day, or 51 models with no row named other, fails the read`, aggregation: "sum over the day's 50 most used models and the row other, in trillions, rounded to 2 decimals, half up" };
+    case "x402_days":
+      return { query: { api: MACHINE_DAYS, field: f.column, rule: "x402-days v1 2026-12-07" }, transform: `UTC days from ${f.from}, each stored once${f.column === "payments" ? "" : "; millionths of a dollar to dollars; a day under 50 paying wallets has no number"}`, aggregation: f.column === "payments" ? "count of payments" : "median over paying wallets of each wallet's own median price" };
     case "sg_pawn":
       return { query: { api: SG_PAWN_URL, DataSeries: SG_PAWN_SERIES, months: "columns named YYYYMmm" }, transform: `months from ${f.from}; blank months left out; the series must appear exactly once`, aggregation: "none: one series" };
     case "lichess_games":
@@ -1228,6 +1251,9 @@ export type RuleSpec = {
 
 /** Indexes that joined after the human indexes' day, with the day their version 1 applies from (the eighth batch). */
 const JOINED: Record<string, string> = {
+  AGENTRATE: "2027-01-01",
+  AGENTPAY: "2027-01-01",
+  MODELS: "2027-01-01",
   QUIT: "2026-12-31",
   WALKIE: "2026-12-30",
   MEASLES: "2026-12-30",
@@ -1427,7 +1453,7 @@ export function ruleSpec(def: IndexDef, day = utcToday()): RuleSpec {
   if (!change) {
     const spec = specOf(def);
     const settles = SETTLEABLE_FROM[def.ticker];
-    return settles && day < settles ? { ...spec, version: 1, settleable: false } : spec;
+    return settles && day < settles ? { ...spec, version: 1, grade: gradeOf(def, 1), settleable: false } : spec;
   }
   if (day >= change.from) return specOf(def);
   const { source_name, ...words } = change.v1;
@@ -1454,6 +1480,9 @@ export function correctedWords(def: IndexDef): { words_corrected?: { on: string;
   return c ? { words_corrected: { on: c.on, counts: def.counts, note: "Read these words in place of counts in current. The rule's query and aggregation, its version, its hash and every number stay the same." } } : {};
 }
 
+/** The grade a version of the rule states: the registry's, or reference from version 2 on where a change raised it (GRADE_RAISED). */
+const gradeOf = (def: IndexDef, version: number): RuleSpec["grade"] => (GRADE_RAISED.includes(def.ticker) && version >= 2 ? "reference" : def.settlement.grade);
+
 /** The newest version of the rule, applied or announced, from the registry as it stands. */
 function specOf(def: IndexDef): RuleSpec {
   const rights = RIGHTS[def.ticker];
@@ -1462,10 +1491,12 @@ function specOf(def: IndexDef): RuleSpec {
   if (decimals == null) throw new Error(`no_decimals:${def.ticker}`);
   const versions = RULE_VERSIONS[def.ticker];
   const m = method(def);
+  const version = must(versions?.at(-1), `a rule version for ${def.ticker}`).version;
+  const grade = gradeOf(def, version);
   return {
     schema: "tickerz-rule/1",
     ticker: def.ticker,
-    version: must(versions?.at(-1), `a rule version for ${def.ticker}`).version,
+    version,
     rulebook: def.settlement.version,
     counts: WORDS_CORRECTED[def.ticker]?.signed ?? def.counts,
     source: { name: def.source.name, url: def.source.url, terms: def.source.terms },
@@ -1478,12 +1509,12 @@ function specOf(def: IndexDef): RuleSpec {
     decimals,
     precision: def.settlement.precision,
     revision_policy: `${def.settlement.fallback} A print is never edited: a correction is a new signed report that names the one it corrects.`,
-    grade: def.settlement.grade,
+    grade,
     rights,
     // Settleable is never claimed for a print nobody recounts: an index signed only from the record (run.ts,
     // signRecords) is not offered for settlement however clean its source. That is a label, never a reason to leave one
     // off the board.
-    settleable: isRecounted(def.ticker) && rights.status === "clean" && def.settlement.grade !== "display" && !offSettlement(def) && !WAITING_CHANGE.has(def.ticker),
+    settleable: isRecounted(def.ticker) && rights.status === "clean" && grade !== "display" && !offSettlement(def) && !WAITING_CHANGE.has(def.ticker),
   };
 }
 
@@ -1510,14 +1541,14 @@ export const settlesFrom = (def: IndexDef): string | null => {
 
 /**
  * The rule a settlement change announces, before and after its day, so a contract can name its hash in advance: version 2
- * is today's rule with settleable on. `waits` while no summary of comments is published. Null for an index with none, and
+ * is today's rule with settleable on, and the grade raised where GRADE_RAISED names it. `waits` while no summary of comments is published. Null for an index with none, and
  * for the change of Dec 8 2026, whose version 2 has long been the current rule.
  */
 export function announcedRule(def: IndexDef): { from: string; waits: boolean; rule: RuleSpec } | null {
   const change = SETTLEMENT_CHANGES.find((c) => c.comments !== "none_published" && c.tickers.includes(def.ticker));
   if (!change) return null;
   const from = changeFrom(change);
-  return { from: from ?? appliesAfter(change.announced), waits: from === null, rule: { ...specOf(def), version: 2, settleable: true } };
+  return { from: from ?? appliesAfter(change.announced), waits: from === null, rule: { ...specOf(def), version: 2, grade: gradeOf(def, 2), settleable: true } };
 }
 
 /** Whether an index's rule goes by the period (ruleForPeriod), not by the day it is asked for. */

@@ -266,6 +266,9 @@ async function main() {
     const reports = mine.map((t) => made(t, day[ruleForPeriod(indexByTicker(t)!, "2026-12-19").cadence])), quiet = new Set(mine);
     strays.length = 0;
     // Some readers wait between tries. The waits are the reader's own and show nothing here.
+    // $MODELS is asked for only with an OpenRouter key. This one is made up, and no request leaves the test.
+    const key = process.env.OPENROUTER_API_KEY;
+    process.env.OPENROUTER_API_KEY = "test";
     const wait = globalThis.setTimeout;
     globalThis.setTimeout = ((fn: () => void, _ms?: number, ...rest: []) => wait(fn, 0, ...rest)) as typeof setTimeout;
     try {
@@ -279,7 +282,10 @@ async function main() {
         }
         assert.equal(r.problems.length, 1, r.text);
       }
-    } finally { globalThis.setTimeout = wait; }
+    } finally {
+      globalThis.setTimeout = wait;
+      if (key === undefined) delete process.env.OPENROUTER_API_KEY; else process.env.OPENROUTER_API_KEY = key;
+    }
     assert.deepEqual([strays, [...quiet]], [[], []], "none used the network directly, and each asked its source");
   });
 
