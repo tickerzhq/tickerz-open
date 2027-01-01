@@ -4,7 +4,7 @@
     "title": "Tickerz API",
     "version": "1.6.1",
     "termsOfService": "https://tickerz.com/terms",
-    "description": "Tickerz is verifiable reality for markets and AI: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's Virgil score. Prices: every read below needs no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.10, getBoardAt $0.05, getReceiptsFull $0.10 a call, getGym $0.10 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index needs a Settlement License; reselling the data as a feed or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Buying Pro or a paid read means you accept the Data License: https://tickerz.com/terms/data-license. Settlement License and order form: https://tickerz.com/terms/settlement-license. Public JSON API for the Tickerz Index and the Terminal's Virgil score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, except the heat aliases announced on September 22 2026. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. The old heat keys (heat, heat_1h, heat_7d, peak_heat, heat_events, heat_halted, heat_at_open) are deprecated aliases with the same values and remain until at least 2026-12-31; each is marked deprecated below. heat_at_open equals peak_score (the peak, not the opening score); score_at_open is the opening score. The webhook entry HeatEvent (operationId heatWebhookDelivery) is kept as a deprecated duplicate of ScoreEvent for the same date. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed; the deprecated heat_events keeps resolved until at least 2026-12-31. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
+    "description": "Tickerz is verifiable reality for markets and AI: public-record and on-chain indexes counted under a hashed rule, signed, recounted and timestamped on Bitcoin and Base, and the Terminal's Virgil score. Prices: every read below needs no key, except four deeper reads paid over x402 or MPP (tag Machine tier): getHistory $0.10, getBoardAt $0.05, getReceiptsFull $0.10 a call, getGym $0.10 a page. Tickerz Pro (getProPass) is a 30 or 365 day API key bought over x402 or MPP. How to pay: call the route, read the price in the 402 (PAYMENT-REQUIRED header), pay in USDC on Solana, or on Base once a Base option is listed, with any x402 client, and send the request again with PAYMENT-SIGNATURE. Or pay over MPP, the Payment HTTP scheme (mpp.dev): the same 402 carries a challenge in WWW-Authenticate for USDC on Solana; an MPP client pays it and retries with Authorization: Payment. Live terms: https://tickerz.com/.well-known/x402. Read anything Tickerz publishes, and quote or chart it in articles, research and posts with credit to Tickerz and a link. To use it inside your own app or service, buy Pro, or pay per call for the data that call returns. Settling a market on an index needs a Settlement License; reselling the data as a feed or training a model on it needs a license from desk@tickerz.com. Each source's own data stays under its source's terms. Each source's license: https://tickerz.com/data/source-rights.json. Buying Pro or a paid read means you accept the Data License: https://tickerz.com/terms/data-license. Settlement License and order form: https://tickerz.com/terms/settlement-license. Public JSON API for the Tickerz Index and the Terminal's Virgil score, plus signed webhooks. No API key for reads. Version: v1 is the stable path (servers[0], https://tickerz.com/api/v1); the same routes answer under https://tickerz.com/api. A breaking change goes to a new version path, never into v1, with one exception: the old heat keys, which left on January 1 2027. Errors are RFC 9457 problem details (application/problem+json, schema Problem) and keep the short code in error. Rate limits: 120 requests a minute per IP address across the public reads; answers carry RateLimit-Policy, and RateLimit when not served from the shared cache (draft-ietf-httpapi-ratelimit-headers), and a 429 carries Retry-After. Webhook signup uses email + HTTPS URL with a GET challenge. Keys say score since September 22 2026. On 2026-09-23 the /api/changelog score_events[].kind value resolved became closed, for an event that has closed. When a whole endpoint is to be retired it answers with Deprecation (RFC 9745) and Sunset (RFC 8594) headers at least 90 days before; none is today. Policy: https://tickerz.com/docs#versioning",
     "x-guidance": "Every read needs no key except four, tagged Machine tier: getHistory $0.10, getBoardAt $0.05 and getReceiptsFull $0.10 a call, and getGym $0.10 a page. To pay, call the route: the 402 carries an x402 offer in PAYMENT-REQUIRED and an MPP challenge in WWW-Authenticate (Payment, method solana, intent charge, realm tickerz.com). Pay in USDC on Solana with any x402 or MPP client and send the same request again. For a question about a number, start with GET /number?q=...; for the list of indexes, GET /indices.",
     "contact": {
       "email": "desk@tickerz.com",
@@ -5642,8 +5642,6 @@
                           "move_24h": 12.5,
                           "score": 50,
                           "score_1h": 50,
-                          "heat": 50,
-                          "heat_1h": 50,
                           "z_vol": 12.5,
                           "z_move": 12.5,
                           "spark": [
@@ -5732,7 +5730,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), odds (Virgil's odds: how often this asset trades this unusually, about 1 in one_in days, or null), scores_30d (30 days of Virgil score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), unusual_hours_7d: day (yesterday, UTC), hours (hourly readings at 70 or more in that day and the 6 before it, 0 to 168), readings (the hourly readings those 7 days hold), rule_hash and rule, counted by the tock rule $HOURS70, or null unless each of the 7 days holds at least 20 readings, open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Deprecated aliases with the same values, remaining until at least 2026-12-31: heat_7d (the same readings as scores_30d in the old shape, each ts and heat) and peak_heat on events. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
+            "description": "Asset detail: asset, latest, vol_mult (measured volume multiple, null under a 14-day baseline), odds (Virgil's odds: how often this asset trades this unusually, about 1 in one_in days, or null), scores_30d (30 days of Virgil score readings, the newest stored reading of each UTC hour, oldest first, each ts and score), unusual_hours_7d: day (yesterday, UTC), hours (hourly readings at 70 or more in that day and the 6 before it, 0 to 168), readings (the hourly readings those 7 days hold), rule_hash and rule, counted by the tock rule $HOURS70, or null unless each of the 7 days holds at least 20 readings, open_event and past_events (the latest 10 closed events, each with score_at_open and peak_score), venues (where it trades, checked nightly against each venue product list; plain unpaid links; us_available is false for Hyperliquid and Polymarket) and venues_checked_at. Events carry no price at open, and latest no price, volume or market cap: they come from a licensed vendor whose terms do not allow passing them on. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -5856,7 +5854,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Receipt list: the most recent closed events (status cooling or resolved), newest first, each with score_at_open, peak_score, receipts at 24h, 7d and 30d (ret_pct and resolved_at null until each resolves; benchmark is BTC for crypto and SPY for stocks, and benchmark_ret_pct is its return over the same window, null until filled) and proofs. peak_heat on each event is the deprecated alias of peak_score, same value, remaining until at least 2026-12-31. No price at open: it comes from a licensed vendor whose terms do not allow passing it on (removed November 18 2026); the stamped open record at /receipts/proof still holds the price it hashed. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
+            "description": "Receipt list: the most recent closed events (status cooling or resolved), newest first, each with score_at_open, peak_score, receipts at 24h, 7d and 30d (ret_pct and resolved_at null until each resolves; benchmark is BTC for crypto and SPY for stocks, and benchmark_ret_pct is its return over the same window, null until filled) and proofs. No price at open: it comes from a licensed vendor whose terms do not allow passing it on (removed November 18 2026); the stamped open record at /receipts/proof still holds the price it hashed. Each event's driver_source_headline and driver_source_url are served only when the source allows republishing: an article found through the GDELT Project (cited as \"<publisher> via GDELT\", with driver_source_credit naming the GDELT Project and linking https://www.gdeltproject.org/, as its terms ask) or an SEC filing. Headlines found before November 18 2026 through search services whose terms bar republishing read null.",
             "headers": {
               "RateLimit": {
                 "$ref": "#/components/headers/RateLimit"
@@ -6156,7 +6154,6 @@
                           "name": "Bitcoin",
                           "class": "crypto",
                           "display": false,
-                          "heat_at_open": 50,
                           "reference_price": null,
                           "ret_24h": 12.5,
                           "resolved_24h": "2026-12-14T21:00:00Z",
@@ -6512,24 +6509,10 @@
                           "name": "Bitcoin",
                           "opened_at": "2026-12-14T21:00:00Z",
                           "peak_score": 50,
-                          "peak_heat": 50,
                           "score_at_open": 50
                         }
                       ],
                       "score_halted": false,
-                      "heat_events": [
-                        {
-                          "id": "3f1c2a9e-8b7d-4e6f-9a1b-2c3d4e5f6a7b",
-                          "kind": "open",
-                          "symbol": "BTC",
-                          "name": "Bitcoin",
-                          "opened_at": "2026-12-14T21:00:00Z",
-                          "peak_score": 50,
-                          "peak_heat": 50,
-                          "score_at_open": 50
-                        }
-                      ],
-                      "heat_halted": false,
                       "company_updates": [
                         {
                           "id": "item_1",
@@ -6686,12 +6669,6 @@
                             "nullable": true,
                             "description": "Virgil score at this tick, null when the tick has a snapshot and no score"
                           },
-                          "heat": {
-                            "type": "integer",
-                            "nullable": true,
-                            "deprecated": true,
-                            "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31."
-                          },
                           "move_24h": {
                             "type": "number",
                             "nullable": true,
@@ -6716,7 +6693,6 @@
                         {
                           "ts": "2026-12-14T21:00:00Z",
                           "score": 50,
-                          "heat": 50,
                           "move_24h": 12.5
                         }
                       ]
@@ -6898,11 +6874,6 @@
                             "type": "integer",
                             "description": "Newest Virgil score at or before the moment"
                           },
-                          "heat": {
-                            "type": "integer",
-                            "deprecated": true,
-                            "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31."
-                          },
                           "move_24h": {
                             "type": "number",
                             "nullable": true
@@ -6924,7 +6895,6 @@
                           "class": "crypto",
                           "ts": "2026-12-14T21:00:00Z",
                           "score": 50,
-                          "heat": 50,
                           "move_24h": 12.5
                         }
                       ]
@@ -21851,22 +21821,6 @@
             ],
             "description": "Virgil score one hour earlier"
           },
-          "heat": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31.",
-            "deprecated": true
-          },
-          "heat_1h": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Deprecated alias of score_1h, same value. Remains until at least 2026-12-31.",
-            "deprecated": true
-          },
           "z_vol": {
             "type": [
               "number",
@@ -21983,11 +21937,6 @@
           "display": {
             "type": "boolean",
             "description": "false for hidden assets"
-          },
-          "heat_at_open": {
-            "type": "number",
-            "deprecated": true,
-            "description": "Deprecated. Despite the name this is the peak Virgil score while the event was open, equal to peak_score. Use score_at_open for the opening score. Remains until at least 2026-12-31."
           },
           "reference_price": {
             "type": "null",
@@ -22502,10 +22451,9 @@
             "type": "string",
             "enum": [
               "open",
-              "closed",
-              "resolved"
+              "closed"
             ],
-            "description": "open, or closed in score_events (its receipts may still be pending). heat_events carries the old value resolved for a closed event."
+            "description": "open, or closed (its receipts may still be pending)."
           },
           "symbol": {
             "type": "string"
@@ -22526,14 +22474,6 @@
               "null"
             ],
             "description": "Peak Virgil score during the event"
-          },
-          "peak_heat": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "description": "Deprecated alias of peak_score, same value. Remains until at least 2026-12-31.",
-            "deprecated": true
           },
           "score_at_open": {
             "type": [
@@ -22582,19 +22522,6 @@
           "score_halted": {
             "type": "boolean",
             "description": "true when activity-score feeds are unavailable"
-          },
-          "heat_events": {
-            "type": "array",
-            "deprecated": true,
-            "description": "Deprecated alias of score_events, the same events with kind resolved where score_events says closed. Remains until at least 2026-12-31.",
-            "items": {
-              "$ref": "#/components/schemas/ChangelogEvent"
-            }
-          },
-          "heat_halted": {
-            "type": "boolean",
-            "deprecated": true,
-            "description": "Deprecated alias of score_halted, same value. Remains until at least 2026-12-31."
           },
           "company_updates": {
             "type": "array",
@@ -22783,14 +22710,6 @@
                   "null"
                 ],
                 "description": "Virgil score. On receipt_resolved, the score that opened the event"
-              },
-              "heat": {
-                "type": [
-                  "number",
-                  "null"
-                ],
-                "description": "Deprecated alias of score, same value. Remains until at least 2026-12-31.",
-                "deprecated": true
               },
               "event_id": {
                 "type": "string",
@@ -25990,32 +25909,6 @@
             "description": "Accepted"
           }
         }
-      }
-    },
-    "HeatEvent": {
-      "post": {
-        "summary": "Event or receipt push (deprecated name)",
-        "operationId": "heatWebhookDelivery",
-        "tags": [
-          "Webhooks"
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/WebhookDelivery"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Accepted"
-          }
-        },
-        "deprecated": true,
-        "description": "Deprecated duplicate of ScoreEvent, the same delivery under its old name. Kept until at least 2026-12-31 so generated clients keep their identifiers. Use ScoreEvent."
       }
     }
   },

@@ -46,10 +46,6 @@ export interface BoardAsset {
   score: number | null;
   /** Virgil score one hour earlier */
   score_1h?: number | null;
-  /** Deprecated alias of score, same value. Remains until at least 2026-12-31. */
-  heat?: number | null;
-  /** Deprecated alias of score_1h, same value. Remains until at least 2026-12-31. */
-  heat_1h?: number | null;
   /** Volume z-score against the asset's own 30 day baseline */
   z_vol?: number | null;
   /** Absolute move z-score against the asset's own 30 day baseline */
@@ -108,15 +104,13 @@ export interface BoardResponse {
 
 export interface ChangelogEvent {
   id?: string;
-  /** open, or closed in score_events (its receipts may still be pending). heat_events carries the old value resolved for a closed event. */
-  kind?: "open" | "closed" | "resolved";
+  /** open, or closed (its receipts may still be pending). */
+  kind?: "open" | "closed";
   symbol?: string;
   name?: string | null;
   opened_at?: string;
   /** Peak Virgil score during the event */
   peak_score?: number | null;
-  /** Deprecated alias of peak_score, same value. Remains until at least 2026-12-31. */
-  peak_heat?: number | null;
   /** Virgil score of the tick that opened the event */
   score_at_open?: number | null;
 }
@@ -133,10 +127,6 @@ export interface ChangelogResponse {
   score_events?: Array<ChangelogEvent>;
   /** true when activity-score feeds are unavailable */
   score_halted?: boolean;
-  /** Deprecated alias of score_events, the same events with kind resolved where score_events says closed. Remains until at least 2026-12-31. */
-  heat_events?: Array<ChangelogEvent>;
-  /** Deprecated alias of score_halted, same value. Remains until at least 2026-12-31. */
-  heat_halted?: boolean;
   company_updates?: Array<{
     id?: string;
     date?: string;
@@ -995,8 +985,6 @@ export interface ReceiptsDatasetRow {
   class?: "crypto" | "equity";
   /** false for hidden assets */
   display?: boolean;
-  /** Deprecated. Despite the name this is the peak Virgil score while the event was open, equal to peak_score. Use score_at_open for the opening score. Remains until at least 2026-12-31. */
-  heat_at_open?: number;
   /** Deprecated. Always null (an empty CSV cell) since November 18 2026: the price at open is a licensed vendor's, whose terms do not allow passing it on. Kept so readers by position or by name do not break. */
   reference_price?: null;
   /** Percent return at 24h, null until resolved */
@@ -1132,8 +1120,6 @@ export interface WebhookDelivery {
     symbol: string;
     /** Virgil score. On receipt_resolved, the score that opened the event */
     score?: number | null;
-    /** Deprecated alias of score, same value. Remains until at least 2026-12-31. */
-    heat?: number | null;
     event_id: string;
     /** 24h | 7d | 30d on receipt_resolved; null on event_opened */
     horizon?: string | null;
@@ -1858,8 +1844,6 @@ export abstract class Operations {
       ts?: string;
       /** Newest Virgil score at or before the moment */
       score?: number;
-      /** Deprecated alias of score, same value. Remains until at least 2026-12-31. */
-      heat?: number;
       move_24h?: number | null;
     }>;
   }> {
@@ -2333,8 +2317,6 @@ export abstract class Operations {
       ts?: string;
       /** Virgil score at this tick, null when the tick has a snapshot and no score */
       score?: number | null;
-      /** Deprecated alias of score, same value. Remains until at least 2026-12-31. */
-      heat?: number | null;
       /** 24h move, percent */
       move_24h?: number | null;
     }>;

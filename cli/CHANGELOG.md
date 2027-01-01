@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.8.1 (2027-01-01)
+
+- From the API on 2027-01-01. Changed: `getAsset`, `getBoard`, `getBoardAt`, `getChangelog`, `getHistory`, `getReceipts`, `getReceiptsDataset`. Changed types: `BoardAsset`, `ChangelogEvent`, `ChangelogResponse`, `ReceiptsDatasetRow`, `WebhookDelivery`.
+
 ## 0.8.0 (2026-12-31)
 
 - From the API on 2026-12-31. New: `checkPastDayRun`, `getApprovalExpiry`, `getFundMarks`, `getFundMarksProof`, `getFundMarksRecord`, `getVirgilTerminal`. Changed: `confirmWebhook`, `diffRecord`, `findIndex`, `getBoardAt`, `getClose`, `getGym`, `getHistory`, `getIndexRule`, `getIndexSettlementFeed`, `getIndexUse`, `getProPass`, `getReceiptsFull`, `listCrawlerSeries`, `subscribeWebhook`. Changed types: `CloseResponse`, `WebhookDelivery`, `WebhookSubscribeRequest`, `WebhookSubscribeResponse`.

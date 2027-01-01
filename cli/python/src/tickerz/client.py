@@ -38,7 +38,7 @@ class AnswerResponse(TypedDict, total=False):
     message: str
 
 
-BoardAsset = TypedDict("BoardAsset", {"symbol": str, "name": str, "class": str, "mcap_rank": Union[int, None], "move_24h": float, "score": Union[float, None], "score_1h": Union[float, None], "heat": Union[float, None], "heat_1h": Union[float, None], "z_vol": Union[float, None], "z_move": Union[float, None], "spark": Union[List[float], None], "event_open": bool, "ts": str, "driver_tag": Union[str, None], "driver_confidence": Union[float, None], "odds": Union[Dict[str, Any], None], "vol_mult": Union[float, None], "stale": bool, "sector": Union[str, None]}, total=False)
+BoardAsset = TypedDict("BoardAsset", {"symbol": str, "name": str, "class": str, "mcap_rank": Union[int, None], "move_24h": float, "score": Union[float, None], "score_1h": Union[float, None], "z_vol": Union[float, None], "z_move": Union[float, None], "spark": Union[List[float], None], "event_open": bool, "ts": str, "driver_tag": Union[str, None], "driver_confidence": Union[float, None], "odds": Union[Dict[str, Any], None], "vol_mult": Union[float, None], "stale": bool, "sector": Union[str, None]}, total=False)
 
 
 class BoardResponse(TypedDict, total=False):
@@ -49,7 +49,7 @@ class BoardResponse(TypedDict, total=False):
     breadth: Union[Dict[str, Any], None]
 
 
-ChangelogEvent = TypedDict("ChangelogEvent", {"id": str, "kind": str, "symbol": str, "name": Union[str, None], "opened_at": str, "peak_score": Union[float, None], "peak_heat": Union[float, None], "score_at_open": Union[float, None]}, total=False)
+ChangelogEvent = TypedDict("ChangelogEvent", {"id": str, "kind": str, "symbol": str, "name": Union[str, None], "opened_at": str, "peak_score": Union[float, None], "score_at_open": Union[float, None]}, total=False)
 
 
 class ChangelogResponse(TypedDict, total=False):
@@ -57,8 +57,6 @@ class ChangelogResponse(TypedDict, total=False):
     ships: List[Dict[str, Any]]
     score_events: List["ChangelogEvent"]
     score_halted: bool
-    heat_events: List["ChangelogEvent"]
-    heat_halted: bool
     company_updates: List[Dict[str, Any]]
     history: List[Dict[str, Any]]
 
@@ -273,7 +271,7 @@ class ReceiptsDatasetResponse(TypedDict, total=False):
     since: str
 
 
-ReceiptsDatasetRow = TypedDict("ReceiptsDatasetRow", {"event_id": str, "opened_at": str, "symbol": str, "name": str, "class": str, "display": bool, "heat_at_open": float, "reference_price": None, "ret_24h": Union[float, None], "resolved_24h": Union[str, None], "ret_7d": Union[float, None], "resolved_7d": Union[str, None], "ret_30d": Union[float, None], "resolved_30d": Union[str, None], "score_at_open": Union[int, None], "peak_score": float, "benchmark": Union[str, None], "benchmark_ret_24h": Union[float, None], "benchmark_ret_7d": Union[float, None], "benchmark_ret_30d": Union[float, None]}, total=False)
+ReceiptsDatasetRow = TypedDict("ReceiptsDatasetRow", {"event_id": str, "opened_at": str, "symbol": str, "name": str, "class": str, "display": bool, "reference_price": None, "ret_24h": Union[float, None], "resolved_24h": Union[str, None], "ret_7d": Union[float, None], "resolved_7d": Union[str, None], "ret_30d": Union[float, None], "resolved_30d": Union[str, None], "score_at_open": Union[int, None], "peak_score": float, "benchmark": Union[str, None], "benchmark_ret_24h": Union[float, None], "benchmark_ret_7d": Union[float, None], "benchmark_ret_30d": Union[float, None]}, total=False)
 
 
 class RecordedNumber(TypedDict, total=False):
