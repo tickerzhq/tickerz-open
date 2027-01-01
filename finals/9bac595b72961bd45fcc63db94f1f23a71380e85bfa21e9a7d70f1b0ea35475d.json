@@ -1,0 +1,11 @@
+{
+  "report_hash": "9bac595b72961bd45fcc63db94f1f23a71380e85bfa21e9a7d70f1b0ea35475d",
+  "finalizes": "395b7a2c94584fade79159ac5d7b20a26632afe3c4a304a85523ec572a7f6b33",
+  "ticker": "ICE",
+  "period": "2026-12-07",
+  "value": "10283000",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "es3wU5ZoN7DJDmjvR4cXAvcw777xFcsFXDqNm9dUjqqKGJsuhcxbkpQ6LcW283ndEokXKtL1qU5PFX2vmRpuNxM",
+  "at": "2027-01-01T16:52:57.455Z"
+}
