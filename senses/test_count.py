@@ -227,6 +227,20 @@ check("a day with minutes missing waits three days", [r["day"] for r in c.rows("
 c.hum = lambda day: (None, 0)
 check("a source that has stopped fails the run", c.update("hum", dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc)) == 1)
 
+
+def hum_error(code):
+    def read(day):
+        raise c.urllib.error.HTTPError("", code, "", {}, None)
+
+    return read
+
+
+c.hum = hum_error(404)
+check("a station's file not posted yet does not fail the run", c.update("hum", dt.datetime(2026, 12, 26, 12, tzinfo=dt.timezone.utc)) == 0)
+check("a station out for days does", c.update("hum", dt.datetime(2026, 12, 31, 12, tzinfo=dt.timezone.utc)) == 1)
+c.hum = hum_error(503)
+check("a server that refuses fails the run at once", c.update("hum", dt.datetime(2026, 12, 26, 12, tzinfo=dt.timezone.utc)) == 1)
+
 now = dt.datetime(2026, 12, 25, 3, tzinfo=dt.timezone.utc)
 check("a day counted again matches its line", c.check("bolt", now) == 0)
 c.bolt = lambda day: (101, 4320)

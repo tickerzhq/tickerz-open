@@ -982,7 +982,9 @@ def update(name: str, now: dt.datetime) -> int:
             value, *parts = count(day)
         except Exception as e:
             print(f"::warning::{name} {day}: {e}")
-            failed += i == 0
+            # One station's file that is not posted is that station being out. STOPPED_DAYS below still fails the run.
+            not_posted = name == "hum" and getattr(e, "code", None) == 404
+            failed += i == 0 and not not_posted
             continue
         print(name, day, value, *parts)
         waits = name == "hum" and parts[0] < HUM_MINUTES and i < HUM_WAIT_DAYS
