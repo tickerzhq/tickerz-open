@@ -113,6 +113,8 @@ export type SourceKind =
   | { kind: "fcc_radio_licenses"; from: string }
   /** $QUIT: federal workers who quit, outside the Pentagon, from OPM's monthly files of separations (federalQuits.ts, Dec 31 2026). */
   | { kind: "opm_quits"; from: string }
+  /** $DISASTER: disasters FEMA declared, one record each, from OpenFEMA (femaDeclarations.ts, Jan 2 2027). */
+  | { kind: "fema_declarations"; from: string }
   | { kind: "noaa_co2_monthly"; from: string }
   | { kind: "gfz_kp_storms"; from: string }
   /** $REENTRY: objects in Jonathan McDowell's space catalog whose orbit decayed, by month of descent (space.ts). */
@@ -5757,6 +5759,42 @@ export const INDICES: IndexDef[] = [
       manipulation: "Low: each row is a personnel action an agency sent to OPM. A quit processed late is counted in a later month.",
       fallback: "A month stays open until OPM posts its file. One it never posts, or whose file fails a check, is void.",
       precision: "Whole quits, by the month of OPM's file.",
+      version: RULEBOOK_VERSION,
+    },
+  },
+  {
+    ticker: "DISASTER",
+    slug: "disaster",
+    lead: true,
+    name: "Disasters FEMA declared",
+    counts: "Disasters the Federal Emergency Management Agency declared in a month, by the day of the declaration. Each disaster counts once. Major disasters, emergencies and fire management assistance all count. A governor or a tribal leader asks, and FEMA decides. The count is how often that happens. Counted from January 2010.",
+    why: "A governor or a tribal leader asks, and FEMA decides. The count is how often that happens.",
+    unit: ["disaster", "disasters"],
+    format: "count",
+    source: {
+      name: "Federal Emergency Management Agency, OpenFEMA, FEMA Web Disaster Declarations",
+      url: "https://www.fema.gov/openfema-data-page/fema-web-disaster-declarations-v1",
+      terms: "OpenFEMA terms: statistical use, with FEMA's required notice. Not endorsed by FEMA.",
+      termsUrl: "https://www.fema.gov/about/openfema/terms-conditions",
+      attribution: "This product uses the Federal Emergency Management Agency's OpenFEMA API, but is not endorsed by FEMA. The Federal Government or FEMA cannot vouch for the data or analyses derived from these data after the data have been retrieved from the Agency's website(s).",
+    },
+    fetch: { kind: "fema_declarations", from: "2010-01-01" },
+    record: { id: "disasterNumber" },
+    cadence: "Monthly. A month prints 14 days after it ends. A month with none prints 0.",
+    step: "month",
+    baseline: "monthly",
+    trailingPartial: 0,
+    live: false,
+    everyHours: 24,
+    window: 6600,
+    predict: MONTHLY_CALLS_OFF,
+    linked: [],
+    settlement: {
+      grade: "display",
+      why: "FEMA can enter a declaration weeks after the day it is dated. Shown, not settled on.",
+      manipulation: "Low: each row is a declaration FEMA entered. A late entry is counted in the month of its declaration date.",
+      fallback: "A month stays open until 14 days after it ends. A month whose answer fails a check is void.",
+      precision: "Whole disasters, by the day FEMA declared each.",
       version: RULEBOOK_VERSION,
     },
   },
