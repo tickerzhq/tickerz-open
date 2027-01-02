@@ -1,0 +1,11 @@
+{
+  "report_hash": "b38746732314804f82215776dc85c2c870e7dd3f7c6610ab91fe7c61d372d20b",
+  "ticker": "MWH",
+  "period": "2027-01-01",
+  "value": "2350",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "3AfeBQw8PAhcwbbSEgcWLHvUFBXhboErFBBLPDxrsnBUxkj2whsL3GshaXnLssaa5RoN8Srm7PgTpMg4xdNAfM1T",
+  "how": "ERCOT DAM Settlement Point Prices (report 12331) and California ISO OASIS day-ahead LMP (PRC_LMP), read again (dam_hubs)",
+  "at": "2027-01-02T16:53:11.463Z"
+}

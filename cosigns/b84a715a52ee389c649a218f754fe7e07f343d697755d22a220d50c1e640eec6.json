@@ -1,0 +1,11 @@
+{
+  "report_hash": "b84a715a52ee389c649a218f754fe7e07f343d697755d22a220d50c1e640eec6",
+  "ticker": "THRUM",
+  "period": "2027-01-01",
+  "value": "1341",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "27u9AeQSuEid47pTV6ySMtRRwjeotWKHxumnr7cJp9GAiRcKBTrTsQrLPLTofjuF2jnQ7r92MmBjHod6BrjVQkPk",
+  "how": "Southern California Earthquake Data Center, station CI.USC, measured by Tickerz in tickerz-open, read again (senses_day)",
+  "at": "2027-01-02T16:52:54.671Z"
+}

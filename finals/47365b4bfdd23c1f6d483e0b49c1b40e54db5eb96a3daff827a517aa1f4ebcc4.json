@@ -1,0 +1,11 @@
+{
+  "report_hash": "47365b4bfdd23c1f6d483e0b49c1b40e54db5eb96a3daff827a517aa1f4ebcc4",
+  "finalizes": "9a86f4cbe667fdd5d80e17df86296808d9cb0ec73951e597b48915f53940ec02",
+  "ticker": "UNEMP",
+  "period": "2026-11-01",
+  "value": "40",
+  "publisher": "HCTmBYfjrJyenusT99huGVMVDcvhKznyb2ha18gqjVjE",
+  "by": "7TYVLzDyAGspQ2FSH1H4D8kzrocuQqSRMM48frr3EjZ3",
+  "signature": "fujjA6BoB9997PzdVAktdY65iYv2ASvpMtD8jsyFfYFQMFQy43QYnS1AMMUGwxpXmdU1hQL7J63RTuXA7YfZZHh",
+  "at": "2027-01-02T16:52:39.092Z"
+}
