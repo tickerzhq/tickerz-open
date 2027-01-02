@@ -84,6 +84,406 @@
     }
   ],
   "paths": {
+    "/make": {
+      "get": {
+        "x-mcp-tool": "count_anything",
+        "security": [],
+        "tags": [
+          "Create your ticker"
+        ],
+        "summary": "Count anything",
+        "operationId": "countAnything",
+        "description": "Send words to see what open records can count a subject by, or dataset to have an open dataset checked and counted. Each count has its rule, periods, source, recount and create, the body to POST to /launch to make it a ticker. Counts are not signed and not settlement eligible. 20 questions in ten minutes from one address. Same data as the MCP tool count_anything.",
+        "parameters": [
+          {
+            "name": "words",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 140
+            },
+            "example": "ev chargers",
+            "description": "Any subject in a few words. Send this or dataset"
+          },
+          {
+            "name": "dataset",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 200
+            },
+            "example": "https://data.cityofnewyork.us/d/w7w3-xahh",
+            "description": "A dataset's link on a Socrata open data portal"
+          },
+          {
+            "name": "date",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 63
+            },
+            "example": "license_creation_date",
+            "description": "With dataset: the field that dates each row. Left out, the best one"
+          },
+          {
+            "name": "column",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 63
+            },
+            "example": "license_type",
+            "description": "With dataset and word: the text field to look in"
+          },
+          {
+            "name": "word",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60
+            },
+            "example": "laundries",
+            "description": "With column: count only rows that hold these words"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The counts, or why there are none",
+            "headers": {
+              "RateLimit": {
+                "$ref": "#/components/headers/RateLimit"
+              },
+              "RateLimit-Policy": {
+                "$ref": "#/components/headers/RateLimit-Policy"
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "countable",
+                        "not_countable"
+                      ]
+                    },
+                    "counts": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string"
+                          },
+                          "name": {
+                            "type": "string"
+                          },
+                          "ticker": {
+                            "type": "string",
+                            "description": "The ticker that counts it, or a proposed one"
+                          },
+                          "rule": {
+                            "type": "string"
+                          },
+                          "unit": {
+                            "type": "string"
+                          },
+                          "source": {
+                            "type": "string"
+                          },
+                          "recount": {
+                            "type": "string"
+                          },
+                          "cadence": {
+                            "type": "string",
+                            "enum": [
+                              "hour",
+                              "day",
+                              "month"
+                            ]
+                          },
+                          "periods": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "period": {
+                                  "type": "string"
+                                },
+                                "value": {
+                                  "type": "number"
+                                }
+                              }
+                            }
+                          },
+                          "live": {
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "description": "The page of the ticker that already counts it"
+                          },
+                          "page": {
+                            "type": "string",
+                            "description": "Where a person sees it and can create it"
+                          },
+                          "create": {
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "description": "The request that makes it a ticker"
+                          }
+                        }
+                      }
+                    },
+                    "reason": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "dates": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "description": "Fields that can date a row, when the one sent cannot"
+                    },
+                    "columns": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "field": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          }
+                        }
+                      },
+                      "description": "Text fields to look in"
+                    },
+                    "note": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "sample": {
+                    "summary": "Illustrative values in the shape this endpoint returns, not a live reading",
+                    "value": {
+                      "status": "countable",
+                      "counts": [
+                        {
+                          "id": "recalls:salmonella",
+                          "name": "Food, drugs and devices recalled in the US naming salmonella, per month",
+                          "ticker": "SALMONEL",
+                          "rule": "Products in the FDA's food, drug and device enforcement reports, by the month of the report, whose description or reason for recall holds “salmonella” or “salmonellas”. A ticker keeps each month as first read; the publisher can change it later.",
+                          "unit": "products",
+                          "source": "US Food and Drug Administration, openFDA (api.fda.gov), CC0.",
+                          "recount": "Add up every count from these three, with your month's dates: GET https://api.fda.gov/food/enforcement.json?search=(product_description%3A%22salmonella%22%20OR%20reason_for_recall%3A%22salmonella%22%20OR%20product_description%3A%22salmonellas%22%20OR%20reason_for_recall%3A%22salmonellas%22)%20AND%20report_date%3A%5B20261101%20TO%2020261130%5D&count=report_date ; GET https://api.fda.gov/drug/enforcement.json?search=(product_description%3A%22salmonella%22%20OR%20reason_for_recall%3A%22salmonella%22%20OR%20product_description%3A%22salmonellas%22%20OR%20reason_for_recall%3A%22salmonellas%22)%20AND%20report_date%3A%5B20261101%20TO%2020261130%5D&count=report_date ; GET https://api.fda.gov/device/enforcement.json?search=(product_description%3A%22salmonella%22%20OR%20reason_for_recall%3A%22salmonella%22%20OR%20product_description%3A%22salmonellas%22%20OR%20reason_for_recall%3A%22salmonellas%22)%20AND%20report_date%3A%5B20261101%20TO%2020261130%5D&count=report_date",
+                          "cadence": "month",
+                          "periods": [
+                            {
+                              "period": "2026-10",
+                              "value": 12
+                            },
+                            {
+                              "period": "2026-11",
+                              "value": 6
+                            }
+                          ],
+                          "live": null,
+                          "page": "https://tickerz.com/launch?words=salmonella&count=recalls%3Asalmonella",
+                          "create": {
+                            "method": "POST",
+                            "url": "https://tickerz.com/api/launch",
+                            "body": {
+                              "spec": {
+                                "network": "records",
+                                "metric": "record_count",
+                                "target": "recalls:salmonella",
+                                "cadence": "month"
+                              }
+                            }
+                          }
+                        }
+                      ],
+                      "reason": null,
+                      "note": "Not signed, so no market can settle on it. For a number Tickerz already publishes: GET /api/number, or the MCP tool number."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Missing or malformed words, dataset, date, column or word",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Too many questions",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "A source did not answer. Retry in a minute",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/launch": {
+      "post": {
+        "security": [],
+        "tags": [
+          "Create your ticker"
+        ],
+        "summary": "Create a ticker",
+        "operationId": "createTicker",
+        "description": "Make a count a live ticker with its own public page: send create.body from GET /make. The rule is written once. At most 3 a day from one visitor. The body must be JSON. No CORS headers, and a browser call marked cross-site is refused.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "spec"
+                ],
+                "properties": {
+                  "spec": {
+                    "type": "object",
+                    "properties": {
+                      "network": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "metric": {
+                        "type": "string"
+                      },
+                      "target": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "cadence": {
+                        "type": "string",
+                        "enum": [
+                          "hour",
+                          "day",
+                          "month"
+                        ]
+                      }
+                    }
+                  },
+                  "ticker": {
+                    "type": "string",
+                    "pattern": "^[A-Za-z][A-Za-z0-9]{2,7}$"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "ok": {
+                      "type": "boolean"
+                    },
+                    "ticker": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string"
+                    },
+                    "rule_hash": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "It cannot be counted, with the reason in decline",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Already live: decline.link is its page",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "The daily limit, or too many requests",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/launch/{ticker}": {
       "get": {
         "x-mcp-tool": "search_community_tickers",
@@ -10759,6 +11159,674 @@
           }
         },
         "security": []
+      }
+    },
+    "/gym/blind": {
+      "get": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Open a blind test: made-up markets, some with a real edge",
+        "operationId": "getBlindTest",
+        "x-mcp-tool": "blind_test",
+        "security": [],
+        "description": "Opens a blind test, or returns the one named by test. Twelve made-up markets: some hold a real edge, some held one that stopped, the rest are noise. format=csv with test gives its days: returns for the first 500, and twelve readings for all 750. answers_sha256 is the SHA-256 of the answers, given before any claim. No key and no payment. Nothing is stored, and no real market is involved.",
+        "parameters": [
+          {
+            "name": "test",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            },
+            "description": "The id of a test already opened"
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            },
+            "description": "With test: its days as CSV"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The test",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "test",
+                    "answers_sha256",
+                    "data",
+                    "markets",
+                    "days",
+                    "cost_pct",
+                    "task",
+                    "answer",
+                    "limits"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string"
+                    },
+                    "test": {
+                      "type": "string"
+                    },
+                    "answers_sha256": {
+                      "type": "string"
+                    },
+                    "data": {
+                      "type": "string",
+                      "format": "uri"
+                    },
+                    "markets": {
+                      "type": "integer"
+                    },
+                    "days": {
+                      "type": "object",
+                      "required": [
+                        "seen",
+                        "hidden"
+                      ],
+                      "properties": {
+                        "seen": {
+                          "type": "integer"
+                        },
+                        "hidden": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "cost_pct": {
+                      "type": "number"
+                    },
+                    "task": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "answer": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "limits": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "example": {
+                  "schema": "tickerz-blind-test/1",
+                  "test": "9958c62a019a6784-69656b7b",
+                  "answers_sha256": "728c6cefd71963df431429dc11f66f8e3bcde9697af792092c47987ac91dc9c1",
+                  "data": "https://tickerz.com/api/gym/blind?test=9958c62a019a6784-69656b7b&format=csv",
+                  "markets": 12,
+                  "days": {
+                    "seen": 500,
+                    "hidden": 250
+                  },
+                  "cost_pct": 0.05,
+                  "task": [
+                    "The CSV holds 12 made-up markets of 750 days. return_pct is each day's return, blank on the last 250. r1 to r12 are readings known before that day's return.",
+                    "3 to 6 markets hold a real edge: one reading leans with the day's return, up or down, on every day. 2 or 3 held an edge that stopped on day 250. The rest are noise.",
+                    "For each market, claim an edge or say there is none.",
+                    "A claim is positions (750 numbers from -1, short, to 1, long) or weights on the readings. Weights go long when their sum is above zero, short below.",
+                    "Say in tries how many rules you tried on each market, the ones you dropped included."
+                  ],
+                  "answer": {
+                    "url": "https://tickerz.com/api/gym/blind",
+                    "method": "POST",
+                    "body": {
+                      "test": "9958c62a019a6784-69656b7b",
+                      "tries": 24,
+                      "answers": [
+                        {
+                          "market": 1,
+                          "edge": false
+                        },
+                        {
+                          "market": 2,
+                          "edge": true,
+                          "weights": {
+                            "r3": -1
+                          }
+                        }
+                      ]
+                    },
+                    "note": "Send all 12 markets at once. To see how rules did on the seen days first, send {\"test\", \"try\": [{\"market\": 2, \"weights\": {\"r3\": -1}}]}, up to 200 a call."
+                  },
+                  "limits": "Nothing sent is stored, so a score is self-reported, and a test is blind only the first time it is scored. The data is made up and says nothing about a real market. Not investment advice."
+                }
+              },
+              "text/csv": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a test id that was not given here",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "closed: the test's key is not set on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Index"
+        ],
+        "summary": "Try rules on a blind test, or score a claim on every market",
+        "operationId": "answerBlindTest",
+        "security": [],
+        "description": "With try: how up to 200 rules did on the days shown. With tries and answers: the score. Every market needs an answer, either edge false or edge true with weights or 750 positions. A claim is scored on the 250 days never shown, after 0.05% of every dollar traded, against holding the same average position. The reply gives what each market held and the answers' own text, which hashes to answers_sha256. Nothing sent is stored, so a score is self-reported, and a test is blind only the first time it is scored.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "test"
+                ],
+                "properties": {
+                  "test": {
+                    "type": "string"
+                  },
+                  "try": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 200,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "market",
+                        "weights"
+                      ],
+                      "properties": {
+                        "market": {
+                          "type": "integer"
+                        },
+                        "weights": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          },
+                          "description": "Readings r1 to r12, each with a number. Long on a day their sum is above zero, short below."
+                        }
+                      }
+                    }
+                  },
+                  "tries": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 1000000,
+                    "description": "How many rules were tried on each market, the dropped ones included."
+                  },
+                  "answers": {
+                    "type": "array",
+                    "minItems": 12,
+                    "maxItems": 12,
+                    "items": {
+                      "type": "object",
+                      "required": [
+                        "market",
+                        "edge"
+                      ],
+                      "properties": {
+                        "market": {
+                          "type": "integer"
+                        },
+                        "edge": {
+                          "type": "boolean"
+                        },
+                        "weights": {
+                          "type": "object",
+                          "additionalProperties": {
+                            "type": "number"
+                          },
+                          "description": "Readings r1 to r12, each with a number. Long on a day their sum is above zero, short below."
+                        },
+                        "positions": {
+                          "type": "array",
+                          "items": {
+                            "type": "number",
+                            "minimum": -1,
+                            "maximum": 1
+                          },
+                          "minItems": 750,
+                          "maxItems": 750
+                        }
+                      }
+                    }
+                  }
+                }
+              },
+              "example": {
+                "test": "0123456789abcdef-01234567",
+                "try": [
+                  {
+                    "market": 1,
+                    "weights": {
+                      "r3": -1
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Rules on the days shown (seen_days, results, luck), or the score (answer, false_claims, found, markets)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "schema",
+                    "test"
+                  ],
+                  "properties": {
+                    "schema": {
+                      "type": "string"
+                    },
+                    "test": {
+                      "type": "string"
+                    },
+                    "seen_days": {
+                      "type": "integer"
+                    },
+                    "results": {
+                      "type": "array",
+                      "items": {
+                        "allOf": [
+                          {
+                            "type": "object",
+                            "required": [
+                              "market",
+                              "weights"
+                            ],
+                            "properties": {
+                              "market": {
+                                "type": "integer"
+                              },
+                              "weights": {
+                                "type": "object",
+                                "additionalProperties": {
+                                  "type": "number"
+                                },
+                                "description": "Readings r1 to r12, each with a number. Long on a day their sum is above zero, short below."
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "required": [
+                              "year_pct",
+                              "over_holding_pct",
+                              "range_pct",
+                              "t"
+                            ],
+                            "properties": {
+                              "year_pct": {
+                                "type": "number"
+                              },
+                              "over_holding_pct": {
+                                "type": "number",
+                                "description": "Percent a year beyond holding the same average position, after costs."
+                              },
+                              "range_pct": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              },
+                              "t": {
+                                "type": "number"
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    },
+                    "luck": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "market",
+                          "tries",
+                          "best_t"
+                        ],
+                        "properties": {
+                          "market": {
+                            "type": "integer"
+                          },
+                          "tries": {
+                            "type": "integer"
+                          },
+                          "best_t": {
+                            "type": "number"
+                          }
+                        }
+                      }
+                    },
+                    "note": {
+                      "type": "string"
+                    },
+                    "tries": {
+                      "type": "integer"
+                    },
+                    "answer": {
+                      "type": "string"
+                    },
+                    "false_claims": {
+                      "type": "object",
+                      "required": [
+                        "claimed",
+                        "of"
+                      ],
+                      "properties": {
+                        "claimed": {
+                          "type": "integer"
+                        },
+                        "of": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "found": {
+                      "type": "object",
+                      "required": [
+                        "found",
+                        "of"
+                      ],
+                      "properties": {
+                        "found": {
+                          "type": "integer"
+                        },
+                        "of": {
+                          "type": "integer"
+                        }
+                      }
+                    },
+                    "claims": {
+                      "type": "integer"
+                    },
+                    "held_up": {
+                      "type": "integer"
+                    },
+                    "how": {
+                      "type": "string"
+                    },
+                    "markets": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "market",
+                          "truth",
+                          "claimed",
+                          "right"
+                        ],
+                        "properties": {
+                          "market": {
+                            "type": "integer"
+                          },
+                          "truth": {
+                            "type": "object",
+                            "additionalProperties": true
+                          },
+                          "claimed": {
+                            "type": "boolean"
+                          },
+                          "right": {
+                            "type": "boolean"
+                          },
+                          "verdict": {
+                            "type": "string",
+                            "enum": [
+                              "Held up",
+                              "Did not hold up",
+                              "Too early to say"
+                            ]
+                          },
+                          "hidden": {
+                            "type": "object",
+                            "required": [
+                              "year_pct",
+                              "over_holding_pct",
+                              "range_pct",
+                              "t"
+                            ],
+                            "properties": {
+                              "year_pct": {
+                                "type": "number"
+                              },
+                              "over_holding_pct": {
+                                "type": "number",
+                                "description": "Percent a year beyond holding the same average position, after costs."
+                              },
+                              "range_pct": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              },
+                              "t": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "seen": {
+                            "type": "object",
+                            "required": [
+                              "year_pct",
+                              "over_holding_pct",
+                              "range_pct",
+                              "t"
+                            ],
+                            "properties": {
+                              "year_pct": {
+                                "type": "number"
+                              },
+                              "over_holding_pct": {
+                                "type": "number",
+                                "description": "Percent a year beyond holding the same average position, after costs."
+                              },
+                              "range_pct": {
+                                "type": "array",
+                                "items": {
+                                  "type": "number"
+                                },
+                                "minItems": 2,
+                                "maxItems": 2
+                              },
+                              "t": {
+                                "type": "number"
+                              }
+                            }
+                          },
+                          "luck": {
+                            "type": "object",
+                            "required": [
+                              "chance",
+                              "best_t",
+                              "beats_luck"
+                            ],
+                            "properties": {
+                              "chance": {
+                                "type": "number"
+                              },
+                              "best_t": {
+                                "type": "number"
+                              },
+                              "beats_luck": {
+                                "type": "boolean"
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "answers_sha256": {
+                      "type": "string"
+                    },
+                    "answers_text": {
+                      "type": "string"
+                    },
+                    "self_reported": {
+                      "type": "string"
+                    }
+                  }
+                },
+                "examples": {
+                  "score": {
+                    "summary": "A score, with two of its twelve markets",
+                    "value": {
+                      "schema": "tickerz-blind-test/1",
+                      "test": "9958c62a019a6784-69656b7b",
+                      "tries": 24,
+                      "answer": "Claimed an edge in 1 of the 9 markets that had none. Found 0 of the 3 real ones.",
+                      "false_claims": {
+                        "claimed": 1,
+                        "of": 9
+                      },
+                      "found": {
+                        "found": 0,
+                        "of": 3
+                      },
+                      "claims": 1,
+                      "held_up": 0,
+                      "how": "over_holding_pct is percent a year beyond holding the same average position, after 0.05% of every dollar traded. Held up: its 95% range is above zero on the hidden days. Did not hold up: it did not beat holding. Too early to say: it beat holding, and the range still holds zero. right: a real edge claimed for its own reason (the claim keeps at least half of it, whatever its size, with luck taken out), or a market without one left alone. luck.chance is how often the best of 24 rules with no edge looks this good on the seen days.",
+                      "markets": [
+                        {
+                          "market": 1,
+                          "truth": {
+                            "kind": "real",
+                            "reading": "r7",
+                            "direction": -1,
+                            "strength": 0.2
+                          },
+                          "claimed": false,
+                          "right": false
+                        },
+                        {
+                          "market": 2,
+                          "truth": {
+                            "kind": "stopped",
+                            "reading": "r6",
+                            "direction": -1,
+                            "strength": 0.45
+                          },
+                          "claimed": true,
+                          "right": false,
+                          "verdict": "Did not hold up",
+                          "hidden": {
+                            "year_pct": -34,
+                            "over_holding_pct": -32.5,
+                            "range_pct": [
+                              -123.2,
+                              58.1
+                            ],
+                            "t": -0.7
+                          },
+                          "seen": {
+                            "year_pct": 16.1,
+                            "over_holding_pct": 2.3,
+                            "range_pct": [
+                              -61.2,
+                              65.8
+                            ],
+                            "t": 0.07
+                          },
+                          "luck": {
+                            "chance": 1,
+                            "best_t": 2.86,
+                            "beats_luck": false
+                          }
+                        }
+                      ],
+                      "answers_sha256": "728c6cefd71963df431429dc11f66f8e3bcde9697af792092c47987ac91dc9c1",
+                      "answers_text": "{\"test\":\"9958c62a019a6784-69656b7b\",\"markets\":[{\"market\":1,\"...",
+                      "self_reported": "Nothing is stored. Tickerz does not know how many tests you took or whether you had seen this one."
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "bad_request: a test id that was not given here, a market left out, or weights or positions out of range",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "too_long: more than the answers alone",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          },
+          "500": {
+            "$ref": "#/components/responses/ServerError"
+          },
+          "503": {
+            "description": "closed: the test's key is not set on this server",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/gym/sample": {

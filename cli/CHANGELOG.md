@@ -2,6 +2,10 @@
 
 Both packages (PyPI `tickerz`, npm `tickerz`) share one version. Format: Keep a Changelog. Versioning: semver; the API version path (v1) is separate and never breaks.
 
+## 0.9.0 (2027-01-02)
+
+- From the API on 2027-01-02. New: `answerBlindTest`, `countAnything`, `createTicker`, `getBlindTest`.
+
 ## 0.8.2 (2027-01-01)
 
 - `tickerz verify` accepts a receipt for the new $MODELS. Its daily seal holds it as `MODELS.OR`, because an earlier index used the ticker until October 2026. No other answer changed.
