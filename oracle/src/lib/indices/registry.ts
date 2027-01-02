@@ -5767,8 +5767,8 @@ export const INDICES: IndexDef[] = [
     slug: "disaster",
     lead: true,
     name: "Disasters FEMA declared",
-    counts: "Disasters the Federal Emergency Management Agency declared in a month, by the day of the declaration. Each disaster counts once. Major disasters, emergencies and fire management assistance all count. A governor or a tribal leader asks, and FEMA decides. The count is how often that happens. Counted from January 2010.",
-    why: "A governor or a tribal leader asks, and FEMA decides. The count is how often that happens.",
+    counts: "Disasters the Federal Emergency Management Agency declared in a month, by the day of the declaration. Each disaster counts once. Major disasters, emergencies and fire management assistance all count. Counted from January 2010.",
+    why: "A governor or a tribal leader asks, and FEMA decides.",
     unit: ["disaster", "disasters"],
     format: "count",
     source: {

@@ -5,10 +5,10 @@
  * Major disasters, emergencies and fire management assistance all count. Fire suppression authorizations ended
  * before 2010 and are outside the window.
  *
- * A month prints 14 days after it ends: of 201 months from January 2010, 198 had their last entry by then. March
- * 2020 (COVID-19 declarations entered as late as 2022), August 2010 and August 2016 closed later; a late entry is
- * a revision beside the first number. A month with none prints 0: February 2020, November 2021 and November 2025
- * had none.
+ * A month prints 14 days after it ends: of 203 months from January 2010 through November 2026, 200 had their last
+ * entry by then. March 2020 (COVID-19 declarations entered as late as 2022), August 2010 and August 2016 closed
+ * later; a late entry is a revision beside the first number. A month with none prints 0: February 2020, November
+ * 2021 and November 2025 had none.
  *
  * Counts only. The records name disasters and states, not people. Every check fails closed. Nothing here writes.
  * docs/Source Contracts FEMA Declarations 2027-01-02.md has the terms and how the source was tested.
