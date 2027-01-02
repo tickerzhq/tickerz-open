@@ -9,7 +9,7 @@
 
 <h1 align="center">Tickerz Open</h1>
 
-<p align="center">Recount any signed Tickerz number yourself.</p>
+<p align="center">Verify signed Tickerz readings. Recount supported indexes from the source.</p>
 
 <p align="center">
   <a href="https://github.com/tickerzhq/tickerz-open/actions/workflows/uptime.yml"><img alt="uptime" src="https://github.com/tickerzhq/tickerz-open/actions/workflows/uptime.yml/badge.svg"></a>
@@ -18,7 +18,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/tickerzhq/tickerz-open"></a>
 </p>
 
-[Tickerz](https://tickerz.com) turns data into numbers that markets can be built on: everything gets a ticker. Each number is kept as first published, with a Bitcoin timestamp. Every index is signed, and the recount here co-signs the ones it can count again. Tickerz publishes the number; it never runs a market.
+[Tickerz](https://tickerz.com) counts public records, blockchains and vendor data under published rules. Its [Oracle](https://oracle.tickerz.com) signs each new reading. This repository lets you check the signature, compare the original with later revisions and, for [supported indexes](https://tickerz.com/recount), run the count yourself. Tickerz publishes the numbers. It never runs a market.
 
 <p align="center"><img alt="A terminal running npx tickerz mints: $MINTS, memecoin launches, 43,336 coins on Dec 1 2026, up 4.7% on the day before, a sparkline of the last 30 days, and the likely next number, 43,799 coins, 8 in 10 between 39,363 and 48,206" src="cli/demo/tickerz.svg" width="600"></p>
 
@@ -33,8 +33,11 @@ tickerz jobs --json      # the API's record, for a script
 Python 3.10 or later, standard library only:
 
 ```
-pip install tickerz
+python -m pip install tickerz
+tickerz verify layoffs 2026-12-19 --json
 ```
+
+The [receipt for that week](https://tickerz.com/api/indices/layoffs/receipt?period=2026-12-19) records **219,234** initial unemployment claims as first published. The command checks the signed reading, not the latest revised value. To run the count again, see [Recount a signed number](#recount-a-signed-number).
 
 Node 18 or later, no runtime dependencies:
 
@@ -44,7 +47,9 @@ npm i -g tickerz
 
 Or run it once with `npx tickerz mints`.
 
-It reads only the public API (`https://tickerz.com/api/v1/indices`, no key). The capture above is the command's own output on the record the API served on Dec 2 2026 ([cli/demo](cli/demo)).
+The [Python release](https://pypi.org/project/tickerz/) and [Node release](https://registry.npmjs.org/tickerz/latest) can differ from each other and from this branch. The dated verification example above uses Python.
+
+The index commands use the public API (`https://tickerz.com/api/v1/indices`, no key). The capture above is the command's own output on the record the API served on Dec 2 2026 ([cli/demo](cli/demo)).
 
 ## A live number in your README
 
@@ -94,7 +99,9 @@ npx tsx cookbook/verify-a-day/verify-day.ts
 
 ## What is open here
 
-This repo is the public half. It counts every signed number again from its public source and co-signs it only when the count is exactly the same, checks the daily Bitcoin proofs, keeps a second public copy of the settlement files, and runs Tickerz Forecast v1 in full. No database, no keys, no account: everything it reads is public.
+A signature verifies who published a number. A recount checks the number against its source. Not every signed reading has a public recount. For example, reports signed from the daily record alone have no second count. See [coverage](oracle/src/lib/oracle/coverage.ts) and the [live list](https://tickerz.com/recount).
+
+This repository also checks the daily Bitcoin proofs, mirrors settlement files and runs [Tickerz Forecast v1](#forecasts-tickerz-forecast-v1). You can run the public checks without a Tickerz account.
 
 ## Recount a signed number
 
@@ -203,9 +210,11 @@ These commands move no money. The contract that follows the same rule is not dep
 
 [![$JOBS](https://tickerz.com/api/badge/jobs.svg)](https://oracle.tickerz.com/jobs) [![$CPI](https://tickerz.com/api/badge/cpi.svg)](https://oracle.tickerz.com/cpi) [![$MINTS](https://tickerz.com/api/badge/mints.svg)](https://oracle.tickerz.com/mints) [![$SHELTER](https://tickerz.com/api/badge/shelter.svg)](https://tickerz.com/x/shelter)
 
-Every index is signed by the Tickerz oracle: one canonical JSON report per print, signed with the publisher's Ed25519 key. `.github/workflows/cosign.yml` runs `oracle/` every day at 16:40 UTC. It fetches each new signed report of an index the oracle reads again from its source (`oracle/src/lib/oracle/coverage.ts` RECOUNTED: every index whose source's terms allow it, and $MINTS), counts the period again from the source (the BLS API and flat file for $JOBS, $UNEMP, $CPI and $CORECPI; the Labor Department's claims file for $LAYOFFS; the Solana chain for $MINTS; for every other one, the same reader Tickerz counts it with, `recount.ts` readPeriod), and co-signs only when its count equals the signed value. A report signed from the record (agreement `record`) is not recounted. Co-signatures land in `cosigns/`. A different count read within 6 hours of signing lands in `disputes/`. A different count read later lands in `late/`: by then the source may have changed, so it is not a dispute. Tickerz answers each dispute in `outcomes/`. A number is final after 24 hours with a co-signature and no dispute.
+Every index is signed by the Tickerz oracle: one canonical JSON report per print, signed with the publisher's Ed25519 key. `.github/workflows/cosign.yml` runs `oracle/` every day at 16:40 UTC. It fetches each new signed report of an index the oracle reads again from its source (`oracle/src/lib/oracle/coverage.ts` RECOUNTED: every index whose source's terms allow it, and $MINTS), counts the period again from the source (the BLS API and flat file for $JOBS, $UNEMP, $CPI and $CORECPI; the Labor Department's claims file for $LAYOFFS; the Solana chain for $MINTS; for every other one, the same reader Tickerz counts it with, `recount.ts` readPeriod), and co-signs only when its count equals the signed value. A report signed from the record (agreement `record`) is not recounted. Co-signatures land in `cosigns/`. A different count read within 6 hours of signing lands in `disputes/`. A different count read later lands in `late/`: by then the source may have changed, so it is not a dispute. Tickerz answers each dispute in `outcomes/`. A provisional reading can become final after its waiting period if the recount agrees and no hold or dispute prevents it.
 
-The co-signing key is this repo's own, separate from the publisher's:
+**A final report is not yet a market answer.** For a report made final from January 1, 2027 onward, the correction window starts when the recount signs the final report, no earlier than the report itself. Allow 24 hours plus five minutes. Use the [decision for the exact period, rule and threshold](https://tickerz.com/api/indices/build). Only `resolved` gives a Yes or No. A missing or held answer is not No.
+
+Tickerz holds both signing keys. A second signature is not a second provider. You can also [run a recount with your own key](own-recount/README.md).
 
 | Key | Address |
 |---|---|
@@ -241,7 +250,7 @@ Tickerz publishes indexes of people, cities, markets, the planet and the web. Th
 
 Once a day every new reading is hashed and timestamped in Bitcoin with OpenTimestamps, so anyone can check later that a number was not changed after it was first published.
 
-Three indexes are counted by code in this repo:
+The table below covers the standalone counters. See [Oracle coverage](oracle/src/lib/oracle/coverage.ts) for the full recount list.
 
 | Index | What it counts | Source |
 |---|---|---|
