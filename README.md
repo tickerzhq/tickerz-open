@@ -18,7 +18,7 @@
   <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/github/license/tickerzhq/tickerz-open"></a>
 </p>
 
-[Tickerz](https://tickerz.com) counts public records, blockchains and vendor data under published rules. Its [Oracle](https://oracle.tickerz.com) signs each new reading. This repository lets you check the signature, compare the original with later revisions and, for [supported indexes](https://tickerz.com/recount), run the count yourself. Tickerz publishes the numbers. It never runs a market.
+[Tickerz](https://tickerz.com) counts public records, blockchains and vendor data under published rules. Its [Oracle](https://oracle.tickerz.com) signs each new reading. This repository lets you check the signature, compare the original with later revisions and, for [supported indexes](https://oracle.tickerz.com/#oracle-feeds), run the count yourself. Tickerz publishes the numbers. It never runs a market.
 
 <p align="center"><img alt="A terminal running npx tickerz mints: $MINTS, memecoin launches, 43,336 coins on Dec 1 2026, up 4.7% on the day before, a sparkline of the last 30 days, and the likely next number, 43,799 coins, 8 in 10 between 39,363 and 48,206" src="cli/demo/tickerz.svg" width="600"></p>
 
@@ -99,7 +99,7 @@ npx tsx cookbook/verify-a-day/verify-day.ts
 
 ## What is open here
 
-A signature verifies who published a number. A recount checks the number against its source. Not every signed reading has a public recount. For example, reports signed from the daily record alone have no second count. See [coverage](oracle/src/lib/oracle/coverage.ts) and the [live list](https://tickerz.com/recount).
+A signature verifies who published a number. A recount checks the number against its source. Not every signed reading has a public recount. For example, reports signed from the daily record alone have no second count. Choose **Recounted** under [Oracle feeds](https://oracle.tickerz.com/#oracle-feeds), or check `recounted_in_public` in the [live feed list](https://tickerz.com/api/v1/oracle/feeds). See the [coverage rules](oracle/src/lib/oracle/coverage.ts).
 
 This repository also checks the daily Bitcoin proofs, mirrors settlement files and runs [Tickerz Forecast v1](#forecasts-tickerz-forecast-v1). You can run the public checks without a Tickerz account.
 
@@ -212,7 +212,7 @@ These commands move no money. The contract that follows the same rule is not dep
 
 Every index is signed by the Tickerz oracle: one canonical JSON report per print, signed with the publisher's Ed25519 key. `.github/workflows/cosign.yml` runs `oracle/` every day at 16:40 UTC. It fetches each new signed report of an index the oracle reads again from its source (`oracle/src/lib/oracle/coverage.ts` RECOUNTED: every index whose source's terms allow it, and $MINTS), counts the period again from the source (the BLS API and flat file for $JOBS, $UNEMP, $CPI and $CORECPI; the Labor Department's claims file for $LAYOFFS; the Solana chain for $MINTS; for every other one, the same reader Tickerz counts it with, `recount.ts` readPeriod), and co-signs only when its count equals the signed value. A report signed from the record (agreement `record`) is not recounted. Co-signatures land in `cosigns/`. A different count read within 6 hours of signing lands in `disputes/`. A different count read later lands in `late/`: by then the source may have changed, so it is not a dispute. Tickerz answers each dispute in `outcomes/`. A provisional reading can become final after its waiting period if the recount agrees and no hold or dispute prevents it.
 
-**A final report is not yet a market answer.** For a report made final from January 1, 2027 onward, the correction window starts when the recount signs the final report, no earlier than the report itself. Allow 24 hours plus five minutes. Use the [decision for the exact period, rule and threshold](https://tickerz.com/api/indices/build). Only `resolved` gives a Yes or No. A missing or held answer is not No.
+**A final report is not yet a market answer.** For a report made final from January 1, 2027 onward, the correction window starts when the recount signs the final report, no earlier than the report itself. Allow 24 hours plus five minutes. The [catalog](https://tickerz.com/api/indices/build) lists eligible indexes and blockers. For a specific question, read `decision.state` on the index's `build` URL with the period, rule hash and threshold. [Example: did initial claims exceed 219,000 for the week ending Dec 19, 2026?](https://tickerz.com/api/indices/layoffs/build?period=2026-12-19&above=219000&rule=366fbd018f1631f043a6a21e4145e4ec60296b35de6c89c6f43bbf34f429018f) Only `resolved` gives a Yes or No. A missing or held answer is not No.
 
 Tickerz holds both signing keys. A second signature is not a second provider. You can also [run a recount with your own key](own-recount/README.md).
 
